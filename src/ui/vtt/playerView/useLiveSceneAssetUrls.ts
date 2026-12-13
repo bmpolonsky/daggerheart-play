@@ -6,19 +6,20 @@ import { assetService, p2pSessionService } from '../../../services/serviceRegist
 import type { TableViewRole } from './types';
 
 export function useLiveSceneAssetUrls(
-  liveScene: TableScene,
+  viewedScene: TableScene,
   sceneAssets: Record<string, MapAsset>,
   role: TableViewRole,
-  musicDeliveryMode: SceneMusicDeliveryMode
+  musicDeliveryMode: SceneMusicDeliveryMode,
+  musicAssetId?: string
 ): Record<string, string> {
   const p2pSession = useStream(p2pSessionService.session$);
   const [assetUrls, setAssetUrls] = useState<Record<string, string>>({});
   const pendingAssetRequests = useRef<Set<string>>(new Set());
   const objectUrls = useRef<Record<string, string>>({});
   const liveSceneAssetIds = useMemo(() => [
-    liveScene?.backgroundAssetId,
-    role === 'gm' || musicDeliveryMode === 'download' ? liveScene?.music.assetId : undefined
-  ].filter((assetId): assetId is string => Boolean(assetId)), [liveScene?.backgroundAssetId, liveScene?.music.assetId, musicDeliveryMode, role]);
+    viewedScene?.backgroundAssetId,
+    role === 'gm' || musicDeliveryMode === 'download' ? musicAssetId : undefined
+  ].filter((assetId): assetId is string => Boolean(assetId)), [viewedScene?.backgroundAssetId, musicAssetId, musicDeliveryMode, role]);
 
   useEffect(() => () => {
     for (const objectUrl of Object.values(objectUrls.current)) {
@@ -62,7 +63,7 @@ export function useLiveSceneAssetUrls(
         }
         pendingAssetRequests.current.add(assetId);
         try {
-          const reason = assetId === liveScene.music.assetId ? 'scene-music' : 'scene-background';
+          const reason = assetId === musicAssetId ? 'scene-music' : 'scene-background';
           const received = await p2pSessionService.requestAsset(assetId, reason);
           if (!received) {
             return [assetId, null] as const;

@@ -1,6 +1,6 @@
 import type { PersistedState } from '../rules/types';
 import type { GameCustomContent } from '../game/gameDocument';
-import { defaultCharacterPortraitUrl, DEFAULT_LOBBY_SCENE_IMAGE, DEFAULT_SCENE_IMAGE } from '../tabletop/defaultArt';
+import { defaultCharacterPortraitUrl, LOBBY_LANDSCAPES, DEFAULT_SCENE_IMAGE } from '../tabletop/defaultArt';
 import { publicAssetUrl } from '../content/publicAssets';
 import { assetReferenceIds } from '../game/assetReferences';
 
@@ -36,7 +36,7 @@ export function offlineResourceUrls(state: PersistedState, basePath?: string, cu
     for (const layer of scene.layers) if (layer.url) add(layer.url);
   }
   for (const character of Object.values(state.characters.entities)) add(defaultCharacterPortraitUrl(character));
-  add(DEFAULT_LOBBY_SCENE_IMAGE);
+  for (const landscape of LOBBY_LANDSCAPES) add(landscape.image);
   add(DEFAULT_SCENE_IMAGE);
   return [...urls];
 }

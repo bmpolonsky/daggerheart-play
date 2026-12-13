@@ -161,7 +161,7 @@ export function CharacterSheet({
             </IconButton>
           )}
           {onEdit && (
-            <Button className="player-character-panel__edit" size="xs" variant="ghost" iconBefore={<Pencil size={13} aria-hidden="true" />} onClick={onEdit}>
+            <Button className="player-character-panel__edit" size="xs" variant="secondary" noWrap iconBefore={<Pencil size={13} aria-hidden="true" />} onClick={onEdit}>
               Редактировать
             </Button>
           )}

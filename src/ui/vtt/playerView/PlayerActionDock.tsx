@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'preact/hooks';
 import { useStream } from '../../../core/hooks/useStream';
 import type { PlayerViewCharacterSummary } from '../../../domain/tabletop/playerView';
-import { diceService, gameService, mediaCallService, p2pSessionService, playerActivationQueueService } from '../../../services/serviceRegistry';
+import { diceService, gameService, p2pSessionService, playerActivationQueueService } from '../../../services/serviceRegistry';
 import { resolveRollActor, type RollActorOption } from '../../../domain/tabletop/rollActorContext';
 import { CharacterRollService } from '../../../services/CharacterRollService';
 import { UnifiedRollComposer } from './UnifiedRollComposer';
@@ -19,6 +19,7 @@ interface PlayerActionDockProps {
   rollCharacters: Record<string, PlayerViewCharacterSummary>;
   displayedCharacter: PlayerViewCharacterSummary | null;
   role: TableViewRole;
+  onSearch: () => void;
   onRosterOpen?: () => void;
   selectedPlayerName?: string;
   selectedPlayerSeatId: string | null;
@@ -29,6 +30,7 @@ export function PlayerActionDock({
   rollCharacters,
   displayedCharacter,
   role,
+  onSearch,
   onRosterOpen,
   selectedPlayerName,
   selectedPlayerSeatId
@@ -42,7 +44,6 @@ export function PlayerActionDock({
   }, [actorOptions, selectedActorKey, role]);
   const actingCharacter = actingActor.kind === 'character' && actingActor.id ? rollCharacters[actingActor.id] : null;
 
-  const callState = useStream(mediaCallService.call$);
   const localActivation = useStream(playerActivationQueueService.local$);
   const activationQueue = useStream(playerActivationQueueService.queue$);
   const p2pSession = useStream(p2pSessionService.session$);
@@ -85,15 +86,13 @@ export function PlayerActionDock({
       composer={<UnifiedRollComposer onActorChange={setSelectedActorKey} role={role} actorOptions={actorOptions} rollCharacters={rollCharacters}
         rollPending={role === 'player' && p2pSession.rollPending} rollDisabled={role === 'player' && p2pSession.status !== 'connected'} />}
       role={role}
-      callState={callState}
-      callAvailable={p2pSession.connected}
+      onSearch={onSearch}
       activationRaised={Boolean(displayedCharacter?.id && localActivation.raised && localActivation.actorId === displayedCharacter.id)}
       activationRequestCount={role === 'gm' ? activationQueue.length : 0}
       canRequestActivation={Boolean(role === 'player' && p2pSession.connected && displayedCharacter?.id)}
       rollPending={role === 'player' && p2pSession.rollPending}
       rollDisabled={role === 'player' && p2pSession.status !== 'connected'}
       onActivationToggle={toggleActivationRequest}
-      onCallJoin={() => void mediaCallService.joinWithoutDevices()}
       onRosterOpen={onRosterOpen}
       onRoll={(formula, label, publication = 'public', options) => {
         rollService.manual(actingActor, { formula, label, ...options }, publication, role);

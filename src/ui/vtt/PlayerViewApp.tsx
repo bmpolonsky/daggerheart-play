@@ -24,6 +24,11 @@ import { CharacterBuilderModal } from '../characters/CharacterBuilderModal';
 import { CharacterEditor } from '../characters/CharacterEditor';
 import { PlayerTopBar, PlayerLeftRail, PlayerSeatPicker } from './playerView/PlayerChrome';
 import { PlayerCharacterPanel } from './playerView/PlayerCharacterPanel';
+import { TableNavigator } from './playerView/TableNavigator';
+import type { TableDestination } from './playerView/tableNavigation';
+import { SceneCaption } from './playerView/SceneCaption';
+import { WeatherLayer } from '../art/WeatherLayer';
+import { ActorHighlight } from './playerView/ActorHighlight';
 import { PlayerScene } from './playerView/PlayerScene';
 import { SharedToolsModal } from './playerView/SharedToolsModal';
 import { QuickToolsRail } from './playerView/QuickToolsRail';
@@ -88,6 +93,7 @@ export function PlayerViewApp({ role: roleProp }: { role?: TableViewRole }) {
   const [desktopLayout, setDesktopLayout] = useState(isDesktopLayout);
   const [activityOpen, setActivityOpen] = useState(defaultActivityPanelOpen);
   const [panelOpen, setPanelOpen] = useState(defaultDetailPanelOpen);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [rosterRequestId, setRosterRequestId] = useState(0);
   const [routedUi, setRoutedUi] = useState(() => parseRoutedPlayerViewState(currentRoutePathname(), role));
   const [sharedToolsEditorDirty, setSharedToolsEditorDirty] = useState(false);
@@ -96,7 +102,7 @@ export function PlayerViewApp({ role: roleProp }: { role?: TableViewRole }) {
   const [playerCharacterBuilderOpen, setPlayerCharacterBuilderOpen] = useState(false);
   const [editingCharacterId, setEditingCharacterId] = useState<string | null>(null);
   const [contentPreviewItem, setContentPreviewItem] = useState<TableFeedItem | null>(null);
-  const assetUrls = useLiveSceneAssetUrls(viewedScene, sceneTable.assets, role, sceneTable.musicDeliveryMode);
+  const assetUrls = useLiveSceneAssetUrls(viewedScene, sceneTable.assets, role, sceneTable.musicDeliveryMode, liveScene?.music.assetId);
   const viewedCharacterId = viewedActor?.kind === 'character' ? viewedActor.actorId : null;
   const viewedAdversaryId = viewedActor?.kind === 'adversary' ? viewedActor.actorId : null;
   const viewedEnvironmentId = viewedActor?.kind === 'environment' ? viewedActor.actorId : null;
@@ -404,6 +410,50 @@ export function PlayerViewApp({ role: roleProp }: { role?: TableViewRole }) {
     setMobileLayer('sheet');
     setRosterRequestId((current) => current + 1);
   }, []);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.code !== 'KeyK' || event.defaultPrevented ||
+          event.isComposing || event.shiftKey || event.altKey || event.repeat) return;
+      if (document.querySelector('[role="dialog"], [role="menu"]')) return;
+      if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      event.preventDefault();
+      setSearchOpen(true);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const previewScene = (id: string) => {
+    sceneTableService.setActiveScene(id);
+    setViewedActor(null);
+    setContentPreviewItem(null);
+    setMobileLayer('scene');
+  };
+
+  const followLink = (target: TableDestination) => {
+    setSearchOpen(false);
+    setContentPreviewItem(null);
+    if (quickToolsOpen) closeTools();
+    switch (target.kind) {
+      case 'scene':
+        previewScene(target.id);
+        break;
+      case 'actor':
+        openActor(target.actor);
+        break;
+      case 'handout':
+        if (role === 'gm') previewHandout(target.handout);
+        else openHandoutEditor(target.handout.id);
+        break;
+      case 'entry':
+        contentService.setSelectedCollection(target.collection);
+        commitRoutedUi({ toolsOpen: true, toolsTab: 'library', libraryCollection: target.collection, libraryEntrySlug: target.slug });
+        break;
+      case 'tool':
+        openTool(target.tab);
+    }
+  };
+
   const rootClassName = [
     'player-view',
     `player-view--${role}`,
@@ -441,6 +491,7 @@ export function PlayerViewApp({ role: roleProp }: { role?: TableViewRole }) {
         />
       )}
       <div className="player-view__scene-dim" aria-hidden="true" />
+      {viewedScene?.mode === 'scene' && <WeatherLayer weather={model.scene.weather} />}
       <PlayerConnectionStatus
         context={sessionContext}
         hasCharacter={Boolean(model.character)}
@@ -458,7 +509,9 @@ export function PlayerViewApp({ role: roleProp }: { role?: TableViewRole }) {
         onPanelToggle={() => setPanelOpen((current) => !current)}
       />
       <PlayerTopBar model={model} role={role} />
-      <Tabs className="player-mobile-layer-tabs" label="Слой интерфейса">
+      {role === 'gm' && <SceneCaption key={model.scene.id} scene={model.scene} liveId={sceneTable.liveSceneId} />}
+      {searchOpen && <TableNavigator role={role} model={model} onChoose={followLink} onClose={() => setSearchOpen(false)} />}
+      <Tabs variant="underline" className="player-mobile-layer-tabs" label="Слой интерфейса">
         <TabButton
           active={mobileLayer === 'feed' || mobileLayer === 'tools'}
           aria-label={`Чат. Соединение: ${p2pHealth.label}`}
@@ -485,73 +538,77 @@ export function PlayerViewApp({ role: roleProp }: { role?: TableViewRole }) {
         role={role}
         onOpenTool={openTool}
       />
-      <PlayerScene
-        latestRoll={latestVisibleRoll}
-        animateInitialDiceRoll={animateInitialDiceRoll}
-        diceAnimationContext={diceAnimationContext}
-        diceAnimationReady={diceAnimationReady}
-        model={model}
-        role={role}
-        onOpenActor={openActor}
-        onRollComplete={completeDiceRoll}
-      />
-      <SceneAudioRuntime
-        music={resolveSceneMusicSource(model.scene.music, assetUrls)}
-        musicDeliveryMode={sceneTable.musicDeliveryMode}
-        role={role}
-      />
-      {needsSeatSelection && (
-        <PlayerSeatPicker
-          characters={characters}
-          seats={playerSeats}
-          onSelect={selectPlayerSeat}
-        />
-      )}
-      <PlayerActionDock
-        key={`${game.id}:${role}:${sessionRoomId ?? 'local'}`}
-        actorOptions={rollActorOptions}
-        rollCharacters={macroCharacters}
-        displayedCharacter={displayedCharacter}
-        role={role}
-        onRosterOpen={role === 'gm' ? openRoster : undefined}
-        selectedPlayerName={selectedPlayerName}
-        selectedPlayerSeatId={selectedPlayerSeatId}
-      />
-      <FloatingCallWidget />
-      <div
-        className="player-character-panel-a11y-guard"
-        aria-hidden={!(desktopLayout ? panelOpen : mobileLayer === 'sheet')}
-        inert={!(desktopLayout ? panelOpen : mobileLayer === 'sheet')}
-      >
-        <PlayerCharacterPanel
-          activeCharacterId={displayedCharacter?.id ?? null}
-          activeAdversaryId={displayedAdversary?.id ?? null}
-          adversary={displayedAdversary}
-          environment={displayedEnvironment}
-          character={displayedCharacter}
-          emptyActionLabel={role === 'player' ? 'Создать персонажа' : undefined}
-          emptyState={model.emptyCharacterState}
+      <ActorHighlight>
+        <PlayerScene
+          latestRoll={latestVisibleRoll}
+          animateInitialDiceRoll={animateInitialDiceRoll}
+          diceAnimationContext={diceAnimationContext}
+          diceAnimationReady={diceAnimationReady}
+          model={model}
           role={role}
-          rosterRequestId={rosterRequestId}
-          sceneId={model.scene.id}
-          sceneTable={sceneTable}
-          onClearActivationRequest={(request) => void p2pSessionService.clearRaisedHand(request)}
-          onDomainCardPreview={previewDomainCard}
-          onFeaturePreview={previewCharacterFeature}
-          onHandoutPreview={previewHandout}
-          onOpenChronicle={() => { setActivityOpen(true); setMobileLayer('feed'); }}
-          onAddToScene={role === 'gm' ? openSceneAddTarget : undefined}
-          onCreateCharacter={role === 'gm' ? () => setPlayerCharacterBuilderOpen(true) : undefined}
-          onCreateHandout={role === 'gm' ? createHandout : undefined}
-          onOpenPlayersSettings={role === 'gm' ? () => changeSettingsSection('players') : undefined}
-          onWealthEdit={editCharacterWealth}
-          onBeastformEdit={editBeastform}
-          onEditCharacter={displayedCharacter ? () => setEditingCharacterId(displayedCharacter.id) : undefined}
-          onOpenTool={openTool}
-          onEmptyAction={role === 'player' ? () => setPlayerCharacterBuilderOpen(true) : undefined}
           onOpenActor={openActor}
+          onRollComplete={completeDiceRoll}
         />
-      </div>
+        <SceneAudioRuntime
+          music={resolveSceneMusicSource(liveScene?.music ?? model.scene.music, assetUrls)}
+          musicDeliveryMode={sceneTable.musicDeliveryMode}
+          role={role}
+        />
+        {needsSeatSelection && (
+          <PlayerSeatPicker
+            characters={characters}
+            seats={playerSeats}
+            onSelect={selectPlayerSeat}
+          />
+        )}
+        <PlayerActionDock
+          onSearch={() => setSearchOpen(true)}
+          key={`${game.id}:${role}:${sessionRoomId ?? 'local'}`}
+          actorOptions={rollActorOptions}
+          rollCharacters={macroCharacters}
+          displayedCharacter={displayedCharacter}
+          role={role}
+          onRosterOpen={role === 'gm' ? openRoster : undefined}
+          selectedPlayerName={selectedPlayerName}
+          selectedPlayerSeatId={selectedPlayerSeatId}
+        />
+        <FloatingCallWidget />
+        <div
+          className="player-character-panel-a11y-guard"
+          aria-hidden={!(desktopLayout ? panelOpen : mobileLayer === 'sheet')}
+          inert={!(desktopLayout ? panelOpen : mobileLayer === 'sheet')}
+        >
+          <PlayerCharacterPanel
+            activeCharacterId={displayedCharacter?.id ?? null}
+            activeAdversaryId={displayedAdversary?.id ?? null}
+            adversary={displayedAdversary}
+            environment={displayedEnvironment}
+            character={displayedCharacter}
+            emptyActionLabel={role === 'player' ? 'Создать персонажа' : undefined}
+            emptyState={model.emptyCharacterState}
+            role={role}
+            rosterRequestId={rosterRequestId}
+            sceneId={model.scene.id}
+            sceneTable={sceneTable}
+            onClearActivationRequest={(request) => void p2pSessionService.clearRaisedHand(request)}
+            onDomainCardPreview={previewDomainCard}
+            onFeaturePreview={previewCharacterFeature}
+            onHandoutPreview={previewHandout}
+            onPreviewScene={previewScene}
+            onOpenChronicle={() => { setActivityOpen(true); setMobileLayer('feed'); }}
+            onAddToScene={role === 'gm' ? openSceneAddTarget : undefined}
+            onCreateCharacter={role === 'gm' ? () => setPlayerCharacterBuilderOpen(true) : undefined}
+            onCreateHandout={role === 'gm' ? createHandout : undefined}
+            onOpenPlayersSettings={role === 'gm' ? () => changeSettingsSection('players') : undefined}
+            onWealthEdit={editCharacterWealth}
+            onBeastformEdit={editBeastform}
+            onEditCharacter={displayedCharacter ? () => setEditingCharacterId(displayedCharacter.id) : undefined}
+            onOpenTool={openTool}
+            onEmptyAction={role === 'player' ? () => setPlayerCharacterBuilderOpen(true) : undefined}
+            onOpenActor={openActor}
+          />
+        </div>
+      </ActorHighlight>
       {contentPreviewItem && (
         <ContentPreviewPanel
           key={contentPreviewItem.id}

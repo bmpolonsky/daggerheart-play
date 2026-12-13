@@ -1,4 +1,6 @@
 /** @jsxImportSource preact */
+import { useActorHighlight } from './ActorHighlight';
+import { WeatherLayer } from '../../art/WeatherLayer';
 import { AssetImage } from '../../components/common/AssetImage';
 import type { JSX } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -32,6 +34,7 @@ export function PlayerScene({
   onOpenActor: (actor: PlayerViewedActor) => void;
   onRollComplete: (rollId: string) => void;
 }) {
+  const highlight = useActorHighlight();
   const dragRef = useRef<{ tokenId: string; pointerId: number; startX: number; startY: number; moved: boolean } | null>(null);
   const suppressClickTokenIdRef = useRef<string | null>(null);
   const [draggingTokenId, setDraggingTokenId] = useState<string | null>(null);
@@ -82,6 +85,7 @@ export function PlayerScene({
             }}
           />
         )}
+        {model.scene.mode === 'tactical' && <WeatherLayer weather={model.scene.weather} />}
         <PlayerMeasureLayer origin={selectedOrigin} />
         <PlayerDiceOverlay
           key={diceAnimationContext}
@@ -98,6 +102,7 @@ export function PlayerScene({
           const tokenTitle = hasDefeatedStatus ? `${token.name}: ${defeatedLabel.toLowerCase()}` : token.name;
           return (
             <button
+              {...highlight(token)}
               aria-label={tokenTitle}
               aria-pressed={canControlToken ? token.id === selectedPlayerTokenId : undefined}
               className={`player-token player-token--${token.kind} ${canControlToken ? 'dh-is-player-origin' : ''} ${token.id === selectedPlayerTokenId ? 'dh-is-selected' : ''} ${token.id === draggingTokenId ? 'dh-is-dragging' : ''} ${token.hidden ? 'dh-is-hidden' : ''} ${token.visibility === 'gm' ? 'dh-is-gm-only' : ''} ${hasDefeatedStatus ? 'dh-is-defeated' : ''}`}

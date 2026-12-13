@@ -2,13 +2,20 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { resetAllStores, feedStore, sceneTableStore } from "../../src/stores/gameStores";
 import { characterService, encounterService, feedService, sceneTableService, tabletopService } from "../../src/services/serviceRegistry";
+import { sceneWeather } from "../../src/domain/tabletop/sceneWeather";
 import { firstCharacter } from "./helpers";
 
 test('scene table service manages scene deck actions', () => {
   resetAllStores();
   const firstScene = sceneTableService.getActiveScene();
   const secondScene = sceneTableService.createScene({ name: 'Вторая сцена', subtitle: 'Колода сцен' });
+  assert.equal(sceneWeather(undefined), 'none');
+  assert.equal(sceneWeather('unknown'), 'none');
+  assert.equal(secondScene.weather, 'none');
+  sceneTableService.updateScene(secondScene.id, { weather: 'rain' });
   const duplicated = sceneTableService.duplicateScene(secondScene.id);
+  assert.equal(duplicated?.weather, 'rain');
+  assert.equal(sceneTableService.sceneTable$.get().liveSceneId, firstScene.id);
 
   assert.ok(duplicated);
   assert.equal(duplicated?.name, 'Вторая сцена копия');

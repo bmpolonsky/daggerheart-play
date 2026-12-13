@@ -28,6 +28,7 @@ export function PlayerCharacterPanel({
   onDomainCardPreview,
   onFeaturePreview,
   onHandoutPreview,
+  onPreviewScene,
   onOpenChronicle,
   onAddToScene,
   onCreateCharacter,
@@ -55,6 +56,7 @@ export function PlayerCharacterPanel({
   onDomainCardPreview?: (character: PlayerViewCharacterSummary, card: PlayerViewDomainCard) => void;
   onFeaturePreview?: (character: PlayerViewCharacterSummary, feature: TableFeedFeaturePreview) => void;
   onHandoutPreview?: (handout: Pick<GameHandout, 'id' | 'title' | 'body' | 'imageUrl'>) => void;
+  onPreviewScene: (id: string) => void;
   onOpenChronicle?: () => void;
   onAddToScene?: (target: SceneAddTarget) => void;
   onCreateCharacter?: () => void;
@@ -109,6 +111,7 @@ export function PlayerCharacterPanel({
         onDomainCardPreview={onDomainCardPreview}
         onFeaturePreview={onFeaturePreview}
         onHandoutPreview={onHandoutPreview}
+        onPreviewScene={onPreviewScene}
         onOpenChronicle={onOpenChronicle}
         onAddToScene={onAddToScene}
         onCreateCharacter={onCreateCharacter}

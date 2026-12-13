@@ -1,9 +1,9 @@
 /** @jsxImportSource preact */
 import { useState } from 'preact/hooks';
-import { Crown, Trash2 } from 'lucide-react';
+import { ArrowRight, Plus, Trash2, Users } from 'lucide-react';
 import { useStream } from '../../core/hooks/useStream';
 import { characterService, sceneTableService } from '../../services/serviceRegistry';
-import { Button, EmptyState, IconButton, SectionHeader, SelectControl, Surface, TextControl, Toolbar } from '../components/common';
+import { Button, IconButton, SectionHeader, SelectControl, Surface, TextControl, Toolbar } from '../components/common';
 
 interface GmLobbyCardProps {
   onEnterGm: () => void | Promise<void>;
@@ -28,12 +28,11 @@ export function GmLobbyCard({ onEnterGm }: GmLobbyCardProps) {
 
   return (
     <Surface className="role-entry__card role-entry__gm-card" aria-label="Рабочее пространство мастера">
-      <SectionHeader title="Подготовка игры" actions={<Crown size={20} aria-hidden="true" />} />
       <div className="role-entry__players">
         <SectionHeader
-          title="Игроки"
+          title={<><Users size={15} aria-hidden="true" /> {playerSeats.length ? `Игроки · ${playerSeats.length}` : 'Добавьте игроков'}</>}
           actions={
-          <Button size="sm" type="button" onClick={() => sceneTableService.createPlayerSeat({ name: `Игрок ${playerSeats.length + 1}`, characterId: characterOptions[playerSeats.length]?.id })}>
+          <Button variant="ghost" iconBefore={<Plus size={14} />} size="sm" type="button" onClick={() => sceneTableService.createPlayerSeat({ name: `Игрок ${playerSeats.length + 1}`, characterId: characterOptions[playerSeats.length]?.id })}>
             Добавить
           </Button>
           }
@@ -60,10 +59,9 @@ export function GmLobbyCard({ onEnterGm }: GmLobbyCardProps) {
             </IconButton>
           </article>
         ))}
-        {playerSeats.length === 0 && <EmptyState size="sm" title="Добавьте игроков" />}
       </div>
       <Toolbar className="role-entry__inline-actions">
-        <Button variant="primary" type="button" disabled={opening} onClick={() => void enterGm()}>
+        <Button variant="primary" size="lg" iconAfter={<ArrowRight size={17} />} type="button" disabled={opening} onClick={() => void enterGm()}>
           {opening ? 'Открываем...' : 'Открыть игру'}
         </Button>
       </Toolbar>

@@ -78,7 +78,7 @@ export function SharedToolsCombatTab() {
         </Button>
       </div>
       <div className={`player-combat-layout ${selectedEntry ? 'player-combat-layout--with-detail' : ''}`}>
-        <Surface className="player-combat-catalog" padding="none">
+        <Surface tone="subtle" className="player-combat-catalog" padding="none">
           <header className="player-combat-panel-header">
             <div>
               <span>Противники</span>
@@ -155,7 +155,7 @@ export function SharedToolsCombatTab() {
           </div>
         )}
 
-        <Surface className="player-combat-encounter" padding="none">
+        <Surface tone="subtle" className="player-combat-encounter" padding="none">
           <header className="player-combat-panel-header player-combat-panel-header--encounter">
             <div>
               <span>Исходный состав боя</span>

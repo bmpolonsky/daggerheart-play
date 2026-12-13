@@ -45,6 +45,7 @@ export function GmRightPanel({
   onDomainCardPreview,
   onFeaturePreview,
   onHandoutPreview,
+  onPreviewScene,
   onOpenChronicle,
   onAddToScene,
   onCreateCharacter,
@@ -71,6 +72,7 @@ export function GmRightPanel({
   onDomainCardPreview?: (character: PlayerViewCharacterSummary, card: PlayerViewDomainCard) => void;
   onFeaturePreview?: (character: PlayerViewCharacterSummary, feature: TableFeedFeaturePreview) => void;
   onHandoutPreview?: (handout: Pick<GameHandout, 'id' | 'title' | 'body' | 'imageUrl'>) => void;
+  onPreviewScene: (id: string) => void;
   onOpenChronicle?: () => void;
   onAddToScene?: (target: SceneAddTarget) => void;
   onCreateCharacter?: () => void;
@@ -165,7 +167,7 @@ export function GmRightPanel({
   ) : null;
   const navigation = (
     <div className="player-context-navigation">
-      <Tabs align="start" className="player-left-rail-tabs player-context-tabs" label="Контекст мастера">
+      <Tabs variant="underline" align="start" className="player-left-rail-tabs player-context-tabs" label="Контекст мастера">
         <TabButton active={activeView === 'sheet'} disabled={!selectedActorKey} title={selectedActorName ? `Лист: ${selectedActorName}` : 'Лист не выбран'} aria-label={selectedActorName ? `Лист: ${selectedActorName}` : 'Лист не выбран'} onClick={() => setActiveView('sheet')}><NotebookText size={16} aria-hidden="true" /></TabButton>
         <TabButton active={activeView === 'cast'} title="Участники" aria-label="Участники" onClick={() => setActiveView('cast')}><Users size={16} aria-hidden="true" /></TabButton>
         <TabButton active={activeView === 'prepared'} title="Подготовлено" aria-label="Подготовлено" onClick={() => setActiveView('prepared')}><PackageCheck size={16} aria-hidden="true" /></TabButton>
@@ -226,7 +228,7 @@ export function GmRightPanel({
             </section>
           )}
           {activeView === 'prepared' && <PreparedActorsPanel view={preparedView} handouts={preparedHandouts} query={preparedQuery} onQueryChange={setPreparedQuery} onOpenActor={openActorSheet} onEditAdversary={setEditingTemplateId} onEditEnvironment={setEditingEnvironmentId} onCreateHero={() => onCreateCharacter?.()} onCreateHandout={() => onCreateHandout?.()} onPreviewHandout={(handout) => onHandoutPreview?.(handout)} onOpenAdversaries={() => onAddToScene?.('adversary')} onOpenEnvironments={() => onAddToScene?.('environment')} />}
-          {activeView === 'scenes' && <LiveSceneSwitcher sceneTable={sceneTable} />}
+          {activeView === 'scenes' && <LiveSceneSwitcher sceneTable={sceneTable} onPreview={onPreviewScene} />}
           {activeView === 'actions' && <GmActionsPanel onOpenChronicle={onOpenChronicle} />}
           {activeView === 'media' && (
             <div className="player-context-media">

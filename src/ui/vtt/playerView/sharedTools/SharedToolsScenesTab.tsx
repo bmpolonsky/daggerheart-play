@@ -61,6 +61,7 @@ export function SharedToolsScenesTab({
         <div className="player-tools-master-detail__detail">
           {selectedScene ? (
             <SceneEditorRow
+              key={selectedScene.id}
               scene={selectedScene}
               assets={sceneTable.assets}
               canDelete={scenes.length > 1}

@@ -999,8 +999,6 @@
   overflow: hidden;
   padding: 11px 12px 12px;
   border: 0;
-  border-radius: 8px;
-  background: rgba(240, 201, 106, 0.08);
   box-shadow: none;
 }
 
@@ -1080,8 +1078,6 @@
   gap: 9px;
   padding: 9px;
   border: 0;
-  border-radius: 8px;
-  background: rgba(7, 9, 12, 0.2);
 }
 
 .player-track-row {
@@ -1125,9 +1121,6 @@
   padding: 10px 8px;
   overflow: hidden;
   border: 0;
-  border-radius: 8px;
-  background: rgba(7, 9, 12, 0.28);
-  box-shadow: none;
 }
 
 .player-trait-grid .dh-choice-card {
@@ -1331,8 +1324,6 @@
   gap: 8px;
   padding: 10px;
   border: 0;
-  border-radius: 6px;
-  background: rgba(238, 188, 87, 0.07);
 }
 
 .player-companion-panel > header,
@@ -1582,8 +1573,6 @@
   gap: 7px;
   padding: 8px 10px;
   border: 0;
-  border-radius: 8px;
-  background: rgba(7, 9, 12, 0.22);
 }
 
 .player-sheet-status-block > header {
@@ -2270,8 +2259,13 @@
   padding-right: 34px;
 }
 
+/* The preview already owns a surface. Standalone chat entries keep theirs. */
 .player-context-panel__body > .player-activity-event {
   margin: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
 }
 
 .player-content-preview__controls {

@@ -1,6 +1,7 @@
 import { createId } from '../../core/utils/id';
 import { nowIso } from '../../core/utils/date';
 import { createSceneMusicState } from '../audio/sceneAudio';
+import { sceneWeather } from './sceneWeather';
 import { normalizeSceneBackgroundFraming } from './sceneBackground';
 import type { ActorRef, MapAsset, TableParticipant, TableScene, TokenState } from './types';
 
@@ -38,6 +39,7 @@ export function createTableScene(input?: Partial<TableScene>): TableScene {
     backgroundAssetId: input?.backgroundAssetId,
     backgroundUrl: input?.backgroundUrl ?? '',
     backgroundFraming: normalizeSceneBackgroundFraming(input?.backgroundFraming),
+    weather: sceneWeather(input?.weather),
     music: createSceneMusicState(input?.music),
     layers: input?.layers ?? [],
     tokens: input?.tokens ?? [],

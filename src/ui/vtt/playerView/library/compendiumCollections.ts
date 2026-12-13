@@ -22,3 +22,9 @@ export const COMPENDIUM_COLLECTIONS: CompendiumCollectionOption[] = [
 export function compendiumCollectionLabel(key: ContentCollectionKey): string {
   return COMPENDIUM_COLLECTIONS.find((collection) => collection.key === key)?.label ?? 'Компендиум';
 }
+
+const PLAYER_COLLECTIONS = COMPENDIUM_COLLECTIONS.filter(({ key }) => key !== 'adversaries' && key !== 'environments');
+
+export function compendiumCollectionsForRole(role: 'gm' | 'player') {
+  return role === 'gm' ? COMPENDIUM_COLLECTIONS : PLAYER_COLLECTIONS;
+}

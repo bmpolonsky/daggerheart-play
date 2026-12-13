@@ -155,6 +155,7 @@ export interface PlayerViewScene {
   subtitle: string;
   imageUrl: string;
   backgroundFraming: TableScene['backgroundFraming'];
+  weather?: TableScene['weather'];
   mode: TableScene['mode'];
   allowTokenOverflow: boolean;
   music: TableScene['music'];
@@ -208,6 +209,7 @@ export function buildPlayerViewModel(input: PlayerViewInput): PlayerViewModel {
       subtitle: input.liveScene.subtitle,
       imageUrl: resolveSceneImageUrl(input.liveScene, input.assets, input.assetUrls),
       backgroundFraming: normalizeSceneBackgroundFraming(input.liveScene.backgroundFraming),
+      weather: input.liveScene.weather,
       mode: input.liveScene.mode,
       allowTokenOverflow: input.liveScene.allowTokenOverflow ?? false,
       music: input.liveScene.music

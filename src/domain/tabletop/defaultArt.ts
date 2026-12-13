@@ -1,7 +1,13 @@
 import type { Character } from '../rules/types';
 import type { TableScene } from './types';
 
-export const DEFAULT_LOBBY_SCENE_IMAGE = '/image/environment/cliffside-tavern.webp';
+export const LOBBY_LANDSCAPES = [
+  { title: 'Город под луной', image: './image/community/card/slyborne.webp', weather: 'rain' },
+  { title: 'Снежный перевал', image: './image/community/card/ridgeborne.webp', weather: 'snow' },
+  { title: 'Зелёный предел', image: './image/community/card/wildborne.webp', weather: 'sparks' },
+  { title: 'Таверна у скалы', image: './image/environment/cliffside-tavern.webp', weather: 'none' }
+] as const;
+export const DEFAULT_LOBBY_SCENE_IMAGE = LOBBY_LANDSCAPES[0].image;
 export const DEFAULT_SCENE_IMAGE = './image/environment/hallow-temple.webp';
 
 const DEFAULT_CHARACTER_PORTRAIT_POOL = [

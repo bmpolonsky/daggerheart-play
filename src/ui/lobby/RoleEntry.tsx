@@ -1,7 +1,5 @@
 /** @jsxImportSource preact */
 import { normalizeSessionRoomId, parsePlayerSessionLocation } from '../../domain/p2p/sessionLinks';
-import { publicAssetUrl } from '../../domain/content/publicAssets';
-import { DEFAULT_LOBBY_SCENE_IMAGE } from '../../domain/tabletop/defaultArt';
 import type { NavigableRouteId } from '../../app/routing';
 import { p2pSessionService } from '../../services/serviceRegistry';
 import { toastService } from '../../services/ToastService';
@@ -17,13 +15,12 @@ export function RoleEntry({ basePath, onSelectRole }: RoleEntryProps) {
   const sessionParams = typeof window === 'undefined'
     ? null
     : parsePlayerSessionLocation(window.location.pathname, basePath, window.location.hash);
-  const sceneImageUrl = publicAssetUrl(DEFAULT_LOBBY_SCENE_IMAGE, basePath);
 
   if (sessionParams) {
     return (
       <PlayerJoinLobby
         roomId={sessionParams.roomId}
-        sceneImageUrl={sceneImageUrl}
+        basePath={basePath}
         onBackToLobby={() => onSelectRole('entry')}
         onEnterPlayerRoom={() => onSelectRole('game')}
       />
@@ -34,7 +31,6 @@ export function RoleEntry({ basePath, onSelectRole }: RoleEntryProps) {
     <SessionLobby
       initialPlayerRoomId={playerRoomIdFromSearch()}
       inviteContext={lobbyInviteContext(basePath)}
-      sceneImageUrl={sceneImageUrl}
       onEnterGm={async () => {
         try {
           await p2pSessionService.enterGmWorkspace();

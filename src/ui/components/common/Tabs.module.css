@@ -77,3 +77,23 @@
 .equal .active {
   background: rgba(243, 234, 216, 0.13);
 }
+
+.underline .button.active {
+  position: relative;
+  color: var(--dh-chrome-accent, var(--dh-gold-400));
+  background: transparent;
+}
+
+.underline .active::after {
+  content: "";
+  position: absolute;
+  inset: auto 14% 0;
+  height: 2px;
+  background: currentColor;
+  border-radius: 2px;
+}
+
+.underline .button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}

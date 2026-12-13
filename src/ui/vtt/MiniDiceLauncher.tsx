@@ -1,5 +1,5 @@
 /** @jsxImportSource preact */
-import { GripHorizontal, Hand, LoaderCircle, Phone, PhoneCall, RotateCcw, Users, X } from 'lucide-react';
+import { GripHorizontal, Hand, LoaderCircle, Search, RotateCcw, Users, X } from 'lucide-react';
 import type { ComponentChildren } from 'preact';
 import { createPortal } from 'preact/compat';
 import { DraggableSurface, Surface } from '../components/common';
@@ -8,7 +8,6 @@ import { selectManualDice, type DiceTrayItem, type DiceTraySelectionMode, type M
 import { createId } from '../../core/utils/id';
 import type { ActionComposerRollOptions } from '../../domain/rules/actionComposer';
 import type { DiceVisualTone, RollPublication, TraitId } from '../../domain/rules/types';
-import type { MediaCallState } from '../../services/MediaCallService';
 import type { PolyhedralDieSides } from '../dice/types';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
@@ -40,21 +39,19 @@ type MiniDiceLauncherProps = {
   onOpenCharacterRoll?: () => void;
   selectedActorKind?: MiniDiceSelectedActorKind;
   role: 'player' | 'gm';
-  callState: MediaCallState;
-  callAvailable?: boolean;
+  onSearch: () => void;
   activationRaised?: boolean;
   activationRequestCount?: number;
   canRequestActivation?: boolean;
   rollPending?: boolean;
   rollDisabled?: boolean;
   onActivationToggle?: () => void;
-  onCallJoin: () => void;
   onRosterOpen?: () => void;
   onRoll: (formula: string, label?: string, publication?: RollPublication, options?: { advantageCount?: number; disadvantageCount?: number; diceTones?: DiceVisualTone[] }) => void;
   onDualityRoll?: (roll: { rollType: PlayerRollType; trait?: TraitId | null; options: MiniDualityRollOptions; publication?: RollPublication }) => void;
 };
 
-export function MiniDiceLauncher({ composer, openRequest = 0, onOpenTray, actorName, actorControl, onOpenCharacterRoll, selectedActorKind = null, role, callState, callAvailable = true, activationRaised = false, activationRequestCount = 0, canRequestActivation = false, rollPending = false, rollDisabled = false, onActivationToggle, onCallJoin, onRosterOpen, onRoll, onDualityRoll }: MiniDiceLauncherProps) {
+export function MiniDiceLauncher({ composer, openRequest = 0, onOpenTray, actorName, actorControl, onOpenCharacterRoll, selectedActorKind = null, role, onSearch, activationRaised = false, activationRequestCount = 0, canRequestActivation = false, rollPending = false, rollDisabled = false, onActivationToggle, onRosterOpen, onRoll, onDualityRoll }: MiniDiceLauncherProps) {
   const launcherMode = resolveMiniDiceLauncherMode({ role, selectedActorKind });
   const [open, setOpen] = useState(false);
   const [dismissed, setDismissed] = useState(false);
@@ -155,8 +152,6 @@ export function MiniDiceLauncher({ composer, openRequest = 0, onOpenTray, actorN
     onRoll(manualFormula, `${actorName}: ${manualFormula}`, publication, rollOptions);
     resetAdvantage();
   };
-  const callAttention = callState.status === 'permission-denied' || callState.status === 'error' || callState.status === 'unsupported';
-  const callTitle = !callAvailable ? 'Сначала откройте сетевую комнату' : callState.active ? 'Звонок подключён' : 'Подключиться к звонку';
   const rosterTitle = activationRequestCount > 0
     ? `Открыть участников: поднятых рук ${activationRequestCount}`
     : 'Открыть участников';
@@ -169,17 +164,15 @@ export function MiniDiceLauncher({ composer, openRequest = 0, onOpenTray, actorN
     >
       <div className="mini-dice-launcher__left-actions">
         <IconButton
-          className="mini-dice-launcher__voice"
+          className="mini-dice-launcher__search"
           variant="ghost"
-          tone={callAttention ? 'danger' : callState.active ? 'green' : 'neutral'}
           size="sm"
-          type="button"
-          disabled={!callAvailable}
-          title={callTitle}
-          aria-label={callTitle}
-          onClick={onCallJoin}
+          title="Поиск по игре и справочнику (⌘K / Ctrl+K)"
+          aria-label="Быстрый переход"
+          aria-keyshortcuts="Meta+K Control+K"
+          onClick={onSearch}
         >
-          {callState.active ? <PhoneCall size={16} aria-hidden="true" /> : <Phone size={16} aria-hidden="true" />}
+          <Search size={17} aria-hidden="true" />
         </IconButton>
       </div>
       <IconButton

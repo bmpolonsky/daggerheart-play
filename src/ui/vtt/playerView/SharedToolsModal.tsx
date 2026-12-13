@@ -9,7 +9,7 @@ import { Dialog } from '../../components/common/Dialog';
 import { IconButton } from '../../components/common/IconButton';
 import { TabButton, Tabs } from '../../components/common/Tabs';
 import { openWorkspaceInNewTab, toolTabLabel } from './helpers';
-import { COMPENDIUM_COLLECTIONS } from './library/compendiumCollections';
+import { compendiumCollectionsForRole } from './library/compendiumCollections';
 import { SharedToolsLibraryTab } from './library/SharedToolsLibraryTab';
 import {
   normalizeSettingsSection,
@@ -31,8 +31,6 @@ import { EmptyState } from '../../components/common/EmptyState';
 import type { SharedToolsTab, TableViewRole } from './types';
 import type { ContentCollectionKey } from '../../../domain/content/types';
 import './player-tools.css';
-
-const PLAYER_COMPENDIUM_COLLECTIONS = COMPENDIUM_COLLECTIONS.filter((collection) => collection.key !== 'adversaries' && collection.key !== 'environments');
 
 export function SharedToolsModal({
   role,
@@ -71,7 +69,7 @@ export function SharedToolsModal({
   const content = useStream(contentService.content$);
   const game = useStream(gameService.game$);
   const libraryView = contentService.buildLibraryView(content);
-  const compendiumCollections = role === 'player' ? PLAYER_COMPENDIUM_COLLECTIONS : COMPENDIUM_COLLECTIONS;
+  const compendiumCollections = compendiumCollectionsForRole(role);
   const activeTab = tabs.includes(tab) ? tab : tabs[0];
   const [activeSettingsSection, setActiveSettingsSection] = useState<SettingsSectionId>(
     normalizeSettingsSection((routedSettingsSection as SettingsSectionId | null) ?? (role === 'gm' ? 'game' : 'connection'), role)
@@ -152,7 +150,7 @@ export function SharedToolsModal({
   return (
     <Dialog aria-label="Библиотека игры" className="player-tools-modal__panel" onClose={close}>
         <header className="player-tools-modal__header">
-          <Tabs align="start" className="player-tools-modal__primary-nav" label="Разделы библиотеки">
+          <Tabs variant="underline" align="start" className="player-tools-modal__primary-nav" label="Разделы библиотеки">
             {tabs.map((item) => (
               <TabButton active={activeTab === item} key={item} onClick={() => changeTab(item)}>
                 {toolTabLabel(item)}
@@ -171,7 +169,7 @@ export function SharedToolsModal({
         </header>
 
         {activeTab === 'library' && (
-          <Tabs align="start" className="player-tools-modal__context-nav" label="Коллекции справочника">
+          <Tabs variant="underline" align="start" className="player-tools-modal__context-nav" label="Коллекции справочника">
             {compendiumCollections.map((collection) => (
               <TabButton
                 active={libraryView.selectedCollection === collection.key}
@@ -185,7 +183,7 @@ export function SharedToolsModal({
         )}
 
         {activeTab === 'settings' && (
-          <Tabs align="start" className="player-tools-modal__context-nav" label="Разделы настроек">
+          <Tabs variant="underline" align="start" className="player-tools-modal__context-nav" label="Разделы настроек">
             {settingsSections.map((section) => (
               <TabButton active={normalizedSettingsSection === section} key={section} onClick={() => changeSettingsSection(section)}>
                 {settingsSectionLabel(section)}

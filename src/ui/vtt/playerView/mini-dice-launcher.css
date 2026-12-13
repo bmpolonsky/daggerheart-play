@@ -46,7 +46,7 @@
 }
 
 .mini-dice-launcher__quick,
-.mini-dice-launcher__voice,
+.mini-dice-launcher__search,
 .mini-dice-launcher__hand {
   flex: 0 0 auto;
 }
@@ -99,7 +99,7 @@
   white-space: nowrap;
 }
 
-.mini-dice-launcher__voice,
+.mini-dice-launcher__search,
 .mini-dice-launcher__hand {
   padding: 0;
 }

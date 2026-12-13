@@ -445,7 +445,7 @@ export class SceneTableService {
     return scene;
   }
 
-  updateScene(id: string, patch: Partial<Pick<TableScene, 'name' | 'subtitle' | 'backgroundAssetId' | 'backgroundUrl' | 'backgroundFraming' | 'mode' | 'allowTokenOverflow'>>): void {
+  updateScene(id: string, patch: Partial<Pick<TableScene, 'name' | 'subtitle' | 'backgroundAssetId' | 'backgroundUrl' | 'backgroundFraming' | 'weather' | 'mode' | 'allowTokenOverflow'>>): void {
     sceneTableStore.update((state) => {
       const scene = state.scenes[id];
       if (!scene) return state;
@@ -512,6 +512,7 @@ export class SceneTableService {
       backgroundFraming: normalizeSceneBackgroundFraming(source.backgroundFraming),
       layers: source.layers.map((layer) => ({ ...layer })),
       tokens: source.tokens.map((token) => ({ ...token })),
+      weather: source.weather,
       music: { ...source.music },
       notes: source.notes
     });

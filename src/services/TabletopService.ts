@@ -68,6 +68,11 @@ export type EncounterFlowDispatchResult =
 export class TabletopService {
   constructor(private dependencies: TabletopServiceDependencies) {}
 
+  showScene(id: string): void {
+    const { sceneTableService, gameService } = this.dependencies;
+    if (sceneTableService.publishScene(id)) gameService.startScene(sceneTableService.getActiveScene().name);
+  }
+
   createCharacterOnActiveScene(input?: Partial<Character> & { className?: Character['className'] }): CreatedTableCharacter {
     const existingCharacters = this.dependencies.characterService.characters$.get();
     const character = this.dependencies.characterService.createCharacter({

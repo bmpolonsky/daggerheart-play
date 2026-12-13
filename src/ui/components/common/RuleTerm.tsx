@@ -1,7 +1,8 @@
 /** @jsxImportSource preact */
 import type { ComponentChildren } from 'preact';
 import { createPortal } from 'preact/compat';
-import { useEffect, useId, useRef, useState } from 'preact/hooks';
+import { createId } from '../../../core/utils/id';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import styles from './RuleTerm.module.css';
 
 export interface RuleTermProps {
@@ -18,7 +19,9 @@ export interface RuleTermProps {
  */
 export function RuleTerm({ children, title, summary, onOpen }: RuleTermProps) {
   const anchorRef = useRef<HTMLElement>(null);
-  const tooltipId = `rule-term-${useId()}`;
+  // A sheet and the floating dice tray can render in separate Preact roots.
+  // Their tooltips share document.body, so a root-local useId can collide.
+  const [tooltipId] = useState(() => createId('rule-term'));
   const [open, setOpen] = useState(false);
   const [placement, setPlacement] = useState<RuleTermTooltipPlacement | null>(null);
 

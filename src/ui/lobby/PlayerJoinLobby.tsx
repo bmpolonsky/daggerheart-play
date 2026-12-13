@@ -1,5 +1,6 @@
 /** @jsxImportSource preact */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { LobbyArtwork, LobbyBrand } from './LobbyArtwork';
 import { MonitorPlay } from 'lucide-react';
 import { useStream } from '../../core/hooks/useStream';
 import { playerSeatAvailability } from '../../domain/p2p/playerSeatAvailability';
@@ -13,12 +14,12 @@ import { P2PHealthIndicator } from '../p2p/P2PHealthIndicator';
 
 interface PlayerJoinLobbyProps {
   roomId: string;
-  sceneImageUrl: string;
+  basePath: string;
   onBackToLobby: () => void;
   onEnterPlayerRoom: (roomId: string, seatId: string) => void;
 }
 
-export function PlayerJoinLobby({ onBackToLobby, onEnterPlayerRoom, roomId, sceneImageUrl }: PlayerJoinLobbyProps) {
+export function PlayerJoinLobby({ onBackToLobby, onEnterPlayerRoom, roomId, basePath }: PlayerJoinLobbyProps) {
   const { entities: characterEntities } = useStream(characterService.characters$);
   const { participants } = useStream(sceneTableService.sceneTable$);
   const session = useStream(p2pSessionService.session$);
@@ -75,8 +76,9 @@ export function PlayerJoinLobby({ onBackToLobby, onEnterPlayerRoom, roomId, scen
 
   return (
     <section className="role-entry" aria-label="Лобби игрока">
-      <div className="role-entry__scene" aria-hidden="true" style={{ '--role-entry-scene-image': `url("${sceneImageUrl}")` }} />
+      <LobbyArtwork basePath={basePath} />
       <div className="role-entry__content role-entry__content--join">
+        <LobbyBrand basePath={basePath} icon />
         <Toolbar className="role-entry__join-context" aria-label="Текущая комната">
           <span>Комната {roomId}</span>
           <Button variant="ghost" size="xs" type="button" onClick={onBackToLobby}>

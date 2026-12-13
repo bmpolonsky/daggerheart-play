@@ -10,6 +10,7 @@ export interface TabsProps {
   className?: string;
   layout?: 'auto' | 'equal';
   align?: 'center' | 'start';
+  variant?: 'default' | 'underline';
 }
 
 export interface TabButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
@@ -17,9 +18,9 @@ export interface TabButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElem
   children: UiNode;
 }
 
-export function Tabs({ label, children, className = '', layout = 'auto', align = 'center' }: TabsProps) {
+export function Tabs({ label, children, className = '', layout = 'auto', align = 'center', variant = 'default' }: TabsProps) {
   return (
-    <div className={`dh-tab-row ${styles.row} ${layout === 'equal' ? styles.equal : ''} ${align === 'start' ? styles.start : ''} ${className}`.trim()} role="group" aria-label={label}>
+    <div className={`dh-tab-row ${styles.row} ${variant === 'underline' ? styles.underline : ''} ${layout === 'equal' ? styles.equal : ''} ${align === 'start' ? styles.start : ''} ${className}`.trim()} role="group" aria-label={label}>
       {children}
     </div>
   );

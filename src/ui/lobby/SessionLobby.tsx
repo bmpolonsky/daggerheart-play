@@ -1,12 +1,14 @@
 /** @jsxImportSource preact */
 import { useEffect, useState } from 'preact/hooks';
 import { publicAssetUrl } from '../../domain/content/publicAssets';
-import { Crown, HardDrive, UserRound } from 'lucide-react';
+import { LobbyArtwork, LobbyBrand } from './LobbyArtwork';
+import { Crown, HardDrive, UserRound, Globe2, Swords, GalleryVerticalEnd } from 'lucide-react';
 import { useStream } from '../../core/hooks/useStream';
 import { persistenceService } from '../../services/serviceRegistry';
 import { readSupabaseSessionConfig } from '../../domain/p2p/supabaseSession';
 import { MasterAccountControl } from '../auth/MasterSignInDialog';
 import { Button, Dialog, ListItem, Surface, Tabs, TabButton, Toolbar } from '../components/common';
+import { openWorkspaceInNewTab } from '../vtt/playerView/helpers';
 import { GmLobbyCard } from './GmLobbyCard';
 import { PlayerQuickJoinCard } from './PlayerQuickJoinCard';
 import { StoredGamesCard } from './StoredGamesCard';
@@ -19,7 +21,6 @@ export interface LobbyInviteContext {
 interface SessionLobbyProps {
   initialPlayerRoomId?: string;
   inviteContext: LobbyInviteContext;
-  sceneImageUrl: string;
   onEnterGm: () => void | Promise<void>;
   onJoinRoom: (roomId: string) => void;
 }
@@ -27,7 +28,7 @@ interface SessionLobbyProps {
 type LobbyRole = 'gm' | 'player';
 const LOBBY_ROLE_KEY = 'daggerheart:lobby-role';
 
-export function SessionLobby({ initialPlayerRoomId = '', inviteContext, onEnterGm, onJoinRoom, sceneImageUrl }: SessionLobbyProps) {
+export function SessionLobby({ initialPlayerRoomId = '', inviteContext, onEnterGm, onJoinRoom }: SessionLobbyProps) {
   const supabaseConfig = readSupabaseSessionConfig();
   const [role, setRole] = useState<LobbyRole>(() => initialPlayerRoomId ? 'player' : readLobbyRole());
   const [gamesOpen, setGamesOpen] = useState(false);
@@ -45,11 +46,17 @@ export function SessionLobby({ initialPlayerRoomId = '', inviteContext, onEnterG
 
   return (
     <section className="role-entry" aria-label="Выбор роли">
-      <div className="role-entry__scene" aria-hidden="true" style={{ '--role-entry-scene-image': `url("${sceneImageUrl}")` }} />
+      <LobbyArtwork basePath={inviteContext.basePath} />
       <div className="role-entry__content">
+        <Toolbar aria-label="Инструменты" className="role-entry__tools">
+          <Button size="sm" variant="ghost" iconBefore={<Globe2 size={15} />} onClick={() => setGamesOpen(true)}>Мои миры</Button>
+          <Button size="sm" variant="ghost" iconBefore={<Swords size={15} />} onClick={() => openWorkspaceInNewTab('combat')}>Конструктор боя</Button>
+          <Button size="sm" variant="ghost" iconBefore={<GalleryVerticalEnd size={15} />} onClick={() => openWorkspaceInNewTab('cards')}>Редактор карт</Button>
+        </Toolbar>
+        <LobbyBrand />
         <header className="role-entry__topbar">
-          <img className="role-entry__brand" src={publicAssetUrl('favicon.svg', inviteContext.basePath)} width={32} height={32} alt="Daggerheart Play" />
-          <Tabs label="Роль" layout="equal">
+          <img src={publicAssetUrl('favicon.svg', inviteContext.basePath)} width={32} height={32} alt="Daggerheart Play" />
+          <Tabs label="Роль" variant="underline" layout="equal">
             <TabButton active={role === 'gm'} onClick={() => selectRole('gm')}><Crown size={15} aria-hidden="true" /> Мастер</TabButton>
             <TabButton active={role === 'player'} onClick={() => selectRole('player')}><UserRound size={15} aria-hidden="true" /> Игрок</TabButton>
           </Tabs>

@@ -13,7 +13,7 @@ import {
   normalizeSceneBackgroundFraming,
   sceneBackgroundTransform
 } from '../../../../domain/tabletop/sceneBackground';
-import { assetService, characterService, encounterService, gameService, preparedActorService, sceneTableService } from '../../../../services/serviceRegistry';
+import { assetService, characterService, encounterService, preparedActorService, sceneTableService, tabletopService } from '../../../../services/serviceRegistry';
 import {
   Button,
   Checkbox,
@@ -27,6 +27,10 @@ import {
   TextField,
   Toolbar
 } from '../../../components/common';
+import { WeatherLayer } from '../../../art/WeatherLayer';
+import { sceneWeather, SCENE_WEATHER, type SceneWeather } from '../../../../domain/tabletop/sceneWeather';
+import { defaultSceneImageUrl } from '../../../../domain/tabletop/defaultArt';
+import { publicAssetUrl } from '../../../../domain/content/publicAssets';
 import { cssImageUrl } from '../helpers';
 
 export function SceneEditorRow({
@@ -43,6 +47,9 @@ export function SceneEditorRow({
   isLive: boolean;
 }) {
   const [backgroundObjectUrl, setBackgroundObjectUrl] = useState<string | null>(null);
+  const [draftWeather, setDraftWeather] = useState<SceneWeather | null>(null);
+  const savedWeather = sceneWeather(scene.weather);
+  const weather = draftWeather ?? savedWeather;
   const [deleteOpen, setDeleteOpen] = useState(false);
   const characters = useStream(characterService.characters$);
   const encounter = useStream(encounterService.encounter$);
@@ -95,13 +102,18 @@ export function SceneEditorRow({
     sceneTableService.setSceneMusicTrack(scene.id, { sourceUrl: '', title: '' });
   };
   const previewUrl = backgroundObjectUrl || scene.backgroundUrl;
+  const previewImage = previewUrl || publicAssetUrl(defaultSceneImageUrl(scene));
   const previewTokens = buildPlayerTokens(scene.tokens, characters.entities, encounter, 'gm');
   const backgroundFraming = normalizeSceneBackgroundFraming(scene.backgroundFraming);
   const musicTitle = scene.music.title || 'Не выбрана';
   const imageAssets = Object.values(assets).filter((asset) => asset.mimeType.startsWith('image/'));
   const audioAssets = Object.values(assets).filter((asset) => asset.mimeType.startsWith('audio/'));
   const publishScene = () => {
-    if (sceneTableService.publishScene(scene.id)) gameService.startScene(scene.name);
+    if (draftWeather !== null) {
+      sceneTableService.updateScene(scene.id, { weather });
+      setDraftWeather(null);
+    }
+    tabletopService.showScene(scene.id);
   };
   const updateBackgroundFraming = (patch: Partial<typeof backgroundFraming>) => {
     sceneTableService.updateScene(scene.id, {
@@ -146,10 +158,25 @@ export function SceneEditorRow({
             label={scene.mode === 'tactical' ? 'Карта поля' : 'Фон сцены'}
             imageUrl={previewUrl}
             aspectRatio="16 / 9"
-            previewContent={previewUrl ? <SceneDisplayPreview imageUrl={previewUrl} scene={scene} tokens={previewTokens} /> : undefined}
+            previewContent={<SceneDisplayPreview imageUrl={previewImage} scene={scene} tokens={previewTokens} weather={weather} />}
             onFileSelect={selectBackgroundImage}
-            onClear={clearBackgroundImage}
+            onClear={previewUrl ? clearBackgroundImage : undefined}
           />
+          <SelectField label="Эффект сцены" value={weather} onChange={(event) => {
+            const next = sceneWeather(event.currentTarget.value);
+            setDraftWeather(next === savedWeather ? null : next);
+          }}>
+            {SCENE_WEATHER.map(({ value, label }) => <option value={value} key={value}>{label}</option>)}
+          </SelectField>
+          {draftWeather !== null && (
+            <Toolbar aria-label="Предпросмотр эффекта">
+              <Button size="sm" variant="ghost" onClick={() => setDraftWeather(null)}>Отмена</Button>
+              <Button size="sm" variant="primary" onClick={() => {
+                sceneTableService.updateScene(scene.id, { weather });
+                setDraftWeather(null);
+              }}>{isLive ? 'Применить для всех' : 'Сохранить эффект'}</Button>
+            </Toolbar>
+          )}
         </div>
         <div className="player-tools-scene-editor__fields">
           <section className="player-tools-scene-editor__section" aria-label="Основное">
@@ -331,8 +358,10 @@ function framingOffsetLabel(value: number, negative: string, positive: string): 
 function SceneDisplayPreview({
   imageUrl,
   scene,
+  weather,
   tokens
 }: {
+  weather: SceneWeather;
   imageUrl: string;
   scene: SceneTableState['scenes'][string];
   tokens: PlayerViewToken[];
@@ -347,8 +376,10 @@ function SceneDisplayPreview({
   return (
     <div className={`player-tools-scene-display-preview player-tools-scene-display-preview--${scene.mode}`} aria-hidden="true">
       {scene.mode === 'scene' && <div className="player-tools-scene-display-preview__image" style={imageStyle} />}
+      {scene.mode === 'scene' && <WeatherLayer weather={weather} />}
       <div className="player-tools-scene-display-preview__board">
         {scene.mode === 'tactical' && <div className="player-tools-scene-display-preview__image" style={imageStyle} />}
+        {scene.mode === 'tactical' && <WeatherLayer weather={weather} />}
         {tokens.map((token) => (
           <i
             className={`player-tools-scene-display-preview__token player-tools-scene-display-preview__token--${token.kind}`}

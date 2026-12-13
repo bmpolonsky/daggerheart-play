@@ -1,4 +1,5 @@
 /** @jsxImportSource preact */
+import { useActorHighlight } from './ActorHighlight';
 import { Eye, EyeOff, MapPlus, Trash2 } from 'lucide-react';
 import { Avatar } from '../../components/common/Avatar';
 import { IconButton } from '../../components/common/IconButton';
@@ -30,6 +31,7 @@ export function PlayerRoster({
   onSetResource?: (actor: PlayerRosterActor, resource: 'hope' | 'hp' | 'stress', next: number) => void;
   onOpenActor: (actor: PlayerViewedActor) => void;
 }) {
+  const highlight = useActorHighlight();
   if (actors.length === 0) return null;
   return (
     <section className="player-roster" aria-label="Участники сцены">
@@ -51,6 +53,7 @@ export function PlayerRoster({
         return (
           <div
             className={`player-roster__item ${actor.kind === 'companion' ? 'player-roster__item--companion' : ''} ${active ? 'dh-is-selected' : ''}`}
+            {...highlight(actor)}
             key={`${actor.kind}:${actor.actorId}`}
             onClick={(event) => {
               if (!opensSheet || (event.target as HTMLElement).closest('button, .player-roster__tracks')) return;

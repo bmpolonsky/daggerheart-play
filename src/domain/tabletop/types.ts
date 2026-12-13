@@ -1,5 +1,6 @@
 import type { DamageType, TraitId } from '../rules/types';
 import type { SceneMusicState } from '../audio/sceneAudio';
+import type { SceneWeather } from './sceneWeather';
 import type { SceneBackgroundFraming } from './sceneBackground';
 
 export type TableActorKind = 'character' | 'adversary' | 'environment' | 'npc' | 'companion';
@@ -82,6 +83,7 @@ export interface TableScene {
   backgroundAssetId?: string;
   backgroundUrl: string;
   backgroundFraming: SceneBackgroundFraming;
+  weather?: SceneWeather;
   music: SceneMusicState;
   layers: SceneLayer[];
   tokens: TokenState[];

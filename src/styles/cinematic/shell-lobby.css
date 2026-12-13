@@ -139,17 +139,6 @@
   background: #07090c;
 }
 
-.role-entry__scene {
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(90deg, rgba(7, 9, 12, 0.86) 0%, rgba(7, 9, 12, 0.48) 48%, rgba(7, 9, 12, 0.82) 100%),
-    linear-gradient(180deg, rgba(7, 9, 12, 0.18), rgba(7, 9, 12, 0.78)),
-    var(--role-entry-scene-image) center / cover;
-  filter: saturate(1.04) contrast(1.04);
-  transform: scale(1.02);
-}
-
 .role-entry__content {
   position: relative;
   z-index: 1;
@@ -191,8 +180,6 @@
 
 .role-entry__join-card {
   align-content: start;
-  gap: 12px;
-  background: rgba(7, 9, 12, 0.54);
 }
 
 .role-entry__games-card {
@@ -310,128 +297,162 @@
   }
 }
 
-/* Lobby journey: one primary way into play, with secondary tasks kept quiet. */
+/* Only the lobby uses the local landscape. Player setup stays in the page
+   scroller so a full roster remains reachable by wheel and touch. */
 .role-entry {
-  place-items: start center;
+  --lobby-gutter: clamp(32px, 8vw, 172px);
+  --dh-primary-bg: #d4b26e;
+  --dh-primary-hover: #e7c88d;
+  --dh-primary-color: #171b21;
+  --dh-secondary-bg: rgba(164, 181, 199, .08);
+  --dh-secondary-hover: rgba(179, 194, 210, .14);
+  isolation: isolate;
+  place-items: safe center start;
+  padding: clamp(26px, 5vh, 68px) var(--lobby-gutter);
+  background: #080c10;
 }
 
 .role-entry__scene {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.role-entry__scene > img {
+  position: absolute;
+  right: 0;
+  width: max(80vw, 122dvh);
+  height: 100%;
+  object-fit: cover;
+  object-position: center 14%;
+  mask-image: linear-gradient(90deg, transparent, black 36%);
+}
+
+.role-entry__scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
   background:
-    linear-gradient(90deg, rgba(7, 9, 12, 0.9) 0%, rgba(7, 9, 12, 0.38) 58%, rgba(7, 9, 12, 0.7) 100%),
-    linear-gradient(180deg, rgba(7, 9, 12, 0.12), rgba(7, 9, 12, 0.72)),
-    var(--role-entry-scene-image) center / cover;
+    linear-gradient(90deg, #080c10 2%, rgba(8,12,16,.91) 23%, rgba(8,12,16,.67) 38%, transparent 64%),
+    linear-gradient(0deg, #080c10cc, transparent 26%, transparent 80%, #080c104d);
 }
 
-.role-entry__content {
-  width: min(720px, calc(100vw - 40px));
-  gap: 16px;
-}
-
-.role-entry__master-flow {
+.role-entry .role-entry__content {
+  width: min(100%, clamp(460px, 34vw, 560px));
   min-width: 0;
-  display: grid;
-  gap: 12px;
-}
-
-.role-entry__topbar {
-  min-height: 46px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 260px minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-  padding: 6px;
-  border-radius: 18px;
-  background: rgba(7, 9, 12, 0.42);
-  box-shadow: 0 18px 52px rgba(0, 0, 0, 0.18);
-  backdrop-filter: blur(22px) saturate(1.12);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
 }
 
 .role-entry__brand {
-  grid-column: 1;
-  width: 32px;
-  height: 32px;
-  margin-left: 4px;
-}
-
-.role-entry__topbar .dh-tab-row {
-  grid-column: 2;
-  width: 260px;
-}
-
-.role-entry__topbar .dh-tab {
-  gap: 7px;
-}
-
-.role-entry__account,
-.role-entry__game-statuses {
-  flex-wrap: wrap;
-}
-
-.role-entry__account {
-  grid-column: 3;
-  justify-self: end;
-}
-
-.role-entry__account .dh-badge,
-.role-entry__game-statuses .dh-badge {
-  gap: 5px;
-}
-
-.role-entry__player-flow {
-  width: min(480px, 100%);
-  margin-inline: auto;
-}
-
-.role-entry__current-game {
-  padding: 6px;
-  border: 0;
-  border-radius: 14px;
-  background: rgba(7, 9, 12, 0.38);
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.18);
-  backdrop-filter: blur(18px) saturate(1.1);
-}
-
-.role-entry__card,
-.role-entry__gm-card,
-.role-entry__join-card,
-.role-entry__games-card {
-  border: 0;
-  border-radius: 18px;
-  background: rgba(7, 9, 12, 0.46);
-  box-shadow: 0 26px 80px rgba(0, 0, 0, 0.28);
-  backdrop-filter: blur(22px) saturate(1.12);
-}
-
-.role-entry__gm-card {
-  padding: clamp(18px, 2.3vw, 28px);
-  background: rgba(7, 9, 12, 0.56);
-}
-
-.role-entry__join-card,
-.role-entry__games-card {
-  padding: 18px;
-  background: rgba(7, 9, 12, 0.36);
-  box-shadow: 0 18px 52px rgba(0, 0, 0, 0.2);
-}
-
-.role-entry__players {
-  padding: 12px 0 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-
-.role-entry__player-row {
+  display: flex;
+  justify-content: center;
   align-items: center;
+  gap: 14px;
+  color: var(--dh-paper-100);
+  margin: 0 0 clamp(22px, 4dvh, 52px);
+  font: normal clamp(30px, 2.85vw, 44px)/1.08 "DH Eveleth", "DH Overpass", sans-serif;
+  letter-spacing: -.025em;
 }
 
-.role-entry__inline-actions {
-  width: 100%;
-  padding-top: 4px;
+.role-entry__brand small {
+  display: block;
+  margin-top: 6px;
+  color: var(--dh-primary-bg);
+  font: 850 .34em/1 "DH Overpass", sans-serif;
+  letter-spacing: .54em;
+  text-indent: .54em;
+  text-transform: uppercase;
+  text-align: center;
 }
 
-.role-entry__inline-actions .dh-button {
-  width: 100%;
+.role-entry__content > .role-entry__tools {
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-bottom: clamp(32px, 7dvh, 90px);
+  gap: 4px;
+}
+
+.role-entry__tools .dh-button { gap: 7px; }
+.role-entry__tools svg, .role-entry__players h2 svg { color: var(--dh-primary-bg); }
+
+.role-entry__topbar, .role-entry__master-flow, .role-entry__player-flow {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: #0e141b;
+}
+.role-entry__topbar {
+  grid-template-columns: 32px minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 22px 0;
+  border-radius: 18px 18px 0 0;
+  box-shadow: inset 0 1px var(--dh-border);
+}
+.role-entry__topbar .dh-tab-row { width: 100%; }
+.role-entry__topbar .dh-tab { gap: 7px; min-height: 40px; }
+.role-entry__account { grid-column: 1 / -1; justify-self: center; }
+.role-entry__master-flow, .role-entry__player-flow {
+  border-radius: 0 0 18px 18px;
+  padding: 16px 22px 22px;
+  box-shadow: var(--dh-shadow-soft);
+}
+.role-entry__master-flow > .dh-surface, .role-entry__player-flow > .dh-surface {
+  min-width: 0;
+  border: none;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.role-entry__current-game .dh-list-item { background: transparent; padding-inline: 0; }
+.role-entry__current-game .dh-list-item__title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.role-entry__master-flow .role-entry__players {
+  padding: 8px 0 0;
+  border: none;
+  background: transparent;
+  min-height: 0;
+}
+.role-entry__players h2 { display: flex; align-items: center; gap: 8px; }
+.role-entry__player-row { align-items: center; }
+.role-entry__inline-actions { width: 100%; padding-top: 4px; }
+.role-entry__inline-actions .dh-button { width: 100%; }
+.role-entry__content--join .role-entry__card { background: #0e141b; }
+.role-entry__content--join .role-entry__join-context { margin-bottom: 10px; }
+.role-entry .role-entry__landscape {
+  position: fixed;
+  bottom: 4dvh;
+  right: 4vw;
+  z-index: 2;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 10px;
+  color: var(--dh-paper-100);
+  text-shadow: 0 2px 6px #000;
+}
+.role-entry__landscape > span {
+  display: grid;
+  gap: 3px;
+  width: 132px;
+  text-align: center;
+  font-size: .78rem;
+}
+.role-entry__landscape small {
+  font-size: .6rem;
+  color: var(--dh-paper-muted);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .role-entry__scene img { animation: lobby-fade .45s ease-out; }
+  @keyframes lobby-fade { from { opacity: .4; } }
 }
 
 .role-entry__games-dialog {
@@ -463,33 +484,43 @@
   gap: 4px;
 }
 
+@media (max-width: 920px) {
+  .role-entry {
+    display: grid;
+    --lobby-gutter: 16px;
+    align-content: safe center;
+    justify-items: center;
+    padding: clamp(142px, 26dvh, 350px) var(--lobby-gutter) max(24px, env(safe-area-inset-bottom));
+  }
+  .role-entry__scene > img {
+    width: 100%;
+    height: min(76dvh, 100vw);
+    mask-image: linear-gradient(0deg, transparent, black 65%);
+    object-position: center 10%;
+  }
+  .role-entry__scene::after { background: linear-gradient(180deg, #080c1070, transparent 13%, #080c10 66%); }
+  .role-entry .role-entry__landscape {
+    position: absolute;
+    top: max(14px, env(safe-area-inset-top));
+    bottom: auto;
+    right: 14px;
+    gap: 0;
+    background: var(--dh-ink-950);
+    border-radius: var(--dh-radius);
+    padding-block: 4px;
+  }
+  .role-entry__landscape > span { width: 112px; font-size: .7rem; }
+  .role-entry .role-entry__content { padding: 0; margin: auto; }
+  .role-entry__content > .role-entry__tools { order: 2; margin: 12px 0 0; gap: 0; }
+  .role-entry__tools .dh-button { gap: 4px; padding-inline: 5px; font-size: .7rem; }
+  .role-entry__tools svg { width: 13px; }
+  .role-entry__brand { gap: 9px; font-size: clamp(19px, 6.7vw, 30px); }
+  .role-entry__topbar { grid-template-columns: 32px minmax(0, 1fr); }
+  .role-entry__topbar { padding: 10px 14px 0; }
+  .role-entry__master-flow, .role-entry__player-flow { padding: 12px 14px 16px; }
+}
+
 @media (max-width: 700px) {
-  .role-entry__content {
-    width: 100%;
-    padding: 28px 16px 30px;
-    gap: 18px;
-  }
-
-  .role-entry__topbar {
-    grid-template-columns: 36px minmax(0, 1fr) 36px;
-  }
-
-  .role-entry__topbar .dh-tab-row {
-    width: 100%;
-  }
-
-  .role-entry__account {
-    grid-column: 1 / -1;
-    justify-self: center;
-  }
-
-  .role-entry__gm-card,
-  .role-entry__join-card,
-  .role-entry__games-card {
-    padding: 16px;
-    border-radius: 16px;
-  }
-
   .role-entry__games-dialog {
     align-self: start;
     align-content: start;

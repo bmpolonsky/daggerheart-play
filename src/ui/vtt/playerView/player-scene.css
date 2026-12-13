@@ -19,6 +19,7 @@
   position: absolute;
   top: var(--player-board-top);
   left: calc(50% + var(--player-board-center-offset));
+  container: scene-board / inline-size;
   width: var(--player-board-size);
   aspect-ratio: 1;
   overflow: visible;
@@ -143,6 +144,7 @@
 
 .player-token {
   position: absolute;
+  z-index: 2;
   display: grid;
   place-items: center;
   container-type: size;
@@ -154,7 +156,9 @@
   cursor: default;
   box-shadow: 0 0 0 4px var(--token-aura), 0 16px 44px rgba(0, 0, 0, 0.56), inset 0 0 14px rgba(255, 255, 255, 0.06);
   transform: translate(-50%, -50%);
-  transition: left 180ms ease-out, top 180ms ease-out;
+  transition-property: left, top;
+  transition-duration: 320ms;
+  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .player-token:active,
@@ -163,12 +167,7 @@
 }
 
 .player-token.dh-is-dragging {
-  z-index: 1;
-}
-
-.player-view--gm .player-token:not(:active):not(.dh-is-dragging) {
-  transition-duration: 320ms;
-  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  z-index: 3;
 }
 
 .player-token.dh-is-player-origin {
@@ -213,11 +212,17 @@
 }
 
 .player-token > span {
-  position: relative;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
   z-index: 1;
+  width: max-content;
+  white-space: nowrap;
   color: var(--dh-paper-100);
-  font-size: 0.92rem;
+  font-size: min(0.92rem, 44cqmin);
   font-weight: 950;
+  line-height: 1;
 }
 
 .player-token.dh-is-defeated {
@@ -279,9 +284,31 @@
     --player-board-viewport-height: 100svh;
     --player-board-size: min(calc(100vw - 16px), max(220px, calc(100svh - 180px)));
   }
+}
 
+/* A narrow board can occur on a desktop with both rails open, too. */
+@container scene-board (max-width: 590px) {
   .player-token footer {
     display: none;
+    pointer-events: none;
+    width: max-content;
+    max-width: min(178px, 38vw);
+    min-width: 0;
+    background: var(--dh-ink-950);
+  }
+  .player-token footer strong {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .player-token.dh-is-selected {
+    z-index: 3;
+  }
+  .player-token:is(:hover, :focus-visible, [data-highlighted]) {
+    z-index: 4;
+  }
+  .player-token:is(:hover, :focus-visible, .dh-is-selected, [data-highlighted]) footer {
+    display: grid;
   }
 }
 
@@ -323,4 +350,9 @@
   .player-view--focus .player-token footer {
     opacity: 0.76;
   }
+}
+
+.player-token[data-highlighted] {
+  outline: 2px solid var(--dh-chrome-accent, var(--dh-gold-400));
+  outline-offset: 4px;
 }

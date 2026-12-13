@@ -1,8 +1,8 @@
 /** @jsxImportSource preact */
-import { Ellipsis, NotebookPen, Settings, Trash2 } from 'lucide-react';
+import { Ellipsis, NotebookPen, Phone, PhoneCall, Settings, Trash2 } from 'lucide-react';
 import { useState } from 'preact/hooks';
 import { useStream } from '../../../core/hooks/useStream';
-import { feedService } from '../../../services/serviceRegistry';
+import { feedService, mediaCallService, p2pSessionService } from '../../../services/serviceRegistry';
 import { P2PHealthIndicator } from '../../p2p/P2PHealthIndicator';
 import { ActionMenu, ConfirmDialog, IconButton } from '../../components/common';
 import { playerViewUi$, playerViewUiActions } from './playerViewUiState';
@@ -11,6 +11,8 @@ import { OfflineCopyIndicator } from './playerChrome/OfflineCopyIndicator';
 
 export function PlayerRailHeaderActions({ role, onOpenTool }: { role: TableViewRole; onOpenTool?: (tab: SharedToolsTab) => void }) {
   const [clearChronicleOpen, setClearChronicleOpen] = useState(false);
+  const call = useStream(mediaCallService.call$);
+  const session = useStream(p2pSessionService.session$);
   const feed = useStream(feedService.feed$);
   const { ephemeralFeedItem } = useStream(playerViewUi$);
   const hasClearableActivity = feed.length > 0 || Boolean(ephemeralFeedItem);
@@ -20,10 +22,17 @@ export function PlayerRailHeaderActions({ role, onOpenTool }: { role: TableViewR
       <div className="player-chronicle-header__actions">
         <P2PHealthIndicator placement="chronicle" role={role} roomControls />
         <OfflineCopyIndicator />
-        {role === 'gm' && (
-          <ActionMenu
-            ariaLabel="Ещё"
-            items={[
+        <ActionMenu
+          ariaLabel="Ещё"
+          items={[
+            {
+              id: 'call',
+              label: call.active ? 'Звонок подключён' : session.connected ? 'Подключиться к звонку' : 'Звонок доступен в сетевой игре',
+              icon: call.active ? <PhoneCall size={15} /> : <Phone size={15} />,
+              disabled: !session.connected || call.active,
+              onSelect: () => void mediaCallService.joinWithoutDevices()
+            },
+            ...(role === 'gm' ? [
               {
                 id: 'notes',
                 label: 'Заметки',
@@ -43,14 +52,14 @@ export function PlayerRailHeaderActions({ role, onOpenTool }: { role: TableViewR
                 disabled: !hasClearableActivity,
                 onSelect: () => setClearChronicleOpen(true)
               }
-            ]}
-            renderTrigger={(props) => (
-              <IconButton {...props} variant="ghost" size="sm" title="Ещё" aria-label="Ещё">
-                <Ellipsis size={15} aria-hidden="true" />
-              </IconButton>
-            )}
-          />
-        )}
+            ] : [])
+          ]}
+          renderTrigger={(props) => (
+            <IconButton {...props} variant="ghost" size="sm" title="Ещё" aria-label="Ещё">
+              <Ellipsis size={15} aria-hidden="true" />
+            </IconButton>
+          )}
+        />
       </div>
       {clearChronicleOpen && (
         <ConfirmDialog

@@ -23,6 +23,10 @@ Design tokens live in `src/styles/cinematic/design-system.css` and are scoped to
 - `.player-view`
 - `.tool-viewport`
 
+The table and its body portals use the shared palette in
+`src/ui/vtt/playerView/table-theme.css` for both roles. Style common elements
+via `.player-view`, including those shared by the GM and player character sheets.
+
 Core tokens:
 
 - Surfaces: `--dh-glass`, `--dh-glass-strong`, `--dh-glass-subtle`
@@ -493,12 +497,13 @@ Use for tab navigation between content sections.
 Props:
 
 - `Tabs.layout`: `auto | equal`
+- `Tabs.variant`: `default | underline`. Use the underline for workspace navigation to keep the current font and size without a filled background.
 - `Tabs.align`: `center | start`; use `start` for rows that can overflow horizontally.
 - `TabButton.active`
 
 Guidance:
 
-- Active tab is a soft pill.
+- The default active tab is a soft pill.
 - An active tab in an overflowing row is revealed automatically.
 - Inactive tab is text-only or very quiet.
 - Avoid wrapping tabs in another framed container.
