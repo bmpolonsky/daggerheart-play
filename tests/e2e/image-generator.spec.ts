@@ -13,6 +13,10 @@ async function openGenerator(page: Page) {
   const library = await openGeneratorSettings(page);
   await library.getByRole('checkbox', {name:'Генератор изображений',exact:true}).check();
   await library.getByRole('button', {name:'Закрыть библиотеку'}).click();
+  return reopenGenerator(page);
+}
+
+async function reopenGenerator(page: Page) {
   await page.getByLabel('Чат игры').getByRole('button',{name:'Ещё',exact:true}).click();
   await page.getByRole('menuitem',{name:'Генератор изображений',exact:true}).click();
   const dialog = page.getByRole('dialog', {name:'Генератор изображений'});
@@ -52,10 +56,11 @@ test('generator is a fullscreen GM tool with optional sketch and working history
   expect(box.width).toBe(1440);
   if(process.env.GENERATOR_SCREENSHOT_DIR) await page.screenshot({path:process.env.GENERATOR_SCREENSHOT_DIR+'/editor-manual.png'});
   await dialog.getByRole('button',{name:'Закрыть генератор'}).click();
-  const confirm = page.getByRole('dialog',{name:'Закрыть генератор?'});
-  await expect(confirm).toBeVisible();
-  await confirm.getByRole('button',{name:'Отмена'}).click();
-  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await reopenGenerator(page);
+  await expect(description).toHaveValue('Лесная река, мост и мелководный брод.');
+  await dialog.getByRole('button',{name:'Отменить',exact:true}).click();
+  expect(await canvas.evaluate((el:HTMLCanvasElement)=>el.toDataURL())).toBe(drawn);
 });
 
 test('mock generation saves through the world library and assigns scene background', async ({ page }) => {
@@ -90,6 +95,15 @@ test('mock generation saves through the world library and assigns scene backgrou
   });
   const dialog = await openGenerator(page);
   await dialog.getByLabel('Описание',{exact:true}).fill('Тестовая карта: мост и брод');
+  const model = dialog.getByRole('combobox', { name: 'Модель OpenAI' });
+  const quality = dialog.getByRole('combobox', { name: 'Качество' });
+  await model.selectOption('gpt-image-2.6-sunburst');
+  await quality.selectOption('low');
+  await dialog.getByRole('button', { name: 'Закрыть генератор' }).click();
+  await expect(dialog).toHaveCount(0);
+  await reopenGenerator(page);
+  await expect(model).toHaveValue('gpt-image-2.6-sunburst');
+  await expect(quality).toHaveValue('low');
   await expect(dialog.getByRole('button',{name:'Сгенерировать',exact:true})).toBeEnabled();
   await dialog.getByRole('button',{name:'Сгенерировать',exact:true}).click();
   await expect(dialog.getByRole('img',{name:'Изображение в галерее'})).toBeVisible();
@@ -112,7 +126,7 @@ test('mock generation saves through the world library and assigns scene backgrou
   await expect(dialog.getByText('Изображение сохранено и назначено сцене.')).toBeVisible();
   if(process.env.GENERATOR_SCREENSHOT_DIR) await page.screenshot({path:process.env.GENERATOR_SCREENSHOT_DIR+'/result-mock.png'});
   await dialog.getByRole('button',{name:'Закрыть генератор'}).click();
-  await page.getByRole('dialog',{name:'Закрыть генератор?'}).getByRole('button',{name:'Закрыть',exact:true}).click();
+  await expect(dialog).toHaveCount(0);
   const library = await openGeneratorSettings(page);
   await library.getByLabel('Разделы настроек').getByRole('button',{name:'Файлы',exact:true}).click();
   await expect(library.getByText(/Тест генератора\.(png|webp)/)).toHaveCount(1);
@@ -183,7 +197,7 @@ test('generator is hidden by default, local switch survives reload and hides the
   await expect(page.getByRole('menuitem',{name:'Генератор изображений',exact:true})).toHaveCount(0);
 });
 
-test('manual handoff copies separate MIME types, opens plain ChatGPT, and accepts only result-zone image paste', async ({page}) => {
+test('manual handoff copies separate MIME types, opens four plain generator URLs, and accepts only result-zone image paste', async ({page}) => {
   await page.setViewportSize({width:1440,height:900});
   // Stub writes before opening the app. No host clipboard or real ChatGPT tab is touched.
   await page.addInitScript(() => {
@@ -227,7 +241,15 @@ test('manual handoff copies separate MIME types, opens plain ChatGPT, and accept
   ]);
   expect(calls[2].text).toContain('landscape (3:2)');
   expect(calls[2].text).toContain('REFERENCE INTERPRETATION');
+  for (const name of ['Gemini', 'Microsoft Copilot', 'Алиса AI']) {
+    await dialog.getByRole('button', { name: 'Открыть ' + name, exact: true }).click();
+  }
+  expect(await page.evaluate(() => (window as any).__MANUAL_CALLS__.slice(3))).toEqual(
+    ['https://gemini.google.com/', 'https://copilot.microsoft.com/', 'https://alice.yandex.ru/']
+      .map(url => ({type:'open', url, target:'_blank', features:'noopener,noreferrer'}))
+  );
   const zone = dialog.getByRole('group',{name:'Вставить готовое изображение'});
+  await expect(zone.getByText('Добавить в библиотеку мира')).toBeVisible();
   const paste = (target: ReturnType<typeof dialog.getByLabel>, type: 'text' | 'image') => target.evaluate((el,arg)=>{
     const data=new DataTransfer();
     if(arg.type==='text') data.setData('text/plain','sample text');
@@ -261,6 +283,11 @@ test('manual handoff copies separate MIME types, opens plain ChatGPT, and accept
   await dialog.getByRole('button',{name:'Скачать эскиз (PNG)',exact:true}).click();
   const downloaded=await downloadPromise;
   expect(downloaded.suggestedFilename()).toBe('sketch.png');
+  await dialog.getByRole('button', { name: 'Сбросить черновик' }).click();
+  await page.getByRole('dialog', { name: 'Сбросить черновик?' }).getByRole('button', { name: 'Сбросить', exact: true }).click();
+  await expect(description).toHaveValue('');
+  await dialog.getByText('Галерея', { exact: false }).click();
+  await expect(dialog.getByRole('button', { name: 'Вариант 2' })).toBeVisible();
 
   await dialog.getByRole('button',{name:'Закрыть генератор'}).click();
   await page.getByRole('dialog',{name:'Закрыть генератор?'}).getByRole('button',{name:'Закрыть',exact:true}).click();
@@ -489,4 +516,133 @@ test('pinch zoom rolls back a touch mark and allows the next finger to draw', as
   expect(await pixels()).not.toBe(empty);
   await button('Отменить').click();
   expect(await pixels()).toBe(empty);
+});
+
+test('draft restores after reload and reset clears only the current world', async ({ page }) => {
+  const d = await openGenerator(page);
+  const button = (name: string) => d.getByRole('button', { name, exact: true });
+  const description = d.getByLabel('Описание', { exact: true });
+  const style = d.getByRole('combobox', { name: 'Стиль' });
+  const canvas = d.getByLabel('Полотно эскиза');
+  const pixels = () => canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  const close = async () => {
+    await button('Закрыть генератор').click();
+    await expect(d).toHaveCount(0);
+  };
+  const worlds = async () => {
+    const library = await openGeneratorSettings(page);
+    await library.getByLabel('Разделы настроек').getByRole('button', { name: 'Миры', exact: true }).click();
+    return library;
+  };
+  await button('Локация').click();
+  await button('1:1').click();
+  await description.fill('Мир А — ледяной зал');
+  await style.selectOption('watercolor');
+  await button('Вода').click();
+  await button('Привязка к сетке').click();
+  await button('Сетка эскиза (G)').click();
+  await canvas.click();
+  const original = await pixels();
+  await page.setViewportSize({width:390,height:844});
+  await button('Эллипс').click();
+  await button('Из центра').click();
+  await button('Круг').click();
+  await close();
+  await page.setViewportSize({width:1280,height:720});
+  await page.reload();
+  await reopenGenerator(page);
+  await expect(description).toHaveValue('Мир А — ледяной зал');
+  await expect(style).toHaveValue('watercolor');
+  for (const name of ['Локация', '1:1', 'Вода', 'Привязка к сетке', 'Сетка эскиза (G)', 'Эллипс', 'Из центра', 'Круг']) {
+    await expect(button(name)).toHaveAttribute('aria-pressed', 'true');
+  }
+  expect(await pixels()).toBe(original);
+  await expect(button('Копировать скетч')).toBeEnabled();
+  await close();
+  const library = await worlds();
+  await library.getByRole('button', { name: 'Новый мир', exact: true }).click();
+  await expect(library.getByText('Новый мир создан.', { exact: true })).toBeVisible();
+  await library.getByRole('button', { name: 'Закрыть библиотеку' }).click();
+  await reopenGenerator(page);
+  await expect(description).toHaveValue('');
+  await expect(button('Копировать скетч')).toBeDisabled();
+  await description.fill('Мир Б — порт');
+  await close();
+  await worlds();
+  await library.getByRole('article').filter({ hasText: 'Игр:' }).getByRole('button', { name: 'Открыть', exact: true }).click();
+  if (await library.isVisible()) await library.getByRole('button', { name: 'Закрыть библиотеку' }).click();
+  await reopenGenerator(page);
+  await expect(description).toHaveValue('Мир А — ледяной зал');
+  expect(await pixels()).toBe(original);
+  await button('Сбросить черновик').click();
+  await page.getByRole('dialog', { name: 'Сбросить черновик?' }).getByRole('button', { name: 'Сбросить', exact: true }).click();
+  await expect(description).toHaveValue('');
+  await expect(style).toHaveValue('realistic');
+  await expect(button('Копировать скетч')).toBeDisabled();
+  await close();
+  await page.reload();
+  await reopenGenerator(page);
+  await expect(description).toHaveValue('');
+  await expect(button('Копировать скетч')).toBeDisabled();
+  await close();
+  await worlds();
+  await library.getByRole('article').filter({ hasText: 'Игр:' }).getByRole('button', { name: 'Открыть', exact: true }).click();
+  if (await library.isVisible()) await library.getByRole('button', { name: 'Закрыть библиотеку' }).click();
+  await reopenGenerator(page);
+  await expect(description).toHaveValue('Мир Б — порт');
+});
+
+test('failed draft save keeps edits open, retry succeeds and autosave survives a direct reload', async ({page}) => {
+  const d = await openGenerator(page);
+  const description = d.getByLabel('Описание', { exact: true });
+  const close = d.getByRole('button', { name: 'Закрыть генератор' });
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function(value, key) {
+      if (String(key).startsWith('image-draft:') && !sessionStorage.getItem('retry-draft')) {
+        throw new DOMException('No space', 'QuotaExceededError');
+      }
+      return put.call(this, value, key);
+    };
+  });
+  await description.fill('Не потерять рисунок');
+  await expect(d.getByRole('alert')).toContainText('Черновик не сохранён');
+  await close.click();
+  const warning = page.getByRole('dialog', { name: 'Закрыть без сохранения?' });
+  await warning.getByRole('button', { name: 'Отмена' }).click();
+  await expect(description).toHaveValue('Не потерять рисунок');
+  await page.evaluate(() => sessionStorage.setItem('retry-draft', 'yes'));
+  await close.click();
+  await expect(d).toHaveCount(0);
+  await reopenGenerator(page);
+  await expect(description).toHaveValue('Не потерять рисунок');
+  await description.fill('Последняя версия');
+  await page.reload();
+  await reopenGenerator(page);
+  await expect(description).toHaveValue('Последняя версия');
+});
+
+test('a failed draft read cannot overwrite existing edits and can be retried', async ({page}) => {
+  const dialog = await openGenerator(page);
+  const description = dialog.getByLabel('Описание', { exact: true });
+  await description.fill('Долина туманов');
+  await dialog.getByRole('button', { name: 'Закрыть генератор' }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.evaluate(() => {
+    const read = IDBObjectStore.prototype.get;
+    IDBObjectStore.prototype.get = function(key) {
+      if (String(key).startsWith('image-draft:')) {
+        IDBObjectStore.prototype.get = read;
+        throw new DOMException('Read failed', 'UnknownError');
+      }
+      return read.call(this, key);
+    };
+  });
+  await page.getByLabel('Чат игры').getByRole('button', { name: 'Ещё', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Генератор изображений', exact: true }).click();
+  const loader = page.getByRole('dialog', { name: 'Черновик генератора' });
+  await expect(loader.getByRole('alert')).toContainText('Не удалось открыть черновик');
+  await expect(dialog).toHaveCount(0);
+  await loader.getByRole('button', { name: 'Повторить' }).click();
+  await expect(description).toHaveValue('Долина туманов');
 });

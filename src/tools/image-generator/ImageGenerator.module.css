@@ -27,8 +27,8 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 22px;
-  padding: 20px;
+  gap: 16px;
+  padding: 16px;
   overflow: auto;
   overscroll-behavior: contain;
 }
@@ -44,6 +44,10 @@
 .modes > button { border-radius: var(--dh-radius); padding-inline: 0; }
 .modes button[aria-pressed=true] svg, .format button[aria-pressed=true] svg { color: var(--dh-chrome-accent); }
 .handoff { border-top: 1px solid var(--dh-border); padding-top: 12px; gap: 9px; }
+.generators { display: grid; gap: 5px; }
+.generators .copyActions { gap: 2px 8px; }
+.generators .copyActions > button { justify-content: space-between; }
+.generators svg { color: var(--dh-paper-muted); }
 .copyActions { display: grid; grid-template-columns: 1.05fr 1fr; gap: 8px; }
 .copyActions > button { padding-inline: 4px; gap: 5px; }
 .importZone {
@@ -58,7 +62,7 @@
   font-size: .91rem;
 }
 .importZone:is(:focus-within, [data-dragging=true]) { background: var(--dh-control-active); border-color: var(--dh-chrome-accent); outline: none; }
-.importZone small { color: var(--dh-paper-muted); max-width: 220px; font-size: .78rem; line-height: 1.4; }
+.importZone small { color: var(--dh-paper-muted); max-width: 270px; font-size: .78rem; line-height: 1.4; }
 .stage {
   min-height: 0;
   overflow: auto;
@@ -123,10 +127,20 @@
 @media (max-height: 810px), (max-width: 1100px) {
   .workspace .settings { padding: 14px; gap: 14px; }
   .fields, .saveFields { gap: 10px; }
+  .handoff { padding-top: 8px; gap: 6px; }
+  .importZone > svg { display: none; }
   .copyActions > button { font-size: .74rem; }
   .importZone { padding: 10px; gap: 5px; }
   .canvasStage { margin: 12px; }
   .sketch .sketchTools, .sketch .utilities, .resultPanel .resultActions { padding: 8px; gap: 6px 12px; }
+}
+@media (min-width: 901px) and (max-height: 810px) {
+  .workspace .settings { gap: 10px; padding-block: 10px; }
+  .fields textarea { height: 78px; }
+  .modes button span { padding-block: 6px; }
+}
+@media (min-width: 901px) and (max-width: 1399px) {
+  .handoff .copyActions svg { display: none; }
 }
 @media (max-width: 900px) {
   .workspace { display: flex; flex-direction: column; overflow: auto; overscroll-behavior: contain; gap: 14px; padding: 12px; }
@@ -157,7 +171,8 @@
 }
 
 @media (max-width: 360px) {
-  .copyActions svg { display: none; }
+  .title > svg, .handoff .copyActions svg { display: none; }
+  .header h2 { font-size: .9rem; }
   .modes button span { font-size: .72rem; }
 }
 
@@ -170,7 +185,7 @@
   border-radius: 50%;
   box-shadow: inset 0 0 0 1px white, 0 0 0 1px black;
 }
-.sketch .shapeOptions { display: none; }
+.sketch .shapeOptions { display: flex; justify-content: center; padding: 4px 0 8px; background: var(--dh-glass); }
 .utilities button { font-variant-numeric: tabular-nums; }
 .help { max-width: min(460px, 90vw); grid-template-rows: auto minmax(0, 1fr); background: var(--dh-ink-900); }
 .help h2 { font-size: 1.05rem; margin: 0; }
@@ -178,8 +193,9 @@
 .help dl > div { display: grid; grid-template-columns: 36% 1fr; gap: 8px; padding-block: 8px; font-size: .84rem; }
 .help dt { color: var(--dh-chrome-accent); font-weight: 800; }
 .help dd { margin: 0; }
-@media (any-pointer: coarse), (max-width: 600px) {
-  .sketch .shapeOptions { display: flex; justify-content: center; padding: 4px 0 8px; background: var(--dh-glass); }
+/* Keep restored touch constraints visible until the user turns them off. */
+@media (min-width: 601px) and (not (any-pointer: coarse)) {
+  .sketch .shapeOptions:not(:has([aria-pressed=true])) { display: none; }
 }
 @media (max-width: 1024px) {
   .sketch .utilities { justify-content: center; }
@@ -188,3 +204,6 @@
   .sketch .utilities > button { padding-inline: 4px; }
   .sketch .utilities > button svg { display: none; }
 }
+
+.workspace .draftError { grid-column: 1 / -1; order: -3; }
+.workspace:has(.draftError) { grid-template-rows: auto minmax(0, 1fr); }

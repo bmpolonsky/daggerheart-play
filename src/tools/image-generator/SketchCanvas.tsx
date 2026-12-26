@@ -6,6 +6,7 @@ import type { ImageSize } from './prompt';
 import { fitSketch, gridStep, maxZoom, sketchFrames, snapPoint, type Point } from './sketchGeometry';
 import { drawStroke, isBrush, type Stroke, type Tool } from './sketchStroke';
 import { useSketchView } from './useSketchView';
+import { recentUndo, type ImageDraft, type SketchSettings } from './imageDraft';
 import { SketchHelp } from './SketchHelp';
 import styles from './ImageGenerator.module.css';
 
@@ -27,13 +28,25 @@ const colored = (image: ImageData) => {
   return false;
 };
 
-export function SketchCanvas({ onChange, reference, size, active }: { active: boolean; size: ImageSize; onChange: (data: string | null) => void; reference?: { url: string; serial: number } }) {
+interface SketchCanvasProps {
+  active: boolean;
+  size: ImageSize;
+  initial: ImageDraft;
+  frames: ImageData[];
+  onChange: (data: Pick<ImageDraft, 'sketch' | 'undo'>) => void;
+  onSettings: (settings: SketchSettings) => void;
+  reference?: { url: string; serial: number };
+}
+
+export function SketchCanvas({ onChange, onSettings, initial, frames, reference, size, active }: SketchCanvasProps) {
   const { width: frameWidth, height: frameHeight } = sketchFrames[size];
   const aspectRatio = frameWidth + ' / ' + frameHeight;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const history = useRef<ImageData[]>([]);
-  const index = useRef(0);
+  const history = useRef<ImageData[]>(frames);
+  const index = useRef(Math.max(0, frames.length - 1));
+  const encoded = useRef(new WeakMap<ImageData, string | null>());
+  const first = useRef(true);
   const stroke = useRef<Stroke | null>(null);
   const navigation = useSketchView(() => !!stroke.current);
   const { view } = navigation;
@@ -44,30 +57,51 @@ export function SketchCanvas({ onChange, reference, size, active }: { active: bo
   const [hand, setHand] = useState(false);
   const [space, setSpace] = useState(false);
   const [picking, setPicking] = useState(false);
-  const [snap, setSnap] = useState(false);
-  const [center, setCenter] = useState(false);
-  const [constrain, setConstrain] = useState(false);
+  const [snap, setSnap] = useState(initial.tools.snap);
+  const [center, setCenter] = useState(initial.tools.center);
+  const [constrain, setConstrain] = useState(initial.tools.constrain);
   const [position, setPosition] = useState({ index: 0, count: 1 });
   const [blank, setBlank] = useState(true);
-  const [tool, setTool] = useState<Tool>('pen');
-  const [color, setColor] = useState('#ffffff');
-  const [penWidth, setPenWidth] = useState(8);
-  const [eraserWidth, setEraserWidth] = useState(28);
+  const [tool, setTool] = useState(initial.tools.tool);
+  const [color, setColor] = useState(initial.tools.color);
+  const [penWidth, setPenWidth] = useState(initial.tools.penWidth);
+  const [eraserWidth, setEraserWidth] = useState(initial.tools.eraserWidth);
   const width = tool === 'eraser' ? eraserWidth : penWidth;
   const setWidth = tool === 'eraser' ? setEraserWidth : setPenWidth;
-  const [fill, setFill] = useState(false);
-  const [grid, setGrid] = useState(false);
+  const [fill, setFill] = useState(initial.tools.fill);
+  const [grid, setGrid] = useState(initial.tools.grid);
   const [confirmClear, setConfirmClear] = useState(false);
   const [error, setError] = useState('');
   const changeRef = useRef(onChange);
   changeRef.current = onChange;
+
+  const previousSettings = useRef(initial.tools);
+  const syncSettings = () => {
+    const settings = { tool: hold.current?.previous ?? tool, color, penWidth, eraserWidth, grid, snap, fill, center, constrain };
+    if ((Object.keys(settings) as (keyof SketchSettings)[]).every(key => settings[key] === previousSettings.current[key])) return;
+    previousSettings.current = settings;
+    onSettings(settings);
+  };
+  useLayoutEffect(syncSettings, [tool, color, penWidth, eraserWidth, grid, snap, fill, center, constrain]);
 
   const context = () => canvasRef.current?.getContext('2d', { willReadFrequently: true });
   const emit = (image: ImageData) => {
     setPosition({ index: index.current, count: history.current.length });
     const hasInk = colored(image);
     setBlank(!hasInk);
-    changeRef.current(hasInk ? canvasRef.current?.toDataURL('image/png') ?? null : null);
+    const sketch = hasInk ? canvasRef.current!.toDataURL('image/png') : null;
+    if (image.width === frameWidth && image.height === frameHeight && (sketch?.length ?? 0) <= 256 * 1024) {
+      encoded.current.set(image, sketch);
+    }
+    if (first.current) return;
+    const undo: ImageDraft['undo'] = [];
+    for (let i = index.current - 1; i >= 0 && undo.length < 3; i--) {
+      const frame = history.current[i];
+      const png = encoded.current.get(frame);
+      if (frame.width !== frameWidth || frame.height !== frameHeight || png === undefined) break;
+      undo.unshift(png);
+    }
+    changeRef.current({ sketch, undo: recentUndo(undo) });
   };
   const commit = () => {
     const ctx = context();
@@ -102,9 +136,11 @@ export function SketchCanvas({ onChange, reference, size, active }: { active: bo
   useLayoutEffect(() => {
     stroke.current = null;
     navigation.reset();
+    if (first.current) initial.undo.forEach((png, i) => encoded.current.set(frames[i], png));
     const image = history.current[index.current];
     if (image) restore(image);
     else reset();
+    first.current = false;
   }, [size]);
   const travel = (delta: number) => {
     if (stroke.current) return;
@@ -264,8 +300,10 @@ export function SketchCanvas({ onChange, reference, size, active }: { active: bo
       return;
     }
     if (code === 'KeyE' && !down && hold.current) {
-      if (hold.current.used || e.timeStamp - hold.current.time > 250) setTool(hold.current.previous);
+      const temporary = hold.current.used || e.timeStamp - hold.current.time > 250;
+      if (temporary) setTool(hold.current.previous);
       hold.current = null;
+      if (!temporary) syncSettings();
     }
     if (code.startsWith('Shift') || code.startsWith('Alt') || code === 'Space') {
       if (code === 'Space') {

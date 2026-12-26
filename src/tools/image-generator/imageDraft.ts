@@ -1,0 +1,142 @@
+import { createKeyValueStore, type KeyValueDocumentStore } from '../../core/persistence/keyValueStore';
+import { GAME_DOCUMENT_STORAGE } from '../../core/persistence/storageKeys';
+import { imageStyles, type ImageMode, type ImageModel, type ImageQuality, type ImageSize, type ImageStyle } from './prompt';
+import { sketchFrames } from './sketchGeometry';
+import type { Tool } from './sketchStroke';
+
+export interface SketchSettings {
+  tool: Tool;
+  color: string;
+  penWidth: number;
+  eraserWidth: number;
+  grid: boolean;
+  snap: boolean;
+  fill: boolean;
+  center: boolean;
+  constrain: boolean;
+}
+
+export interface ImageDraft {
+  mode: ImageMode;
+  description: string;
+  style: ImageStyle;
+  model: ImageModel;
+  quality: ImageQuality;
+  size: ImageSize;
+  sketch: string | null;
+  undo: (string | null)[];
+  tools: SketchSettings;
+}
+
+export const emptyDraft: ImageDraft = {
+  mode: 'battlemap', description: '', style: 'realistic', model: 'gpt-image-2.5-flare',
+  quality: 'medium', size: '1536x1024', sketch: null, undo: [],
+  tools: { tool: 'pen', color: '#ffffff', penWidth: 8, eraserWidth: 28, grid: false, snap: false, fill: false, center: false, constrain: false }
+};
+
+export function draftKey(worldId: string, profile: string | null) {
+  if (!worldId || profile === '') throw new Error('Не удалось определить владельца черновика.');
+  return 'image-draft:v1:' + JSON.stringify([worldId, profile]);
+}
+
+// PNGs are already encoded by the sketch for manual handoff. Keep at most
+// three small undo frames, never 30 full RGBA canvases or gallery assets.
+export function recentUndo(frames: (string | null)[]) {
+  let remaining = 256 * 1024;
+  const result: (string | null)[] = [];
+  for (const frame of frames.slice(-3).reverse()) {
+    remaining -= frame?.length ?? 0;
+    if (remaining < 0) break;
+    result.unshift(frame);
+  }
+  return result;
+}
+
+function validPng(value: unknown) {
+  return value === null || (typeof value === 'string' && value.length <= 4 * 1024 * 1024 && value.startsWith('data:image/png;base64,iVBORw0KGgo'));
+}
+
+// The same allowlist applies in both directions. Session, auth and gateway
+// objects, imported files and scene-specific details never enter the record.
+export function draftRecord(draft: ImageDraft): ImageDraft {
+  const { mode, description, style, model, quality, size, sketch, undo, tools } = draft;
+  const { tool, color, penWidth, eraserWidth, grid, snap, fill, center, constrain } = tools;
+  if (typeof description !== 'string' || description.length > 6000 ||
+    !['battlemap', 'location', 'character'].includes(mode) || !Object.hasOwn(imageStyles, style) ||
+    !Object.hasOwn(sketchFrames, size) || !['low', 'medium', 'high'].includes(quality) ||
+    !/^gpt-image-2\.[56]-(flare|sunburst)$/.test(model) ||
+    !['pen', 'eraser', 'rect', 'ellipse', 'line'].includes(tool) || !/^#[0-9a-f]{6}$/i.test(color) ||
+    ![penWidth, eraserWidth].every(n => Number.isInteger(n) && n >= 1 && n <= 50) ||
+    ![grid, snap, fill, center, constrain].every(v => typeof v === 'boolean') ||
+    !validPng(sketch) || !Array.isArray(undo) || !undo.every(validPng)) {
+    throw new Error('Повреждён черновик генератора.');
+  }
+  return { mode, description, style, model, quality, size, sketch, undo: recentUndo(undo),
+    tools: { tool, color, penWidth, eraserWidth, grid, snap, fill, center, constrain } };
+}
+
+async function decodeFrame(png: string | null, size: ImageSize): Promise<ImageData> {
+  const { width, height } = sketchFrames[size];
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d')!;
+  if (png) {
+    const img = new Image();
+    img.src = png;
+    await img.decode();
+    if (img.naturalWidth !== width || img.naturalHeight !== height) throw new Error('Неверный размер эскиза.');
+    ctx.drawImage(img, 0, 0);
+  } else {
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, width, height);
+  }
+  return ctx.getImageData(0, 0, width, height);
+}
+
+let documents: KeyValueDocumentStore | null = null;
+export function localDraft(key: string) {
+  documents ??= createKeyValueStore(GAME_DOCUMENT_STORAGE.dbName, GAME_DOCUMENT_STORAGE.storeName);
+  if (!documents) throw new Error('Локальное хранилище недоступно.');
+  return new DraftSession(documents, key);
+}
+
+export class DraftSession {
+  private latest: ImageDraft | null = null;
+  private writing: Promise<void> | null = null;
+  constructor(private store: Pick<KeyValueDocumentStore, 'get' | 'put' | 'delete'>, readonly key: string) {}
+
+  async load() {
+    const record = await this.store.get<ImageDraft>(this.key);
+    const draft = record === null ? emptyDraft : draftRecord(record);
+    const frames = draft.sketch || draft.undo.length
+      ? await Promise.all([...draft.undo, draft.sketch].map(png => decodeFrame(png, draft.size)))
+      : [];
+    return { draft, frames };
+  }
+
+  // Start writes immediately. If changes arrive during a write, coalesce them
+  // into one newer snapshot and keep failed data available for retry on close.
+  save(draft: ImageDraft) {
+    this.latest = draft;
+    return this.flush();
+  }
+
+  get dirty() { return this.latest !== null; }
+
+  async flush(): Promise<void> {
+    while (this.latest) {
+      const next = this.latest;
+      this.writing ??= this.store.put(this.key, draftRecord(next)).then(() => {
+        if (next === this.latest) this.latest = null;
+      }).finally(() => { this.writing = null; });
+      await this.writing;
+    }
+  }
+
+  async clear() {
+    await this.flush().catch(() => undefined);
+    await this.store.delete(this.key);
+    this.latest = null;
+  }
+}

@@ -1,6 +1,6 @@
 /** @jsxImportSource preact */
-import { Check, Copy, Download, DraftingCompass, ExternalLink, Images, ImageUp, Layers2, Map, Maximize2, Mountain, Pencil, RectangleHorizontal, RectangleVertical, Sparkles, Square, UserRound, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { Check, Copy, Download, DraftingCompass, ExternalLink, Images, ImageUp, Layers2, Map, Maximize2, Mountain, Pencil, RectangleHorizontal, RectangleVertical, RotateCcw, Sparkles, Square, UserRound, X } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useStream } from '../../core/hooks/useStream';
 import { gameStore, sceneTableStore } from '../../stores/gameStores';
 import { DEFAULT_SCENE_BACKGROUND_FRAMING } from '../../domain/tabletop/sceneBackground';
@@ -9,8 +9,17 @@ import { Badge, Button, ChoiceCard, ConfirmDialog, Dialog, IconButton, Notice, S
 import { generateRpgImage, imageGatewayConfigured, type ImageGateway } from './imageGateway';
 import { imageStyles, type ImageMode, type ImageModel, type ImageQuality, type ImageSize, type ImageStyle } from './prompt';
 import { compileManualPrompt, copySketchPng, pastedImageFiles, validateImportedImage } from './manualHandoff';
+import { DraftLoader } from './DraftLoader';
+import { emptyDraft, type DraftSession, type ImageDraft } from './imageDraft';
 import { SketchCanvas } from './SketchCanvas';
 import styles from './ImageGenerator.module.css';
+
+const generators = [
+  ['ChatGPT', 'https://chatgpt.com/'],
+  ['Gemini', 'https://gemini.google.com/'],
+  ['Microsoft Copilot', 'https://copilot.microsoft.com/'],
+  ['Алиса AI', 'https://alice.yandex.ru/']
+] as const;
 
 interface Result {
   id: number;
@@ -28,16 +37,28 @@ export interface ImageGeneratorDialogProps {
   onAssetSaved?: (assetId: string) => void;
 }
 
-export function ImageGeneratorDialog({ onClose, initialSceneId, onAssetSaved, gateway }: ImageGeneratorDialogProps) {
+export function ImageGeneratorDialog(props: ImageGeneratorDialogProps) {
+  return <DraftLoader onClose={props.onClose} render={({ session, draft, frames }) =>
+    <Editor key={session.key} {...props} session={session} initial={draft} frames={frames} />} />;
+}
+
+interface EditorProps extends ImageGeneratorDialogProps {
+  session: DraftSession;
+  initial: ImageDraft;
+  frames: ImageData[];
+}
+
+function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initial, frames }: EditorProps) {
   const sceneTable = useStream(sceneTableService.sceneTable$);
   const initialGameId = useRef(gameStore.get().id);
-  const [mode, setMode] = useState<ImageMode>('battlemap');
-  const [style, setStyle] = useState<ImageStyle>('realistic');
-  const [description, setDescription] = useState('');
-  const [model, setModel] = useState<ImageModel>('gpt-image-2.5-flare');
-  const [quality, setQuality] = useState<ImageQuality>('medium');
-  const [size, setSize] = useState<ImageSize>('1536x1024');
-  const [sketch, setSketch] = useState<string | null>(null);
+  const [draft, setDraft] = useState(initial);
+  const { mode, style, description, model, quality, size, sketch } = draft;
+  const update = (patch: Partial<ImageDraft>) => setDraft(previous => ({ ...previous, ...patch }));
+  const [resetCount, setResetCount] = useState(0);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [draftError, setDraftError] = useState('');
+  const [draftBusy, setDraftBusy] = useState(false);
+  const [discard, setDiscard] = useState(false);
   const [reference, setReference] = useState<{ url: string; serial: number }>();
   const [results, setResults] = useState<Result[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
@@ -86,9 +107,49 @@ export function ImageGeneratorDialog({ onClose, initialSceneId, onAssetSaved, ga
     if (row && active) row.scrollLeft = active.offsetLeft - (row.clientWidth - active.offsetWidth) / 2;
   }, [viewingResult, selected]);
   const changeMode = (next: ImageMode) => {
-    if (next === mode) return;
-    setMode(next);
-    setSize(next === 'character' ? '1024x1536' : '1536x1024');
+    if (next !== mode) update({ mode: next, size: next === 'character' ? '1024x1536' : '1536x1024' });
+  };
+
+  const previousSize = useRef(initial.size);
+  useLayoutEffect(() => {
+    // A format change makes the canvas emit a second update with the resized
+    // pixels. Never persist the old PNG under the new dimensions.
+    const resizing = previousSize.current !== size;
+    previousSize.current = size;
+    if (resizing || draft === initial || draft === emptyDraft) return;
+    let current = true;
+    void session.save(draft).then(
+      () => { if (current) setDraftError(''); },
+      () => { if (current) setDraftError('Черновик не сохранён. Проверьте свободное место на устройстве.'); }
+    );
+    return () => { current = false; };
+  }, [draft]);
+
+  useEffect(() => {
+    const guard = (event: BeforeUnloadEvent) => {
+      if (!session.dirty) return;
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', guard);
+    return () => window.removeEventListener('beforeunload', guard);
+  }, [session]);
+
+  const resetDraft = async () => {
+    setConfirmReset(false);
+    setDraftBusy(true);
+    try {
+      await session.clear();
+      setDraft(emptyDraft);
+      setReference(undefined);
+      setResetCount(v => v + 1);
+      setPromptFallback(false);
+      setSketchFallback(false);
+      setDraftError('');
+      showGallery(false);
+    } catch {
+      setDraftError('Не удалось сбросить черновик. Попробуйте ещё раз.');
+    } finally { setDraftBusy(false); }
   };
   const pushResult = (blob: Blob, url: string, name: string) => {
     const id = nextId.current++;
@@ -189,10 +250,19 @@ export function ImageGeneratorDialog({ onClose, initialSceneId, onAssetSaved, ga
     anchor.download = current.name + (current.blob.type === 'image/webp' ? '.webp' : current.blob.type === 'image/jpeg' ? '.jpg' : '.png');
     anchor.click();
   };
-  const close = () => {
-    if (saving || importing) return;
-    if (busy || sketch || description.trim() || results.some(item => !item.savedAssetId)) setConfirmClose(true);
-    else onClose();
+  const unsavedResults = results.some(item => !item.savedAssetId);
+  const close = async () => {
+    if (saving || importing || draftBusy) return;
+    setDraftBusy(true);
+    try {
+      await session.flush();
+      if (!mounted.current) return;
+      setDraftError('');
+      if (busy || unsavedResults) setConfirmClose(true);
+      else onClose();
+    } catch {
+      setDiscard(true);
+    } finally { if (mounted.current) setDraftBusy(false); }
   };
   const copyPrompt = async () => {
     try {
@@ -215,7 +285,6 @@ export function ImageGeneratorDialog({ onClose, initialSceneId, onAssetSaved, ga
       setCopyStatus('Не удалось скопировать PNG. Скачайте эскиз файлом.');
     }
   };
-  const openChatGPT = () => { window.open('https://chatgpt.com/', '_blank', 'noopener,noreferrer'); };
   const downloadSketch = () => {
     if (!sketch) return;
     const anchor = document.createElement('a');
@@ -223,7 +292,7 @@ export function ImageGeneratorDialog({ onClose, initialSceneId, onAssetSaved, ga
     anchor.download = 'sketch.png';
     anchor.click();
   };
-  const locked = busy || saving || importing;
+  const locked = busy || saving || importing || draftBusy;
   const pasteShortcut = navigator.platform.includes('Mac') ? '⌘V' : 'Ctrl+V';
   const canGenerate = configured && !locked && (!!description.trim() || !!sketch);
   useEffect(() => {
@@ -242,9 +311,11 @@ export function ImageGeneratorDialog({ onClose, initialSceneId, onAssetSaved, ga
           <TabButton active={!viewingResult} onClick={() => showGallery(false)}><Pencil size={15} />Эскиз</TabButton>
           <TabButton active={viewingResult} onClick={() => showGallery(true)}><Images size={16} />Галерея <Badge>{results.length}</Badge></TabButton>
         </Tabs>}
-        <IconButton variant="ghost" title="Закрыть" aria-label="Закрыть генератор" onClick={close} disabled={saving || importing}><X size={21} /></IconButton>
+        <IconButton variant="ghost" title="Сбросить черновик" aria-label="Сбросить черновик" onClick={() => setConfirmReset(true)} disabled={locked}><RotateCcw size={17} /></IconButton>
+        <IconButton variant="ghost" title="Закрыть" aria-label="Закрыть генератор" onClick={close} disabled={saving || importing || draftBusy}><X size={21} /></IconButton>
       </header>
-      <div className={styles.workspace} ref={workspace}>
+      <div className={styles.workspace} ref={workspace} inert={draftBusy}>
+        {draftError && <Notice role="alert" tone="error" className={styles.draftError}>{draftError}</Notice>}
         <Surface elementRef={settings} className={styles.settings} tone="subtle" padding="none">
           <div className={styles.fields} hidden={viewingResult}>
             <SegmentedControl<ImageMode> label="Тип изображения" layout="equal" tone="gold" value={mode} onChange={changeMode}
@@ -255,13 +326,13 @@ export function ImageGeneratorDialog({ onClose, initialSceneId, onAssetSaved, ga
               ]} className={styles.modes} />
             <TextAreaField label="Описание" rows={5} maxLength={6000}
               placeholder={mode === 'battlemap' ? 'Лесная река, деревянный мост и брод ниже по течению…' : mode === 'location' ? 'Портовый город на закате…' : 'Следопыт в плаще с серебряной застёжкой…'}
-              value={description} onInput={e => setDescription(e.currentTarget.value)} />
-            <SelectField className={styles.styleField} label="Стиль" value={style} onChange={e => setStyle(e.currentTarget.value as ImageStyle)}>
+              value={description} onInput={e => update({ description: e.currentTarget.value })} />
+            <SelectField className={styles.styleField} label="Стиль" value={style} onChange={e => update({ style: e.currentTarget.value as ImageStyle })}>
               {Object.entries(imageStyles).map(([key, item]) => <option key={key} value={key}>{item.label}</option>)}
             </SelectField>
             <div className={styles.format}>
               <span>Формат</span>
-              <SegmentedControl<ImageSize> label="Ориентация" layout="equal" tone="gold" value={size} onChange={setSize} options={[
+              <SegmentedControl<ImageSize> label="Ориентация" layout="equal" tone="gold" value={size} onChange={size => update({ size })} options={[
                 { value: '1536x1024', label: <span title="Горизонтальный"><RectangleHorizontal size={18} />3:2</span> },
                 { value: '1024x1024', label: <span title="Квадрат"><Square size={15} />1:1</span> },
                 { value: '1024x1536', label: <span title="Вертикальный"><RectangleVertical size={18} />2:3</span> }
@@ -280,9 +351,7 @@ export function ImageGeneratorDialog({ onClose, initialSceneId, onAssetSaved, ga
             {status && <Notice tone="success" role="status">{status}</Notice>}
           </div>}
           <div className={styles.handoff}>
-            <SectionHeader title="ChatGPT" actions={
-              <Button size="sm" variant="ghost" aria-label="Открыть ChatGPT" iconAfter={<ExternalLink size={14} />} onClick={openChatGPT}>Открыть</Button>
-            } />
+            <SectionHeader title="Подготовить" />
             <div className={styles.copyActions}>
               <Button variant={viewingResult ? 'secondary' : 'primary'} iconBefore={<Copy size={15} />} aria-label="Копировать промпт" disabled={!description.trim() && !sketch} onClick={() => void copyPrompt()}>Копировать промпт</Button>
               <Button variant="secondary" iconBefore={<Copy size={15} />} aria-label="Копировать скетч" title="Копировать скетч (PNG)" disabled={!sketch} onClick={() => void copySketch()}>Копировать скетч</Button>
@@ -291,16 +360,24 @@ export function ImageGeneratorDialog({ onClose, initialSceneId, onAssetSaved, ga
             {sketchFallback && sketch && <Button fullWidth size="sm" variant="ghost" iconBefore={<Download size={14} />} onClick={downloadSketch}>Скачать эскиз (PNG)</Button>}
             {promptFallback && <TextAreaField label="Готовый промпт" readOnly rows={5} value={compileManualPrompt({ mode, style, description, hasSketch: !!sketch }, size)} />}
           </div>
+          <div className={styles.generators}>
+            <SectionHeader title="Открыть генератор" />
+            <div className={styles.copyActions}>
+              {generators.map(([label, url]) =>
+                <Button key={url} variant="ghost" size="sm" aria-label={`Открыть ${label}`} iconAfter={<ExternalLink size={13} />}
+                  onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}>{label}</Button>)}
+            </div>
+          </div>
           {configured && !viewingResult && <>
             <div className={styles.divider} />
             <SectionHeader title="Прямая генерация" />
-            <SelectField label="Модель OpenAI" value={model} onChange={e => setModel(e.currentTarget.value as ImageModel)}>
+            <SelectField label="Модель OpenAI" value={model} onChange={e => update({ model: e.currentTarget.value as ImageModel })}>
               <option value="gpt-image-2.5-flare">GPT Image 2.5 Flare</option>
               <option value="gpt-image-2.5-sunburst">GPT Image 2.5 Sunburst</option>
               <option value="gpt-image-2.6-flare">GPT Image 2.6 Flare</option>
               <option value="gpt-image-2.6-sunburst">GPT Image 2.6 Sunburst</option>
             </SelectField>
-            <SelectField label="Качество" value={quality} onChange={e => setQuality(e.currentTarget.value as ImageQuality)}>
+            <SelectField label="Качество" value={quality} onChange={e => update({ quality: e.currentTarget.value as ImageQuality })}>
               <option value="low">Низкое · быстрый черновик</option>
               <option value="medium">Среднее</option>
               <option value="high">Высокое</option>
@@ -314,8 +391,8 @@ export function ImageGeneratorDialog({ onClose, initialSceneId, onAssetSaved, ga
             onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false); }}
             onDrop={e => { setDragging(false); const files = Array.from(e.dataTransfer?.files ?? []); if (files.length) { e.preventDefault(); void importResults(files); } }}>
             <ImageUp size={22} aria-hidden="true" />
-            <strong>{current ? 'Ещё вариант' : 'Готовое изображение'}</strong>
-            <small>Перетащите файл или кликните сюда и нажмите {pasteShortcut}</small>
+            <strong>Добавить в библиотеку мира</strong>
+            <small>Перетащите файл или вставьте его сюда ({pasteShortcut}), затем нажмите «Сохранить».</small>
             <Button size="sm" variant="secondary" disabled={locked} onClick={() => importInput.current?.click()}>{importing ? 'Открываем…' : 'Загрузить файл'}</Button>
           </div>
           <input ref={importInput} hidden type="file" multiple accept="image/png,image/jpeg,image/webp" onChange={e => { const files = Array.from(e.currentTarget.files ?? []); e.currentTarget.value = ''; void importResults(files); }} />
@@ -323,7 +400,8 @@ export function ImageGeneratorDialog({ onClose, initialSceneId, onAssetSaved, ga
         </Surface>
         <div className={styles.stage}>
           <div className={styles.canvasPanel} hidden={viewingResult}>
-            <SketchCanvas active={!viewingResult} onChange={setSketch} reference={reference} size={size} />
+            <SketchCanvas key={resetCount} active={!viewingResult && !draftBusy} onChange={update} onSettings={tools => update({ tools })}
+              initial={resetCount ? emptyDraft : initial} frames={resetCount ? [] : frames} reference={reference} size={size} />
           </div>
           {viewingResult && <section className={styles.resultPanel} aria-label="Галерея">
             <Toolbar className={styles.resultActions}>
@@ -352,7 +430,17 @@ export function ImageGeneratorDialog({ onClose, initialSceneId, onAssetSaved, ga
         <div className={styles.fullPreviewImage}><img src={current.url} alt="Полноразмерное изображение" /></div>
       </Dialog>}
       {confirmReplace && <ConfirmDialog title="Заменить фон сцены?" body="Текущая картинка останется в файлах мира. Новый фон будет назначен выбранной сцене." destructive={false} confirmLabel="Заменить" onCancel={() => setConfirmReplace(false)} onConfirm={() => { setConfirmReplace(false); void save(targetScene); }} />}
-      {confirmClose && <ConfirmDialog title="Закрыть генератор?" body={busy ? 'Запрос будет отменён локально, но уже начатая генерация может быть оплачена. Несохранённые результаты и эскиз будут потеряны.' : 'Несохранённые результаты и эскиз будут потеряны. Файлы мира останутся.'} confirmLabel="Закрыть" onCancel={() => setConfirmClose(false)} onConfirm={() => { pending.current?.abort(); onClose(); }} />}
+      {confirmReset && <ConfirmDialog title="Сбросить черновик?" body="Описание, эскиз и настройки этого мира будут сброшены. Галерея и файлы мира останутся."
+        confirmLabel="Сбросить" onCancel={() => setConfirmReset(false)} onConfirm={() => void resetDraft()} />}
+      {(confirmClose || discard) && <ConfirmDialog title={discard ? 'Закрыть без сохранения?' : 'Закрыть генератор?'}
+        body={[
+          discard && 'Не удалось сохранить черновик. Последние изменения будут потеряны.',
+          busy && 'Запрос будет отменён локально, но уже начатая генерация может быть оплачена.',
+          unsavedResults && 'В галерее есть несохранённые изображения. При закрытии они будут потеряны.'
+        ].filter(Boolean).join(' ')}
+        confirmLabel={discard ? 'Закрыть без сохранения' : 'Закрыть'}
+        onCancel={() => { setConfirmClose(false); setDiscard(false); }}
+        onConfirm={() => { pending.current?.abort(); onClose(); }} />}
     </Dialog>
   );
 }
