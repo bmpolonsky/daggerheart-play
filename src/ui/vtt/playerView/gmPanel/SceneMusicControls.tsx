@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'preact/hooks';
 import { AudioLines, CloudRain, Flame, Music2, Pause, Play, Plus, Repeat1, SkipBack, SkipForward, Square, Volume2, VolumeX, Wind } from 'lucide-react';
 import { useStream } from '../../../../core/hooks/useStream';
+import { ambience, natureLicense } from '../../../../domain/audio/ambience';
 import { standardTrack, standardTracks } from '../../../../domain/audio/standardTracks';
 import { bardTracks, layers, timeLabel, trackName } from '../../../../domain/audio/bard';
 import type { SceneTableState } from '../../../../domain/rules/types';
@@ -109,13 +110,19 @@ export function SceneMusicControls({ sceneTable }: { sceneTable: SceneTableState
             </ChoiceCard>;
           })}
           <details className={styles.credits}>
-            <summary>Авторы и лицензии музыки</summary>
+            <summary>Авторы и лицензии звуков и музыки</summary>
+            {layers.map(key => <p key={key}>
+              <strong>{sounds[key].title}</strong><br />
+              <a href={ambience[key].source} target="_blank" rel="noopener noreferrer">{ambience[key].title}</a><br />
+              {ambience[key].author} · <a href={natureLicense} target="_blank" rel="noopener noreferrer">CC0 1.0</a>
+            </p>)}
+            <p>Записи окружения с Freesound обработаны и зациклены.</p>
             {standardTracks.map(track => <p key={track.id}>
               <strong>{track.name}</strong><br />
               <a href={track.source} target="_blank" rel="noopener noreferrer">{track.title}</a><br />
               {track.author} · <a href={track.licenseUrl} target="_blank" rel="noopener noreferrer">{track.license}</a>
             </p>)}
-            <p>Все пять записей включены без изменений. Нажмите название, чтобы открыть источник.</p>
+            <p>Пять музыкальных треков включены без изменений. Нажмите название, чтобы открыть источник.</p>
           </details>
         </section>
       </div>

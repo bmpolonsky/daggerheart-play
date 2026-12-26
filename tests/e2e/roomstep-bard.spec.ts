@@ -13,6 +13,23 @@ async function join(page: Page, url: string) {
   await expect(page.locator('[data-vtt-root]')).toBeVisible();
 }
 
+async function openBardRoom(gm: Page) {
+  await gm.goto('/');
+  await gm.getByRole('button', { name: 'Мастер', exact: true }).click();
+  await gm.getByRole('button', { name: 'Открыть игру', exact: true }).click();
+  await expect(gm.locator('[data-vtt-root]')).toBeVisible();
+  await importPopulatedGame(gm);
+  await gm.getByRole('button', { name: /Сетевая игра:/ }).click();
+  const network = gm.getByRole('dialog', { name: 'Сетевая игра' });
+  const start = network.getByRole('button', { name: 'Запустить сетевую игру' });
+  if (await start.isVisible()) await start.click();
+  const link = network.getByRole('textbox', { name: 'Ссылка приглашения' });
+  await expect(link).toHaveValue(/^http:\/\/127.0.0.1:\d+\/#\/join\//, { timeout: 15000 });
+  const url = await link.inputValue();
+  await network.getByRole('button', { name: 'Закрыть', exact: true }).click();
+  return url;
+}
+
 test('Roomstep plays a quarter-file, pauses, seeks, switches, joins late and respects local mute', async ({ browser }, info) => {
   test.skip(process.env.RUN_ROOMSTEP_E2E !== '1', 'Local relay only');
   test.setTimeout(95000);
@@ -27,6 +44,7 @@ test('Roomstep plays a quarter-file, pauses, seeks, switches, joins late and res
   for (const context of contexts) await context.route('**/*', async route => {
     const request = route.request();
     if (new URL(request.url()).hostname !== '127.0.0.1') return route.abort();
+    if (/\/(wind-conifer|rain-grass|campfire-coals)-[^/]+\.mp3$/.test(request.url())) return route.continue();
     if (/\.(ogg|mp3|wav)(\?|$)/.test(request.url())) {
       const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers().range ?? '');
       const size = substitute.buffer.byteLength;
@@ -54,22 +72,10 @@ test('Roomstep plays a quarter-file, pauses, seeks, switches, joins late and res
     await listen(gm);
     await listen(player);
     await listen(late, true);
-    await gm.goto('/');
-    await gm.getByRole('button', { name: 'Мастер', exact: true }).click();
-    await gm.getByRole('button', { name: 'Открыть игру', exact: true }).click();
-    await expect(gm.locator('[data-vtt-root]')).toBeVisible();
-    await importPopulatedGame(gm);
-    await gm.getByRole('button', { name: /Сетевая игра:/ }).click();
-    const network = gm.getByRole('dialog', { name: 'Сетевая игра' });
-    const start = network.getByRole('button', { name: 'Запустить сетевую игру' });
-    if (await start.isVisible()) await start.click();
-    const link = network.getByRole('textbox', { name: 'Ссылка приглашения' });
-    await expect(link).toHaveValue(/^http:\/\/127.0.0.1:\d+\/#\/join\//, { timeout: 15000 });
-    const url = await link.inputValue();
-    await network.getByRole('button', { name: 'Закрыть', exact: true }).click();
-    if (new URL(url).port === '54640') {
+    const url = await openBardRoom(gm);
+    if (new URL(url).port === '54650') {
       // The local preview offers a second origin for a separate storage partition.
-      await player.goto('http://127.0.0.1:54639/');
+      await player.goto('http://127.0.0.1:54649/');
       await player.getByRole('button', { name: 'Игрок', exact: true }).click();
       await player.getByLabel('Код комнаты').fill(url.split('/').at(-1)!);
       await player.getByRole('button', { name: 'В игру', exact: true }).click();
@@ -81,10 +87,12 @@ test('Roomstep plays a quarter-file, pauses, seeks, switches, joins late and res
     const panel = gm.getByRole('group', { name: 'Бард' });
     const button = (name: string) => panel.getByRole('button', { name, exact: true });
     await expect(panel.getByText('За столом')).toBeVisible();
-    await panel.getByText('Авторы и лицензии музыки').click();
-    await expect(panel.locator('details a')).toHaveCount(10);
+    await panel.getByText('Авторы и лицензии звуков и музыки').click();
+    await expect(panel.locator('details a')).toHaveCount(16);
+    await expect(panel.locator('details a[href^="https://freesound.org/"]')).toHaveCount(3);
+    await expect(panel.locator('details').getByText('CC0 1.0', { exact: true })).toHaveCount(4);
     await expect(panel.getByText(/Composed by Jonathan Shaw/)).toBeVisible();
-    await panel.getByText('Авторы и лицензии музыки').click();
+    await panel.getByText('Авторы и лицензии звуков и музыки').click();
     await panel.getByLabel('Поиск треков').fill('torone');
     await expect(panel.getByRole('button', { name: /^Играть: / })).toHaveCount(3);
     await panel.getByLabel('Поиск треков').fill('');
@@ -145,6 +153,11 @@ test('Roomstep plays a quarter-file, pauses, seeks, switches, joins late and res
     await expect.poll(() => status(late)).toHaveLength(2);
     await expect.poll(() => status(player)).toHaveLength(2);
     expect((await status(player)).every(v => v.muted)).toBe(true);
+    for (const guest of [gm, player, late]) {
+      await expect.poll(async () => (await status(guest))[1]?.time).toBeGreaterThan(0.05);
+      expect((await status(guest))[1].duration).toBeCloseTo(39, 0);
+      expect((await status(guest))[0].time).toBeGreaterThan(13);
+    }
     await gm.screenshot({ path: info.outputPath('gm.png') });
     await player.screenshot({ path: info.outputPath('guest.png') });
     await button('Остановить всё').click();
@@ -171,6 +184,96 @@ test('Roomstep plays a quarter-file, pauses, seeks, switches, joins late and res
     await button('Остановить всё').click();
   } finally {
     release();
+    await Promise.all(contexts.map(c => c.close()));
+  }
+});
+
+test('Nature loops play through their own boundaries without music, with a synchronized late join', async ({ browser }, info) => {
+  test.skip(process.env.RUN_ROOMSTEP_E2E !== '1', 'Local relay only');
+  test.setTimeout(95000);
+  const contexts = await Promise.all([0, 1].map(() => browser.newContext({ viewport: { width: 1560, height: 960 } })));
+  const received: string[] = [];
+  for (const context of contexts) await context.route('**/*', route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.hostname !== '127.0.0.1') return route.abort();
+    if (request.resourceType() === 'media' && !/\/(wind-conifer|rain-grass|campfire-coals)-[^/]+\.mp3$/.test(url.pathname))
+      return route.abort();
+    if (request.method() === 'POST' && url.pathname.endsWith('/functions/v1/roomstep')) {
+      const action = request.postDataJSON().action;
+      if (action === 'upload' || action === 'download') received.push(action);
+    }
+    return route.continue();
+  });
+  const [gm, late] = await Promise.all(contexts.map(c => c.newPage()));
+  try {
+    await listen(gm);
+    await listen(late);
+    const url = await openBardRoom(gm);
+    await gm.getByLabel('Контекст мастера').getByRole('button', { name: 'Музыка' }).click();
+    const panel = gm.getByRole('group', { name: 'Бард' });
+    const button = (name: string) => panel.getByRole('button', { name, exact: true });
+    for (const name of ['Ветер', 'Дождь', 'Костёр']) await button(name).click();
+    await panel.getByLabel('Громкость слоя: Дождь').fill('44');
+    await expect.poll(async () => (await status(gm)).filter(v => v.time > 0.15 && !v.paused && !v.error)).toHaveLength(3);
+    await gm.screenshot({ path: info.outputPath('nature.png') });
+    const durations = (await status(gm)).map(v => Math.round(v.duration));
+    expect(durations).toEqual([39, 35, 37]);
+    // Observe real, uninterrupted playback with the supplied files. No seek or accelerated clock.
+    const cycles = await gm.evaluate(() => {
+      const voices = ((window as any).voices as HTMLAudioElement[]).filter(v => v.getAttribute('src'));
+      return Promise.all(voices.map(audio => new Promise<{loop:boolean; gap:number; interrupted:boolean}>(resolve => {
+        let previous = audio.currentTime;
+        let sample = performance.now();
+        let interrupted = false;
+        const interruption = () => { interrupted = true; };
+        audio.addEventListener('pause', interruption);
+        audio.addEventListener('ended', interruption);
+        const watch = window.setInterval(() => {
+          const now = performance.now();
+          const current = audio.currentTime;
+          if (current < previous && previous > audio.duration - 1) {
+            clearInterval(watch);
+            const gap = (now - sample) - (audio.duration - previous + current) * 1000;
+            resolve({ loop: audio.loop && !audio.paused && !audio.error, gap, interrupted });
+          }
+          sample = now;
+          previous = current;
+        }, 50);
+      })));
+    });
+    console.log('Observed loop transitions in ms', cycles);
+    for (const cycle of cycles) {
+      expect(cycle.loop).toBe(true);
+      expect(cycle.interrupted).toBe(false);
+      expect(Math.abs(cycle.gap)).toBeLessThan(250);
+    }
+    await join(late, url);
+    await expect.poll(async () => (await status(late)).filter(v => v.time > 0.05 && !v.paused && !v.error)).toHaveLength(3);
+    const [a, b] = await Promise.all([status(gm), status(late)]);
+    const drift = a.map((v, i) => Math.abs(v.time - b[i].time));
+    console.log('Nature late join differences in ms', drift.map(d => Math.round(d * 1000)));
+    expect(Math.max(...drift)).toBeLessThan(0.35);
+    expect(b[1].volume).toBeCloseTo(0.8 * 0.44);
+    await late.getByLabel('Громкость у меня').fill('40');
+    await late.getByRole('button', { name: 'Выключить звук у себя' }).click();
+    expect((await status(late)).every(v => v.muted)).toBe(true);
+    expect((await status(gm)).every(v => !v.muted)).toBe(true);
+    await button('Дождь').click();
+    await expect.poll(async () => (await status(late)).map(v => Math.round(v.duration))).toEqual([39, 37]);
+    await button('Дождь').click();
+    await expect.poll(async () => (await status(late)).map(v => Math.round(v.duration))).toEqual([39, 37, 35]);
+    expect((await status(late))[2].volume).toBeCloseTo(0.4 * 0.44);
+    expect((await status(late))[2].muted).toBe(true);
+    await late.getByRole('button', { name: 'Включить звук у себя' }).click();
+    await button('Выключить звук у себя').click();
+    expect((await status(late)).every(v => !v.muted)).toBe(true);
+    expect((await status(gm)).every(v => v.muted)).toBe(true);
+    expect(received).toEqual([]);
+    await button('Остановить всё').click();
+    await expect.poll(() => status(late)).toHaveLength(0);
+    expect(await status(gm)).toHaveLength(0);
+  } finally {
     await Promise.all(contexts.map(c => c.close()));
   }
 });

@@ -1,7 +1,7 @@
 import { localAppStorageStore } from '../core/persistence/appBrowserStorage';
 import { Store } from '../core/store/Store';
 import { standardTrack } from '../domain/audio/standardTracks';
-import { ambienceSeconds, createAmbience } from '../domain/audio/ambience';
+import { ambience } from '../domain/audio/ambience';
 import { bardTracks, initialBard, layers, positionAt, type BardSnapshot, type Layer } from '../domain/audio/bard';
 import type { MapAsset } from '../domain/tabletop/types';
 import type { AssetService } from './AssetService';
@@ -215,7 +215,7 @@ export class BardService {
         if (voice) this.release(layer);
         if (this.playback.get().errors[layer]) this.error(layer);
       } else if (!voice) {
-        this.attach(layer, createAmbience(layer));
+        this.attach(layer, ambience[layer].url);
       } else if (prev.ambience[layer].startedAtMs !== start) this.align(layer, voice);
     }
     this.mix();
@@ -294,7 +294,8 @@ export class BardService {
     const time = this.now() + this.offsetMs;
     const target = channel === 'music'
       ? positionAt(state, time, this.playback.get().duration)
-      : positionAt({ startedAtMs: state.ambience[channel].startedAtMs, position: 0, repeat: true }, time, ambienceSeconds);
+      : positionAt({ startedAtMs: state.ambience[channel].startedAtMs, position: 0, repeat: true }, time,
+        Number.isFinite(voice.audio.duration) && voice.audio.duration > 0 ? voice.audio.duration : ambience[channel].seconds);
     if (Math.abs(voice.audio.currentTime - target) < tolerance) return;
     voice.audio.currentTime = target;
     if (channel === 'music') this.patch({ position: target });

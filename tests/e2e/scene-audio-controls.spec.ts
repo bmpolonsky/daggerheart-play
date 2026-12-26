@@ -5,7 +5,7 @@ import { importPopulatedGame, openFilledGmGame } from './filled-game-helpers';
 import { silentFile } from './silent-file';
 
 test.beforeEach(async ({ page }) => {
-  await page.route(/\.(ogg|mp3|wav)(\?|$)/, route =>
+  await page.route(/\/(mystery|combat|dark-fantasy|lost-autumn|old-tower-inn)-[^/]+\.(ogg|mp3|wav)$/, route =>
     route.fulfill({ contentType: 'audio/wav', body: silentFile('standard', 23).buffer }));
 });
 
