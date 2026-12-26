@@ -1,0 +1,115 @@
+### final-unit
+
+{"firstMs":458,"publicChars":189336,"chunks":57,"totalMs":923}
+Test Files  8 passed (8)
+Tests  32 passed (32)
+Duration  4.60s (transform 5.39s, setup 0ms, import 7.09s, tests 5.88s, environment 1ms)
+
+### base2
+
+First of four parts, measured clock difference (ms) 69
+✓  1 [chromium] › tests/e2e/roomstep-bard.spec.ts:33:1 › Roomstep plays a quarter-file, pauses, seeks, switches, joins late and respects local mute (16.6s)
+{ loop: true, gap: 45.73799990463257, interrupted: false },
+{ loop: true, gap: 35.96600014305267, interrupted: false },
+{ loop: true, gap: 28.342000095370746, interrupted: false }
+Nature late join differences in ms [ 132, 146, 115 ]
+✓  2 [chromium] › tests/e2e/roomstep-bard.spec.ts:191:1 › Nature loops play through their own boundaries without music, with a synchronized late join (43.3s)
+✓  3 [chromium] › tests/e2e/roomstep-live-acceptance.spec.ts:47:1 › @live-roomstep: initial roster and wound ACK; trusted-room player/GM reload and concurrent devices (15.8s)
+✓  4 [chromium] › tests/e2e/roomstep-live-acceptance.spec.ts:132:1 › @live-roomstep shares the assigned editor image once and keeps unassigned files local (3.4s)
+
+### cr
+
+✘  1 [chromium] › tests/e2e/roomstep-bard.spec.ts:34:1 › Roomstep plays a quarter-file, pauses, seeks, switches, joins late and respects local mute (5.4s)
+{ loop: true, gap: 46.91300009536743, interrupted: false },
+{ loop: true, gap: 35.52800009536743, interrupted: false },
+{ loop: true, gap: 43.159000000001015, interrupted: false }
+Nature late join differences in ms [ 255, 248, 255 ]
+✓  2 [chromium] › tests/e2e/roomstep-bard.spec.ts:191:1 › Nature loops play through their own boundaries without music, with a synchronized late join (43.4s)
+BUFFER {"stalled":{"prefix":true,"time":120.455,"paused":false,"volume":0.5599999999999999,"muted":false,"duration":196},"downloads":4,"elapsedMs":2370,"driftMs":3193}
+✘  3 [chromium] › tests/e2e/roomstep-bard.spec.ts:281:1 › Roomstep resumes after seek beyond a stalled prefix (9.3s)
+✓  4 [chromium] › tests/e2e/roomstep-live-acceptance.spec.ts:48:1 › @live-roomstep: initial roster and wound ACK; trusted-room player/GM reload and concurrent devices (19.8s)
+✓  5 [chromium] › tests/e2e/roomstep-live-acceptance.spec.ts:133:1 › @live-roomstep shares the assigned editor image once and keeps unassigned files local (3.1s)
+QA {"skew":0,"stats":[{"exchanges":55,"dropped":0,"blocked":0,"downloads":0,"maxPost":524454,"leaked":false},{"exchanges":35,"dropped":5,"blocked":5,"downloads":25,"maxPost":2380,"leaked":false},{"exchanges":39,"dropped":0,"blocked":0,"downloads":25,"maxPost":1677,"leaked":false}],"worldBytes":2593991,"joinMs":476,"audioBytes":9600044,"startMs":1935,"lateMs":1223,"before":[0,24,31],"clocks":[0,0,0],"recoveryMs":2877,"after":[0,-1,22]}
+✓  6 [chromium] › tests/e2e/roomstep-resilience.spec.ts:17:32 › Roomstep network recovery skew=0 (17.1s)
+QA {"skew":15000,"stats":[{"exchanges":58,"dropped":0,"blocked":0,"downloads":0,"maxPost":524453,"leaked":false},{"exchanges":39,"dropped":6,"blocked":5,"downloads":4,"maxPost":2380,"leaked":false},{"exchanges":43,"dropped":0,"blocked":0,"downloads":4,"maxPost":1677,"leaked":false}],"worldBytes":2112911,"joinMs":558,"audioBytes":1440044,"startMs":1907,"lateMs":1420,"before":[0,15028,-2930],"clocks":[0,15001,-14999],"recoveryMs":2879,"after":[0,14993,-640]}
+✘  7 [chromium] › tests/e2e/roomstep-resilience.spec.ts:17:32 › Roomstep network recovery skew=15000 (18.0s)
+Received:   0.08738200000000029
+Received:   3193
+Received:   14993
+3 failed
+
+### wk
+
+✘  1 [webkit] › tests/e2e/roomstep-bard.spec.ts:34:1 › Roomstep plays a quarter-file, pauses, seeks, switches, joins late and respects local mute (11.4s)
+{ loop: true, gap: 65.00000000000773, interrupted: false },
+{ loop: true, gap: 57.399916691705585, interrupted: false },
+{ loop: true, gap: 65.99999999999335, interrupted: false }
+Nature late join differences in ms [ 1054, 925, 756 ]
+✘  2 [webkit] › tests/e2e/roomstep-bard.spec.ts:191:1 › Nature loops play through their own boundaries without music, with a synchronized late join (42.1s)
+✓  3 [webkit] › tests/e2e/roomstep-live-acceptance.spec.ts:48:1 › @live-roomstep: initial roster and wound ACK; trusted-room player/GM reload and concurrent devices (9.9s)
+✓  4 [webkit] › tests/e2e/roomstep-live-acceptance.spec.ts:133:1 › @live-roomstep shares the assigned editor image once and keeps unassigned files local (4.2s)
+QA {"skew":0,"stats":[{"exchanges":69,"dropped":0,"blocked":0,"downloads":0,"maxPost":524454,"leaked":false},{"exchanges":36,"dropped":6,"blocked":5,"downloads":25,"maxPost":2380,"leaked":false},{"exchanges":52,"dropped":0,"blocked":0,"downloads":25,"maxPost":1677,"leaked":false}],"worldBytes":2593991,"joinMs":679,"audioBytes":9600044,"startMs":1929,"lateMs":1463,"before":[0,7,90],"clocks":[0,0,0],"recoveryMs":6882,"after":[0,-10,-117]}
+✓  5 [webkit] › tests/e2e/roomstep-resilience.spec.ts:17:32 › Roomstep network recovery skew=0 (21.8s)
+QA {"skew":15000,"stats":[{"exchanges":56,"dropped":0,"blocked":0,"downloads":0,"maxPost":524453,"leaked":false},{"exchanges":35,"dropped":5,"blocked":5,"downloads":4,"maxPost":2380,"leaked":false},{"exchanges":40,"dropped":0,"blocked":0,"downloads":4,"maxPost":1677,"leaked":false}],"worldBytes":2112911,"joinMs":751,"audioBytes":1440044,"startMs":1936,"lateMs":1579,"before":[0,14935,-3295],"clocks":[0,14999,-15000],"recoveryMs":2887,"after":[0,14848,-666]}
+✘  6 [webkit] › tests/e2e/roomstep-resilience.spec.ts:17:32 › Roomstep network recovery skew=15000 (17.4s)
+Received:   0
+Received:   1.0543728496018936
+Received:   14848
+3 failed
+
+### wkbuffer
+
+BUFFER {"stalled":{"prefix":true,"time":120.627,"paused":false,"volume":0.5599999999999999,"muted":false,"duration":null},"downloads":4,"elapsedMs":1887,"driftMs":-1022}
+✘  1 [webkit] › tests/e2e/roomstep-bard.spec.ts:281:1 › Roomstep resumes after seek beyond a stalled prefix (9.2s)
+Received:   1022
+1 failed
+
+### edit
+
+EDIT {"blocked":3,"ackMs":1300}
+✓  1 [chromium] › tests/e2e/roomstep-live-acceptance.spec.ts:193:1 › Roomstep restores a pending edit after exchange outage and preserves it across both reloads (5.9s)
+EDIT {"blocked":3,"ackMs":980}
+✓  2 [webkit] › tests/e2e/roomstep-live-acceptance.spec.ts:193:1 › Roomstep restores a pending edit after exchange outage and preserves it across both reloads (6.2s)
+
+### fix-unit
+
+{"firstMs":611,"publicChars":189336,"chunks":57,"totalMs":1083}
+Test Files  8 passed (8)
+Tests  33 passed (33)
+Duration  6.54s (transform 9.44s, setup 0ms, import 12.48s, tests 9.45s, environment 3ms)
+
+### fix
+
+First of four parts, measured clock difference (ms) 26
+✓  1 [chromium] › tests/e2e/roomstep-bard.spec.ts:34:1 › Roomstep plays a quarter-file, pauses, seeks, switches, joins late and respects local mute (17.4s)
+BUFFER {"stalled":{"prefix":true,"time":120.463,"paused":false,"volume":0.5599999999999999,"muted":false,"duration":196},"downloads":4,"elapsedMs":1865,"driftMs":0}
+✓  2 [chromium] › tests/e2e/roomstep-bard.spec.ts:281:1 › Roomstep resumes after seek beyond a stalled prefix (9.1s)
+First of four parts, measured clock difference (ms) 63
+✓  3 [chromium] › tests/e2e/roomstep-bard.spec.ts:34:1 › Roomstep plays a quarter-file, pauses, seeks, switches, joins late and respects local mute (16.4s)
+BUFFER {"stalled":{"prefix":true,"time":120.472,"paused":false,"volume":0.5599999999999999,"muted":false,"duration":196},"downloads":4,"elapsedMs":1859,"driftMs":-7}
+✓  4 [chromium] › tests/e2e/roomstep-bard.spec.ts:281:1 › Roomstep resumes after seek beyond a stalled prefix (8.7s)
+✘  5 [webkit] › tests/e2e/roomstep-bard.spec.ts:34:1 › Roomstep plays a quarter-file, pauses, seeks, switches, joins late and respects local mute (11.1s)
+BUFFER {"stalled":{"prefix":true,"time":120.418,"paused":false,"volume":0.5599999999999999,"muted":false,"duration":null},"downloads":4,"elapsedMs":1613,"driftMs":-1037}
+✘  6 [webkit] › tests/e2e/roomstep-bard.spec.ts:281:1 › Roomstep resumes after seek beyond a stalled prefix (8.0s)
+✘  7 [webkit] › tests/e2e/roomstep-bard.spec.ts:34:1 › Roomstep plays a quarter-file, pauses, seeks, switches, joins late and respects local mute (10.9s)
+BUFFER {"stalled":{"prefix":true,"time":120.627,"paused":false,"volume":0.5599999999999999,"muted":false,"duration":null},"downloads":4,"elapsedMs":1860,"driftMs":-1086}
+✘  8 [webkit] › tests/e2e/roomstep-bard.spec.ts:281:1 › Roomstep resumes after seek beyond a stalled prefix (8.6s)
+Received:   0
+Received:   1037
+Received:   0
+Received:   1086
+4 failed
+
+### fixstress
+
+QA {"skew":0,"stats":[{"exchanges":67,"dropped":0,"blocked":0,"downloads":0,"maxPost":524454,"leaked":false},{"exchanges":36,"dropped":6,"blocked":5,"downloads":25,"maxPost":2380,"leaked":false},{"exchanges":52,"dropped":0,"blocked":0,"downloads":25,"maxPost":1677,"leaked":false}],"worldBytes":2593991,"joinMs":547,"audioBytes":9600044,"startMs":1945,"lateMs":1327,"before":[0,130,114],"clocks":[0,0,0],"recoveryMs":6885,"after":[0,-32,-4]}
+✓  1 [chromium] › tests/e2e/roomstep-resilience.spec.ts:17:32 › Roomstep network recovery skew=0 (21.7s)
+QA {"skew":15000,"stats":[{"exchanges":50,"dropped":0,"blocked":0,"downloads":0,"maxPost":524453,"leaked":false},{"exchanges":30,"dropped":4,"blocked":4,"downloads":4,"maxPost":2380,"leaked":false},{"exchanges":37,"dropped":0,"blocked":0,"downloads":4,"maxPost":1677,"leaked":false}],"worldBytes":2112911,"joinMs":499,"audioBytes":1440044,"startMs":1899,"lateMs":1232,"before":[0,15038,-2715],"clocks":[0,15000,-15000],"recoveryMs":1862,"after":[0,15000,-640]}
+✘  2 [chromium] › tests/e2e/roomstep-resilience.spec.ts:17:32 › Roomstep network recovery skew=15000 (15.4s)
+QA {"skew":0,"stats":[{"exchanges":56,"dropped":0,"blocked":0,"downloads":0,"maxPost":524454,"leaked":false},{"exchanges":35,"dropped":5,"blocked":5,"downloads":25,"maxPost":2380,"leaked":false},{"exchanges":39,"dropped":0,"blocked":0,"downloads":25,"maxPost":1677,"leaked":false}],"worldBytes":2593991,"joinMs":685,"audioBytes":9600044,"startMs":1926,"lateMs":1464,"before":[0,76,106],"clocks":[0,1,1],"recoveryMs":2870,"after":[0,-166,-66]}
+✓  3 [webkit] › tests/e2e/roomstep-resilience.spec.ts:17:32 › Roomstep network recovery skew=0 (17.5s)
+QA {"skew":15000,"stats":[{"exchanges":56,"dropped":0,"blocked":0,"downloads":0,"maxPost":524453,"leaked":false},{"exchanges":35,"dropped":5,"blocked":5,"downloads":4,"maxPost":2380,"leaked":false},{"exchanges":40,"dropped":0,"blocked":0,"downloads":4,"maxPost":1677,"leaked":false}],"worldBytes":2112911,"joinMs":696,"audioBytes":1440044,"startMs":1922,"lateMs":1481,"before":[0,14937,-3013],"clocks":[0,14999,-15000],"recoveryMs":2866,"after":[0,14817,-683]}
+✘  4 [webkit] › tests/e2e/roomstep-resilience.spec.ts:17:32 › Roomstep network recovery skew=15000 (17.4s)
+Received:   15000
+Received:   14817
+2 failed
