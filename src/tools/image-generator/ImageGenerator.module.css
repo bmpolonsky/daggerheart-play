@@ -54,3 +54,6 @@
   .canvasStage { padding: 6px; min-height: 190px; }
   .sketch { min-height: 260px; }
 }
+.fullPreview { width: calc(100vw - 32px); height: calc(100dvh - 32px); max-height: calc(100dvh - 32px) !important; grid-template-rows: auto minmax(0, 1fr); background: var(--dh-ink-900); }
+.fullPreviewImage { min-width: 0; min-height: 0; display: grid; place-items: center; }
+.fullPreviewImage img { width: 100%; height: 100%; object-fit: contain; }

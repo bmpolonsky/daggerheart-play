@@ -1,5 +1,5 @@
 /** @jsxImportSource preact */
-import { Download, Image as ImageIcon, Layers2, Map, Sparkles, X } from 'lucide-react';
+import { Copy, Download, Image as ImageIcon, Layers2, Map, Maximize2, Sparkles, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useStream } from '../../core/hooks/useStream';
 import { gameStore, sceneTableStore } from '../../stores/gameStores';
@@ -7,7 +7,7 @@ import { DEFAULT_SCENE_BACKGROUND_FRAMING } from '../../domain/tabletop/sceneBac
 import { assetService, sceneTableService } from '../../services/serviceRegistry';
 import { Badge, Button, ConfirmDialog, Dialog, EmptyState, IconButton, Notice, SectionHeader, SelectField, Surface, TextAreaField, TextField, Toolbar } from '../../ui/components/common';
 import { generateRpgImage, imageGatewayConfigured } from './imageGateway';
-import { imageStyles, type ImageMode, type ImageModel, type ImageQuality, type ImageSize, type ImageStyle } from './prompt';
+import { compileImagePrompt, imageStyles, type ImageMode, type ImageModel, type ImageQuality, type ImageSize, type ImageStyle } from './prompt';
 import { SketchCanvas } from './SketchCanvas';
 import styles from './ImageGenerator.module.css';
 
@@ -43,8 +43,10 @@ export function ImageGeneratorDialog({ onClose, initialSceneId, onAssetSaved }: 
   const [saving, setSaving] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
   const [confirmReplace, setConfirmReplace] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
+  const [copyStatus, setCopyStatus] = useState('');
   const nextId = useRef(1);
   const pending = useRef<AbortController | null>(null);
   const urls = useRef<string[]>([]);
@@ -132,6 +134,19 @@ export function ImageGeneratorDialog({ onClose, initialSceneId, onAssetSaved }: 
     if (busy || sketch || description.trim() || results.some(item => !item.savedAssetId)) setConfirmClose(true);
     else onClose();
   };
+  const copyPrompt = async () => {
+    try {
+      await navigator.clipboard.writeText(compileImagePrompt({ mode, style, description, hasSketch: !!sketch }));
+      setCopyStatus('Промпт скопирован.');
+    } catch { setCopyStatus('Копирование недоступно в этом браузере.'); }
+  };
+  const downloadSketch = () => {
+    if (!sketch) return;
+    const anchor = document.createElement('a');
+    anchor.href = sketch;
+    anchor.download = 'sketch.png';
+    anchor.click();
+  };
   const canGenerate = configured && !busy && (!!description.trim() || !!sketch);
   return (
     <Dialog aria-label="Генератор изображений" className={styles.dialog} onClose={close}>
@@ -176,13 +191,18 @@ export function ImageGeneratorDialog({ onClose, initialSceneId, onAssetSaved }: 
           <Button fullWidth variant="primary" iconBefore={<Sparkles size={17} />} disabled={!canGenerate} onClick={() => void generate()}>{busy ? 'Генерация…' : 'Сгенерировать'}</Button>
           {busy && <Button fullWidth variant="ghost" onClick={() => pending.current?.abort()}>Отменить запрос</Button>}
           {!configured && <Notice>Для генерации подключите OpenAI в настройках. Эскиз можно нарисовать без API.</Notice>}
+          <Toolbar className={styles.resultActions}>
+            <Button size="xs" grow variant="ghost" iconBefore={<Copy size={14} />} disabled={!description.trim() && !sketch} onClick={() => void copyPrompt()}>Промпт</Button>
+            <Button size="xs" grow variant="ghost" iconBefore={<Download size={14} />} disabled={!sketch} onClick={downloadSketch}>Эскиз</Button>
+          </Toolbar>
+          {copyStatus && <small role="status" className={styles.muted}>{copyStatus}</small>}
         </Surface>
         <Surface className={styles.canvasPanel} padding="md" tone="subtle">
           <SectionHeader eyebrow="02 / Композиция" title="Эскиз" subtitle={mode === 'battlemap' ? 'Геометрия и проходы · взгляд строго сверху' : 'Задайте композицию свободным наброском'} />
           <SketchCanvas onChange={setSketch} reference={reference} />
         </Surface>
         <Surface className={styles.resultPanel} padding="md" tone="subtle">
-          <SectionHeader eyebrow="03 / Результат" title="Изображения" actions={results.length > 0 && <Badge>{results.length}</Badge>} />
+          <SectionHeader eyebrow="03 / Результат" title="Изображения" actions={results.length > 0 && <><Badge>{results.length}</Badge><IconButton variant="ghost" size="md" aria-label="Развернуть изображение" onClick={() => setPreviewOpen(true)}><Maximize2 size={17} /></IconButton></>} />
           <div className={styles.resultPreview}>
             {current ? <img src={current.url} alt="Сгенерированное изображение" /> : <EmptyState icon={<ImageIcon size={36} />} title={busy ? 'Создаём изображение' : 'Пока пусто'} body={busy ? 'Генерация может занять несколько минут.' : 'Результат появится здесь после генерации.'} />}
           </div>
@@ -198,7 +218,7 @@ export function ImageGeneratorDialog({ onClose, initialSceneId, onAssetSaved }: 
               <Button grow variant="secondary" size="sm" iconBefore={<Download size={14} />} onClick={download}>Скачать</Button>
               <Button grow variant="secondary" size="sm" iconBefore={<Layers2 size={14} />} onClick={() => setReference({ url: current.url, serial: Date.now() })}>В эскиз</Button>
             </Toolbar>
-            <Button fullWidth variant="primary" size="sm" disabled={saving || busy || !!current.savedAssetId} onClick={() => void save()}>{current.savedAssetId ? 'Сохранено в файлах мира' : 'Сохранить в файлы мира'}</Button>
+            {current.savedAssetId ? <p role="status" className={styles.muted}>Сохранено в файлах мира</p> : <Button fullWidth variant="primary" size="sm" disabled={saving || busy} onClick={() => void save()}>Сохранить в файлы мира</Button>}
             <div className={styles.divider} />
             <SelectField label="Поместить на сцену" value={targetScene} onChange={e => setTargetScene(e.currentTarget.value)}>
               <option value="">Выберите сцену</option>
@@ -210,6 +230,14 @@ export function ImageGeneratorDialog({ onClose, initialSceneId, onAssetSaved }: 
           {error && <Notice tone="error" role="alert">{error}</Notice>}
         </Surface>
       </div>
+      {previewOpen && current && <Dialog aria-label="Просмотр изображения" className={styles.fullPreview} onClose={() => setPreviewOpen(false)}>
+        <header className={styles.header}>
+          <div><h2>{current.name}</h2></div>
+          <Button size="sm" iconBefore={<Download size={15} />} onClick={download}>Скачать</Button>
+          <IconButton aria-label="Закрыть просмотр" variant="ghost" onClick={() => setPreviewOpen(false)}><X size={20} /></IconButton>
+        </header>
+        <div className={styles.fullPreviewImage}><img src={current.url} alt="Полноразмерное изображение" /></div>
+      </Dialog>}
       {confirmReplace && <ConfirmDialog title="Заменить фон сцены?" body="Текущая картинка останется в файлах мира. Новый фон будет назначен выбранной сцене." destructive={false} confirmLabel="Заменить" onCancel={() => setConfirmReplace(false)} onConfirm={() => { setConfirmReplace(false); void save(targetScene); }} />}
       {confirmClose && <ConfirmDialog title="Закрыть генератор?" body={busy ? 'Запрос будет отменён локально, но уже начатая генерация может быть оплачена. Несохранённые результаты и эскиз будут потеряны.' : 'Несохранённые результаты и эскиз будут потеряны. Файлы мира останутся.'} confirmLabel="Закрыть" onCancel={() => setConfirmClose(false)} onConfirm={() => { pending.current?.abort(); onClose(); }} />}
     </Dialog>

@@ -86,6 +86,10 @@ test('mock generation saves through the world library and assigns scene backgrou
   await expect(dialog.getByRole('button',{name:'Сгенерировать',exact:true})).toBeEnabled();
   await dialog.getByRole('button',{name:'Сгенерировать',exact:true}).click();
   await expect(dialog.getByRole('img',{name:'Сгенерированное изображение'})).toBeVisible();
+  await dialog.getByRole('button',{name:'Развернуть изображение'}).click();
+  const preview = page.getByRole('dialog',{name:'Просмотр изображения'});
+  await expect(preview.getByRole('img',{name:'Полноразмерное изображение'})).toBeVisible();
+  await preview.getByRole('button',{name:'Закрыть просмотр'}).click();
   const request = await page.evaluate(()=>(window as any).__IMAGE_REQUESTS__ as Array<Record<string,unknown>>);
   expect(request).toHaveLength(1);
   expect(request[0].prompt).toContain('90 degrees');
