@@ -79,10 +79,17 @@ export async function readZipEntries(blob: Blob): Promise<ZipEntry[]> {
   }
   const totalEntries = view.getUint16(endOffset + 10, true);
   let centralOffset = view.getUint32(endOffset + 16, true);
+  const directoryStart = centralOffset;
+  const paths = new Set<string>();
   const entries: ZipEntry[] = [];
+  if (directoryStart + view.getUint32(endOffset + 12, true) !== endOffset ||
+      endOffset + 22 + view.getUint16(endOffset + 20, true) !== bytes.length ||
+      view.getUint16(endOffset + 8, true) !== totalEntries) {
+    throw new Error('Повреждён каталог ZIP.');
+  }
 
   for (let index = 0; index < totalEntries; index += 1) {
-    if (view.getUint32(centralOffset, true) !== CENTRAL_DIRECTORY_SIGNATURE) {
+    if (centralOffset + 46 > endOffset || view.getUint32(centralOffset, true) !== CENTRAL_DIRECTORY_SIGNATURE) {
       throw new Error('Zip-архив поврежден: неверная запись каталога.');
     }
     const method = view.getUint16(centralOffset + 10, true);
@@ -95,18 +102,33 @@ export async function readZipEntries(blob: Blob): Promise<ZipEntry[]> {
     const commentLength = view.getUint16(centralOffset + 32, true);
     const localOffset = view.getUint32(centralOffset + 42, true);
     const path = textDecoder.decode(bytes.subarray(centralOffset + 46, centralOffset + 46 + fileNameLength));
+    if (!path || paths.has(path) || localOffset + 30 > directoryStart ||
+        view.getUint32(localOffset, true) !== LOCAL_FILE_HEADER_SIGNATURE ||
+        view.getUint16(localOffset + 8, true) !== method ||
+        view.getUint32(centralOffset + 24, true) !== compressedSize) {
+      throw new Error('Повреждён заголовок файла ZIP.');
+    }
+    paths.add(path);
     const localNameLength = view.getUint16(localOffset + 26, true);
     const localExtraLength = view.getUint16(localOffset + 28, true);
     const dataOffset = localOffset + 30 + localNameLength + localExtraLength;
-    if (!path.endsWith('/')) {
-      entries.push({
-        path,
-        bytes: bytes.slice(dataOffset, dataOffset + compressedSize)
-      });
+    const checksum = view.getUint32(centralOffset + 16, true);
+    const data = bytes.subarray(dataOffset, dataOffset + compressedSize);
+    // With a data descriptor the local header may leave CRC and sizes blank.
+    const descriptor = Boolean(view.getUint16(centralOffset + 8, true) & 8);
+    if (dataOffset + compressedSize > directoryStart ||
+        textDecoder.decode(bytes.subarray(localOffset + 30, localOffset + 30 + localNameLength)) !== path ||
+        (!descriptor && (view.getUint32(localOffset + 14, true) !== checksum ||
+          view.getUint32(localOffset + 18, true) !== compressedSize ||
+          view.getUint32(localOffset + 22, true) !== compressedSize)) ||
+        crc32(data) !== checksum) {
+      throw new Error('Файл в архиве повреждён. Проверка CRC32 не пройдена.');
     }
+    if (!path.endsWith('/')) entries.push({ path, bytes: data });
     centralOffset += 46 + fileNameLength + extraLength + commentLength;
   }
 
+  if (centralOffset !== endOffset) throw new Error('Неверная длина каталога ZIP.');
   return entries;
 }
 
@@ -142,8 +164,8 @@ function bytesToBlobPart(bytes: Uint8Array): ArrayBuffer {
 
 function crc32(bytes: Uint8Array): number {
   let crc = 0xffffffff;
-  for (const byte of bytes) {
-    crc = (crc >>> 8) ^ crcTable[(crc ^ byte) & 0xff];
+  for (let i = 0; i < bytes.length; i += 1) {
+    crc = (crc >>> 8) ^ crcTable[(crc ^ bytes[i]) & 0xff];
   }
   return (crc ^ 0xffffffff) >>> 0;
 }

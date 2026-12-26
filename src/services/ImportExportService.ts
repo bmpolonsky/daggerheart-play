@@ -75,6 +75,7 @@ export class ImportExportService {
 
   private async performImportFile(file: Blob, options: { asNewGame?: boolean; gameAsNewWorld?: boolean; regenerateGameId?: boolean; forkNameSuffix?: string; expectedKind?: 'world' | 'game' } = {}): Promise<{ ok: true } | { ok: false; message: string }> {
     const worldResult = await this.readWorldDocumentFromFile(file);
+    if (!worldResult.ok && worldResult.invalidArchive) return { ok: false, message: worldResult.message };
     if (worldResult.ok) {
       if (options.expectedKind === 'game') return { ok: false, message: 'Выбран архив мира. Используйте «Импорт мира».' };
       const forked = forkWorldForImport(worldResult.document);
@@ -112,6 +113,11 @@ export class ImportExportService {
     await this.assetService?.optimizeStoredImages();
     const document = await this.persistenceService.exportWorldDocument(id);
     if (!document) throw new Error('Нет мира для экспорта.');
+    return this.packWorld(document);
+  }
+
+  // Backups must never optimize images or mutate a different, currently active scene.
+  async packWorld(document: WorldArchiveDocument): Promise<Blob> {
     const world = {
       ...document.world,
       shared: {
@@ -273,10 +279,18 @@ export class ImportExportService {
     await Promise.all(assets.filter((asset) => asset.storage === 'indexeddb').map((asset) => this.assetService?.deleteAsset(asset.id)));
   }
 
-  private async readWorldDocumentFromFile(file: Blob): Promise<{ ok: true; document: WorldArchiveDocument; entries: ZipEntry[] } | { ok: false; message: string }> {
-    if (looksLikeJsonFile(file)) {
+  async verifyWorldBundle(file: Blob, worldId: string): Promise<void> {
+    const document = checkedWorld(await readZipEntries(file));
+    if (!document || document.world.id !== worldId) throw new Error('Не удалось проверить копию мира.');
+  }
+
+  private async readWorldDocumentFromFile(file: Blob): Promise<{ ok: true; document: WorldArchiveDocument; entries: ZipEntry[] } | { ok: false; message: string; invalidArchive?: boolean }> {
+    const prefix = new Uint8Array(await file.slice(0, 2).arrayBuffer());
+    const zip = prefix[0] === 0x50 && prefix[1] === 0x4b;
+    if (!zip && looksLikeJsonFile(file)) {
       try {
         const value = JSON.parse(await file.text()) as unknown;
+        if (isWorldArchiveDocument(value)) assertCompleteAssetImport(Object.values(value.world.shared.assets), [], {});
         return isWorldArchiveDocument(value)
           ? { ok: true, document: value, entries: [] }
           : { ok: false, message: 'Файл не похож на экспорт мира Daggerheart Play.' };
@@ -286,12 +300,12 @@ export class ImportExportService {
     }
     try {
       const entries = await readZipEntries(file);
-      const document = worldDocumentFromZipEntries(entries);
+      const document = checkedWorld(entries);
       return document
         ? { ok: true, document, entries }
         : { ok: false, message: 'Архив не похож на мир Daggerheart Play.' };
-    } catch {
-      return { ok: false, message: 'Не удалось прочитать архив мира.' };
+    } catch (error) {
+      return { ok: false, invalidArchive: zip, message: zip && error instanceof Error ? error.message : 'Не удалось прочитать архив мира.' };
     }
   }
 
@@ -470,6 +484,12 @@ function gameDocumentFromZipEntries(entries: ZipEntry[]): GameDocument | null {
     }
   };
   return isGameDocument(document) ? document : null;
+}
+
+function checkedWorld(entries: ZipEntry[]): WorldArchiveDocument | null {
+  const document = worldDocumentFromZipEntries(entries);
+  if (document) assertCompleteAssetImport(Object.values(document.world.shared.assets), entries, {});
+  return document;
 }
 
 function worldDocumentFromZipEntries(entries: ZipEntry[]): WorldArchiveDocument | null {

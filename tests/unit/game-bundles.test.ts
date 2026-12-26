@@ -155,6 +155,19 @@ test('world bundles contain all games, shared content and binary assets', async 
   assert.equal(JSON.parse(zipTextEntry(entries, 'data/world.json') ?? '{}').order.length, 2);
   assert.deepEqual(Array.from(entries.find((entry) => entry.path === 'resources/images/world-map.png')?.bytes ?? []), [7, 8, 9]);
 
+  await service.verifyWorldBundle(bundle, archive.world.id);
+  const damaged = Buffer.from(await bundle.arrayBuffer());
+  const byte = damaged.indexOf(Buffer.from([7, 8, 9]));
+  assert.ok(byte > 0);
+  damaged[byte] ^= 1;
+  const broken = new Blob([new Uint8Array(damaged)]);
+  await assert.rejects(service.verifyWorldBundle(broken, archive.world.id), /CRC32/);
+  assert.equal((await service.importFile(broken, { expectedKind: 'world' })).ok, false);
+  const missing = await writeZip(entries.filter(e => !e.path.startsWith('resources/')).map(e => ({ path: e.path, data: e.bytes })));
+  assert.equal((await service.importFile(missing, { expectedKind: 'world' })).ok, false);
+  assert.equal(imported, null);
+  assert.deepEqual([...blobs.keys()], [asset.id]);
+
   assert.deepEqual(await service.importFile(bundle, { expectedKind: 'world' }), { ok: true });
   assert.ok(imported);
   const importedWorld = (imported as WorldArchiveDocument).world;
