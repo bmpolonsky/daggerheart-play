@@ -1,0 +1,122 @@
+.root {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+  min-width: 0;
+  color: var(--dh-paper-100);
+  --dh-primary-bg: #efc983;
+  --dh-primary-hover: #ffe0a5;
+}
+
+.scroll {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  scrollbar-width: thin;
+  gap: 17px;
+  min-width: 0;
+  padding: 2px 2px 12px;
+}
+
+.scroll > * { flex: none; min-width: 0; }
+
+.heading h2, .title {
+  color: var(--dh-paper-100);
+  font: bold 19px/1.15 Georgia, "Times New Roman", serif;
+  letter-spacing: .01em;
+}
+
+.heading h2, .status, .controls, .timeline, .musicVolume, .output {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.heading:first-child h2 svg, .status, .controls .repeat[aria-pressed=true] { color: var(--dh-primary-bg); }
+.scroll > .heading h2 { font-size: 24px; }
+.local { color: var(--dh-paper-muted); font-size: 12px; }
+
+.root .player {
+  display: grid;
+  gap: 5px;
+  margin-top: -5px;
+  padding: 14px 13px 8px;
+  background: linear-gradient(90deg, #111c31cd, transparent 85%),
+    linear-gradient(transparent 25%, #111a2bb0 58%, #111a2b 97%),
+    url('./bard-night.svg') center / 100% 100% no-repeat;
+  border: 1px solid #8599b758;
+  border-radius: var(--dh-radius-lg);
+}
+
+.status {
+  font-size: 10px;
+  text-transform: uppercase;
+  font-weight: 800;
+  letter-spacing: .12em;
+  gap: 5px;
+}
+
+.title {
+  font-size: 21px;
+  color: #fff8e8;
+  text-shadow: 0 1px 4px #0a111c;
+  max-width: 84%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+
+.controls { gap: 2px; margin: 8px 0 2px; }
+.controls .play { border-radius: 50%; }
+.controls .repeat[aria-pressed=true] { background: var(--dh-control); }
+.timeline { font-variant-numeric: tabular-nums; font-size: 11px; }
+.musicVolume { flex: 1; margin-left: 8px; min-width: 0; }
+.musicVolume > svg { flex: none; }
+.musicVolume label, .timeline label, .output label { flex: 1; }
+
+.layers {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.layer { display: grid; gap: 3px; }
+.layer[data-layer=wind] { --tint: #99dcc6; }
+.layer[data-layer=rain] { --tint: #91c7fa; }
+.layer[data-layer=fire] { --tint: #ffaf77; }
+.layer .tile {
+  justify-items: center;
+  align-content: center;
+  gap: 5px;
+  padding: 9px 2px;
+  font-size: 13px;
+  font-weight: 650;
+  background: var(--dh-control);
+}
+.tile svg { color: var(--tint); }
+.layer .tile[aria-pressed=true] {
+  background: color-mix(in srgb, var(--tint) 13%, var(--dh-ink-900));
+  border-color: color-mix(in srgb, var(--tint) 65%, transparent);
+}
+.layer label { margin-inline: 3px; }
+.tracks { border-top: 1px solid var(--dh-border); padding-top: 12px; display: grid; gap: 6px; }
+.tracks .track {
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 9px;
+  background: transparent;
+  font-size: 14px;
+}
+.track span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tracks .track:global(.dh-is-selected) { background: var(--dh-control); color: var(--dh-primary-bg); }
+.output { border-top: 1px solid var(--dh-border-strong); padding-top: 10px; gap: 6px; }
+.output button:last-child { margin-left: 4px; }
+.output button[aria-pressed=true] { color: var(--dh-primary-bg); background: var(--dh-control); }
+
+@container player-sheet (max-width: 275px) {
+  .root .player { padding-inline: 8px; }
+  .musicVolume > svg { display: none; }
+  .output { flex-wrap: wrap; }
+  .output label { min-width: 90px; }
+}

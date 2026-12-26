@@ -63,6 +63,11 @@ function parseLocalStorageState(value: unknown): AppLocalStorageState | null {
       connectionMode: p2p.connectionMode === 'p2p' || p2p.connectionMode === 'server' ? p2p.connectionMode : undefined
     } : undefined,
     preferences: preferences ? {
+      bardOutput: isRecord(preferences.bardOutput)
+        && typeof preferences.bardOutput.volume === 'number'
+        && preferences.bardOutput.volume >= 0 && preferences.bardOutput.volume <= 1
+        && typeof preferences.bardOutput.muted === 'boolean'
+        ? { volume: preferences.bardOutput.volume, muted: preferences.bardOutput.muted } : undefined,
       privateRolls: typeof preferences.privateRolls === 'boolean' ? preferences.privateRolls : undefined
     } : undefined
   };

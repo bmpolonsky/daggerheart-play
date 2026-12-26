@@ -130,9 +130,9 @@
 }
 
 .player-context-media {
+  flex: 1;
   display: grid;
-  align-content: start;
-  gap: 18px;
+  grid-template-rows: minmax(0, 1fr);
 }
 
 .player-gm-combat-panel {
@@ -775,72 +775,6 @@
   line-height: 1.16;
   overflow-wrap: anywhere;
   text-transform: uppercase;
-}
-
-.player-scene-audio {
-  display: grid;
-  gap: 8px;
-}
-
-.player-scene-audio__block {
-  min-width: 0;
-  display: grid;
-  gap: 8px;
-}
-
-.player-scene-audio__header {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-
-.player-scene-audio__header > svg {
-  flex: 0 0 auto;
-  color: var(--dh-gold-400);
-}
-
-.player-scene-audio__header div {
-  min-width: 0;
-  display: grid;
-  gap: 1px;
-}
-
-.player-scene-audio__header strong,
-.player-scene-audio__header span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.player-scene-audio__header strong {
-  color: var(--dh-paper-100);
-  font-size: 0.72rem;
-  line-height: 1.1;
-}
-
-.player-scene-audio__header span {
-  color: rgba(243, 234, 216, 0.58);
-  font-size: 0.6rem;
-  line-height: 1.1;
-}
-
-.player-scene-audio__controls {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 4px;
-  flex-wrap: wrap;
-}
-
-.player-scene-audio__volume {
-  width: 100%;
-}
-
-.player-scene-audio__volume:has(input:disabled) {
-  cursor: not-allowed;
-  opacity: 0.45;
 }
 
 .player-gm-actions {

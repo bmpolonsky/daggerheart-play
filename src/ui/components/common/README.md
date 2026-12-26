@@ -861,3 +861,7 @@ Generated images and local audio enter the same store via
 scene, or use `worldAssetImageSource(asset)` for image URL fields. In management
 mode `WorldAssetBrowser` also checks all world references before enabling
 deletion. Never persist a temporary Object URL.
+
+For a controlled slider beside a visible icon or between timestamps, use
+`<RangeField size="inline" label="Громкость" min={0} max={100} value={level} />`.
+The label names the input for assistive technology. An optional valueLabel is shown at the right.

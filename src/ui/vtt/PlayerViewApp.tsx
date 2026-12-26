@@ -19,7 +19,7 @@ import { resolveTableSessionContext } from '../../domain/p2p/sessionPresentation
 import { diceAnimationContextKey, shouldAnimateInitialDiceRoll } from '../../domain/tabletop/diceAnimation';
 import { nowIso } from '../../core/utils/date';
 import { normalizeSceneBackgroundFraming, sceneBackgroundTransform } from '../../domain/tabletop/sceneBackground';
-import { gameService, characterService, contentService, encounterService, feedService, p2pSessionService, rollLogService, sceneTableService } from '../../services/serviceRegistry';
+import { bardService, gameService, characterService, contentService, encounterService, feedService, p2pSessionService, rollLogService, sceneTableService } from '../../services/serviceRegistry';
 import { CharacterBuilderModal } from '../characters/CharacterBuilderModal';
 import { CharacterEditor } from '../characters/CharacterEditor';
 import { PlayerTopBar, PlayerLeftRail, PlayerSeatPicker } from './playerView/PlayerChrome';
@@ -102,7 +102,14 @@ export function PlayerViewApp({ role: roleProp }: { role?: TableViewRole }) {
   const [playerCharacterBuilderOpen, setPlayerCharacterBuilderOpen] = useState(false);
   const [editingCharacterId, setEditingCharacterId] = useState<string | null>(null);
   const [contentPreviewItem, setContentPreviewItem] = useState<TableFeedItem | null>(null);
-  const assetUrls = useLiveSceneAssetUrls(viewedScene, sceneTable.assets, role, sceneTable.musicDeliveryMode, liveScene?.music.assetId);
+  const assetUrls = useLiveSceneAssetUrls(viewedScene, sceneTable.assets, role, sceneTable.musicDeliveryMode, role === 'player' ? liveScene?.music.assetId : undefined);
+  useEffect(() => {
+    if (role !== 'gm') return;
+    return () => bardService.reset();
+  }, [game.id, role]);
+  useEffect(() => {
+    if (role === 'gm') bardService.setLibrary(sceneTable.assets, liveScene?.music.assetId);
+  }, [game.id, role, sceneTable.assets, liveScene?.music.assetId]);
   const viewedCharacterId = viewedActor?.kind === 'character' ? viewedActor.actorId : null;
   const viewedAdversaryId = viewedActor?.kind === 'adversary' ? viewedActor.actorId : null;
   const viewedEnvironmentId = viewedActor?.kind === 'environment' ? viewedActor.actorId : null;
@@ -549,11 +556,11 @@ export function PlayerViewApp({ role: roleProp }: { role?: TableViewRole }) {
           onOpenActor={openActor}
           onRollComplete={completeDiceRoll}
         />
-        <SceneAudioRuntime
+        {role === 'player' && <SceneAudioRuntime
           music={resolveSceneMusicSource(liveScene?.music ?? model.scene.music, assetUrls)}
           musicDeliveryMode={sceneTable.musicDeliveryMode}
           role={role}
-        />
+        />}
         {needsSeatSelection && (
           <PlayerSeatPicker
             characters={characters}

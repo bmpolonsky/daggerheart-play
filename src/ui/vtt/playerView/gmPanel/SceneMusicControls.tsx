@@ -1,127 +1,126 @@
 /** @jsxImportSource preact */
-import { FileAudio, Pause, Play, Radio, Square } from 'lucide-react';
+import { useMemo, useState } from 'preact/hooks';
+import { AudioLines, CloudRain, Flame, Music2, Pause, Play, Plus, Repeat1, SkipBack, SkipForward, Square, Volume2, VolumeX, Wind } from 'lucide-react';
 import { useStream } from '../../../../core/hooks/useStream';
+import { bardTracks, layers, timeLabel, trackName } from '../../../../domain/audio/bard';
 import type { SceneTableState } from '../../../../domain/rules/types';
-import { audioService, sceneAudioBroadcastService, sceneTableService } from '../../../../services/serviceRegistry';
-import { Button, Notice, RangeField, Surface } from '../../../components/common';
+import { bardService as bard } from '../../../../services/serviceRegistry';
+import { Button, ChoiceCard, EmptyState, IconButton, Notice, RangeField, SearchField, SectionHeader, Surface, WorldAssetPickerDialog } from '../../../components/common';
+import styles from './Bard.module.css';
+
+const sounds = {
+  wind: { title: 'Ветер', Icon: Wind },
+  rain: { title: 'Дождь', Icon: CloudRain },
+  fire: { title: 'Костёр', Icon: Flame }
+};
+
+function Volume({ label, value, onChange, showValue }: {
+  label: string; value: number; onChange: (value: number) => void; showValue?: boolean;
+}) {
+  const percent = Math.round(value * 100);
+  return <RangeField size="inline" label={label} min={0} max={100} step={1} value={percent}
+    title={label + ' · ' + percent + '%'} aria-valuetext={percent + '%'} valueLabel={showValue ? percent + '%' : undefined}
+    onInput={event => onChange(Number(event.currentTarget.value) / 100)} />;
+}
+
+function NowPlaying({ title, count }: { title: string; count: number }) {
+  const state = useStream(bard.snapshot$);
+  const audio = useStream(bard.playback$);
+  const playing = state.startedAtMs !== null;
+  const action = playing ? 'Пауза' : 'Играть';
+  const status = audio.errors.music ? 'Ошибка' : audio.loading ? 'Загрузка' : !state.assetId ? 'Музыка' : playing ? 'Сейчас играет' : audio.position ? 'На паузе' : 'Выбрано';
+  return (
+    <Surface className={styles.player} aria-label="Музыка сцены" tone="subtle" padding="none">
+      <div className={styles.status}><AudioLines size={15} />{status}</div>
+      <strong className={styles.title} title={title}>{title || 'Выберите трек'}</strong>
+      <div className={styles.controls}>
+        <IconButton size="sm" variant="ghost" aria-label="Предыдущий трек" title="Предыдущий трек" disabled={!count} onClick={() => bard.skip(-1)}><SkipBack size={16} fill="currentColor" /></IconButton>
+        <IconButton className={styles.play} variant="primary" aria-label={action} title={action} disabled={!count} onClick={() => bard.toggleMusic()}>
+          {playing ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
+        </IconButton>
+        <IconButton size="sm" variant="ghost" aria-label="Следующий трек" title="Следующий трек" disabled={!count} onClick={() => bard.skip(1)}><SkipForward size={16} fill="currentColor" /></IconButton>
+        <IconButton size="sm" className={styles.repeat} aria-pressed={state.repeat} aria-label="Повтор трека" title="Повтор трека" variant="ghost" onClick={() => bard.toggleRepeat()}><Repeat1 size={17} /></IconButton>
+        <div className={styles.musicVolume}><Volume2 size={16} /><Volume label="Громкость музыки" value={state.volume} onChange={v => bard.setVolume('music', v)} /></div>
+      </div>
+      <div className={styles.timeline}>
+        <time>{timeLabel(audio.position)}</time>
+        <RangeField size="inline" label="Перемотка" min={0} max={audio.duration || 1} disabled={!audio.duration}
+          step="any" value={audio.position} aria-valuetext={timeLabel(audio.position) + ' из ' + timeLabel(audio.duration)}
+          onInput={event => bard.seek(Number(event.currentTarget.value))} />
+        <time>{timeLabel(audio.duration)}</time>
+      </div>
+    </Surface>
+  );
+}
 
 export function SceneMusicControls({ sceneTable }: { sceneTable: SceneTableState }) {
-  const broadcastState = useStream(sceneAudioBroadcastService.broadcast$);
-  const scene = sceneTable.scenes[sceneTable.liveSceneId] ?? sceneTable.scenes[sceneTable.activeSceneId] ?? null;
-  if (!scene) return null;
-
-  const hasMusicFile = Boolean(scene.music.sourceUrl || scene.music.assetId);
-  const musicTitle = scene.music.title || 'Файл не выбран';
-  const sceneTransferFailed = sceneTable.musicDeliveryMode === 'broadcast'
-    && broadcastState.requestedKind === 'scene-player'
-    && (broadcastState.status === 'error' || broadcastState.status === 'unsupported');
-  const sceneTransferPausedByTab = sceneTable.musicDeliveryMode === 'broadcast' && scene.music.playing && (
-    broadcastState.deliveryKind === 'display' || broadcastState.requestedKind === 'display'
-  );
-  const musicNotice = sceneTransferPausedByTab
-    ? 'Играет у мастера — передача игрокам приостановлена звуком вкладки'
-    : sceneTransferFailed
-    ? broadcastState.message
-    : '';
-  const tabAudioStarting = broadcastState.tabAudioStatus === 'starting';
-  const tabAudioLive = broadcastState.deliveryKind === 'display' && broadcastState.tabAudioStatus === 'live';
-  const tabAudioFailed = broadcastState.tabAudioStatus === 'error' || broadcastState.tabAudioStatus === 'unsupported';
-
-  const toggleSceneMusic = () => {
-    if (scene.music.playing) {
-      sceneTableService.pauseSceneMusic(scene.id, audioService.getSceneMusicPosition());
-      return;
-    }
-    sceneTableService.playSceneMusic(scene.id);
-  };
-
+  const state = useStream(bard.snapshot$);
+  const output = useStream(bard.playback$);
+  const [query, setQuery] = useState('');
+  const [picker, setPicker] = useState(false);
+  const tracks = useMemo(() => bardTracks(sceneTable.assets, query), [sceneTable.assets, query]);
+  const total = useMemo(() => bardTracks(sceneTable.assets).length, [sceneTable.assets]);
+  const selected = state.assetId ? sceneTable.assets[state.assetId] : undefined;
+  const mute = output.muted ? 'Включить звук у себя' : 'Выключить звук у себя';
   return (
-    <div className="player-scene-audio">
-      <Surface as="section" tone="subtle" padding="sm" className="player-scene-audio__block" aria-label="Музыка сцены">
-        <div className="player-scene-audio__header">
-          <FileAudio size={16} aria-hidden="true" />
-          <div>
-            <strong>Музыка сцены</strong>
-            <span title={musicTitle}>{musicTitle}</span>
+    <div className={styles.root} role="group" aria-label="Бард">
+      <div className={styles.scroll}>
+        <SectionHeader className={styles.heading} title={<><Music2 size={19} />Бард</>} actions={<span className={styles.local}>Локально</span>} />
+        <NowPlaying title={selected ? trackName(selected.name) : ''} count={total} />
+        {(['music', ...layers] as const).map(key => output.errors[key] && (
+          <Notice key={key} tone="error" role="alert">{key === 'music' ? 'Музыка' : sounds[key].title} · {output.errors[key]}
+            <Button size="xs" onClick={() => bard.retry(key)}>Повторить</Button>
+          </Notice>
+        ))}
+        <section aria-label="Звуки окружения">
+          <SectionHeader className={styles.heading} title="Окружение" />
+          <div className={styles.layers}>
+            {layers.map(key => {
+              const { title, Icon } = sounds[key];
+              const layer = state.ambience[key];
+              const active = layer.startedAtMs !== null;
+              return <div key={key} className={styles.layer} data-layer={key}>
+                <ChoiceCard selected={active} aria-pressed={active} className={styles.tile} onClick={() => bard.toggleLayer(key)}>
+                  <Icon size={21} aria-hidden="true" />{title}
+                </ChoiceCard>
+                <Volume label={'Громкость слоя: ' + title} value={layer.volume} onChange={v => bard.setVolume(key, v)} />
+              </div>;
+            })}
           </div>
-        </div>
-        <div className="player-scene-audio__controls" aria-label="Управление музыкой сцены">
-          <Button
-            size="sm"
-            variant="secondary"
-            type="button"
-            disabled={!hasMusicFile}
-            title={scene.music.playing ? 'Пауза' : 'Играть'}
-            onClick={toggleSceneMusic}
-            iconBefore={scene.music.playing ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
-          >
-            {scene.music.playing ? 'Пауза' : 'Играть'}
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            type="button"
-            disabled={!hasMusicFile}
-            title="Остановить"
-            onClick={() => sceneTableService.stopSceneMusic(scene.id)}
-            iconBefore={<Square size={14} aria-hidden="true" />}
-          >
-            Стоп
-          </Button>
-        </div>
-        <RangeField
-          className="player-scene-audio__volume"
-          label="Громкость"
-          valueLabel={`${Math.round(scene.music.volume * 100)}%`}
-          min="0"
-          max="1"
-          step="0.01"
-          value={scene.music.volume}
-          disabled={!hasMusicFile}
-          aria-label="Громкость музыки сцены"
-          onInput={(event) => sceneTableService.setSceneMusicVolume(scene.id, Number(event.currentTarget.value))}
-        />
-        {musicNotice && <Notice tone={sceneTransferFailed ? 'error' : 'warning'}>{musicNotice}</Notice>}
-      </Surface>
-
-      <Surface as="section" tone="subtle" padding="sm" className="player-scene-audio__block" aria-label="Звук вкладки">
-        <div className="player-scene-audio__header">
-          <Radio size={16} aria-hidden="true" />
-          <div>
-            <strong>Звук вкладки</strong>
-            {tabAudioLive && <span title={broadcastState.sourceLabel}>{broadcastState.sourceLabel}</span>}
-          </div>
-        </div>
-        <div className="player-scene-audio__controls">
-          <Button
-            size="sm"
-            variant={tabAudioLive || tabAudioStarting ? 'danger' : 'secondary'}
-            type="button"
-            onClick={() => {
-              if (tabAudioLive || tabAudioStarting) {
-                sceneAudioBroadcastService.stopBroadcast('display');
-                return;
-              }
-              void sceneAudioBroadcastService.startDisplayAudioBroadcast('Звук вкладки');
-            }}
-            iconBefore={tabAudioLive || tabAudioStarting ? <Square size={14} aria-hidden="true" /> : <Radio size={14} aria-hidden="true" />}
-          >
-            {tabAudioLive || tabAudioStarting ? 'Остановить трансляцию' : 'Начать трансляцию'}
-          </Button>
-        </div>
-        <RangeField
-          className="player-scene-audio__volume"
-          label="Громкость"
-          valueLabel={`${Math.round(broadcastState.tabAudioVolume * 100)}%`}
-          min="0"
-          max="1"
-          step="0.01"
-          value={broadcastState.tabAudioVolume}
-          aria-label="Громкость звука вкладки"
-          onInput={(event) => sceneAudioBroadcastService.setTabAudioVolume(Number(event.currentTarget.value))}
-        />
-        {tabAudioFailed && <Notice tone="error">{broadcastState.tabAudioMessage}</Notice>}
-      </Surface>
+        </section>
+        <section aria-label="Треки" className={styles.tracks}>
+          <SectionHeader className={styles.heading} title="Треки" actions={
+            <Button size="xs" iconBefore={<Plus size={14} />} onClick={() => setPicker(true)}>Добавить</Button>
+          } />
+          <SearchField aria-label="Поиск треков" size="sm" placeholder="Поиск треков" value={query} onInput={e => setQuery(e.currentTarget.value)} />
+          {!tracks.length && <EmptyState size="sm" title={total ? 'Ничего не найдено' : 'Здесь появится музыка мира'}
+            body={total ? undefined : 'Нажмите «Добавить», чтобы загрузить аудиофайлы.'} />}
+          {tracks.map(asset => {
+            const current = asset.id === state.assetId;
+            const playing = current && state.startedAtMs !== null;
+            return <ChoiceCard key={asset.id} selected={current} className={styles.track} title={asset.name}
+              aria-label={(playing ? 'Пауза: ' : 'Играть: ') + asset.name}
+              onClick={() => current ? bard.toggleMusic() : bard.select(asset.id)}>
+              {playing ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}
+              <span>{trackName(asset.name)}</span>
+              {playing && <AudioLines size={16} />}
+            </ChoiceCard>;
+          })}
+        </section>
+      </div>
+      <footer className={styles.output}>
+        <IconButton size="sm" variant="ghost" aria-label={mute} title={mute} aria-pressed={output.muted} onClick={() => bard.setOutput({ muted: !output.muted })}>
+          {output.muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+        </IconButton>
+        <Volume label="Громкость у меня" value={output.volume} showValue onChange={volume => bard.setOutput({ volume })} />
+        <Button size="xs" noWrap iconBefore={<Square size={12} fill="currentColor" />} onClick={() => bard.stopAll()}>Остановить всё</Button>
+      </footer>
+      {picker && <WorldAssetPickerDialog kind="audio" selectedId={selected?.id} onClose={() => setPicker(false)}
+        onSelect={asset => {
+          if (asset.storage !== 'indexeddb') throw new Error('Выберите локальный аудиофайл.');
+          setQuery('');
+          bard.select(asset.id);
+        }} />}
     </div>
   );
 }

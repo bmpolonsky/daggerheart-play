@@ -173,7 +173,7 @@ export function GmRightPanel({
         <TabButton active={activeView === 'prepared'} title="Подготовлено" aria-label="Подготовлено" onClick={() => setActiveView('prepared')}><PackageCheck size={16} aria-hidden="true" /></TabButton>
         <TabButton active={activeView === 'scenes'} title="Сцены" aria-label="Сцены" onClick={() => setActiveView('scenes')}><Clapperboard size={16} aria-hidden="true" /></TabButton>
         <TabButton active={activeView === 'actions'} title="Действия" aria-label="Действия" onClick={() => setActiveView('actions')}><Zap size={16} aria-hidden="true" /></TabButton>
-        <TabButton active={activeView === 'media'} title="Музыка" aria-label="Музыка" onClick={() => setActiveView('media')}><Music2 size={16} aria-hidden="true" /></TabButton>
+        <TabButton active={activeView === 'media'} title="Бард" aria-label="Музыка" onClick={() => setActiveView('media')}><Music2 size={16} aria-hidden="true" /></TabButton>
       </Tabs>
       {configureButton}
     </div>

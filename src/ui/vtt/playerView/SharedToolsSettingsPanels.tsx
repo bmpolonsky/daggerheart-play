@@ -39,7 +39,6 @@ import type { TableViewRole } from './types';
 import { OfflineSettings } from './sharedTools/OfflineSettings';
 
 export function SharedToolsGameSettingsPanel({ game }: { game: GameState }) {
-  const sceneTable = useStream(sceneTableService.sceneTable$);
   return (
     <section className="player-tools-settings-panel">
       <TextField
@@ -72,14 +71,6 @@ export function SharedToolsGameSettingsPanel({ game }: { game: GameState }) {
         <option value="core">Только Corebook</option>
         <option value="hope-and-fear">Corebook + Hope &amp; Fear</option>
         <option value="all">Все материалы, включая The Void</option>
-      </SelectField>
-      <SelectField
-        label="Передача музыки сцены"
-        value={sceneTable.musicDeliveryMode}
-        onChange={(event) => sceneTableService.setSceneMusicDeliveryMode(event.currentTarget.value as 'download' | 'broadcast')}
-      >
-        <option value="download">Сначала загрузить файл</option>
-        <option value="broadcast">Передавать во время воспроизведения</option>
       </SelectField>
       <OfflineSettings />
     </section>

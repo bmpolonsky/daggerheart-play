@@ -34,6 +34,7 @@ export interface AppLocalStorageState {
   };
   preferences?: {
     privateRolls?: boolean;
+    bardOutput?: { volume: number; muted: boolean };
   };
 }
 

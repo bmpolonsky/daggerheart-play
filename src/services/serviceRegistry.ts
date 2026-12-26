@@ -1,5 +1,6 @@
 import { EventRollService } from './EventRollService';
 import { unifiedRollDraftService } from './UnifiedRollDraftService';
+import { BardService } from './BardService';
 import { AssetService } from './AssetService';
 import { OfflineService } from './OfflineService';
 import { AudioService } from './AudioService';
@@ -40,6 +41,7 @@ import { NpcGeneratorService } from './NpcGeneratorService';
 
 export const nameGeneratorService = new NameGeneratorService();
 export const assetService = new AssetService();
+export const bardService = new BardService(assetService);
 export const offlineService = new OfflineService(assetService);
 export const persistenceService = new PersistenceService(undefined, assetService);
 export const importExportService = new ImportExportService(assetService, persistenceService);
