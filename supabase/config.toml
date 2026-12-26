@@ -260,13 +260,6 @@ inspector_port = 8083
 # Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
 # entrypoint = "./functions/MY_FUNCTION_NAME/index.ts"
 
-[functions.turn-credentials]
-enabled = true
-# The function validates the user with auth.getUser and checks active room
-# membership through RLS. The legacy gateway gate supports only legacy JWTs.
-verify_jwt = false
-entrypoint = "./functions/turn-credentials/index.ts"
-
 [analytics]
 enabled = true
 port = 54327
@@ -285,3 +278,7 @@ s3_region = "env(S3_REGION)"
 s3_access_key = "env(S3_ACCESS_KEY)"
 # Configures AWS_SECRET_ACCESS_KEY for S3 bucket
 s3_secret_key = "env(S3_SECRET_KEY)"
+
+[functions.roomstep]
+verify_jwt = false
+entrypoint = "./functions/roomstep/index.ts"

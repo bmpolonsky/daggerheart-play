@@ -1,25 +1,38 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useStream } from '../../../core/hooks/useStream';
-import type { SceneMusicDeliveryMode } from '../../../domain/audio/sceneAudio';
 import type { MapAsset, TableScene } from '../../../domain/tabletop/types';
-import { assetService, p2pSessionService } from '../../../services/serviceRegistry';
+import { assetService, audioService, p2pSessionService } from '../../../services/serviceRegistry';
+import { watchTrack } from '../../../services/roomstep/bufferedTrack';
 import type { TableViewRole } from './types';
 
 export function useLiveSceneAssetUrls(
   viewedScene: TableScene,
   sceneAssets: Record<string, MapAsset>,
   role: TableViewRole,
-  musicDeliveryMode: SceneMusicDeliveryMode,
   musicAssetId?: string
 ): Record<string, string> {
   const p2pSession = useStream(p2pSessionService.session$);
   const [assetUrls, setAssetUrls] = useState<Record<string, string>>({});
-  const pendingAssetRequests = useRef<Set<string>>(new Set());
   const objectUrls = useRef<Record<string, string>>({});
+  const [stream, setStream] = useState<{ id: string; url: string } | null>(null);
+  const track = role === 'player' && musicAssetId ? sceneAssets[musicAssetId] : undefined;
+  useEffect(() => {
+    setStream(null);
+    if (!track?.byteSize || track.storage !== 'indexeddb' || !p2pSession.connected) return;
+    return watchTrack(track.id, track.mimeType, track.byteSize, url => setStream({ id: track.id, url }));
+  }, [track?.id, track?.byteSize, track?.storage, track?.mimeType, p2pSession.connected]);
+  // An older worker, incompatible decoder or interrupted stream can always
+  // fall back to the completed IndexedDB blob. Never restart a healthy player.
+  useEffect(() => {
+    if (!stream) return;
+    return audioService.audio$.subscribe(state => {
+      if (state.sceneAudioStatus === 'error') setStream(null);
+    });
+  }, [stream]);
   const liveSceneAssetIds = useMemo(() => [
     viewedScene?.backgroundAssetId,
-    role === 'gm' || musicDeliveryMode === 'download' ? musicAssetId : undefined
-  ].filter((assetId): assetId is string => Boolean(assetId)), [viewedScene?.backgroundAssetId, musicAssetId, musicDeliveryMode, role]);
+    musicAssetId
+  ].filter((assetId): assetId is string => Boolean(assetId)), [viewedScene?.backgroundAssetId, musicAssetId]);
 
   useEffect(() => () => {
     for (const objectUrl of Object.values(objectUrls.current)) {
@@ -48,56 +61,42 @@ export function useLiveSceneAssetUrls(
     });
   }, [liveSceneAssetIds]);
 
+  // Replayed snapshots rebuild the asset dictionary. Keep in-flight requests
+  // alive while the set of required files stays the same.
+  const requiredFiles = JSON.stringify(liveSceneAssetIds.filter(id => sceneAssets[id]?.storage === 'indexeddb'));
   useEffect(() => {
-    const missingAssetIds = liveSceneAssetIds.filter((assetId) => sceneAssets[assetId]?.storage === 'indexeddb' && !objectUrls.current[assetId]);
+    const missingAssetIds = (JSON.parse(requiredFiles) as string[]).filter(id => !objectUrls.current[id]);
     if (missingAssetIds.length === 0) return;
     let cancelled = false;
-    const load = async () => {
-      const entries = await Promise.all(missingAssetIds.map(async (assetId) => {
-        const localUrl = await assetService.getObjectUrl(assetId);
-        if (localUrl) {
-          return [assetId, localUrl] as const;
-        }
-        if (role !== 'player' || !p2pSession.connected || pendingAssetRequests.current.has(assetId)) {
-          return [assetId, null] as const;
-        }
-        pendingAssetRequests.current.add(assetId);
-        try {
-          const reason = assetId === musicAssetId ? 'scene-music' : 'scene-background';
-          const received = await p2pSessionService.requestAsset(assetId, reason);
-          if (!received) {
-            return [assetId, null] as const;
-          }
-          return [assetId, await assetService.getObjectUrl(assetId)] as const;
-        } finally {
-          pendingAssetRequests.current.delete(assetId);
-        }
-      }));
-      if (cancelled) {
-        for (const [, objectUrl] of entries) {
-          if (objectUrl) URL.revokeObjectURL(objectUrl);
-        }
-        return;
-      }
-      const loadedEntries = entries.filter((entry): entry is readonly [string, string] => Boolean(entry[1]));
-      if (loadedEntries.length === 0) return;
-      setAssetUrls((current) => ({
-        ...current,
-        ...Object.fromEntries(loadedEntries.map(([assetId, objectUrl]) => {
-          const previousUrl = objectUrls.current[assetId];
-          if (previousUrl && previousUrl !== objectUrl) {
-            URL.revokeObjectURL(previousUrl);
-          }
-          objectUrls.current[assetId] = objectUrl;
-          return [assetId, objectUrl] as const;
-        }))
-      }));
+    let timer: number | undefined;
+    const load = async (assetId: string) => {
+      const localUrl = await assetService.getObjectUrl(assetId);
+      if (localUrl || cancelled || role !== 'player' || !p2pSession.connected) return localUrl;
+      const reason = assetId === musicAssetId ? 'scene-music' : 'scene-background';
+      const received = await p2pSessionService.requestAsset(assetId, reason);
+      return received ? assetService.getObjectUrl(assetId) : null;
     };
-    void load();
+    const run = async () => {
+      const missing = missingAssetIds.filter(id => !objectUrls.current[id]);
+      await Promise.all(missing.map(async id => {
+        const url = await load(id).catch(() => null);
+        if (!url) return;
+        if (cancelled) {
+          URL.revokeObjectURL(url);
+          return;
+        }
+        objectUrls.current[id] = url;
+        setAssetUrls(current => ({ ...current, [id]: url }));
+      }));
+      if (!cancelled && role === 'player' && p2pSession.connected && missing.some(id => !objectUrls.current[id]))
+        timer = window.setTimeout(run, 5000);
+    };
+    void run();
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
-  }, [liveSceneAssetIds, p2pSession.connected, role, sceneAssets]);
+  }, [requiredFiles, p2pSession.connected, role, musicAssetId]);
 
-  return assetUrls;
+  return stream && stream.id === musicAssetId ? { ...assetUrls, [stream.id]: stream.url } : assetUrls;
 }

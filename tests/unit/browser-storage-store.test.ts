@@ -77,7 +77,8 @@ test('local app storage migrates old P2P and preference keys into one key', () =
     assert.equal('password' in migrated.p2p.inviteDraft, false);
     assert.equal(migrated.preferences.privateRolls, true);
     assert.equal(readActiveSession()?.participantName, 'GM');
-    assert.equal(initialInviteDraftState().roomId, 'ROOM2');
+    assert.match(initialInviteDraftState().roomId, /^[A-Z0-9]{6}$/);
+    assert.equal(readActiveSession()?.protocol, undefined);
   } finally {
     Object.defineProperty(globalThis, 'window', { value: originalWindow, configurable: true });
     localAppStorageStore.reload();
@@ -159,7 +160,7 @@ test('P2P helpers write only through the single app storage key', () => {
       participantId: 'seat-player',
       actorIds: ['hero-player']
     });
-    persistInviteDraft({ roomId: 'ROOM4' });
+    persistInviteDraft({ roomId: 'ROOM04' });
     persistRoomCodeRefreshBlockedUntil(Date.now() + 60_000);
     writeStoredPlayerSeatId('ROOM3', 'seat-3');
 
@@ -173,7 +174,7 @@ test('P2P helpers write only through the single app storage key', () => {
     assert.deepEqual(readActiveSession()?.actorIds, ['hero-player']);
     assert.equal(shouldResumeActiveSession('player'), true);
     assert.equal(shouldResumeActiveSession('gm'), false);
-    assert.equal(initialInviteDraftState().roomId, 'ROOM4');
+    assert.equal(initialInviteDraftState().roomId, 'ROOM04');
     assert.equal(readStoredPlayerSeatId('ROOM3'), 'seat-3');
 
     forgetActiveSession();

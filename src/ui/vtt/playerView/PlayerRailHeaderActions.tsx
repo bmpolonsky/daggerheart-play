@@ -20,10 +20,9 @@ export function PlayerRailHeaderActions({ role, onOpenTool }: { role: TableViewR
       <div className="player-chronicle-header__actions">
         <P2PHealthIndicator placement="chronicle" role={role} roomControls />
         <OfflineCopyIndicator />
-        <ActionMenu
+        {role === 'gm' && <ActionMenu
           ariaLabel="Ещё"
           items={[
-            ...(role === 'gm' ? [
               {
                 id: 'notes',
                 label: 'Заметки',
@@ -43,14 +42,13 @@ export function PlayerRailHeaderActions({ role, onOpenTool }: { role: TableViewR
                 disabled: !hasClearableActivity,
                 onSelect: () => setClearChronicleOpen(true)
               }
-            ] : [])
           ]}
           renderTrigger={(props) => (
             <IconButton {...props} variant="ghost" size="sm" title="Ещё" aria-label="Ещё">
               <Ellipsis size={15} aria-hidden="true" />
             </IconButton>
           )}
-        />
+        />}
       </div>
       {clearChronicleOpen && (
         <ConfirmDialog

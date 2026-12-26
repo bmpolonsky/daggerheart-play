@@ -4,7 +4,6 @@ import { characterService, diceService } from "../../src/services/serviceRegistr
 import { SyncService } from "../../src/services/SyncService";
 import { P2PSessionService } from "../../src/services/P2PSessionService";
 import { P2PRoomConnection } from "../../src/services/p2p/P2PRoomConnection";
-import { MultiStrategyP2PTransport } from "../../src/services/p2p/MultiStrategyP2PTransport";
 import type { P2PBinaryPayload, P2PTargetPeer, P2PTransportAdapter, P2PTransportFactoryContext, P2PTransportMode, P2PTransportStrategy, P2PWireEnvelope } from "../../src/services/p2p/P2PTransportAdapter";
 import { PlayerActionRequestService } from "../../src/services/PlayerActionRequestService";
 import { PlayerActivationQueueService } from "../../src/services/PlayerActivationQueueService";
@@ -54,7 +53,6 @@ export class ScriptedP2PNetwork {
   controlMessages: Record<string, number> = {};
   dataMessages: Record<string, number> = {};
   binaryMessages: Record<string, number> = {};
-  mediaMessages: Record<string, number> = {};
   private nextPeerNumber = 1;
   private readonly rooms = new Map<string, Set<ScriptedP2PTransport>>();
   private disabledStrategies = new Set<P2PTransportStrategy>();
@@ -92,13 +90,6 @@ export class ScriptedP2PNetwork {
 
   createTransport(options: ScriptedP2PTransportOptions): P2PTransportAdapter {
     this.transportStrategies.push(options.strategy);
-    if (!options.strategy || options.strategy === 'auto') {
-      return new MultiStrategyP2PTransport({
-        mode: 'auto',
-        ackTimeoutMs: 40,
-        createTransport: (childOptions) => this.createTransport(childOptions)
-      });
-    }
     return new ScriptedP2PTransport(this, options);
   }
 
@@ -109,20 +100,12 @@ export class ScriptedP2PNetwork {
     this.connects += 1;
     this.connectedRoomIds.push(roomId);
     transport.roomId = roomId;
-    transport.peerId = `peer-${this.nextPeerNumber++}`;
+    transport.peerId ||= `peer-${this.nextPeerNumber++}`;
     const roomKey = this.roomKey(transport.strategy, roomId);
     const peers = this.rooms.get(roomKey) ?? new Set<ScriptedP2PTransport>();
     this.rooms.set(roomKey, peers);
     const existingPeers = Array.from(peers);
     peers.add(transport);
-    existingPeers.forEach((peer) => {
-      peer.publishedMediaStreams.forEach((metadata, stream) => {
-        transport.emitMediaStream(stream, peer.peerId, metadata);
-      });
-      transport.publishedMediaStreams.forEach((metadata, stream) => {
-        peer.emitMediaStream(stream, transport.peerId, metadata);
-      });
-    });
     if (this.drops.suppressPeerJoinNotifications) {
       return;
     }
@@ -208,18 +191,6 @@ export class ScriptedP2PNetwork {
     recipients.forEach((peer) => peer.emitBinary(buffer.slice(0), sender.peerId, metadata));
   }
 
-  publishMediaStream(sender: ScriptedP2PTransport, stream: MediaStream, metadata?: unknown): void {
-    if (this.disabledStrategies.has(sender.strategy)) {
-      return;
-    }
-    const recipients = Array.from(this.rooms.get(this.roomKey(sender.strategy, sender.roomId)) ?? []).filter((peer) => peer !== sender);
-    const kind = metadata && typeof metadata === 'object' && typeof (metadata as { kind?: unknown }).kind === 'string'
-      ? (metadata as { kind: string }).kind
-      : 'unknown';
-    this.mediaMessages[kind] = (this.mediaMessages[kind] ?? 0) + recipients.length;
-    recipients.forEach((peer) => peer.emitMediaStream(stream, sender.peerId, metadata));
-  }
-
   private roomKey(strategy: P2PTransportStrategy, roomId: string): string {
     return `${strategy}:${roomId}`;
   }
@@ -237,8 +208,6 @@ class ScriptedP2PTransport implements P2PTransportAdapter {
   private readonly peerLeaveListeners = new Set<(peerId: string) => void>();
   private readonly errorListeners = new Set<(message: string) => void>();
   private readonly binaryListeners = new Set<(data: ArrayBuffer, peerId: string, metadata?: unknown) => void>();
-  private readonly mediaStreamListeners = new Set<(stream: MediaStream, peerId: string, metadata?: unknown) => void>();
-  readonly publishedMediaStreams = new Map<MediaStream, unknown>();
 
   constructor(private readonly network: ScriptedP2PNetwork, options: ScriptedP2PTransportOptions) {
     this.strategy = options.strategy && options.strategy !== 'auto' ? options.strategy : 'nostr';
@@ -252,8 +221,6 @@ class ScriptedP2PTransport implements P2PTransportAdapter {
     this.network.disconnect(this);
     this.listeners.clear();
     this.binaryListeners.clear();
-    this.mediaStreamListeners.clear();
-    this.publishedMediaStreams.clear();
   }
 
   async send(envelope: P2PWireEnvelope, targetPeer?: P2PTargetPeer): Promise<void> {
@@ -290,24 +257,6 @@ class ScriptedP2PTransport implements P2PTransportAdapter {
     return () => this.errorListeners.delete(listener);
   }
 
-  async publishMediaStream(stream: MediaStream, metadata?: unknown): Promise<void> {
-    this.publishedMediaStreams.set(stream, metadata);
-    this.network.publishMediaStream(this, stream, metadata);
-  }
-
-  removeMediaStream(stream: MediaStream): void {
-    this.publishedMediaStreams.delete(stream);
-  }
-
-  async addMediaTrack(_track: MediaStreamTrack, stream: MediaStream, metadata?: unknown): Promise<void> {
-    this.publishedMediaStreams.set(stream, metadata);
-    this.network.publishMediaStream(this, stream, metadata);
-  }
-
-  subscribeMediaStreams(listener: (stream: MediaStream, peerId: string, metadata?: unknown) => void): () => void {
-    this.mediaStreamListeners.add(listener);
-    return () => this.mediaStreamListeners.delete(listener);
-  }
 
   emit(envelope: P2PWireEnvelope, sourcePeerId: string): void {
     this.listeners.forEach((listener) => listener(envelope, { sourcePeerId }));
@@ -317,9 +266,6 @@ class ScriptedP2PTransport implements P2PTransportAdapter {
     this.binaryListeners.forEach((listener) => listener(data, peerId, metadata));
   }
 
-  emitMediaStream(stream: MediaStream, peerId: string, metadata?: unknown): void {
-    this.mediaStreamListeners.forEach((listener) => listener(stream, peerId, metadata));
-  }
 
   notifyPeerJoin(peerId: string): void {
     this.peerJoinListeners.forEach((listener) => listener(peerId));
@@ -362,7 +308,6 @@ export function createTestP2PSession(network: ScriptedP2PNetwork, options: { dic
     options.sceneTableService ?? new SceneTableService(),
     options.dice ? diceService : undefined,
     options.assetService ?? new AssetService(null),
-    undefined,
     undefined,
     options.transportFactory ?? ((transportOptions) => {
       const transport = network.createTransport(transportOptions);

@@ -208,11 +208,11 @@ export async function openSharedGmGame(page: Page, roomId = 'E2EROOM'): Promise<
       version: 1,
       p2p: {
         connectionMode: 'p2p',
-        inviteDraft: { roomId: activeRoomId },
-        activeSession: { version: 1, role: 'gm', roomId: activeRoomId, participantName: 'Мастер', updatedAt: new Date().toISOString() }
+        inviteDraft: { protocol: 'roomstep', roomId: activeRoomId },
+        activeSession: { version: 1, protocol: 'roomstep', role: 'gm', roomId: activeRoomId, participantName: 'Мастер', updatedAt: new Date().toISOString() }
       }
     }));
-  }, roomId);
+  }, roomId.replace(/[^A-Za-z0-9]/g, '').slice(-6).padStart(6, '0').toUpperCase());
   await page.goto('/#/game');
   await expect(page.locator('[data-vtt-root]')).toBeVisible({ timeout: 15_000 });
   const networkButton = page.getByRole('button', { name: /Сетевая игра:/ });
@@ -235,10 +235,10 @@ export async function openSharedPlayerGame(page: Page, roomId = 'E2EROOM'): Prom
       version: 1,
       p2p: {
         connectionMode: 'p2p',
-        activeSession: { version: 1, role: 'player', roomId: activeRoomId, participantName: 'Игрок', updatedAt: new Date().toISOString() }
+        activeSession: { version: 1, protocol: 'roomstep', role: 'player', roomId: activeRoomId, participantName: 'Игрок', updatedAt: new Date().toISOString() }
       }
     }));
-  }, roomId);
+  }, roomId.replace(/[^A-Za-z0-9]/g, '').slice(-6).padStart(6, '0').toUpperCase());
   await page.goto('/#/game');
   await expect(page.locator('[data-vtt-root]')).toBeVisible({ timeout: 15_000 });
 }
@@ -256,7 +256,7 @@ export async function openPlayerGame(page: Page, roomId = 'TEST-ROOM'): Promise<
       version: 1,
       p2p: {
         activeSession: {
-          version: 1,
+          version: 1, protocol: 'roomstep',
           role: 'player',
           roomId: activeRoomId,
           participantName: 'Игрок',
@@ -264,7 +264,7 @@ export async function openPlayerGame(page: Page, roomId = 'TEST-ROOM'): Promise<
         }
       }
     }));
-  }, roomId);
+  }, roomId.replace(/[^A-Za-z0-9]/g, '').slice(-6).padStart(6, '0').toUpperCase());
   await page.goto('/#/game');
   await expect(page.locator('[data-vtt-root]')).toBeVisible({ timeout: 15_000 });
 }

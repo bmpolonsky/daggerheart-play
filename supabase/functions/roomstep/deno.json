@@ -1,0 +1,8 @@
+{
+  "imports": {
+    "@bmpolonsky/roomstep": "https://raw.githubusercontent.com/bmpolonsky/roomstep/0cd3b75c8f55411daa3fb78b86a474bed1fe4eb9/src/index.ts",
+    "@bmpolonsky/roomstep/server": "https://raw.githubusercontent.com/bmpolonsky/roomstep/0cd3b75c8f55411daa3fb78b86a474bed1fe4eb9/src/server.ts",
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2.108.2",
+    "postgres": "npm:postgres@3.4.7"
+  }
+}

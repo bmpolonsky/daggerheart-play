@@ -9,7 +9,7 @@ export function readSupabaseSessionConfig(env: Partial<ImportMetaEnv> = import.m
   if (!url || !publishableKey) return null;
   try {
     const parsed = new URL(url);
-    if (parsed.protocol !== 'https:') return null;
+    if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(parsed.hostname))) return null;
   } catch {
     return null;
   }

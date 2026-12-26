@@ -13,14 +13,14 @@ const session = {
 
 describe('Safe connection report', () => {
   it('omits identities, raw errors, arbitrary state and secrets', () => {
-    const report = createSafeDiagnosticReport(session, [], 4000, '479c401', true);
+    const report = createSafeDiagnosticReport(session, 4000, '479c401', true);
     const text = JSON.stringify(report);
     expect(text).not.toMatch(/SECRET|roomId|peerId|characterSync|message|lastSeenAt/);
     expect(report.session.connectionDiagnostics[0]).toMatchObject({ id: 'auth-session', status: 'running', elapsedMs: 3000 });
     expect(report.session.routes[0]).toMatchObject({ status: 'waiting', activePeers: 1, hasError: true });
   });
   it('does not pass unexpected stage error codes through', () => {
-    const report = createSafeDiagnosticReport({ ...session, connectionDiagnostics: [{ ...stage, errorCode: 'SECRET' }] as unknown as ConnectionStageDiagnostic[] }, [], 4000, 'SECRET?token=SECRET', true);
+    const report = createSafeDiagnosticReport({ ...session, connectionDiagnostics: [{ ...stage, errorCode: 'SECRET' }] as unknown as ConnectionStageDiagnostic[] }, 4000, 'SECRET?token=SECRET', true);
     expect(JSON.stringify(report)).not.toContain('SECRET');
     expect(report.release).toBe('unknown');
   });
@@ -36,7 +36,7 @@ describe('Safe connection report', () => {
     expect(hint).not.toContain('Остановилось');
   });
   it('exports only the safe journal schema', () => {
-    const report = createSafeDiagnosticReport(session, [], 4000, '479c401', true, [{ at: 4000, area: 'network', operation: 'auth-session', phase: 'failed', message: 'SECRET', roomId: 'SECRET' }] as never);
+    const report = createSafeDiagnosticReport(session, 4000, '479c401', true, [{ at: 4000, area: 'network', operation: 'auth-session', phase: 'failed', message: 'SECRET', roomId: 'SECRET' }] as never);
     expect(JSON.stringify(report)).not.toContain('SECRET');
     expect(report.journal).toHaveLength(1);
   });
@@ -57,10 +57,10 @@ it('explains a successful cloud-to-P2P fallback rather than claiming the connect
 
 it('preserves the actual build release marker but rejects arbitrary release text', () => {
   for (const release of ['daggerheart-play@c03833b', 'daggerheart-play@c03833bcae90970718e898f689e3b35cddffcf8e', '479c401']) {
-    expect(createSafeDiagnosticReport(session, [], 4000, release, true).release).toBe(release);
+    expect(createSafeDiagnosticReport(session, 4000, release, true).release).toBe(release);
   }
   for (const release of ['https://host/?token=SECRET', 'daggerheart-play@SECRET', 'SECRET', 'user@example.com', 'daggerheart-play@c03833b?token=SECRET', 'c03833b\nSECRET']) {
-    expect(createSafeDiagnosticReport(session, [], 4000, release, true).release).toBe('unknown');
+    expect(createSafeDiagnosticReport(session, 4000, release, true).release).toBe('unknown');
   }
 });
 

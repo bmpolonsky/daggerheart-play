@@ -85,11 +85,17 @@ async function cleanPreparedCaches(keep) {
 }
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET' || event.request.cache === 'no-store') return;
+  if (event.request.method !== 'GET') return;
+  const tracks = new URL('roomstep-audio/', self.registration.scope).href;
+  if (event.request.url.startsWith(tracks)) {
+    event.respondWith(readTrack(event, event.request.url.slice(tracks.length)));
+    return;
+  }
+  if (event.request.cache === 'no-store') return;
   const url = new URL(event.request.url);
   if (event.request.mode === 'navigate') {
     const path = url.pathname.slice(new URL(self.registration.scope).pathname.length);
-    if (!/^(?:index\.html|(?:game|join|tools|library|calls)(?:\/.*)?)?$/.test(path)) return;
+    if (!/^(?:index\.html|(?:game|join|tools|library)(?:\/.*)?)?$/.test(path)) return;
   }
   if (url.origin === self.location.origin && /\/(?:offline-sw\.js|offline-manifest\.json)$/.test(url.pathname)) {
     return;
@@ -161,4 +167,42 @@ async function partialResponse(request, response) {
   headers.set('Content-Length', String(end - start + 1));
   headers.set('Accept-Ranges', 'bytes');
   return new Response(body.slice(start, end + 1), { status: 206, headers });
+}
+
+// Only the requesting tab can serve its track. The URL is local, temporary
+// and contains neither a room code nor a bearer token. Bypass all caches.
+async function readTrack(event, path) {
+  const match = /^[a-f0-9-]+\/(\d+)\/([a-z0-9.+-]+)$/i.exec(path);
+  const client = event.clientId && await self.clients.get(event.clientId);
+  if (!match || !client || event.request.destination !== 'audio') return new Response(null, { status: 404 });
+  const size = Number(match[1]);
+  const range = event.request.headers.get('range');
+  const spec = range && /^bytes=(\d*)-(\d*)$/.exec(range);
+  let offset = spec ? (spec[1] ? Number(spec[1]) : Math.max(0, size - Number(spec[2]))) : 0;
+  const end = spec && spec[1] && spec[2] ? Math.min(size - 1, Number(spec[2])) : size - 1;
+  if (!Number.isSafeInteger(size) || offset > end || (range && !spec))
+    return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */' + size } });
+  const headers = new Headers({ 'Content-Type': 'audio/' + match[2], 'Content-Length': String(end - offset + 1),
+    'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes' });
+  if (range) headers.set('Content-Range', 'bytes ' + offset + '-' + end + '/' + size);
+  let cancelled = false;
+  const stream = new ReadableStream({
+    async pull(controller) {
+      const { port1, port2 } = new MessageChannel();
+      const blob = await new Promise(resolve => {
+        const timeout = setTimeout(() => { port1.close(); resolve(null); }, 16000);
+        port1.onmessage = ({ data }) => { clearTimeout(timeout); port1.close(); resolve(data); };
+        client.postMessage({ type: 'track-range', url: event.request.url, offset, end }, [port2]);
+      });
+      if (cancelled) return;
+      if (!blob?.size || offset + blob.size > end + 1) throw Error('Audio buffer unavailable');
+      const data = await blob.arrayBuffer();
+      if (cancelled) return;
+      controller.enqueue(new Uint8Array(data));
+      offset += data.byteLength;
+      if (offset > end) controller.close();
+    },
+    cancel() { cancelled = true; }
+  });
+  return new Response(stream, { status: range ? 206 : 200, headers });
 }

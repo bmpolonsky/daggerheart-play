@@ -226,51 +226,6 @@ test('P2P room connection keeps logical and transport-verified peer identities s
   }
 });
 
-test('P2P room connection forwards media streams through the adapter', async () => {
-  const restoreWindow = installTimerWindow();
-  const network = new ScriptedP2PNetwork({ dropSnapshots: 0, dropSnapshotRequests: 0 });
-  const gmRoom = new P2PRoomConnection(network.createTransport({}), { heartbeatMs: 20, gmTimeoutMs: 80 });
-  const playerRoom = new P2PRoomConnection(network.createTransport({}), { heartbeatMs: 20, gmTimeoutMs: 80 });
-  const received: Array<{ stream: MediaStream; peerId: string; metadata?: unknown }> = [];
-  playerRoom.subscribeMediaStreams((stream, peerId, metadata) => {
-    received.push({ stream, peerId, metadata });
-  });
-
-  try {
-    await gmRoom.connect('media-room', {
-      id: 'gm',
-      name: 'GM',
-      role: 'gm',
-      actorIds: [],
-      connected: true,
-      updatedAt: '2026-05-26T00:00:00.000Z'
-    });
-    await playerRoom.connect('media-room', {
-      id: 'player',
-      name: 'Player',
-      role: 'player',
-      actorIds: [],
-      connected: true,
-      updatedAt: '2026-05-26T00:00:00.000Z'
-    });
-
-    const stream = { id: 'stream-1' } as unknown as MediaStream;
-    await gmRoom.publishMediaStream(stream, { kind: 'voice', label: 'GM' });
-
-    await waitFor(() => {
-      assert.equal(received.length, 1);
-      assert.equal(received[0]?.stream, stream);
-      assert.equal(received[0]?.peerId, gmRoom.peerId);
-      assert.deepEqual(received[0]?.metadata, { kind: 'voice', label: 'GM' });
-      assert.equal(network.mediaMessages.voice, 1);
-    }, 1000);
-  } finally {
-    await playerRoom.disconnect().catch(() => undefined);
-    await gmRoom.disconnect().catch(() => undefined);
-    restoreWindow();
-  }
-});
-
 class ContextProbeTransport implements P2PTransportAdapter {
   readonly id = 'context-probe';
   readonly label = 'Context Probe';

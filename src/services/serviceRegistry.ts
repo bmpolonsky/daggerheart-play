@@ -14,13 +14,9 @@ import { ImportExportService } from './ImportExportService';
 import { P2PSessionService } from './P2PSessionService';
 import type { P2PTransportAdapter } from './p2p/P2PTransportAdapter';
 import type { P2PTransportFactoryContext } from './p2p/P2PTransportAdapter';
-import { createConfiguredP2PTransport } from './p2p/MultiStrategyP2PTransport';
-import { HybridSessionTransport } from './p2p/HybridSessionTransport';
-import { shouldUseServerSession } from '../domain/p2p/serverSession';
+import { RoomstepTransport } from './roomstep/RoomstepTransport';
+import { roomApi } from './roomstep/api';
 import { readSupabaseSessionConfig } from '../domain/p2p/supabaseSession';
-import { SupabaseRelayTransport } from './SupabaseRelayTransport';
-import { SupabaseAssetService } from './SupabaseAssetService';
-import type { TrysteroP2PTransportOptions } from './TrysteroSyncTransport';
 import { PersistenceService } from './PersistenceService';
 import { PlayerActionRequestService } from './PlayerActionRequestService';
 import { PlayerActivationQueueService } from './PlayerActivationQueueService';
@@ -28,7 +24,6 @@ import { PlayerPresenceService } from './PlayerPresenceService';
 import { PreparedActorService } from './PreparedActorService';
 import { RollLogService } from './RollLogService';
 import { SceneTableService } from './SceneTableService';
-import { SceneAudioBroadcastService } from './SceneAudioBroadcastService';
 import { SyncService } from './SyncService';
 import { TabletopService } from './TabletopService';
 import { UiService } from './UiService';
@@ -56,32 +51,22 @@ export const playerActivationQueueService = new PlayerActivationQueueService();
 export const playerPresenceService = new PlayerPresenceService();
 export const sceneTableService = new SceneTableService();
 export const preparedActorService = new PreparedActorService(encounterService, sceneTableService);
-export const sceneAudioBroadcastService = new SceneAudioBroadcastService();
 export const syncService = new SyncService();
 const e2eP2PTransportFactory = typeof window !== 'undefined' && navigator.webdriver
   ? (window as typeof window & { __DAGGERHEART_E2E_P2P_TRANSPORT_FACTORY__?: () => P2PTransportAdapter }).__DAGGERHEART_E2E_P2P_TRANSPORT_FACTORY__
   : undefined;
 const sessionTransportFactory = (
-  options: TrysteroP2PTransportOptions,
+  _options: object,
   context?: P2PTransportFactoryContext
 ): P2PTransportAdapter => {
   if (e2eP2PTransportFactory) return e2eP2PTransportFactory();
-  if (context && shouldUseServerSession(context.role, undefined, context.connectionMode)) {
-    const config = readSupabaseSessionConfig();
-    if (config) {
-      return new HybridSessionTransport(createConfiguredP2PTransport(options), context, {
-        server: new SupabaseRelayTransport(context, config),
-        serverFirst: true,
-        fallbackToDirect: context.role === 'player' && context.connectionMode === undefined
-      });
-    }
-  }
-  return createConfiguredP2PTransport(options);
+  const config = readSupabaseSessionConfig();
+  if (!config || !context) throw new Error('Для сетевой игры нужно настроить Roomstep. Локальный мир доступен без сети.');
+  return new RoomstepTransport(context, roomApi(config));
 };
 const supabaseSessionConfig = readSupabaseSessionConfig();
-const supabaseAssetService = supabaseSessionConfig ? new SupabaseAssetService(supabaseSessionConfig) : undefined;
 export const worldBackupService = supabaseSessionConfig ? new WorldBackupService(supabaseSessionConfig, importExportService) : null;
-export const p2pSessionService = new P2PSessionService(syncService, playerActionRequestService, playerActivationQueueService, playerPresenceService, feedService, sceneTableService, diceService, assetService, audioService, sceneAudioBroadcastService, sessionTransportFactory, undefined, characterService, supabaseAssetService);
+export const p2pSessionService = new P2PSessionService(syncService, playerActionRequestService, playerActivationQueueService, playerPresenceService, feedService, sceneTableService, diceService, assetService, audioService, sessionTransportFactory, undefined, characterService);
 export const gmLobbyService = new GmLobbyService(p2pSessionService);
 characterService.setDeathMoveRequestHandler((character, transition) => {
   if (p2pSessionService.isConnectedPlayerSession()) return;

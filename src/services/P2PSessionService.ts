@@ -11,13 +11,9 @@ import { clamp, toSafeInteger } from '../core/utils/clamp';
 import { nowIso } from '../core/utils/date';
 import { createId } from '../core/utils/id';
 import { buildPlayerInviteRoomCode, buildPlayerInviteUrl, createShortRoomCode, normalizeSessionRoomId } from '../domain/p2p/sessionLinks';
-import { readP2PNetworkSettings, trysteroOptionsForNetworkSettings } from '../domain/p2p/networkSettings';
+import { readP2PNetworkSettings } from '../domain/p2p/networkSettings';
 import { readSessionConnectionMode } from '../domain/p2p/sessionConnectionMode';
 import type { SessionConnectionMode } from '../domain/p2p/serverSession';
-import { p2pTurnConfigProvider, turnConfigProvider } from './TurnCredentialService';
-import { ensureSupabaseGuestSignedIn } from './supabaseClient';
-import { readSupabaseSessionConfig } from '../domain/p2p/supabaseSession';
-import { shouldUseServerSession } from '../domain/p2p/serverSession';
 import { createCharacter, sanitizeWealth } from '../domain/rules/factories';
 import { syncCharacterDefeatedCondition } from '../domain/rules/characterDamage';
 import { isCustomCondition } from '../domain/rules/customConditions';
@@ -56,8 +52,6 @@ import type {
   SyncService
 } from './SyncService';
 import type { SceneTableService } from './SceneTableService';
-import type { SceneAudioBroadcastService } from './SceneAudioBroadcastService';
-import type { TrysteroP2PTransportOptions } from './TrysteroSyncTransport';
 import { toastService } from './ToastService';
 import {
   forgetActiveSession,
@@ -69,10 +63,9 @@ import {
   readActiveSession
 } from './p2p/P2PSessionPersistence';
 import { P2PRoomConnection, type P2PRoomConnectionConfig, type P2PRoomConnectionEvent } from './p2p/P2PRoomConnection';
-import type { P2PMediaConnectionDiagnostic, P2PSessionTransportMode, P2PTransportAdapter, P2PTransportFactoryContext, P2PTransportPeerDiagnostic, P2PTransportRouteDiagnostic, P2PTransportRouteSwitchEvent } from './p2p/P2PTransportAdapter';
+import type { P2PSessionTransportMode, P2PTransportAdapter, P2PTransportFactoryContext, P2PTransportPeerDiagnostic, P2PTransportRouteDiagnostic, P2PTransportRouteSwitchEvent } from './p2p/P2PTransportAdapter';
 import { applyBrowserCustomContent, readBrowserCustomContent, subscribeCustomContentChanges } from '../core/persistence/browserProjectContent';
 import type { GameCustomContent } from '../domain/game/gameDocument';
-import { createConfiguredP2PTransport } from './p2p/MultiStrategyP2PTransport';
 import { P2PAssetTransferService } from './P2PAssetTransferService';
 import { reportOperationalError } from '../core/observability/sentry';
 import { applyCharacterPatch, createCharacterPatch, createCharacterRollbackPatch, rollbackRejectedCharacterPatch, isCharacterPatch, type CharacterPatch } from '../domain/p2p/characterPatch';
@@ -83,7 +76,6 @@ import type { ConnectionStageDiagnostic } from '../domain/p2p/connectionDiagnost
 export type P2PSessionRole = 'gm' | 'player';
 export type P2PConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'degraded' | 'error';
 
-const P2P_TURN_AUTH_TIMEOUT_MS = 2_500;
 
 export interface CharacterSyncDelivery {
   actorId: string;
@@ -254,7 +246,6 @@ export class P2PSessionService {
   private gmWakeLock: WakeLockSentinel | null = null;
   private hasDirectGmSnapshot = false;
   private playerRollAckTimer: number | undefined;
-  private serverAssetUploadTimer: number | undefined;
 
   constructor(
     private syncService: SyncService,
@@ -266,8 +257,7 @@ export class P2PSessionService {
     private diceService: DiceService | undefined,
     private assetService: AssetService,
     private audioService?: AudioService,
-    private sceneAudioBroadcastService?: SceneAudioBroadcastService,
-    private transportFactory: (options: TrysteroP2PTransportOptions, context?: P2PTransportFactoryContext) => P2PTransportAdapter = (options) => createConfiguredP2PTransport(options),
+    private transportFactory: (options: object, context?: P2PTransportFactoryContext) => P2PTransportAdapter = () => { throw new Error('Roomstep не настроен.'); },
     private roomConnectionConfig: P2PRoomConnectionConfig = {},
     private characterService?: CharacterService,
     private supabaseAssetService?: SupabaseAssetService
@@ -308,7 +298,7 @@ export class P2PSessionService {
       await this.stop();
     }
     this.setInviteRoomId(createShortRoomCode());
-    toastService.show(hasActiveGmRoom ? 'Старая комната закрыта. Новая ссылка готова.' : 'Код комнаты обновлен. Новая ссылка готова.', 'success');
+    toastService.show(hasActiveGmRoom ? 'Новая ссылка готова.' : 'Код комнаты обновлен. Новая ссылка готова.', 'success');
   }
 
   previewInviteUrl(context: P2PInviteContext): string {
@@ -333,10 +323,6 @@ export class P2PSessionService {
   hasConnectedPlayers(): boolean {
     const session = this.sessionStore.get();
     return session.role === 'gm' && session.peers.length > 0;
-  }
-
-  async mediaDiagnostics(): Promise<P2PMediaConnectionDiagnostic[]> {
-    return await this.activeRoomConnection?.mediaDiagnostics() ?? [];
   }
 
   canPublishSnapshotToPlayers(): boolean {
@@ -371,7 +357,7 @@ export class P2PSessionService {
 
   storedSession(): P2PStoredSessionSummary | null {
     const saved = readActiveSession();
-    if (!saved) return null;
+    if (saved?.protocol !== 'roomstep') return null;
     return {
       role: saved.role,
       roomId: normalizeSessionRoomId(saved.roomId, ''),
@@ -472,8 +458,7 @@ export class P2PSessionService {
     const participant = this.createParticipant('gm', input.participantName, {
       id: input.participantId
     });
-    const p2pTurnReady = await this.prepareP2PTurn(input.connectionMode);
-    const transport = this.createTransport(participant, input.connectionMode, p2pTurnReady);
+    const transport = this.createTransport(participant, input.connectionMode);
     this.localParticipantId = participant.id;
     this.sceneTableService.upsertParticipantPresence({
       id: participant.id,
@@ -483,7 +468,6 @@ export class P2PSessionService {
       peerId: transport.peerId,
       connected: true
     });
-    this.sceneAudioBroadcastService?.setTransport(transport);
     this.sceneTableService.ensurePlayerSeatsForCharacters(Object.values(charactersStore.get().entities));
     this.syncService.setTransport(transport);
     this.bindSessionCapabilitiesSync();
@@ -508,7 +492,15 @@ export class P2PSessionService {
       this.feedService.receiveRemote(entry);
       this.patchSession({ lastRequestAt: nowIso(), message: 'Получено сообщение игрока.' });
     }));
-    this.subscriptions.add(this.syncService.subscribePlayerTokenMoves((move) => {
+    this.subscriptions.add(this.syncService.subscribePlayerTokenMoves((move, _event, context) => {
+      if (transport.sessionMode() === 'roomstep') {
+        const table = this.sceneTableService.sceneTable$.get();
+        const piece = table.scenes[table.liveSceneId]?.tokens.find(t => t.id === move.tokenId);
+        const owner = this.ownerParticipantForActor(move.actorId);
+        if (move.sceneId !== table.liveSceneId || !piece || piece.hidden || piece.locked ||
+            piece.ownership.visibility !== 'public' || piece.actor.id !== move.actorId ||
+            !owner || owner.peerId !== context?.sourcePeerId || !this.authorizePlayerActor(owner.id, move.actorId, remotePeerContext(context))) return;
+      }
       const moved = this.sceneTableService.moveTokenInScene(move.sceneId, move.tokenId, move.x, move.y, move.actorId);
       if (!moved) {
         this.patchSession({ lastRequestAt: nowIso(), message: 'Движение токена отклонено.' });
@@ -593,7 +585,7 @@ export class P2PSessionService {
       };
     });
     this.startGmActivityGuard();
-    this.scheduleSupabaseAssetUpload();
+    if (transport.sessionMode() === 'roomstep') this.scheduleSnapshot();
     this.persistActiveSession('gm', roomId, input.participantName, participant.id, participant.actorIds, input.connectionMode);
   }
 
@@ -641,11 +633,10 @@ export class P2PSessionService {
     });
     const roomId = normalizeSessionRoomId(input.roomId);
     await this.restorePendingPlayerCharacterUpdates(roomId, participant.id, input.actorIds);
-    const p2pTurnReady = await this.prepareP2PTurn(input.connectionMode);
     // Keep the connection identity stable when switching from lobby to seat;
     // it is routing metadata, not a character ownership credential.
     const transportParticipant = input.transportPeerId ? { ...participant, id: input.transportPeerId } : participant;
-    const transport = this.createTransport(transportParticipant, input.connectionMode, p2pTurnReady);
+    const transport = this.createTransport(transportParticipant, input.connectionMode);
     this.sceneTableService.upsertParticipantPresence({
       id: participant.id,
       name: participant.name,
@@ -654,7 +645,6 @@ export class P2PSessionService {
       peerId: transport.peerId,
       connected: true
     });
-    this.sceneAudioBroadcastService?.setTransport(transport);
     this.syncService.setTransport(transport);
     this.bindSessionCapabilitiesSync();
     this.patchSession({ status: 'connecting', role: 'player', roomId, message: 'Подключаемся к игре.' });
@@ -700,7 +690,6 @@ export class P2PSessionService {
       void this.republishPendingPlayerCharacterUpdates();
       await this.syncService.publishSnapshotRequest('join', transport.gmPeerId() ?? undefined);
     } catch (error) {
-      this.sceneAudioBroadcastService?.setTransport(null);
       this.subscriptions.clear();
       await this.syncService.disconnect().catch(() => undefined);
       this.patchSession({
@@ -812,14 +801,19 @@ export class P2PSessionService {
     this.stopGmActivityGuard();
     this.hasDirectGmSnapshot = false;
     const stoppedSession = this.sessionStore.get();
+    if (options.forgetSession !== false && stoppedSession.role === 'gm' && stoppedSession.transportMode === 'roomstep') {
+      try {
+        await this.activeRoomConnection?.closeRoom();
+      } catch {
+        toastService.show('Не удалось отозвать приглашение на сервере. Старая ссылка может остаться активной.', 'warning');
+      }
+    }
     const stoppedParticipantId = this.playerActorContext.participantId ?? this.localParticipantId;
     if (options.forgetSession !== false && stoppedSession.role === 'player' && stoppedSession.roomId && stoppedParticipantId) {
       await this.removePersistedPendingPlayerCharacterUpdate(stoppedSession.roomId, stoppedParticipantId);
     }
     window.clearTimeout(this.snapshotTimer);
     this.snapshotTimer = undefined;
-    window.clearTimeout(this.serverAssetUploadTimer);
-    this.serverAssetUploadTimer = undefined;
     window.clearTimeout(this.playerRollAckTimer);
     this.playerRollAckTimer = undefined;
     this.stopPlayerProductRecoveryPolling();
@@ -838,7 +832,6 @@ export class P2PSessionService {
     this.localParticipantId = null;
     this.subscriptions.clear();
     await this.syncService.disconnect();
-    this.sceneAudioBroadcastService?.setTransport(null);
     if (options.forgetSession !== false) {
       forgetActiveSession();
     }
@@ -866,7 +859,7 @@ export class P2PSessionService {
 
   async restoreActiveSession(role: P2PSessionRole, participantName?: string): Promise<boolean> {
     const saved = readActiveSession();
-    if (!saved || saved.role !== role || !saved.roomId) {
+    if (saved?.protocol !== 'roomstep' || saved.role !== role || !saved.roomId) {
       return false;
     }
     const roomId = normalizeSessionRoomId(saved.roomId);
@@ -896,8 +889,8 @@ export class P2PSessionService {
       this.snapshotTimer = undefined;
     }
     const session = this.sessionStore.get();
-    const savesToServer = session.role === 'gm' && session.transportMode === 'hybrid';
-    if (session.role === 'gm' && session.peers.length === 0 && !savesToServer) {
+    const publishesWithoutPeers = session.role === 'gm' && (session.transportMode === 'hybrid' || session.transportMode === 'roomstep');
+    if (session.role === 'gm' && session.peers.length === 0 && !publishesWithoutPeers) {
       if (options.requirePeers) {
         this.patchSession({ message: 'Некому отправлять обновление: подключенных игроков нет.' });
       }
@@ -905,33 +898,13 @@ export class P2PSessionService {
     }
     const snapshot = snapshotPersistedState();
     const ok = await this.syncService.publishSnapshot(snapshot, options.targetPeer);
-    if (savesToServer) this.scheduleSupabaseAssetUpload();
-    if (ok || savesToServer) {
+    if (ok) {
       this.patchSession({
         lastSnapshotAt: nowIso(),
-        message: session.peers.length > 0 ? 'Данные игры отправлены игрокам.' : 'Изменения сохранены в облаке.'
+        message: session.peers.length > 0 ? 'Данные игры отправлены игрокам.' : 'Состояние стола обновлено.'
       });
     }
-    return ok || savesToServer;
-  }
-
-  private async uploadSupabaseAssets(): Promise<void> {
-    if (!this.supabaseAssetService) return;
-    const worldId = gameStore.get().id;
-    for (const { asset, blob } of await this.assetService.exportAssetFiles()) {
-      await this.supabaseAssetService.upload(worldId, asset.id, blob);
-    }
-  }
-
-  private scheduleSupabaseAssetUpload(): void {
-    if (!this.supabaseAssetService || this.sessionStore.get().transportMode !== 'hybrid') return;
-    window.clearTimeout(this.serverAssetUploadTimer);
-    this.serverAssetUploadTimer = window.setTimeout(() => {
-      this.serverAssetUploadTimer = undefined;
-      void this.uploadSupabaseAssets().catch((error) => {
-        toastService.show(error instanceof Error ? error.message : 'Не удалось загрузить файлы сцены.', 'error');
-      });
-    }, 0);
+    return ok;
   }
 
   async savePortraitFile(file: File, actorId?: string): Promise<string> {
@@ -961,9 +934,9 @@ export class P2PSessionService {
       if (url) return url;
       const session = this.sessionStore.get();
       if (!signal || signal.aborted || !session.connected || session.role !== 'player'
-        || session.transportMode !== 'hybrid' || !this.supabaseAssetService
+        || (session.transportMode !== 'roomstep' && (session.transportMode !== 'hybrid' || !this.supabaseAssetService))
         || !this.sceneTableService.sceneTable$.get().assets[id]) return null;
-      // Snapshots can arrive before the GM's background upload. Retry only while
+      // A reconnect can interrupt the initial file transfer. Retry only while
       // the view is mounted, backing off to one attempt every 30 seconds.
       await new Promise<void>((resolve) => {
         const finish = () => {
@@ -2058,8 +2031,8 @@ export class P2PSessionService {
 
   private scheduleSnapshot(): void {
     const session = this.session$.get();
-    const savesToServer = session.transportMode === 'hybrid';
-    if (session.role !== 'gm' || (session.peers.length === 0 && !savesToServer)) {
+    const publishesWithoutPeers = session.transportMode === 'hybrid' || session.transportMode === 'roomstep';
+    if (session.role !== 'gm' || (session.peers.length === 0 && !publishesWithoutPeers)) {
       return;
     }
     window.clearTimeout(this.snapshotTimer);
@@ -2140,26 +2113,9 @@ export class P2PSessionService {
   private createTransport(
     participant: TableParticipant,
     connectionMode?: SessionConnectionMode,
-    p2pTurnReady = false
   ): P2PRoomConnection {
-    const useServer = shouldUseServerSession(participant.role === 'gm' ? 'gm' : 'player', undefined, connectionMode);
-    const options: TrysteroP2PTransportOptions = {
-      ...trysteroOptionsForNetworkSettings(readP2PNetworkSettings()),
-      turnConfigProvider: useServer
-        ? turnConfigProvider(participant.id, participant.role === 'gm' ? 'gm' : 'player')
-        : p2pTurnReady
-          ? p2pTurnConfigProvider(participant.id, participant.role === 'gm' ? 'gm' : 'player')
-          : undefined
-    };
-    const connectionConfig = useServer
-      ? {
-          ...this.roomConnectionConfig,
-          serverHeartbeatMs: SERVER_HEARTBEAT_MS,
-          serverGmTimeoutMs: SERVER_PEER_TIMEOUT_MS
-        }
-      : this.roomConnectionConfig;
     const adapter = this.transportFactory(
-      options,
+      {},
       {
         role: participant.role === 'gm' ? 'gm' : 'player',
         participantId: participant.id,
@@ -2171,22 +2127,12 @@ export class P2PSessionService {
         applyCustomContent: (content) => applyBrowserCustomContent(content as GameCustomContent)
       }
     );
-    const connection = new P2PRoomConnection(adapter, connectionConfig);
+    const connection = new P2PRoomConnection(adapter, adapter.sessionMode === 'roomstep'
+      ? { ...this.roomConnectionConfig, serverHeartbeatMs: SERVER_HEARTBEAT_MS, serverGmTimeoutMs: SERVER_PEER_TIMEOUT_MS }
+      : this.roomConnectionConfig);
     this.activeRoomConnection = connection;
     this.subscriptions.add(connection.subscribeRoomEvents((event) => this.handleRoomConnectionEvent(event)));
     return connection;
-  }
-
-  private async prepareP2PTurn(connectionMode?: SessionConnectionMode): Promise<boolean> {
-    if (shouldUseServerSession('player', undefined, connectionMode)) return false;
-    const config = readSupabaseSessionConfig();
-    if (!config) return false;
-    return await new Promise<boolean>((resolve) => {
-      const timeout = globalThis.setTimeout(() => resolve(false), P2P_TURN_AUTH_TIMEOUT_MS);
-      void ensureSupabaseGuestSignedIn(config)
-        .then(() => resolve(true), () => resolve(false))
-        .finally(() => globalThis.clearTimeout(timeout));
-    });
   }
 
   private persistActiveSession(
@@ -2202,7 +2148,7 @@ export class P2PSessionService {
       roomId: buildPlayerInviteRoomCode(roomId, readP2PNetworkSettings()),
       participantName,
       participantId,
-      transportPeerId: role === 'player' && this.sessionStore.get().transportMode === 'hybrid'
+      transportPeerId: role === 'player' && this.sessionStore.get().transportMode !== 'p2p'
         ? this.sessionStore.get().peerId ?? undefined : undefined,
       actorIds,
       connectionMode
@@ -2210,7 +2156,7 @@ export class P2PSessionService {
   }
 
   private activeConnectionMode(): SessionConnectionMode {
-    return this.sessionStore.get().transportMode === 'hybrid' ? 'server' : 'p2p';
+    return this.sessionStore.get().transportMode !== 'p2p' ? 'server' : 'p2p';
   }
 
   private isActiveGmRoom(roomId: string): boolean {
@@ -2246,7 +2192,6 @@ export class P2PSessionService {
       return;
     }
     if (event.type === 'peer-left') {
-      this.sceneAudioBroadcastService?.removeRemotePeer(event.peerId);
       const disconnectedRequesterIds = Object.values(this.playerPresenceService.presence$.get())
         .filter((presence) => presence.peerId === event.peerId)
         .map((presence) => presence.requesterId);
@@ -2354,7 +2299,7 @@ export class P2PSessionService {
 
   private playerTransportStatus(lastSnapshotAt: string | null): P2PConnectionStatus {
     const connection = this.activeRoomConnection;
-    if (!connection || connection.sessionMode?.() !== 'hybrid') return 'connected';
+    if (!connection || connection.sessionMode?.() === 'p2p') return 'connected';
     const gmPeerId = connection.gmPeerId();
     if (!gmPeerId) return lastSnapshotAt ? 'degraded' : 'connecting';
     return lastSnapshotAt ? 'connected' : 'connecting';

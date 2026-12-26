@@ -11,9 +11,7 @@ test('keeps idle scene audio controls compact and hides transport diagnostics', 
   const music = panel.getByRole('region', { name: 'Музыка сцены' });
   const tabAudio = panel.getByRole('region', { name: 'Звук вкладки' });
   await expect(music).toBeVisible();
-  await expect(tabAudio).toBeVisible();
+  await expect(tabAudio).toHaveCount(0);
   await expect(music).not.toContainText('Готов к запуску');
-  await expect(tabAudio).not.toContainText('Отдельная трансляция');
-  await expect(tabAudio).not.toContainText('Захват звука отменен.');
   await expect(panel.locator('.player-scene-audio__status')).toHaveCount(0);
 });

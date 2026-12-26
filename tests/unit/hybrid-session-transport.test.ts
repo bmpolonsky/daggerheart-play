@@ -121,25 +121,18 @@ describe('HybridSessionTransport', () => {
     await transport.disconnect();
   });
 
-  it('passes binary assets and media to direct cross-build peers', async () => {
+  it('passes binary assets to direct cross-build peers', async () => {
     const direct = new FakeTransport();
     const server = new FakeTransport();
     const transport = new HybridSessionTransport(direct, context(), { server });
     const received: Array<{ peerId: string; metadata?: unknown }> = [];
-    const receivedMedia: Array<{ peerId: string; metadata?: unknown }> = [];
     transport.subscribeBinary?.((_data, peerId, metadata) => received.push({ peerId, metadata }));
-    transport.subscribeMediaStreams?.((_stream, peerId, metadata) => receivedMedia.push({ peerId, metadata }));
     await transport.connect('ABC123');
     direct.join('pages-player');
     await transport.sendBinary?.(new Uint8Array([1, 2, 3]), 'pages-player', { type: 'asset' });
     direct.deliverBinary(new Uint8Array([4, 5, 6]).buffer, 'pages-player', { type: 'asset-response' });
-    const stream = {} as MediaStream;
-    await transport.publishMediaStream?.(stream, { type: 'call' });
-    direct.deliverMedia(stream, 'pages-player', { type: 'call-response' });
     assert.deepEqual(direct.binaryTargets, ['pages-player']);
     assert.deepEqual(received, [{ peerId: 'pages-player', metadata: { type: 'asset-response' } }]);
-    assert.deepEqual(direct.publishedStreams, [stream]);
-    assert.deepEqual(receivedMedia, [{ peerId: 'pages-player', metadata: { type: 'call-response' } }]);
     await transport.disconnect();
   });
 
@@ -158,7 +151,7 @@ describe('HybridSessionTransport', () => {
     await transport.disconnect();
   });
 
-  it('uses the server roster without creating a second WebRTC connection', async () => {
+  it('uses the server roster without creating a second connection', async () => {
     const server = new FakeTransport();
     server.roster = [{ peerId: 'player-peer', displayName: 'Игрок', role: 'player' }];
     const transport = new HybridSessionTransport(new FakeTransport(), context(), { server });
@@ -203,24 +196,19 @@ class FakeTransport implements P2PTransportAdapter {
   peerId = 'gm-peer';
   sent = 0;
   binaryTargets: Array<string | undefined> = [];
-  publishedStreams: MediaStream[] = [];
   connectedRooms: string[] = [];
   connectError: Error | null = null;
   sendError: Error | null = null;
   roster: Array<{ peerId: string; displayName: string; role: 'gm' | 'player' }> = [];
   private messages = new Set<(envelope: P2PWireEnvelope, context?: P2PTransportMessageContext) => void>();
   private binaryListeners = new Set<(data: ArrayBuffer, peerId: string, metadata?: unknown) => void>();
-  private mediaListeners = new Set<(stream: MediaStream, peerId: string, metadata?: unknown) => void>();
   private joins = new Set<(peerId: string) => void>();
   async connect(roomId: string): Promise<void> { if (this.connectError) throw this.connectError; this.connectedRooms.push(roomId); }
   async disconnect(): Promise<void> {}
   async send(): Promise<void> { this.sent += 1; if (this.sendError) throw this.sendError; }
   async sendBinary(_data: P2PBinaryPayload, targetPeer?: string): Promise<void> { this.binaryTargets.push(targetPeer); }
-  async publishMediaStream(stream: MediaStream): Promise<void> { this.publishedStreams.push(stream); }
-  removeMediaStream(): void {}
   subscribe(listener: (envelope: P2PWireEnvelope, context?: P2PTransportMessageContext) => void) { this.messages.add(listener); return () => this.messages.delete(listener); }
   subscribeBinary(listener: (data: ArrayBuffer, peerId: string, metadata?: unknown) => void) { this.binaryListeners.add(listener); return () => this.binaryListeners.delete(listener); }
-  subscribeMediaStreams(listener: (stream: MediaStream, peerId: string, metadata?: unknown) => void) { this.mediaListeners.add(listener); return () => this.mediaListeners.delete(listener); }
   onPeerJoin(listener: (peerId: string) => void) { this.joins.add(listener); return () => this.joins.delete(listener); }
   onPeerLeave() { return () => undefined; }
   onError() { return () => undefined; }
@@ -231,7 +219,6 @@ class FakeTransport implements P2PTransportAdapter {
   getRoster() { return this.roster; }
   deliver(message: P2PWireEnvelope) { this.messages.forEach((listener) => listener(message)); }
   deliverBinary(data: ArrayBuffer, peerId: string, metadata?: unknown) { this.binaryListeners.forEach((listener) => listener(data, peerId, metadata)); }
-  deliverMedia(stream: MediaStream, peerId: string, metadata?: unknown) { this.mediaListeners.forEach((listener) => listener(stream, peerId, metadata)); }
   join(peerId: string) { this.joins.forEach((listener) => listener(peerId)); }
 }
 

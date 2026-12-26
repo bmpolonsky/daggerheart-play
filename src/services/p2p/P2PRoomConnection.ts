@@ -3,7 +3,7 @@ import { ConnectionDiagnostics, ConnectionStageError } from './ConnectionDiagnos
 import { createId } from '../../core/utils/id';
 import { nowIso } from '../../core/utils/date';
 import type { SyncEvent, SyncEventContext, SyncTargetPeer, SyncTransport, TableParticipant } from '../../domain/tabletop/types';
-import type { P2PBinaryPayload, P2PBinaryProgressHandler, P2PMediaConnectionDiagnostic, P2PSessionTransportMode, P2PTargetPeer, P2PTransportAdapter, P2PTransportMessageContext, P2PTransportPeerDiagnostic, P2PTransportRosterEntry, P2PTransportRouteDiagnostic, P2PTransportRouteSwitchEvent, P2PWireEnvelope, P2PWireRole } from './P2PTransportAdapter';
+import type { P2PBinaryPayload, P2PBinaryProgressHandler, P2PSessionTransportMode, P2PTargetPeer, P2PTransportAdapter, P2PTransportMessageContext, P2PTransportPeerDiagnostic, P2PTransportRosterEntry, P2PTransportRouteDiagnostic, P2PTransportRouteSwitchEvent, P2PWireEnvelope, P2PWireRole } from './P2PTransportAdapter';
 
 export type P2PRoomConnectionStatus = 'connected' | 'degraded';
 
@@ -32,7 +32,6 @@ const DEFAULT_GM_TIMEOUT_MS = 15_000;
 export class P2PRoomConnection implements SyncTransport {
   readonly id: string;
   readonly label: string;
-  readonly supportsMedia: boolean;
 
   private connectionGeneration = 0;
   private diagnostics = new ConnectionDiagnostics(() => this.emitRoomEvent({ type: 'diagnostics-updated', peers: this.peers() }));
@@ -49,7 +48,6 @@ export class P2PRoomConnection implements SyncTransport {
   private dataListeners = new Set<(event: SyncEvent, context?: SyncEventContext) => void>();
   private binaryListeners = new Set<(data: ArrayBuffer, peerId: string, metadata?: unknown) => void>();
   private binaryProgressListeners = new Set<P2PBinaryProgressHandler>();
-  private mediaStreamListeners = new Set<(stream: MediaStream, peerId: string, metadata?: unknown) => void>();
   private roomEventListeners = new Set<(event: P2PRoomConnectionEvent) => void>();
   private unsubscribeAdapter: Array<() => void> = [];
   private heartbeatTimer: number | undefined;
@@ -65,7 +63,6 @@ export class P2PRoomConnection implements SyncTransport {
   ) {
     this.id = adapter.id;
     this.label = adapter.label;
-    this.supportsMedia = Boolean(adapter.publishMediaStream && adapter.removeMediaStream && adapter.subscribeMediaStreams);
   }
 
   get peerId(): string {
@@ -105,9 +102,6 @@ export class P2PRoomConnection implements SyncTransport {
     return this.adapter.getRoster?.() ?? [];
   }
 
-  async mediaDiagnostics(): Promise<P2PMediaConnectionDiagnostic[]> {
-    return await this.adapter.getMediaDiagnostics?.() ?? [];
-  }
 
   subscribeRoomEvents(listener: (event: P2PRoomConnectionEvent) => void): () => void {
     this.roomEventListeners.add(listener);
@@ -147,6 +141,10 @@ export class P2PRoomConnection implements SyncTransport {
     this.startHeartbeat();
     this.ready = true;
     this.emitRoomEvent({ type: 'ready', role: this.role, roomId, peerId: this.peerId, peers: this.peers() });
+  }
+
+  async closeRoom(): Promise<void> {
+    if (this.role === 'gm') await this.adapter.closeRoom?.();
   }
 
   async disconnect(): Promise<void> {
@@ -212,29 +210,6 @@ export class P2PRoomConnection implements SyncTransport {
     return () => this.binaryProgressListeners.delete(listener);
   }
 
-  async publishMediaStream(stream: MediaStream, metadata?: unknown): Promise<void> {
-    if (!this.adapter.publishMediaStream) {
-      throw new Error('P2P transport does not support media streams.');
-    }
-    await this.adapter.publishMediaStream(stream, metadata);
-  }
-
-  removeMediaStream(stream: MediaStream): void {
-    this.adapter.removeMediaStream?.(stream);
-  }
-
-  async addMediaTrack(track: MediaStreamTrack, stream: MediaStream, metadata?: unknown): Promise<void> {
-    if (!this.adapter.addMediaTrack) {
-      throw new Error('P2P transport does not support adding media tracks.');
-    }
-    await this.adapter.addMediaTrack(track, stream, metadata);
-  }
-
-  subscribeMediaStreams(listener: (stream: MediaStream, peerId: string, metadata?: unknown) => void): () => void {
-    this.mediaStreamListeners.add(listener);
-    return () => this.mediaStreamListeners.delete(listener);
-  }
-
   private bindAdapterEvents(): void {
     this.unsubscribeAdapter.push(
       this.adapter.subscribe((envelope, context) => this.handleEnvelope(envelope, context)),
@@ -245,13 +220,9 @@ export class P2PRoomConnection implements SyncTransport {
       this.adapter.onRosterChange?.((roster) => this.handleRoster(roster)) ?? (() => undefined),
       this.adapter.onRouteSwitch?.((routeSwitch) => this.emitRoomEvent({ type: 'route-switched', peers: this.peers(), switch: routeSwitch })) ?? (() => undefined),
       this.adapter.subscribeBinary?.((data, peerId, metadata) => this.handleBinary(this.peerAliases.get(peerId) ?? peerId, data, metadata)) ?? (() => undefined),
-      this.adapter.subscribeBinaryProgress?.((percent, peerId, metadata) => {
-        this.binaryProgressListeners.forEach((listener) => listener(percent, peerId, metadata));
+      this.adapter.subscribeBinaryProgress?.((percent, peerId, metadata, prefix) => {
+        this.binaryProgressListeners.forEach((listener) => listener(percent, peerId, metadata, prefix));
       }) ?? (() => undefined),
-      this.adapter.subscribeMediaStreams?.((stream, peerId, metadata) => {
-        const logicalPeerId = this.peerAliases.get(peerId) ?? peerId;
-        this.mediaStreamListeners.forEach((listener) => listener(stream, logicalPeerId, metadata));
-      }) ?? (() => undefined)
     );
   }
 
@@ -455,13 +426,13 @@ export class P2PRoomConnection implements SyncTransport {
   }
 
   private heartbeatMs(): number {
-    return this.sessionMode() === 'hybrid'
+    return this.sessionMode() !== 'p2p'
       ? this.config.serverHeartbeatMs ?? this.config.heartbeatMs ?? DEFAULT_HEARTBEAT_MS
       : this.config.heartbeatMs ?? DEFAULT_HEARTBEAT_MS;
   }
 
   private gmTimeoutMs(): number {
-    return this.sessionMode() === 'hybrid'
+    return this.sessionMode() !== 'p2p'
       ? this.config.serverGmTimeoutMs ?? this.config.gmTimeoutMs ?? DEFAULT_GM_TIMEOUT_MS
       : this.config.gmTimeoutMs ?? DEFAULT_GM_TIMEOUT_MS;
   }

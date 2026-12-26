@@ -1,4 +1,3 @@
-import { readStoredGameState } from './persistence-helpers';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import type { P2PSessionState } from '../../src/services/P2PSessionService';
 import { createSheetCard } from '../../src/domain/rules/factories';
@@ -46,30 +45,11 @@ async function createLobbyInvite(page: Page): Promise<string> {
   const settings = page.getByRole('dialog', { name: 'Библиотека игры' });
   await settings.getByRole('button', { name: 'Запустить сетевую игру' }).click();
   const invite = settings.getByRole('textbox', { name: /^Ссылка приглашения/ });
+  await expect(invite).toHaveValue(/\/join\/[A-Z0-9]{6}$/);
   const roomId = (await invite.inputValue()).split('/').pop() ?? '';
   expect(roomId).not.toBe('');
   await expect(invite).toHaveValue(new RegExp(`/#/join/${roomId}$`));
   return invite.inputValue();
-}
-
-async function waitForStoredMusicDeliveryMode(page: Page, mode: 'download' | 'broadcast'): Promise<void> {
-  await expect.poll(() => page.evaluate(async (expectedMode) => {
-    const project = await new Promise<any>((resolve, reject) => {
-      const request = indexedDB.open('daggerheart-play-game');
-      request.onerror = () => reject(request.error);
-      request.onsuccess = () => {
-        const db = request.result;
-        const transaction = db.transaction('documents', 'readonly');
-        const read = transaction.objectStore('documents').get('current-game');
-        read.onerror = () => reject(read.error);
-        read.onsuccess = () => resolve(read.result);
-        transaction.oncomplete = () => db.close();
-      };
-    });
-    const world = project?.worlds?.[project.activeWorldId] ?? project;
-    const activeGame = world?.games?.[world.activeGameId];
-    return activeGame?.state?.sceneTable?.musicDeliveryMode === expectedMode;
-  }, mode)).toBe(true);
 }
 
 async function newSharedPage(browser: Browser): Promise<Page> {
@@ -323,32 +303,15 @@ test.describe('P2P session workflow', () => {
     await expect(chronicleTab.locator('.player-connection-status-dot')).toBeVisible();
   });
 
-  test('diagnostics render one card per connected peer and keep each peer routes scoped', async ({ page }, testInfo) => {
+  test('Roomstep diagnostics show the player count and no direct routes', async ({ page }) => {
     await seedConnectedDiagnostics(page, ['peer-alpha', 'peer-beta']);
-    await page.setViewportSize({ width: 1440, height: 900 });
     await openGmGame(page);
-
     const dialog = await openGameDiagnostics(page);
-    await dialog.locator('summary').filter({ hasText: /^Прямая связь P2P ·/ }).click();
-    const cards = dialog.locator('.player-tools-peer-card');
-    await expect(cards).toHaveCount(2);
-
-    await expect(cards.first().locator('.player-tools-peer-routes')).not.toBeVisible();
-    const alphaCard = cards.nth(0);
-    const betaCard = cards.nth(1);
-    await expect(alphaCard.getByRole('heading')).toHaveText('Игрок 1');
-    await expect(betaCard.getByRole('heading')).toHaveText('Игрок 2');
-    await expect(alphaCard.locator('.player-tools-peer-route')).toHaveCount(3);
-    await expect(betaCard.locator('.player-tools-peer-route')).toHaveCount(3);
-    await expect(alphaCard.locator('summary[aria-label="Supabase: активен"]')).toHaveCount(1);
-    await expect(betaCard.locator('summary[aria-label="Nostr: активен"]')).toHaveCount(1);
-    await expect(betaCard.locator('summary[aria-label="Supabase: потерян"]')).toHaveCount(1);
-
-    await dialog.locator('.player-tools-diagnostics').screenshot({ path: testInfo.outputPath('diagnostic-participants.png') });
-    await alphaCard.getByText('Способы подключения', { exact: true }).click();
-    await alphaCard.locator('summary[aria-label="Supabase: активен"]').click();
-    await expect(alphaCard.locator('.player-tools-peer-route[open] > .player-tools-peer-route__details')).toContainText('peer-alpha-supabase-physical-route');
-    await expect(betaCard).not.toContainText('peer-alpha-supabase-physical-route');
+    await expect(dialog.getByLabel('Состояние подключения')).toContainText('Roomstep');
+    await dialog.getByText('Технические данные', { exact: true }).click();
+    await expect(dialog.getByLabel('Логических подключений')).toHaveText('2');
+    await expect(dialog.getByLabel('Режим', { exact: true })).toHaveText('Roomstep');
+    await expect(dialog.locator('.player-tools-peer-card')).toHaveCount(0);
   });
 
   test('connected diagnostics stay usable at 320x568 with scroll and expanded details', async ({ page }) => {
@@ -359,15 +322,11 @@ test.describe('P2P session workflow', () => {
     const dialog = await openGameDiagnostics(page);
     const panel = dialog.locator('.p2p-health-dialog');
     await expectInsideViewport(page, panel);
-    expect(await panel.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
-
-    await dialog.locator('summary').filter({ hasText: /^Прямая связь P2P ·/ }).click();
-    await dialog.locator('.player-tools-peer-card').last().getByText('Способы подключения', { exact: true }).click();
-    const lastRoute = dialog.locator('.player-tools-peer-card').last().locator('.player-tools-peer-route').last();
-    await lastRoute.locator('summary').click();
-    await lastRoute.scrollIntoViewIfNeeded();
-    await expect(lastRoute.locator('.player-tools-peer-route__details')).toBeVisible();
-    await expectInsideViewport(page, lastRoute);
+    await dialog.getByText('Технические данные', { exact: true }).click();
+    const count = dialog.getByLabel('Логических подключений');
+    await count.scrollIntoViewIfNeeded();
+    await expect(count).toHaveText('4');
+    await expectInsideViewport(page, count);
     await expectInsideViewport(page, dialog.getByRole('button', { name: 'Закрыть' }));
   });
 
@@ -382,22 +341,10 @@ test.describe('P2P session workflow', () => {
     await expect(dialog).toBeVisible();
     expect((await rect(panel)).width).toBeLessThanOrEqual(760);
     await expect(dialog.locator('table')).toHaveCount(0);
-    await expect(dialog.locator('.player-tools-peer-card')).toHaveCount(1);
     await dialog.getByText('Технические данные', { exact: true }).click();
-    const routes = dialog.locator('.player-tools-peer-route');
-    await expect(routes).toHaveCount(3);
-    const firstRouteBox = await rect(routes.nth(0));
-    const secondRouteBox = await rect(routes.nth(1));
-    expect(Math.abs(firstRouteBox.x - secondRouteBox.x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(firstRouteBox.width - secondRouteBox.width)).toBeLessThanOrEqual(1);
-    expect(secondRouteBox.y).toBeGreaterThanOrEqual(firstRouteBox.y + firstRouteBox.height - 1);
+    await expect(dialog.getByLabel('Режим', { exact: true })).toHaveText('Roomstep');
+    await expect(dialog.getByLabel('Логических подключений')).toHaveText('0');
     await expect(panel).toHaveCSS('overflow-y', 'auto');
-    const firstRoute = routes.first();
-    await expect(firstRoute.locator('summary')).toHaveAttribute('aria-label', 'Supabase: инициализирован');
-    await firstRoute.locator('summary').click();
-    await expect(firstRoute.locator('.player-tools-peer-route__details')).toBeVisible();
-    await expect(firstRoute.locator('.player-tools-peer-route__details')).toContainText('Статус:');
-    await expect(firstRoute.locator('.player-tools-peer-route__details')).toHaveCSS('overflow-wrap', 'anywhere');
   });
 
   test('settings keep file import/export without manual JSON fallback', async ({ browser }) => {
@@ -633,7 +580,7 @@ test.describe('P2P session workflow', () => {
       const workspace = gm.getByRole('dialog', { name: 'Библиотека игры' });
       await workspace.getByRole('button', { name: 'Настройки' }).click();
       await workspace.getByLabel('Разделы настроек').getByRole('button', { name: 'Игра', exact: true }).click();
-      await expect(workspace.getByLabel('Передача музыки сцены')).toHaveValue('download');
+      await expect(workspace.getByLabel('Передача музыки сцены')).toHaveCount(0);
       await workspace.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Сцены' }).click();
       const musicPicker = workspace.locator('input[type="file"][accept="audio/*"]');
       await selectGeneratedFile(musicPicker, { name: 'session-tone.wav', mimeType: 'audio/wav', buffer: silentWavBuffer(8) });
@@ -667,95 +614,9 @@ test.describe('P2P session workflow', () => {
     }
   });
 
-  test('broadcast delivery persists separately and does not download the scene file to an isolated player', async ({ browser }) => {
-    test.setTimeout(90_000);
-    const relay = await createIsolatedDeterministicP2PRelay(browser, ['e2e-gm-broadcast', 'e2e-player-broadcast']);
-    const [gm, player] = relay.clients.map((client) => client.page);
-    const roomId = `CAST${Date.now().toString().slice(-6)}`;
-    try {
-      await openSharedGmGame(gm, roomId);
-      await openGameLibrary(gm);
-      let workspace = gm.getByRole('dialog', { name: 'Библиотека игры' });
-      await workspace.getByRole('button', { name: 'Настройки' }).click();
-      await workspace.getByLabel('Разделы настроек').getByRole('button', { name: 'Игра', exact: true }).click();
-      await workspace.getByLabel('Передача музыки сцены').selectOption('broadcast');
-      await expect(workspace.getByLabel('Передача музыки сцены')).toHaveValue('broadcast');
-      await waitForStoredMusicDeliveryMode(gm, 'broadcast');
-      await workspace.getByRole('button', { name: 'Закрыть библиотеку' }).click();
-
-      await gm.getByLabel('Контекст мастера').getByRole('button', { name: 'Музыка' }).click();
-      let gmMusic = gm.getByRole('region', { name: 'Музыка сцены' });
-      await expect(gmMusic.getByRole('group', { name: 'Способ доставки музыки игрокам' })).toHaveCount(0);
-      const tabAudio = gm.getByRole('region', { name: 'Звук вкладки' });
-      await expect(tabAudio.getByRole('button', { name: 'Начать трансляцию' })).toBeVisible();
-
-      await openGameLibrary(gm);
-      workspace = gm.getByRole('dialog', { name: 'Библиотека игры' });
-      await workspace.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Сцены' }).click();
-      await selectGeneratedFile(workspace.locator('input[type="file"][accept="audio/*"]'), {
-        name: 'broadcast-tone.wav',
-        mimeType: 'audio/wav',
-        buffer: silentWavBuffer(2)
-      });
-      await expect(workspace.locator('input[type="file"][accept="audio/*"]').locator('xpath=..').getByText('broadcast-tone.wav', { exact: true })).toBeVisible();
-      await workspace.getByRole('button', { name: 'Закрыть библиотеку' }).click();
-
-      await openSharedPlayerGame(player, roomId);
-      await expect(gm.getByRole('button', { name: /Сетевая игра: Подключено \(1\)/ })).toBeVisible({ timeout: 15_000 });
-      await gmMusic.getByRole('button', { name: 'Играть' }).click();
-      await expect(player.locator('audio[data-scene-audio-status]')).not.toHaveAttribute('src', /^blob:/, { timeout: 4_000 });
-      expect(relay.messages.some((message) => message.type === 'binary')).toBe(false);
-      // Playing changes the scene immediately, but persistence is debounced.
-      // Reload only after that state is durable; otherwise recovery correctly
-      // offers the unsaved scene and blocks unrelated library interactions.
-      await expect.poll(async () => {
-        const stored = await readStoredGameState(gm);
-        const sceneId = stored.sceneTable.liveSceneId ?? stored.sceneTable.activeSceneId;
-        return sceneId ? stored.sceneTable.scenes[sceneId]?.music.playing : false;
-      }).toBe(true);
-
-      await gm.reload();
-      await expect(gm.getByRole('button', { name: /Сетевая игра: Подключено \(1\)/ })).toBeVisible({ timeout: 15_000 });
-      await openGameLibrary(gm);
-      workspace = gm.getByRole('dialog', { name: 'Библиотека игры' });
-      await workspace.getByRole('button', { name: 'Настройки' }).click();
-      await workspace.getByLabel('Разделы настроек').getByRole('button', { name: 'Игра', exact: true }).click();
-      await expect(workspace.getByLabel('Передача музыки сцены')).toHaveValue('broadcast');
-      await workspace.getByRole('button', { name: 'Закрыть библиотеку' }).click();
-
-      await gm.getByLabel('Контекст мастера').getByRole('button', { name: 'Музыка' }).click();
-      gmMusic = gm.getByRole('region', { name: 'Музыка сцены' });
-      await expect(gmMusic).toBeVisible();
-      await gm.evaluate(() => {
-        const mediaDevices = navigator.mediaDevices ?? {};
-        const scope = window as typeof window & { __e2eDisplayCaptureCalls: number };
-        scope.__e2eDisplayCaptureCalls = 0;
-        Object.defineProperty(mediaDevices, 'getDisplayMedia', {
-          configurable: true,
-          value: async () => {
-            scope.__e2eDisplayCaptureCalls += 1;
-            throw new Error('Тестовая ошибка захвата вкладки');
-          }
-        });
-        // WebKit can collect its unretained native wrapper and lose instance
-        // expandos. Keep this exact mocked wrapper alive for the whole page.
-        Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: mediaDevices });
-      });
-      await gm.requestGC();
-      await gm.requestGC();
-      expect(await gm.evaluate(() => Object.hasOwn(navigator.mediaDevices, 'getDisplayMedia')), 'Capture mock must survive GC before any production click').toBe(true);
-      const reloadedTabAudio = gm.getByRole('region', { name: 'Звук вкладки' });
-      await reloadedTabAudio.getByRole('button', { name: 'Начать трансляцию' }).click();
-      await expect(reloadedTabAudio).toContainText('Тестовая ошибка захвата вкладки');
-      expect(await gm.evaluate(() => (window as typeof window & { __e2eDisplayCaptureCalls: number }).__e2eDisplayCaptureCalls)).toBe(1);
-    } finally {
-      await relay.close();
-    }
-  });
-
-  test('@live-p2p creates a Trystero room, joins a configured seat, and syncs chat after reload', async ({ browser, browserName }) => {
-    test.skip(process.env.RUN_P2P_E2E !== '1', 'Real WebRTC relay smoke is opt-in to keep default e2e deterministic.');
-    test.skip(browserName !== 'chromium', 'The external relay smoke runs once in Chromium; WebKit P2P UI is covered with deterministic fixtures.');
+  test('@live-roomstep joins a configured seat and syncs chat after reload', async ({ browser, browserName }) => {
+    test.skip(process.env.RUN_ROOMSTEP_E2E !== '1', 'Requires the local relay and a loopback test build.');
+    test.skip(browserName !== 'chromium', 'Run the SQL room once in Chromium.');
     test.setTimeout(150_000);
 
     const gm = await newSharedPage(browser);
@@ -772,22 +633,21 @@ test.describe('P2P session workflow', () => {
     await networkDialog.getByRole('button', { name: 'Закрыть', exact: true }).click();
     await openCurrentSettings(gm, 'Диагностика');
     await player.goto(inviteLink);
-    await expect(player.getByText('Данные игры получены.')).toBeVisible({ timeout: 30_000 });
     const seatButton = player.getByRole('button', { name: /Игрок 1/ });
-    await expect(seatButton).toBeVisible();
+    await expect(seatButton).toBeVisible({ timeout: 30_000 });
     await seatButton.click();
     await player.getByRole('button', { name: 'Войти в игру' }).click();
     await openCurrentSettings(player, 'Диагностика');
     await expect(sessionMeta(player, 'Роль')).toHaveText('player');
 
-    await expect(sessionMeta(gm, 'Логических подключений')).toHaveText('1', { timeout: 15_000 });
+    await expect(sessionMeta(gm, 'Логических подключений')).toHaveText('1', { timeout: 25_000 });
     await expect(sessionMeta(player, 'Логических подключений')).toHaveText('1', { timeout: 15_000 });
 
     await gm.getByRole('dialog', { name: 'Библиотека игры' }).getByRole('button', { name: 'Закрыть библиотеку' }).click();
     await gm.reload();
     await openCurrentSettings(gm, 'Диагностика');
     await expect(sessionMeta(gm, 'Роль')).toHaveText('gm', { timeout: 15_000 });
-    await expect(sessionMeta(gm, 'Логических подключений')).toHaveText('1', { timeout: 15_000 });
+    await expect(sessionMeta(gm, 'Логических подключений')).toHaveText('1', { timeout: 25_000 });
 
     await player.getByRole('dialog', { name: 'Библиотека игры' }).getByRole('button', { name: 'Закрыть библиотеку' }).click();
     await player.reload();
@@ -797,7 +657,7 @@ test.describe('P2P session workflow', () => {
 
     await player.getByRole('dialog', { name: 'Библиотека игры' }).getByRole('button', { name: 'Закрыть библиотеку' }).click();
     await expect(player.getByLabel('Чат игры')).toBeVisible();
-    const playerChat = 'сообщение игрока из live P2P smoke';
+    const playerChat = 'сообщение игрока из Roomstep';
     await player.getByLabel('Сообщение в чат').fill(playerChat);
     await player.getByRole('button', { name: 'Отправить сообщение' }).click();
     await expect(gm.getByText(playerChat)).toBeVisible({ timeout: 15_000 });
@@ -813,11 +673,11 @@ test.describe('P2P session workflow', () => {
     await gmWorkspace.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Сцены' }).click();
     const liveMusicPicker = gmWorkspace.locator('input[type="file"][accept="audio/*"]');
     await selectGeneratedFile(liveMusicPicker, {
-      name: 'live-p2p-tone.wav',
+      name: 'roomstep-tone.wav',
       mimeType: 'audio/wav',
       buffer: silentWavBuffer(1)
     });
-    await expect(liveMusicPicker.locator('xpath=..').getByText('live-p2p-tone.wav', { exact: true })).toBeVisible();
+    await expect(liveMusicPicker.locator('xpath=..').getByText('roomstep-tone.wav', { exact: true })).toBeVisible();
     await expect(player.locator('audio[data-scene-audio-status]')).toHaveAttribute('src', /^blob:/, { timeout: 30_000 });
 
     await openCurrentSettings(player, 'Подключение');

@@ -33,10 +33,10 @@ async function openQualityRoom(page: Page, info: TestInfo, roomId: string, role:
     if (sessionStorage.getItem('e2e-active-session-seeded')) return;
     sessionStorage.setItem('e2e-active-session-seeded', role);
     localStorage.setItem('daggerheart-play', JSON.stringify({ version: 1, p2p: {
-      connectionMode: 'p2p', ...(role === 'gm' ? { inviteDraft: { roomId } } : {}),
-      activeSession: { version: 1, role, roomId, participantName: role === 'gm' ? 'Мастер' : 'Игрок', updatedAt: new Date().toISOString() }
+      connectionMode: 'p2p', ...(role === 'gm' ? { inviteDraft: { protocol: 'roomstep', roomId } } : {}),
+      activeSession: { version: 1, protocol: 'roomstep', role, roomId, participantName: role === 'gm' ? 'Мастер' : 'Игрок', updatedAt: new Date().toISOString() }
     } }));
-  }, { roomId, role });
+  }, { roomId: roomId.replace(/[^A-Za-z0-9]/g, '').slice(-6).padStart(6, '0').toUpperCase(), role });
   await page.goto(`${baseUrl(info)}#/game`);
   await expect(page.locator('[data-vtt-root]')).toBeVisible({ timeout: 15_000 });
   if (role !== 'gm') return;

@@ -20,6 +20,7 @@ export function toStoredP2PSession(value: unknown): StoredP2PSession | null {
   }
   return {
     version: STORED_P2P_SESSION_VERSION,
+    ...(value.protocol === 'roomstep' ? { protocol: 'roomstep' as const } : {}),
     role: value.role,
     roomId: value.roomId,
     participantName: value.participantName,
@@ -39,7 +40,7 @@ export function toStoredP2PInviteDraft(value: unknown): StoredP2PInviteDraft | n
   if (!isRecord(value) || typeof value.roomId !== 'string') {
     return null;
   }
-  return { roomId: value.roomId };
+  return { roomId: value.roomId, ...(value.protocol === 'roomstep' ? { protocol: 'roomstep' as const } : {}) };
 }
 
 export function isStringRecord(value: unknown): value is Record<string, string> {

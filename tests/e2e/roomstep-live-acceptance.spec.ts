@@ -4,10 +4,6 @@ import { expect, test, type Page } from '@playwright/test';
 import { createPopulatedGameDocument, filledCharacterName, importGameDocument } from './filled-game-helpers';
 import { openSharedGmGame, openSharedPlayerGame } from './game-route-helpers';
 import { openGameLibrary } from './tools-helpers';
-import { createNativeP2PProfiles, nativeRtcEvidence, type NativeSignalingMode } from './native-p2p-helpers';
-
-const mode = process.env.P2P_ACCEPTANCE_SIGNALING ?? 'public';
-if (mode !== 'public' && mode !== 'local-nostr') throw new Error('P2P_ACCEPTANCE_SIGNALING must be public or local-nostr.');
 
 async function closeLibrary(page: Page): Promise<void> {
   const library = page.getByRole('dialog', { name: 'Библиотека игры' });
@@ -47,18 +43,18 @@ async function markWounds(player: Page, gm: Page, marked: number): Promise<void>
 }
 
 // No trace: signaling frames may contain SDP. Attach safe numeric aggregates only.
-// Both modes use real native RTC, Trystero and application transport. local-nostr
-// substitutes only Nostr signaling, so it is not a public relay/TURN/NAT test.
 test.use({ trace: 'off', video: 'off' });
-test(`@native-p2p ${mode}: initial roster and wound ACK; trusted-room player/GM reload and concurrent devices`, async ({ browser, browserName }, testInfo) => {
-  test.skip(process.env.RUN_P2P_E2E !== '1', 'Opt-in real native WebRTC acceptance; production-free localhost artifact required.');
-  test.skip(browserName !== 'chromium', 'Run native network acceptance once in Chromium.');
+test(`@live-roomstep: initial roster and wound ACK; trusted-room player/GM reload and concurrent devices`, async ({ browser, browserName }, testInfo) => {
+  test.skip(process.env.RUN_ROOMSTEP_E2E !== '1', 'Requires the local Roomstep test build.');
+  test.skip(browserName !== 'chromium', 'Run Roomstep acceptance once in Chromium.');
   test.setTimeout(210_000);
-  const profiles = await createNativeP2PProfiles(browser, mode as NativeSignalingMode, 3);
-  const gm = await profiles.contexts[0].newPage();
-  const player = await profiles.contexts[1].newPage();
-  const phone = await profiles.contexts[2].newPage();
-  const evidence = { signalingMode: mode, applicationTransportHook: false, firstRosterBeforeGmReload: false,
+  const contexts = await Promise.all([0, 1, 2].map(() => browser.newContext()));
+  for (const context of contexts) await context.route('**/*', route =>
+    new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+  const gm = await contexts[0].newPage();
+  const player = await contexts[1].newPage();
+  const phone = await contexts[2].newPage();
+  const evidence = { transport: 'roomstep', applicationTransportHook: false, firstRosterBeforeGmReload: false,
     distinctPeerIdentities: false, initialWoundAck: false, typedExtraDiceRoundtrip: false, playerReloadWoundAck: false, gmReloadWoundAck: false,
     secondDeviceWoundAck: false, firstDeviceAfterSecondAck: false, backgroundReturnAck: false };
   const roomId = randomBytes(4).toString('hex').slice(0, 6).toUpperCase();
@@ -66,7 +62,7 @@ test(`@native-p2p ${mode}: initial roster and wound ACK; trusted-room player/GM 
     await openSharedGmGame(gm, roomId);
     const gameDocument = createPopulatedGameDocument();
     gameDocument.files['data/game.json'].autoApplyRollConsequences = false;
-    await importGameDocument(gm, gameDocument, 'synthetic-native-acceptance.dhgame');
+    await importGameDocument(gm, gameDocument, 'synthetic-roomstep-acceptance.dhgame');
     await joinSeat(player, roomId);
     for (const page of [gm, player]) {
       expect(await page.evaluate(() => typeof (window as any).__DAGGERHEART_E2E_P2P_TRANSPORT_FACTORY__ === 'undefined')).toBe(true);
@@ -81,9 +77,6 @@ test(`@native-p2p ${mode}: initial roster and wound ACK; trusted-room player/GM 
     await openGmSheet(gm);
     await markWounds(player, gm, 2);
     evidence.initialWoundAck = true;
-    for (const page of [gm, player]) {
-      await expect.poll(async () => (await nativeRtcEvidence(page))?.openDataChannels ?? 0, { timeout: 20_000 }).toBeGreaterThan(0);
-    }
     await player.getByRole('button', { name: 'Открыть панель костей', exact: true }).click();
     const tray = player.getByRole('region', { name: 'Подготовка броска', exact: true });
     await expect(tray.getByRole('button', { name: 'Убрать кость Надежды', exact: true })).toBeVisible();
@@ -128,16 +121,10 @@ test(`@native-p2p ${mode}: initial roster and wound ACK; trusted-room player/GM 
     });
     await markWounds(player, gm, 3);
     evidence.backgroundReturnAck = true;
-    expect(profiles.blockedExternalHttp).toBe(0);
-    if (mode === 'local-nostr') expect(profiles.signalingEvents).toBeGreaterThan(0);
   } finally {
-    const evidencePath = testInfo.outputPath('native-p2p-safe-evidence.json');
-    await writeFile(evidencePath, JSON.stringify({ ...evidence,
-      blockedExternalHttp: profiles.blockedExternalHttp, localSignalingEventCount: mode === 'local-nostr' ? profiles.signalingEvents : undefined,
-      localSignalingSubscriptionCount: mode === 'local-nostr' ? profiles.signalingSubscriptions : undefined,
-      localSignalingDeliveryCount: mode === 'local-nostr' ? profiles.signalingDeliveries : undefined,
-      gm: await nativeRtcEvidence(gm), player: await nativeRtcEvidence(player), secondDevice: await nativeRtcEvidence(phone) }, null, 2));
-    await testInfo.attach('native-p2p-safe-evidence', { contentType: 'application/json', path: evidencePath });
-    await profiles.close();
+    const evidencePath = testInfo.outputPath('roomstep-safe-evidence.json');
+    await writeFile(evidencePath, JSON.stringify(evidence, null, 2));
+    await testInfo.attach('roomstep-safe-evidence', { contentType: 'application/json', path: evidencePath });
+    await Promise.all(contexts.map(context => context.close()));
   }
 });

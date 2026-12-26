@@ -90,7 +90,7 @@ export function PlayerSessionRuntime({
       });
     };
     publish();
-    if (p2pSession.transportMode === 'hybrid') return;
+    if (p2pSession.transportMode !== 'p2p') return;
     const intervalId = window.setInterval(publish, 3000);
     return () => window.clearInterval(intervalId);
   }, [displayedCharacter?.id, displayedCharacter?.name, p2pSession.connected, p2pSession.peerId, role, selectedPlayerName, selectedPlayerSeatId]);

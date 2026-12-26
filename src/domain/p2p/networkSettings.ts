@@ -1,5 +1,4 @@
 import { Store } from '../../core/store/Store';
-import type { TrysteroP2PTransportOptions } from '../../services/TrysteroSyncTransport';
 
 export type P2PNetworkStrategy = 'auto';
 
@@ -26,20 +25,6 @@ export function writeP2PNetworkSettings(settings: Partial<P2PNetworkSettings>): 
   const next = normalizeP2PNetworkSettings(settings);
   p2pNetworkSettingsStore.set(next);
   return next;
-}
-
-export function trysteroOptionsForNetworkSettings(settings: P2PNetworkSettings, env?: Partial<ImportMetaEnv>): TrysteroP2PTransportOptions {
-  return {
-    strategy: settings.strategy,
-    ...readTrysteroSupabaseConfig(env)
-  };
-}
-
-export function readTrysteroSupabaseConfig(env?: Partial<ImportMetaEnv>): Pick<TrysteroP2PTransportOptions, 'supabaseAnonKey' | 'supabaseUrl'> {
-  const sourceEnv = env ?? import.meta.env;
-  const supabaseUrl = sourceEnv?.VITE_TRYSTERO_SUPABASE_URL?.trim();
-  const supabaseAnonKey = sourceEnv?.VITE_TRYSTERO_SUPABASE_ANON_KEY?.trim();
-  return supabaseUrl && supabaseAnonKey ? { supabaseUrl, supabaseAnonKey } : {};
 }
 
 function normalizeP2PNetworkSettings(settings?: Partial<P2PNetworkSettings> | null): P2PNetworkSettings {

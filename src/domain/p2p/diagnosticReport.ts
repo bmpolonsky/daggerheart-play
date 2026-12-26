@@ -1,6 +1,5 @@
 import { sanitizeTechnicalJournalEntry, type TechnicalJournalEntry } from '../../core/observability/technicalJournal';
 import type { P2PSessionState } from '../../services/P2PSessionService';
-import type { P2PMediaConnectionDiagnostic } from '../../services/p2p/P2PTransportAdapter';
 import type { ConnectionStageDiagnostic } from './connectionDiagnostics';
 
 export const CONNECTION_STAGE_LABELS: Record<ConnectionStageDiagnostic['id'], string> = {
@@ -79,7 +78,7 @@ export function connectionDiagnosticHint(session: Pick<P2PSessionState, 'connect
 }
 
 /** Explicit allowlist: never copy a URL, identity, token, raw error, game state or arbitrary session field. */
-export function createSafeDiagnosticReport(session: P2PSessionState, media: P2PMediaConnectionDiagnostic[], now: number, release: string, online: boolean, journal: TechnicalJournalEntry[] = []) {
+export function createSafeDiagnosticReport(session: P2PSessionState, now: number, release: string, online: boolean, journal: TechnicalJournalEntry[] = []) {
   return {
     schemaVersion: 2,
     journal: journal.map(sanitizeTechnicalJournalEntry).filter((entry): entry is TechnicalJournalEntry => entry !== null),
@@ -90,7 +89,7 @@ export function createSafeDiagnosticReport(session: P2PSessionState, media: P2PM
       connected: session.connected === true,
       status: enumValue(session.status, ['disconnected', 'connecting', 'connected', 'degraded', 'error']),
       role: enumValue(session.role, ['gm', 'player']),
-      transportMode: enumValue(session.transportMode, ['p2p', 'hybrid']),
+      transportMode: enumValue(session.transportMode, ['p2p', 'hybrid', 'roomstep']),
       peers: session.peers.length,
       directPeers: session.directPeers?.length ?? 0,
       snapshotReceived: Boolean(session.lastSnapshotAt),
@@ -111,18 +110,6 @@ export function createSafeDiagnosticReport(session: P2PSessionState, media: P2PM
         hasError: Boolean(route.error)
       }))
     },
-    media: media.map(connection => ({
-      strategy: enumValue(connection.strategy, ['supabase', 'nostr', 'torrent']),
-      connectionState: enumValue(connection.connectionState, ['new', 'connecting', 'connected', 'disconnected', 'failed', 'closed']),
-      iceConnectionState: enumValue(connection.iceConnectionState, ['new', 'checking', 'connected', 'completed', 'disconnected', 'failed', 'closed']),
-      localCandidateType: enumValue(connection.localCandidateType, ['host', 'srflx', 'prflx', 'relay']),
-      remoteCandidateType: enumValue(connection.remoteCandidateType, ['host', 'srflx', 'prflx', 'relay']),
-      protocol: enumValue(connection.protocol, ['udp', 'tcp']),
-      rtp: connection.rtp.map(stat => ({
-        direction: enumValue(stat.direction, ['inbound', 'outbound']), kind: enumValue(stat.kind, ['audio', 'video']),
-        bytes: finite(stat.bytes), packets: finite(stat.packets), packetsLost: finite(stat.packetsLost), jitterMs: finite(stat.jitterMs)
-      }))
-    }))
   };
 }
 
@@ -134,7 +121,7 @@ export function technicalJournalOperationLabel(event: TechnicalJournalEntry): st
     case 'startup': return 'Запуск приложения';
     case 'persistence': return event.operation === 'read' ? 'Чтение локальных данных' : 'Сохранение локальных данных';
     case 'import': return event.operation === 'validate' ? 'Проверка импорта' : 'Применение импорта';
-    case 'media': return event.operation === 'acquire' ? 'Запрос камеры и микрофона' : 'Передача медиапотока';
+    case 'media': return 'Передача музыки';
   }
 }
 

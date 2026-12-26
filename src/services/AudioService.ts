@@ -25,9 +25,10 @@ export class AudioService {
   attachSceneAudioElement(element: HTMLAudioElement | null): () => void {
     this.sceneAudioElement = element;
     if (element) {
-      element.autoplay = true;
+      element.autoplay = false;
       element.preload = 'auto';
       element.loop = true;
+      element.addEventListener('loadedmetadata', this.alignPosition);
       element.addEventListener('playing', this.handleScenePlaying);
       element.addEventListener('pause', this.handleScenePause);
       element.addEventListener('error', this.handleSceneError);
@@ -35,6 +36,7 @@ export class AudioService {
     }
     return () => {
       if (this.sceneAudioElement === element) this.sceneAudioElement = null;
+      element?.removeEventListener('loadedmetadata', this.alignPosition);
       element?.removeEventListener('playing', this.handleScenePlaying);
       element?.removeEventListener('pause', this.handleScenePause);
       element?.removeEventListener('error', this.handleSceneError);
@@ -70,10 +72,7 @@ export class AudioService {
       element.load();
     }
     element.volume = music.volume;
-    const desiredPosition = effectiveSceneMusicPosition(music);
-    if (Number.isFinite(desiredPosition) && Math.abs(element.currentTime - desiredPosition) > 1.5) {
-      try { element.currentTime = desiredPosition; } catch { /* Some streams cannot seek before metadata loads. */ }
-    }
+    this.alignPosition();
     if (!music.playing) {
       element.pause();
       this.patchAudio({ sceneAudioStatus: 'paused', sceneAudioMessage: sceneMusicDisplayTitle(music) });
@@ -86,8 +85,10 @@ export class AudioService {
     }
     try {
       await element.play();
+      if (element !== this.sceneAudioElement || !this.lastSceneMusic?.playing) return;
       this.patchAudio({ sceneAudioUnlocked: true, sceneAudioStatus: 'playing', sceneAudioMessage: sceneMusicDisplayTitle(music) });
     } catch (error) {
+      if (element !== this.sceneAudioElement || music !== this.lastSceneMusic) return;
       this.patchAudio({ sceneAudioStatus: 'blocked', sceneAudioMessage: autoplayBlockedMessage(error) });
     }
   }
@@ -95,6 +96,19 @@ export class AudioService {
   getSceneMusicPosition(): number {
     return Math.max(0, this.sceneAudioElement?.currentTime ?? this.lastSceneMusic?.position ?? 0);
   }
+
+  private alignPosition = () => {
+    const element = this.sceneAudioElement;
+    const music = this.lastSceneMusic;
+    if (!element || !music?.sourceUrl) return;
+    const position = effectiveSceneMusicPosition(music);
+    const target = element.loop && Number.isFinite(element.duration) && element.duration > 0
+      ? position % element.duration : position;
+    const tolerance = music.playing && !element.paused ? 1.5 : 0.05;
+    if (Number.isFinite(target) && Math.abs(element.currentTime - target) > tolerance) {
+      try { element.currentTime = target; } catch { /* Retry after loadedmetadata. */ }
+    }
+  };
 
   private handleScenePlaying = () => this.patchAudio({ sceneAudioStatus: 'playing' });
   private handleScenePause = () => {

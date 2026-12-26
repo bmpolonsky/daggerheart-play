@@ -30,8 +30,8 @@ it('has readable fixed labels for every added journal domain', () => {
     { area: 'persistence', operation: 'write', expected: 'Сохранение локальных данных' },
     { area: 'import', operation: 'validate', expected: 'Проверка импорта' },
     { area: 'import', operation: 'apply', expected: 'Применение импорта' },
-    { area: 'media', operation: 'acquire', expected: 'Запрос камеры и микрофона' },
-    { area: 'media', operation: 'publish', expected: 'Передача медиапотока' }
+    { area: 'media', operation: 'acquire', expected: 'Передача музыки' },
+    { area: 'media', operation: 'publish', expected: 'Передача музыки' }
   ] as const;
   for (const { expected, ...entry } of entries) expect(technicalJournalOperationLabel({ ...entry, at: 1, phase: 'running', level: 'info' })).toBe(expected);
   expect(technicalJournalErrorLabel('media_denied')).toBe('Доступ к устройствам не разрешён');

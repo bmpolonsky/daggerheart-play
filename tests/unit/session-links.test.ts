@@ -1,7 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { buildPlayerInviteUrl, createShortRoomCode, inferBasePathFromWorkspacePath, parsePlayerInviteRoomCode, parsePlayerSessionLocation, rebasePlayerInviteRoomCode } from "../../src/domain/p2p/sessionLinks";
-import { resolveTrysteroRoom } from "../../src/services/TrysteroSyncTransport";
 
 test('P2P invite links use reload-safe hash paths and unprefixed room codes', () => {
   const invite = buildPlayerInviteUrl({
@@ -54,8 +53,6 @@ test('all transports use the same unprefixed room code', () => {
     networkSettings: { strategy: 'auto' }
   }), 'https://example.test/table/#/join/T7K2QAB');
   assert.deepEqual(parsePlayerInviteRoomCode('ROOM123'), { roomId: 'ROOM123' });
-  assert.deepEqual(resolveTrysteroRoom('7K2QAB', 'torrent'), { roomId: '7K2QAB', strategy: 'torrent' });
-  assert.deepEqual(resolveTrysteroRoom('ROOM123', 'torrent'), { roomId: 'ROOM123', strategy: 'torrent' });
 });
 
 test('P2P room codes stay stable when signaling changes at runtime', () => {

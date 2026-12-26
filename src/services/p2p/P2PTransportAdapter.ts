@@ -4,7 +4,7 @@ export type P2PWireRole = 'gm' | 'player';
 export type P2PTargetPeer = string | undefined;
 export type P2PTransportStrategy = 'supabase' | 'nostr' | 'torrent';
 export type P2PTransportMode = 'auto' | P2PTransportStrategy;
-export type P2PSessionTransportMode = 'p2p' | 'hybrid';
+export type P2PSessionTransportMode = 'p2p' | 'hybrid' | 'roomstep';
 
 export interface P2PTransportRosterEntry {
   peerId: string;
@@ -41,32 +41,6 @@ export interface P2PTransportPeerDiagnostic {
   routes: P2PTransportPeerRouteDiagnostic[];
 }
 
-export interface P2PMediaRtpDiagnostic {
-  direction: 'inbound' | 'outbound';
-  kind: 'audio' | 'video';
-  bytes: number;
-  packets: number;
-  packetsLost: number;
-  jitterMs: number | null;
-  audioLevel: number | null;
-  totalAudioEnergy: number | null;
-  trackEnabled: boolean | null;
-  trackMuted: boolean | null;
-  trackState: MediaStreamTrackState | null;
-}
-
-export interface P2PMediaConnectionDiagnostic {
-  peerId: string;
-  physicalPeerId: string;
-  strategy: P2PTransportStrategy;
-  connectionState: RTCPeerConnectionState;
-  iceConnectionState: RTCIceConnectionState;
-  localCandidateType: RTCIceCandidateType | null;
-  remoteCandidateType: RTCIceCandidateType | null;
-  protocol: string | null;
-  rtp: P2PMediaRtpDiagnostic[];
-}
-
 export interface P2PTransportRouteSwitchEvent {
   peerId: string;
   from: P2PTransportStrategy;
@@ -99,7 +73,7 @@ export interface P2PTransportFactoryContext {
 }
 
 export type P2PBinaryPayload = Blob | ArrayBuffer | ArrayBufferView;
-export type P2PBinaryProgressHandler = (percent: number, peerId: string, metadata?: unknown) => void;
+export type P2PBinaryProgressHandler = (percent: number, peerId: string, metadata?: unknown, prefix?: Blob) => void;
 
 export interface P2PTransportAdapter {
   readonly id: string;
@@ -107,6 +81,7 @@ export interface P2PTransportAdapter {
   peerId: string;
   readonly sessionMode?: P2PSessionTransportMode;
   connect(roomId: string, diagnosticAttempt?: number): Promise<void>;
+  closeRoom?(): Promise<void>;
   disconnect(): Promise<void>;
   send(envelope: P2PWireEnvelope, targetPeer?: P2PTargetPeer): Promise<void>;
   subscribe(listener: (envelope: P2PWireEnvelope, context?: P2PTransportMessageContext) => void): () => void;
@@ -119,16 +94,11 @@ export interface P2PTransportAdapter {
   onDiagnosticsChange?(listener: () => void): () => void;
   onRosterChange?(listener: (roster: P2PTransportRosterEntry[]) => void): () => void;
   onRouteSwitch?(listener: (event: P2PTransportRouteSwitchEvent) => void): () => void;
-  publishMediaStream?(stream: MediaStream, metadata?: unknown): Promise<void>;
-  removeMediaStream?(stream: MediaStream): void;
-  addMediaTrack?(track: MediaStreamTrack, stream: MediaStream, metadata?: unknown): Promise<void>;
-  subscribeMediaStreams?(listener: (stream: MediaStream, peerId: string, metadata?: unknown) => void): () => void;
   getConnectionDiagnostics?(): ConnectionStageDiagnostic[];
   getRouteDiagnostics?(): P2PTransportRouteDiagnostic[];
   getPeerDiagnostics?(): P2PTransportPeerDiagnostic[];
   getRoster?(): P2PTransportRosterEntry[];
   getDirectPeerIds?(): string[];
-  getMediaDiagnostics?(): Promise<P2PMediaConnectionDiagnostic[]>;
 }
 
 export function isP2PWireEnvelope(value: unknown): value is P2PWireEnvelope {

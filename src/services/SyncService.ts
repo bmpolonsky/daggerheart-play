@@ -348,7 +348,7 @@ export class SyncService {
     return this.publishChannel(syncChannels.playerTokenMove, move);
   }
 
-  subscribePlayerTokenMoves(listener: (move: PlayerTokenMoveMessage, event: SyncEvent) => void): () => void {
+  subscribePlayerTokenMoves(listener: (move: PlayerTokenMoveMessage, event: SyncEvent, context?: SyncEventContext) => void): () => void {
     return this.subscribeChannel(syncChannels.playerTokenMove, listener);
   }
 

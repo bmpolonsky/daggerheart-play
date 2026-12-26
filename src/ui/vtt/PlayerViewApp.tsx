@@ -101,7 +101,7 @@ export function PlayerViewApp({ role: roleProp }: { role?: TableViewRole }) {
   const [playerCharacterBuilderOpen, setPlayerCharacterBuilderOpen] = useState(false);
   const [editingCharacterId, setEditingCharacterId] = useState<string | null>(null);
   const [contentPreviewItem, setContentPreviewItem] = useState<TableFeedItem | null>(null);
-  const assetUrls = useLiveSceneAssetUrls(viewedScene, sceneTable.assets, role, sceneTable.musicDeliveryMode, liveScene?.music.assetId);
+  const assetUrls = useLiveSceneAssetUrls(viewedScene, sceneTable.assets, role, liveScene?.music.assetId);
   const viewedCharacterId = viewedActor?.kind === 'character' ? viewedActor.actorId : null;
   const viewedAdversaryId = viewedActor?.kind === 'adversary' ? viewedActor.actorId : null;
   const viewedEnvironmentId = viewedActor?.kind === 'environment' ? viewedActor.actorId : null;
@@ -550,8 +550,6 @@ export function PlayerViewApp({ role: roleProp }: { role?: TableViewRole }) {
         />
         <SceneAudioRuntime
           music={resolveSceneMusicSource(liveScene?.music ?? model.scene.music, assetUrls)}
-          musicDeliveryMode={sceneTable.musicDeliveryMode}
-          role={role}
         />
         {needsSeatSelection && (
           <PlayerSeatPicker

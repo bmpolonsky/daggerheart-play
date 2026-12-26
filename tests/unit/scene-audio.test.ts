@@ -15,7 +15,6 @@ import { createTableScene } from "../../src/domain/tabletop/factories";
 import { resetAllStores, sceneTableStore } from "../../src/stores/gameStores";
 import { sceneTableService } from "../../src/services/serviceRegistry";
 import { AudioService } from "../../src/services/AudioService";
-import { SceneAudioBroadcastService } from "../../src/services/SceneAudioBroadcastService";
 import { createFakeSceneAudioElement } from "./helpers";
 import { migratePersistedState } from '../../src/domain/migrations/persistedState';
 import { snapshotPersistedState } from '../../src/stores/persistedState';
@@ -187,184 +186,16 @@ test('audio service seeks to the live position when a delayed scene asset become
   assert.equal(audio.audio$.get().sceneAudioStatus, 'playing');
 });
 
-test('broadcast mode publishes the scene player as a distinct media delivery', async () => {
-  const broadcast = new SceneAudioBroadcastService();
-  const track = { contentHint: '', stop: () => undefined, addEventListener: () => undefined };
-  const stream = {
-    getTracks: () => [track],
-    getAudioTracks: () => [track]
-  } as unknown as MediaStream;
-  const published: Array<{ stream: MediaStream; metadata: unknown }> = [];
-  const removed: MediaStream[] = [];
-  const transport = {
-    id: 'broadcast-test',
-    label: 'Broadcast test',
-    connect: async () => undefined,
-    disconnect: async () => undefined,
-    publish: async () => undefined,
-    subscribe: () => () => undefined,
-    publishMediaStream: async (publishedStream: MediaStream, metadata?: unknown) => {
-      published.push({ stream: publishedStream, metadata });
-    },
-    removeMediaStream: (publishedStream: MediaStream) => removed.push(publishedStream),
-    subscribeMediaStreams: () => () => undefined
-  };
-  const element = {
-    src: 'blob:http://localhost/music',
-    paused: false,
-    volume: 1,
-    captureStream: () => stream,
-    load: () => undefined,
-    play: async () => undefined
-  } as unknown as HTMLAudioElement;
-
-  broadcast.setTransport(transport);
-  broadcast.attachSceneAudioElement(element);
-  broadcast.setSceneMusicContext(createSceneMusicState({
-    sourceUrl: element.src,
-    title: 'Broadcast',
-    deliveryMode: 'broadcast',
-    playing: true
-  }));
-  await broadcast.startScenePlayerBroadcast('Broadcast');
-
-  assert.equal(published.length, 1);
-  assert.deepEqual(published[0]?.metadata, { kind: 'scene-audio', label: 'Broadcast', deliveryKind: 'scene-player' });
-  assert.equal(broadcast.broadcast$.get().deliveryKind, 'scene-player');
-  assert.equal(broadcast.broadcast$.get().status, 'live');
-  broadcast.stopBroadcast();
-  assert.equal(removed.length, 1);
-  assert.equal(broadcast.broadcast$.get().deliveryKind, 'none');
-});
-
-test('scene player capture errors are exposed instead of rejecting silently', async () => {
-  const broadcast = new SceneAudioBroadcastService();
-  const transport = {
-    id: 'capture-error-test',
-    label: 'Capture error test',
-    connect: async () => undefined,
-    disconnect: async () => undefined,
-    publish: async () => undefined,
-    subscribe: () => () => undefined,
-    publishMediaStream: async () => undefined,
-    removeMediaStream: () => undefined,
-    subscribeMediaStreams: () => () => undefined
-  };
-  broadcast.setTransport(transport);
-  broadcast.attachSceneAudioElement({
-    src: 'blob:http://localhost/music',
-    paused: false,
-    volume: 1,
-    captureStream: () => { throw new Error('captureStream заблокирован'); },
-    load: () => undefined,
-    play: async () => undefined
-  } as unknown as HTMLAudioElement);
-
-  await broadcast.startScenePlayerBroadcast();
-
-  assert.equal(broadcast.broadcast$.get().requestedKind, 'scene-player');
-  assert.equal(broadcast.broadcast$.get().status, 'error');
-  assert.equal(broadcast.broadcast$.get().message, 'captureStream заблокирован');
-});
-
-test('tab audio capture errors stay visible and scene controls cannot stop that flow', async () => {
-  const broadcast = new SceneAudioBroadcastService();
-  const transport = {
-    id: 'display-test',
-    label: 'Display test',
-    connect: async () => undefined,
-    disconnect: async () => undefined,
-    publish: async () => undefined,
-    subscribe: () => () => undefined,
-    publishMediaStream: async () => undefined,
-    removeMediaStream: () => undefined,
-    subscribeMediaStreams: () => () => undefined
-  };
-  const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
-  Object.defineProperty(globalThis, 'navigator', {
-    configurable: true,
-    value: {
-      mediaDevices: {
-        getDisplayMedia: async () => {
-          throw new Error('Захват вкладки недоступен');
-        }
-      }
-    }
-  });
-
-  try {
-    broadcast.setTransport(transport);
-    await broadcast.startDisplayAudioBroadcast();
-
-    assert.equal(broadcast.broadcast$.get().requestedKind, 'none');
-    assert.equal(broadcast.broadcast$.get().tabAudioStatus, 'error');
-    assert.equal(broadcast.broadcast$.get().tabAudioMessage, 'Захват вкладки недоступен');
-
-    broadcast.stopBroadcast('scene-player');
-    assert.equal(broadcast.broadcast$.get().requestedKind, 'none');
-    assert.equal(broadcast.broadcast$.get().tabAudioStatus, 'error');
-  } finally {
-    if (originalNavigator) {
-      Object.defineProperty(globalThis, 'navigator', originalNavigator);
-    } else {
-      delete (globalThis as { navigator?: Navigator }).navigator;
-    }
-  }
-});
-
-test('tab audio stays live when scene music is paused or its volume changes', async () => {
-  const broadcast = new SceneAudioBroadcastService();
-  const stopped: string[] = [];
-  const audioTrack = { contentHint: '', stop: () => stopped.push('audio'), addEventListener: () => undefined };
-  const videoTrack = { contentHint: '', stop: () => stopped.push('video'), addEventListener: () => undefined };
-  class FakeMediaStream {
-    readonly id = 'display-audio';
-    constructor(private readonly tracks: Array<typeof audioTrack | typeof videoTrack> = []) {}
-    getTracks() { return this.tracks; }
-    getAudioTracks() { return this.tracks.filter((track) => track === audioTrack); }
-  }
-  const displayStream = new FakeMediaStream([audioTrack, videoTrack]) as unknown as MediaStream;
-  const removed: MediaStream[] = [];
-  const transport = {
-    id: 'display-live-test',
-    label: 'Display live test',
-    connect: async () => undefined,
-    disconnect: async () => undefined,
-    publish: async () => undefined,
-    subscribe: () => () => undefined,
-    publishMediaStream: async () => undefined,
-    removeMediaStream: (stream: MediaStream) => removed.push(stream),
-    subscribeMediaStreams: () => () => undefined
-  };
-  const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
-  const OriginalMediaStream = globalThis.MediaStream;
-  Object.defineProperty(globalThis, 'navigator', {
-    configurable: true,
-    value: { mediaDevices: { getDisplayMedia: async () => displayStream } }
-  });
-  globalThis.MediaStream = FakeMediaStream as unknown as typeof MediaStream;
-
-  try {
-    broadcast.setTransport(transport);
-    await broadcast.startDisplayAudioBroadcast();
-    assert.equal(broadcast.broadcast$.get().deliveryKind, 'display');
-
-    broadcast.stopBroadcast('scene-player');
-    broadcast.setSceneMusicBroadcastVolume(0.2);
-    assert.equal(broadcast.broadcast$.get().deliveryKind, 'display');
-    assert.equal(broadcast.broadcast$.get().tabAudioVolume, 0.72);
-    assert.equal(removed.length, 0);
-
-    broadcast.stopBroadcast('display');
-    assert.equal(broadcast.broadcast$.get().deliveryKind, 'none');
-    assert.equal(removed.length, 1);
-    assert.deepEqual(stopped.sort(), ['audio', 'video']);
-  } finally {
-    globalThis.MediaStream = OriginalMediaStream;
-    if (originalNavigator) {
-      Object.defineProperty(globalThis, 'navigator', originalNavigator);
-    } else {
-      delete (globalThis as { navigator?: Navigator }).navigator;
-    }
-  }
+test('late join starts in the current loop and stop rewinds even within the drift tolerance', async () => {
+  const audio = new AudioService();
+  const { element } = createFakeSceneAudioElement([undefined]);
+  Object.defineProperty(element, 'duration', { value: 10 });
+  audio.attachSceneAudioElement(element);
+  const playing = createSceneMusicState({ sourceUrl: 'blob:sample', playing: true, position: 24 });
+  await audio.syncSceneMusic(playing);
+  assert.ok(Math.abs(element.currentTime - 4) < 0.5);
+  element.currentTime = 0.8;
+  await audio.syncSceneMusic(stopSceneMusic(playing));
+  assert.equal(element.currentTime, 0);
+  assert.equal(element.paused, true);
 });

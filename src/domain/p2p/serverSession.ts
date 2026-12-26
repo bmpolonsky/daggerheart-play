@@ -6,7 +6,6 @@ export type SessionConnectionMode = 'p2p' | 'server';
 const PLAYER_EVENT_KINDS = new Set([
   'actor',
   'asset',
-  'callPresence',
   'feed',
   'playerActivation',
   'playerCharacterCreate',

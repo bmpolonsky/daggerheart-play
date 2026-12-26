@@ -17,7 +17,7 @@ const MAX_SEEN_ENVELOPES = 1_000;
 
 /**
  * The server owns room lifecycle, roster and the initial cloud snapshot.
- * Live data prefers direct WebRTC and falls back to the server per participant.
+ * Legacy adapter, retained for tests of pre-Roomstep rooms.
  */
 export class HybridSessionTransport implements P2PTransportAdapter {
   readonly id = 'hybrid-session';
@@ -179,24 +179,6 @@ export class HybridSessionTransport implements P2PTransportAdapter {
     return this.direct.subscribeBinaryProgress?.(listener) ?? (() => undefined);
   }
 
-  async publishMediaStream(stream: MediaStream, metadata?: unknown): Promise<void> {
-    if (!this.direct.publishMediaStream) throw new Error('Direct P2P transport does not support media streams.');
-    await this.direct.publishMediaStream(stream, metadata);
-  }
-
-  removeMediaStream(stream: MediaStream): void {
-    this.direct.removeMediaStream?.(stream);
-  }
-
-  async addMediaTrack(track: MediaStreamTrack, stream: MediaStream, metadata?: unknown): Promise<void> {
-    if (!this.direct.addMediaTrack) throw new Error('Direct P2P transport does not support adding media tracks.');
-    await this.direct.addMediaTrack(track, stream, metadata);
-  }
-
-  subscribeMediaStreams(listener: (stream: MediaStream, peerId: string, metadata?: unknown) => void): () => void {
-    return this.direct.subscribeMediaStreams?.(listener) ?? (() => undefined);
-  }
-
   subscribe(listener: (envelope: P2PWireEnvelope, context?: P2PTransportMessageContext) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -244,7 +226,6 @@ export class HybridSessionTransport implements P2PTransportAdapter {
   getRouteDiagnostics = () => (this.direct.getRouteDiagnostics?.() ?? []).map(route =>
     !this.directStarted ? { ...route, status: 'waiting' as const } : route);
   getPeerDiagnostics = () => this.direct.getPeerDiagnostics?.() ?? [];
-  getMediaDiagnostics = () => this.direct.getMediaDiagnostics?.() ?? Promise.resolve([]);
 
   private async connectDirect(): Promise<void> {
     if (!this.connected || !this.roomId) return;

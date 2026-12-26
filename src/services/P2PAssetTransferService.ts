@@ -1,3 +1,6 @@
+import { bufferTrack } from './roomstep/bufferedTrack';
+import { publicTable } from '../domain/roomstep/publicTable';
+import { snapshotPersistedState } from '../stores/persistedState';
 import { nowIso } from '../core/utils/date';
 import { createId } from '../core/utils/id';
 import type { MapAsset, SyncEventContext } from '../domain/tabletop/types';
@@ -60,7 +63,7 @@ export class P2PAssetTransferService {
     return [
       this.syncService.subscribeAssetMessages((message, _event, context) => void this.handleResponse(message, context)),
       connection.subscribeBinary((data, peerId, metadata) => void this.handleBinary(data, peerId, metadata)),
-      connection.subscribeBinaryProgress((percent, peerId, metadata) => this.handleProgress(percent, peerId, metadata))
+      connection.subscribeBinaryProgress((percent, peerId, metadata, prefix) => this.handleProgress(percent, peerId, metadata, prefix))
     ];
   }
 
@@ -133,6 +136,11 @@ export class P2PAssetTransferService {
       reason
     }, requesterPeerId);
 
+    if (this.getConnection()?.sessionMode() === 'roomstep' &&
+        !Object.hasOwn(publicTable(snapshotPersistedState()).sceneTable.assets, message.assetId)) {
+      await unavailable('asset-not-found');
+      return;
+    }
     const asset = this.sceneTableService.sceneTable$.get().assets[message.assetId];
     if (!asset || asset.storage !== 'indexeddb') {
       await unavailable('asset-not-found');
@@ -144,10 +152,11 @@ export class P2PAssetTransferService {
       await unavailable(transfer ? 'binary-transport-unavailable' : 'blob-not-found');
       return;
     }
+    const { resourcePath, ...publicAsset } = transfer.asset;
     try {
       await connection.sendBinary(
         transfer.blob,
-        { type: 'asset', requestId: message.requestId, asset: transfer.asset } satisfies AssetBinaryMetadata,
+        { type: 'asset', requestId: message.requestId, asset: publicAsset } satisfies AssetBinaryMetadata,
         requesterPeerId,
         (percent) => this.patchSession({ lastRequestAt: nowIso(), message: `Ресурс сцены отправляется: ${Math.round(percent * 100)}%.` })
       );
@@ -191,7 +200,7 @@ export class P2PAssetTransferService {
     }
   }
 
-  private handleProgress(percent: number, peerId: string, metadata: unknown): void {
+  private handleProgress(percent: number, peerId: string, metadata: unknown, prefix?: Blob): void {
     if (!isAssetBinaryMetadata(metadata)) {
       return;
     }
@@ -202,6 +211,8 @@ export class P2PAssetTransferService {
     if (!Number.isFinite(percent) || percent <= pending.lastProgress) {
       return;
     }
+    if (prefix && pending.reason === 'scene-music' && pending.assetId === metadata.asset.id)
+      bufferTrack(pending.assetId, prefix);
     pending.lastProgress = percent;
     this.resetIdleTimeout(metadata.requestId);
     this.patchSession({ lastRequestAt: nowIso(), message: `Ресурс сцены загружается: ${Math.round(percent * 100)}%.` });

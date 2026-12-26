@@ -55,11 +55,10 @@ test('GM previews privately, including weather on a custom map, until the scene 
     const assassin = stage(player).getByRole('button', { name: /Гильдия Отравителей/ });
     await expect(assassin).toBeVisible();
     await expect(player.getByRole('status').filter({ hasText: 'QA классы' })).toHaveCount(0);
-    for (const page of [gm, player]) {
-      await page.getByLabel('Чат игры').getByRole('button', { name: 'Ещё', exact: true }).click();
-      await expect(page.getByRole('menuitem', { name: /звонку|Звонок/ })).toHaveCount(0);
-      await page.keyboard.press('Escape');
-    }
+    await gm.getByLabel('Чат игры').getByRole('button', { name: 'Ещё', exact: true }).click();
+    await expect(gm.getByRole('menuitem', { name: /звонку|Звонок/ })).toHaveCount(0);
+    await gm.keyboard.press('Escape');
+    await expect(player.getByLabel('Чат игры').getByRole('button', { name: 'Ещё', exact: true })).toHaveCount(0);
     await gm.getByLabel('Контекст мастера').getByRole('button', { name: 'Сцены' }).click();
     await gm.getByRole('button', { name: 'Посмотреть сцену «QA классы 4»' }).click();
     const preview = gm.getByLabel('Предпросмотр сцены', { exact: true });

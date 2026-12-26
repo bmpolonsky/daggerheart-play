@@ -4,6 +4,7 @@ import { createShortRoomCode, normalizeSessionRoomId } from '../../domain/p2p/se
 import type { P2PInviteDraftState, P2PSessionRole } from '../P2PSessionService';
 
 export interface PersistedP2PSession {
+  protocol?: 'roomstep';
   version: 1;
   role: P2PSessionRole;
   roomId: string;
@@ -18,7 +19,9 @@ export interface PersistedP2PSession {
 export function initialInviteDraftState(): P2PInviteDraftState {
   const persisted = localAppStorageStore.getState().p2p?.inviteDraft;
   const persistedRoomId = persisted?.roomId ? normalizeSessionRoomId(persisted.roomId, '') : '';
-  const roomId = /^[A-Z0-9]{4}$/.test(persistedRoomId) ? createShortRoomCode() : persistedRoomId || createShortRoomCode();
+  // Never reopen an old server/P2P room or reuse its invitation for a new protocol.
+  const roomId = persisted?.protocol === 'roomstep' && /^[A-Z0-9]{6}$/.test(persistedRoomId)
+    ? persistedRoomId : createShortRoomCode();
   if (persistedRoomId && roomId !== persistedRoomId) {
     persistInviteDraft({ roomId });
   }
@@ -40,7 +43,7 @@ export function readActiveSession(): PersistedP2PSession | null {
 export function shouldResumeActiveSession(role: P2PSessionRole): boolean {
   const active = readActiveSession();
   const resumeRoomId = sessionAppStorageStore.getState().p2p?.resumeRoomId;
-  return active?.role === role && Boolean(resumeRoomId && resumeRoomId === active.roomId);
+  return active?.protocol === 'roomstep' && active.role === role && Boolean(resumeRoomId && resumeRoomId === active.roomId);
 }
 
 export function forgetActiveSession(): void {
@@ -72,6 +75,7 @@ export function persistActiveSession(input: {
       ...state.p2p,
       activeSession: {
         version: 1,
+        protocol: 'roomstep',
         role: input.role,
         roomId: input.roomId,
         participantName: input.participantName?.trim() || (input.role === 'gm' ? 'Мастер' : 'Игрок'),
@@ -96,6 +100,7 @@ export function persistInviteDraft(draft: Pick<P2PInviteDraftState, 'roomId'>): 
     p2p: {
       ...state.p2p,
       inviteDraft: {
+        protocol: 'roomstep',
         roomId: draft.roomId
       }
     }
