@@ -71,3 +71,47 @@ test('chunking, checkpoint, revision conflicts and late replay preserve the visi
   assert.equal(materialize(board.fields).sceneTable.scenes[view.sceneTable.liveSceneId].name, 'Новая сцена');
   assert.deepEqual(changes(board, fields(updated)), []);
 });
+
+test('only the active room track is authorized, without paths, library, or device settings', async () => {
+  const { initialBard } = await import('../../src/domain/audio/bard');
+  const { readRoomBard } = await import('../../src/domain/roomstep/roomBard');
+  resetAllStores();
+  const world = structuredClone(snapshotPersistedState());
+  const table = world.sceneTable;
+  table.assets = Object.fromEntries(['current','hidden'].map(id => [id,
+    { ...createMapAsset({ id, name: id + '.wav', mimeType: 'audio/wav', storage: 'indexeddb' }), resourcePath: 'SECRET' }]));
+  table.scenes[table.liveSceneId].music.assetId = 'hidden';
+  const frame = { epoch: 'session', gameId: world.game.id, snapshot: { ...initialBard(), assetId: 'current', startedAtMs: 1234 } };
+  const view = publicTable(world, frame);
+  const late = materialize(fields(view));
+  assert.deepEqual(readRoomBard(late, late), frame);
+  assert.deepEqual(Object.keys(late.sceneTable.assets), ['current']);
+  assert.ok(!JSON.stringify(late).includes('SECRET'));
+  assert.equal(late.sceneTable.scenes[table.liveSceneId].music.assetId, undefined);
+  assert.deepEqual(publicTable(world, null).sceneTable.assets, {});
+  assert.deepEqual(publicTable(world, { ...frame, gameId: 'other' }).sceneTable.assets, {});
+  assert.equal(readRoomBard({ bard: { ...frame, snapshot: { ...frame.snapshot, volume: 2 } } }, late), null);
+  assert.equal(readRoomBard({ bard: { ...frame, snapshot: { ...frame.snapshot, assetId: 'hidden' } } }, late), null);
+});
+
+test('Bard selection stays private until play, remains available on pause and clears on stop or exit', async () => {
+  const { initialBard } = await import('../../src/domain/audio/bard');
+  const { outgoingBard, shareBard } = await import('../../src/stores/roomBard');
+  const { Store } = await import('../../src/core/store/Store');
+  const selected = { ...initialBard(), assetId: 'private-selection' };
+  const source = new Store<ReturnType<typeof initialBard>>(selected);
+  const detach = shareBard('game', source.toStream());
+  try {
+    assert.equal(outgoingBard.get()?.snapshot.assetId, null);
+    source.set({ ...selected, position: 5, revision: 1 });
+    assert.equal(outgoingBard.get()?.snapshot.assetId, null);
+    source.set({ ...selected, startedAtMs: 12000, revision: 2 });
+    assert.equal(outgoingBard.get()?.snapshot.assetId, selected.assetId);
+    source.set({ ...selected, position: 12, revision: 3 });
+    assert.equal(outgoingBard.get()?.snapshot.position, 12);
+    assert.equal(outgoingBard.get()?.snapshot.assetId, selected.assetId);
+    source.set({ ...selected, position: 0, revision: 4 });
+    assert.equal(outgoingBard.get()?.snapshot.assetId, null);
+  } finally { detach(); }
+  assert.equal(outgoingBard.get(), null);
+});

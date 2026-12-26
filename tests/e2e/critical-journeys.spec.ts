@@ -1,4 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import sharp from 'sharp';
+import { silentFile } from './silent-file';
 import { openGmGame } from './game-route-helpers';
 import { openGameLibrary } from './tools-helpers';
 
@@ -559,25 +561,112 @@ test.describe('critical persisted journeys', () => {
     await expect(workspace.getByLabel('Заметки кампании')).toHaveValue('Контрольная строка из архива.');
   });
 
+  test('restores a single Bard file into clean storage from a world archive', async ({ page, browser }) => {
+    await openGmGame(page);
+    await page.getByLabel('Контекст мастера').getByRole('button', { name: 'Музыка' }).click();
+    const panel = page.getByRole('group', { name: 'Бард' });
+    await panel.getByRole('button', { name: 'Добавить' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Выбор файла мира' });
+    await dialog.getByLabel('Загрузить файлы мира').setInputFiles(silentFile('Тишина', 16));
+    await dialog.getByRole('button', { name: 'Выбрать Тишина.wav' }).click();
+    await expect(panel.getByText('00:16')).toBeVisible();
+    const workspace = await openWorkspace(page);
+    await selectSettingsSection(workspace, 'Миры');
+    const downloading = page.waitForEvent('download');
+    await workspace.getByRole('button', { name: /Действия с миром/ }).click();
+    await page.getByRole('menuitem', { name: 'Экспортировать' }).click();
+    const archive = await downloading;
+    expect(archive.suggestedFilename()).toMatch(/\.dhworld$/);
+    const clean = await browser.newPage();
+    try {
+      await openGmGame(clean);
+      const target = await openWorkspace(clean);
+      await selectSettingsSection(target, 'Миры');
+      await target.locator('input[type="file"][accept*=".dhworld"]').setInputFiles((await archive.path())!);
+      await expect(target.getByText(/Мир импортирован:/)).toBeVisible();
+      await target.getByRole('button', { name: 'Закрыть библиотеку' }).click();
+      await clean.getByLabel('Контекст мастера').getByRole('button', { name: 'Музыка' }).click();
+      const restored = clean.getByRole('group', { name: 'Бард' });
+      await expect(restored.getByRole('button', { name: /^Играть: / })).toHaveCount(1);
+      await restored.getByRole('button', { name: 'Играть: Тишина.wav' }).click();
+      await expect(restored.getByText('00:16')).toBeVisible();
+    } finally {
+      await clean.close();
+    }
+  });
+
   test('reuses a world image in a scene and protects it while referenced', async ({ page }) => {
     await openGmGame(page);
     const workspace = await openWorkspace(page);
     await selectSettingsSection(workspace, 'Файлы');
-    await workspace.locator('input[type="file"][accept="image/*,audio/*"]').setInputFiles({
-      name: 'карта-мира.png',
-      mimeType: 'image/png',
-      buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64')
+    const testMap = await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270"><rect width="480" height="270" fill="#314b3b"/><path d="M220 -20 Q320 70 230 155 T280 290" fill="none" stroke="#50778a" stroke-width="72"/><path d="M0 135 Q135 105 208 132 T480 160" fill="none" stroke="#b29b70" stroke-width="17"/><rect x="212" y="114" width="85" height="32" rx="4" fill="#885b39"/><g fill="#527451"><circle cx="45" cy="45" r="25"/><circle cx="95" cy="65" r="30"/><circle cx="150" cy="24" r="23"/><circle cx="72" cy="218" r="30"/><circle cx="387" cy="65" r="32"/><circle cx="425" cy="42" r="28"/><circle cx="407" cy="214" r="36"/><circle cx="350" cy="238" r="22"/></g></svg>')).png().toBuffer();
+    await workspace.getByLabel('Загрузить файлы мира').setInputFiles([
+      {
+        name: 'карта-мира.png',
+        mimeType: 'image/png',
+        buffer: testMap
+      },
+      { name: 'заметка.txt', mimeType: 'text/plain', buffer: Buffer.from('Контрольный файл') },
+      // One silent PCM sample, not a musical recording.
+      { name: 'тишина.wav', mimeType: 'audio/wav', buffer: Buffer.from('524946462600000057415645666d74201000000001000100401f0000803e00000200100064617461020000000000', 'hex') }
+    ]);
+    await expect(workspace.getByRole('heading', { name: 'заметка.txt' })).toBeVisible();
+    await expect(workspace.getByRole('heading', { name: 'тишина.wav' })).toBeVisible();
+    await expect(workspace.locator('.dh-card').filter({ hasText: 'карта-мира' }).locator('img')).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath('world-asset-library.png') });
+    const dropped = await page.evaluateHandle(() => {
+      const data = new DataTransfer();
+      data.items.add(new File(['drag and drop'], 'перенесённый.txt', { type: 'text/plain' }));
+      return data;
     });
+    await workspace.getByLabel('Файлы локального мира').dispatchEvent('drop', { dataTransfer: dropped });
+    await expect(workspace.getByRole('heading', { name: 'перенесённый.txt' })).toBeVisible();
+    await workspace.getByRole('button', { name: 'Прочие' }).click();
+    await expect(workspace.getByRole('heading', { name: 'заметка.txt' })).toBeVisible();
+    await expect(workspace.getByRole('heading', { name: /^карта-мира/ })).not.toBeVisible();
+    await workspace.getByRole('button', { name: 'Все', exact: true }).click();
     // WebKit can retain the original PNG when its canvas cannot encode WebP.
     const uploadedImage = workspace.getByRole('heading', { name: /^карта-мира\.(?:png|webp)$/ });
     await expect(uploadedImage).toBeVisible();
     const imageName = (await uploadedImage.textContent())!.trim();
 
     await selectWorkspaceTab(workspace, 'Сцены');
-    await workspace.getByLabel('Из хранилища').first().selectOption({ label: imageName });
+    await workspace.getByRole('button', { name: 'Из хранилища' }).first().click();
+    const picker = page.getByRole('dialog', { name: 'Выбор файла мира' });
+    await expect(picker).toBeVisible();
+    await expect(picker.getByRole('heading', { name: 'заметка.txt' })).not.toBeVisible();
+    await expect(picker.getByRole('heading', { name: 'тишина.wav' })).not.toBeVisible();
+    await expect(picker.locator('.dh-card').filter({ hasText: imageName }).locator('img')).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath('world-asset-picker.png') });
+    await picker.getByLabel('Поиск файлов').fill('нет такого файла');
+    await expect(picker.getByText('Ничего не найдено')).toBeVisible();
+    await picker.getByLabel('Поиск файлов').fill('карта-мира');
+    await picker.getByRole('button', { name: `Выбрать ${imageName}` }).click();
+    await expect(picker).not.toBeVisible();
+    await workspace.getByRole('button', { name: 'Из хранилища' }).last().click();
+    await expect(picker.getByRole('heading', { name: 'тишина.wav' })).toBeVisible();
+    await expect(picker.getByRole('heading', { name: imageName })).not.toBeVisible();
+    await picker.getByRole('button', { name: 'Выбрать тишина.wav' }).click();
+    await expect(picker).not.toBeVisible();
+    await selectWorkspaceTab(workspace, 'Раздатка');
+    await workspace.getByRole('button', { name: 'Новая раздатка' }).click();
+    await workspace.getByRole('button', { name: 'Из хранилища' }).click();
+    await picker.getByRole('button', { name: `Выбрать ${imageName}` }).click();
+    await expect(picker).not.toBeVisible();
+    await expect(workspace.locator('.player-tools-handout-image img')).toHaveAttribute('src', /^blob:/);
     await selectSettingsSection(workspace, 'Файлы');
-    await expect(workspace.getByText(/использований: 1$/)).toBeVisible();
+    await expect(workspace.locator('.dh-card').filter({ hasText: imageName })).toContainText('использований: 2');
     await expect(workspace.getByRole('button', { name: `Удалить ${imageName}` })).toBeDisabled();
+    await expect(workspace.getByRole('button', { name: 'Удалить тишина.wav' })).toBeDisabled();
+    await workspace.getByRole('button', { name: 'Удалить заметка.txt' }).click();
+    await page.getByRole('dialog', { name: 'Удалить «заметка.txt»?' }).getByRole('button', { name: 'Удалить', exact: true }).click();
+    await expect(workspace.getByRole('heading', { name: 'заметка.txt' })).not.toBeVisible();
+    await reloadGamePage(page);
+    const reloaded = page.getByRole('dialog', { name: 'Библиотека игры' });
+    await expect(reloaded).toBeVisible();
+    await selectSettingsSection(reloaded, 'Файлы');
+    await expect(reloaded.getByRole('heading', { name: imageName })).toBeVisible();
+    await expect(reloaded.getByRole('button', { name: `Удалить ${imageName}` })).toBeDisabled();
   });
 
   test('switches between independent project games without mixing their data', async ({ page }) => {

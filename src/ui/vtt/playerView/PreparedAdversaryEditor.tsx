@@ -1,4 +1,5 @@
 /** @jsxImportSource preact */
+import { assetIdFromReference, worldAssetImageSource } from '../../../domain/game/assetReferences';
 import { p2pSessionService } from '../../../services/serviceRegistry';
 import { Plus, Trash2, X } from 'lucide-react';
 import { useState } from 'preact/hooks';
@@ -67,6 +68,8 @@ export function PreparedAdversaryEditor({ adversary, onClose }: { adversary: Adv
                 const imageUrl = await p2pSessionService.savePortraitFile(file);
                 setDraft((current) => ({ ...current, imageUrl }));
               }}
+              selectedAssetId={assetIdFromReference(draft.imageUrl ?? '') ?? undefined}
+              onAssetSelect={(asset) => setDraft((current) => ({ ...current, imageUrl: worldAssetImageSource(asset) }))}
               onClear={() => setDraft((current) => ({ ...current, imageUrl: null }))}
             />
           </div>

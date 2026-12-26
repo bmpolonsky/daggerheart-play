@@ -1,4 +1,5 @@
 /** @jsxImportSource preact */
+import { assetIdFromReference, worldAssetImageSource } from '../../../../domain/game/assetReferences';
 import { p2pSessionService } from '../../../../services/serviceRegistry';
 import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'preact/hooks';
@@ -196,6 +197,8 @@ function AdversaryFields({ draft, setField }: EditorFieldsProps) {
           size="compact"
           previewStyle={{ objectFit: 'contain' }}
           onFileSelect={async (file) => setField('image_url', await p2pSessionService.savePortraitFile(file))}
+          selectedAssetId={assetIdFromReference(text(draft.image_url)) ?? undefined}
+          onAssetSelect={(asset) => setField('image_url', worldAssetImageSource(asset))}
           onClear={() => setField('image_url', null)}
         />
       </div>

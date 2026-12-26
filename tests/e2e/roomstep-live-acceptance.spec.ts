@@ -23,7 +23,7 @@ async function connectionId(page: Page): Promise<string> {
   await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Настройки', exact: true }).click();
   await library.getByLabel('Разделы настроек').getByRole('button', { name: 'Диагностика', exact: true }).click();
   const technical = library.locator('details').filter({ has: page.locator('summary', { hasText: 'Технические данные' }) });
-  if (!await technical.getByLabel('ID подключения', { exact: true }).isVisible()) await technical.locator('summary').click();
+  if (!await technical.getByLabel('ID подключения', { exact: true }).isVisible()) await technical.locator(':scope > summary').click();
   const id = (await technical.getByLabel('ID подключения', { exact: true }).innerText()).trim();
   await closeLibrary(page);
   return id;
@@ -42,7 +42,7 @@ async function markWounds(player: Page, gm: Page, marked: number): Promise<void>
   await expect(player.getByLabel('Синхронизация персонажа').getByRole('status')).toContainText('Подтверждено мастером', { timeout: 30_000 });
 }
 
-// No trace: signaling frames may contain SDP. Attach safe numeric aggregates only.
+// Keep room credentials and player state out of test artifacts.
 test.use({ trace: 'off', video: 'off' });
 test(`@live-roomstep: initial roster and wound ACK; trusted-room player/GM reload and concurrent devices`, async ({ browser, browserName }, testInfo) => {
   test.skip(process.env.RUN_ROOMSTEP_E2E !== '1', 'Requires the local Roomstep test build.');

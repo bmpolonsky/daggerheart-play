@@ -1,4 +1,5 @@
 import { bufferTrack } from './roomstep/bufferedTrack';
+import { outgoingBard } from '../stores/roomBard';
 import { publicTable } from '../domain/roomstep/publicTable';
 import { snapshotPersistedState } from '../stores/persistedState';
 import { nowIso } from '../core/utils/date';
@@ -137,7 +138,7 @@ export class P2PAssetTransferService {
     }, requesterPeerId);
 
     if (this.getConnection()?.sessionMode() === 'roomstep' &&
-        !Object.hasOwn(publicTable(snapshotPersistedState()).sceneTable.assets, message.assetId)) {
+        !Object.hasOwn(publicTable(snapshotPersistedState(), outgoingBard.get()).sceneTable.assets, message.assetId)) {
       await unavailable('asset-not-found');
       return;
     }
@@ -191,7 +192,8 @@ export class P2PAssetTransferService {
     // transfer and remains protected only by the absolute hard deadline.
     window.clearTimeout(pending.idleTimeout);
     try {
-      await this.assetService.putAssetBlob(metadata.asset, new Blob([data], { type: metadata.asset.mimeType || 'application/octet-stream' }));
+      await this.assetService.putAssetBlob(metadata.asset, new Blob([data], { type: metadata.asset.mimeType || 'application/octet-stream' }),
+        { updateSceneTable: pending.reason !== 'scene-music' });
       this.finish(metadata.requestId, true);
       this.patchSession({ lastRequestAt: nowIso(), message: 'Ресурс сцены получен.' });
     } catch (error) {

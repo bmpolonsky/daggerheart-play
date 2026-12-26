@@ -294,14 +294,14 @@ export class PersistenceService {
     await this.flushPersistNow();
     const worlds = await this.listStoredWorlds();
     const active = worlds.find((world) => world.active);
-    if (!active) return {};
+    if (!active) throw new Error('Текущий мир недоступен.');
     const document = await this.exportWorldDocument(active.id);
-    if (!document) return {};
+    if (!document) throw new Error('Не удалось проверить файлы мира.');
     const counts = worldAssetUsageCounts(document.world);
     for (const world of worlds) {
       if (world.id === active.id) continue;
       const other = await this.exportWorldDocument(world.id);
-      if (!other) continue;
+      if (!other) throw new Error('Не удалось проверить файлы другого мира.');
       for (const assetId of Object.keys(other.world.shared.assets)) {
         if (document.world.shared.assets[assetId]) counts[assetId] = Math.max(1, counts[assetId] ?? 0);
       }
@@ -310,9 +310,12 @@ export class PersistenceService {
   }
 
   async deleteUnusedWorldAsset(assetId: string): Promise<boolean> {
+    const world = (await this.listStoredWorlds()).find((candidate) => candidate.active);
+    if (!world || !this.assetService || !snapshotPersistedState().sceneTable.assets[assetId]) return false;
     const usages = await this.getWorldAssetUsageCounts();
-    if (usages[assetId]) return false;
-    await this.assetService?.deleteAsset(assetId);
+    const current = (await this.listStoredWorlds()).find((candidate) => candidate.active);
+    if (current?.id !== world.id || usages[assetId]) return false;
+    await this.assetService.deleteAsset(assetId);
     await this.flushPersistNow();
     return true;
   }

@@ -1,6 +1,7 @@
 import { cleanLibraryHtmlText } from '../../domain/content/libraryPresentation';
 import { normalizeContentAccess, contentAccessForGame, type ContentAccessInput } from '../../domain/content/access';
 import { AssetImage } from '../components/common/AssetImage';
+import { assetIdFromReference, worldAssetImageSource } from '../../domain/game/assetReferences';
 import { p2pSessionService } from '../../services/serviceRegistry';
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react';
@@ -109,7 +110,7 @@ export function CharacterEditor({
     <div className="character-editor-compact">
       <header className="character-editor-hero">
         {editMode ? (
-          <PortraitPicker character={character} />
+          <PortraitPicker character={character} allowWorldAssets={role === 'gm'} />
         ) : (
           <Avatar
             className="character-portrait-picker"
@@ -1150,7 +1151,7 @@ function updateCharacterRuleTotal(
   characterService.updateRuleModifiers(character.id, next);
 }
 
-function PortraitPicker({ character }: { character: Character }) {
+function PortraitPicker({ character, allowWorldAssets }: { character: Character; allowWorldAssets: boolean }) {
   const handlePortraitChange = async (file: File) => {
     const portraitUrl = await p2pSessionService.savePortraitFile(file, character.id);
     characterService.updateIdentity(character.id, { portraitUrl });
@@ -1163,6 +1164,8 @@ function PortraitPicker({ character }: { character: Character }) {
       hideLabel
       imageUrl={character.portraitUrl}
       onFileSelect={handlePortraitChange}
+      selectedAssetId={assetIdFromReference(character.portraitUrl) ?? undefined}
+      onAssetSelect={allowWorldAssets ? (asset) => characterService.updateIdentity(character.id, { portraitUrl: worldAssetImageSource(asset) }) : undefined}
       onClear={() => characterService.updateIdentity(character.id, { portraitUrl: '' })}
     />
   );

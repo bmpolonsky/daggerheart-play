@@ -1,33 +1,29 @@
 /** @jsxImportSource preact */
-import { useEffect, useRef } from 'preact/hooks';
-import { Volume2 } from 'lucide-react';
+import { useEffect } from 'preact/hooks';
+import { Volume2, VolumeX } from 'lucide-react';
 import { useStream } from '../../../core/hooks/useStream';
-import type { SceneMusicState } from '../../../domain/audio/sceneAudio';
-import { audioService } from '../../../services/serviceRegistry';
-import { Button } from '../../components/common/Button';
+import { layers, type BardSnapshot } from '../../../domain/audio/bard';
+import { bardService as bard } from '../../../services/serviceRegistry';
+import { Button, IconButton, RangeField } from '../../components/common';
 
-export function SceneAudioRuntime({ music }: { music: SceneMusicState }) {
-  const audioRef = useRef<HTMLAudioElement>(null);
-  const audioState = useStream(audioService.audio$);
-  useEffect(() => audioService.attachSceneAudioElement(audioRef.current), []);
-  useEffect(() => { void audioService.syncSceneMusic(music); }, [music]);
-
-  const needsGesture = music.playing && Boolean(music.sourceUrl) &&
-    ['locked', 'blocked', 'error'].includes(audioState.sceneAudioStatus);
-  const actionLabel = audioState.sceneAudioStatus === 'error' ? 'Повторить музыку' : 'Включить музыку';
-
+export function SceneAudioRuntime({ snapshot, source }: { snapshot: BardSnapshot; source: string | null }) {
+  const output = useStream(bard.playback$);
+  useEffect(() => () => bard.reset(), []);
+  useEffect(() => { bard.applySnapshot(snapshot, 0, source); }, [snapshot, source]);
+  const active = snapshot.assetId || layers.some(key => snapshot.ambience[key].startedAtMs !== null);
+  if (!active) return null;
+  const failed = (['music', ...layers] as const).filter(key => output.errors[key]);
+  const mute = output.muted ? 'Включить звук у себя' : 'Выключить звук у себя';
   return (
-    <>
-      <audio ref={audioRef} aria-hidden="true" data-scene-audio-status={audioState.sceneAudioStatus} />
-      {needsGesture && (
-        <aside className="scene-audio-runtime" role="status" aria-live="polite" data-scene-audio-status={audioState.sceneAudioStatus}>
-          <span className="scene-audio-runtime__message">{audioState.sceneAudioMessage}</span>
-          <Button size="sm" variant="primary" noWrap type="button" onClick={() => void audioService.unlockSceneAudio()} title={actionLabel} aria-label={actionLabel}>
-            <Volume2 size={15} aria-hidden="true" />
-            <span>{actionLabel}</span>
-          </Button>
-        </aside>
-      )}
-    </>
+    <aside className="scene-audio-runtime" aria-label="Звук стола">
+      <IconButton size="sm" variant="ghost" aria-label={mute} title={mute} onClick={() => bard.setOutput({ muted: !output.muted })}>
+        {output.muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+      </IconButton>
+      <RangeField size="inline" label="Громкость у меня" min={0} max={100} step={1} value={Math.round(output.volume * 100)}
+        onInput={event => bard.setOutput({ volume: Number(event.currentTarget.value) / 100 })} />
+      {output.loading && <span className="scene-audio-runtime__message" role="status">Загрузка</span>}
+      {failed.length > 0 && <Button size="sm" variant="primary" noWrap title={output.errors[failed[0]]}
+        onClick={() => failed.forEach(key => bard.retry(key))}>{output.decodeFailed ? 'Повторить' : 'Включить звук'}</Button>}
+    </aside>
   );
 }

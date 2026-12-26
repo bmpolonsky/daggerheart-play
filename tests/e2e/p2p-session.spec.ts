@@ -1,3 +1,5 @@
+import { listen, status } from './bard-helpers';
+import { silentFile } from './silent-file';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import type { P2PSessionState } from '../../src/services/P2PSessionService';
 import { createSheetCard } from '../../src/domain/rules/factories';
@@ -36,6 +38,7 @@ function sessionMeta(page: Page, label: string) {
 async function createLobbyInvite(page: Page): Promise<string> {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
+  await page.getByRole('button', { name: 'Мастер', exact: true }).click();
   const gmLobby = page.getByLabel('Рабочее пространство мастера');
   await gmLobby.getByRole('button', { name: 'Добавить', exact: true }).click();
   await expect(gmLobby.getByLabel('Имя игрока')).toHaveValue('Игрок 1');
@@ -55,18 +58,6 @@ async function createLobbyInvite(page: Page): Promise<string> {
 async function newSharedPage(browser: Browser): Promise<Page> {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   return context.newPage();
-}
-
-async function selectGeneratedFile(input: Locator, file: { name: string; mimeType: string; buffer: Buffer }): Promise<void> {
-  await input.evaluate((element: HTMLInputElement, payload) => {
-    const binary = atob(payload.base64);
-    const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
-    const transfer = new DataTransfer();
-    transfer.items.add(new File([bytes], payload.name, { type: payload.mimeType }));
-    element.files = transfer.files;
-    element.dispatchEvent(new Event('input', { bubbles: true }));
-    element.dispatchEvent(new Event('change', { bubbles: true }));
-  }, { name: file.name, mimeType: file.mimeType, base64: file.buffer.toString('base64') });
 }
 
 const diagnosticStrategies = ['supabase', 'nostr', 'torrent'] as const;
@@ -555,23 +546,7 @@ test.describe('P2P session workflow', () => {
     const [gm, player] = relay.clients.map((client) => client.page);
     const roomId = `MUSIC${Date.now().toString().slice(-6)}`;
     try {
-      await player.addInitScript(() => {
-        const originalPlay = HTMLMediaElement.prototype.play;
-        let blockFirstScenePlay = true;
-        Object.defineProperty(HTMLMediaElement.prototype, 'autoplay', {
-          configurable: true,
-          get: () => false,
-          set: () => undefined
-        });
-        HTMLMediaElement.prototype.play = function patchedPlay() {
-          if (this.matches('audio[data-scene-audio-status]') && blockFirstScenePlay) {
-            blockFirstScenePlay = false;
-            window.sessionStorage.setItem('e2e-scene-play-blocked', 'true');
-            return Promise.reject(new DOMException('Autoplay blocked in E2E', 'NotAllowedError'));
-          }
-          return originalPlay.call(this);
-        };
-      });
+      await listen(player, true);
       await openSharedGmGame(gm, roomId);
       await openSharedPlayerGame(player, roomId);
       await expect(gm.getByRole('button', { name: /Сетевая игра: Подключено \(1\)/ })).toBeVisible({ timeout: 15_000 });
@@ -581,34 +556,27 @@ test.describe('P2P session workflow', () => {
       await workspace.getByRole('button', { name: 'Настройки' }).click();
       await workspace.getByLabel('Разделы настроек').getByRole('button', { name: 'Игра', exact: true }).click();
       await expect(workspace.getByLabel('Передача музыки сцены')).toHaveCount(0);
-      await workspace.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Сцены' }).click();
-      const musicPicker = workspace.locator('input[type="file"][accept="audio/*"]');
-      await selectGeneratedFile(musicPicker, { name: 'session-tone.wav', mimeType: 'audio/wav', buffer: silentWavBuffer(8) });
-      await expect(musicPicker.locator('xpath=..').getByText('session-tone.wav', { exact: true })).toBeVisible();
       await workspace.getByRole('button', { name: 'Закрыть библиотеку' }).click();
-
       await gm.getByLabel('Контекст мастера').getByRole('button', { name: 'Музыка' }).click();
-      const gmMusic = gm.getByRole('region', { name: 'Музыка сцены' });
-      await expect(gmMusic.getByRole('group', { name: 'Способ доставки музыки игрокам' })).toHaveCount(0);
-      await gmMusic.getByRole('button', { name: 'Играть' }).click();
-
-      const playerAudio = player.locator('audio[data-scene-audio-status]');
-      await expect(playerAudio).toHaveAttribute('src', /^blob:/, { timeout: 15_000 });
-      await expect.poll(() => player.evaluate(() => window.sessionStorage.getItem('e2e-scene-play-blocked'))).toBe('true');
-      const unlockMusic = player.locator('.scene-audio-runtime').getByRole('button', { name: /музыку/ });
-      await expect(unlockMusic).toBeVisible();
-      expect(relay.messages.some((message) => message.type === 'binary' && JSON.stringify(message.metadata).includes('audio/wav'))).toBe(true);
-      await unlockMusic.click();
-      await expect.poll(() => playerAudio.evaluate((element: HTMLAudioElement) => element.currentTime)).toBeGreaterThan(1.5);
-
-      await gmMusic.getByLabel('Громкость музыки сцены').fill('0.31');
-      await expect.poll(() => playerAudio.evaluate((element: HTMLAudioElement) => element.volume)).toBeCloseTo(0.31, 2);
-      await gmMusic.getByRole('button', { name: 'Пауза' }).click();
-      await expect.poll(() => playerAudio.evaluate((element: HTMLAudioElement) => element.paused)).toBe(true);
-      const pausedAt = await playerAudio.evaluate((element: HTMLAudioElement) => element.currentTime);
+      const panel = gm.getByRole('group', { name: 'Бард' });
+      await expect(panel.getByRole('group', { name: 'Способ доставки музыки игрокам' })).toHaveCount(0);
+      await panel.getByRole('button', { name: 'Добавить' }).click();
+      const picker = gm.getByRole('dialog', { name: 'Выбор файла мира' });
+      await picker.getByLabel('Загрузить файлы мира').setInputFiles(silentFile('session-tone', 30));
+      await picker.getByRole('button', { name: 'Выбрать session-tone.wav' }).click();
+      const unlock = player.getByRole('button', { name: 'Включить звук', exact: true });
+      await expect(unlock).toBeVisible({ timeout: 15000 });
+      expect(relay.messages.some(message => message.type === 'binary' && JSON.stringify(message.metadata).includes('audio/wav'))).toBe(true);
+      await unlock.click();
+      await expect.poll(async () => (await status(player))[0]?.time).toBeGreaterThan(1.5);
+      await panel.getByLabel('Громкость музыки').fill('31');
+      await expect.poll(async () => (await status(player))[0]?.volume).toBeCloseTo(0.31 * 0.8, 2);
+      await panel.getByRole('button', { name: 'Пауза', exact: true }).click();
+      await expect.poll(async () => (await status(player))[0]?.paused).toBe(true);
+      const pausedAt = (await status(player))[0].time;
       expect(pausedAt).toBeGreaterThan(1.5);
-      await gmMusic.getByRole('button', { name: 'Играть' }).click();
-      await expect.poll(() => playerAudio.evaluate((element: HTMLAudioElement) => element.currentTime)).toBeGreaterThan(pausedAt);
+      await panel.getByRole('button', { name: 'Играть', exact: true }).click();
+      await expect.poll(async () => (await status(player))[0]?.time).toBeGreaterThan(pausedAt);
     } finally {
       await relay.close();
     }
@@ -622,6 +590,7 @@ test.describe('P2P session workflow', () => {
     const gm = await newSharedPage(browser);
     const player = await newSharedPage(browser);
 
+    await listen(player);
     const inviteLink = await createLobbyInvite(gm);
     await gm.getByRole('dialog', { name: 'Библиотека игры' }).getByRole('button', { name: 'Закрыть библиотеку' }).click();
     await gm.getByRole('button', { name: /Сетевая игра:/ }).click();
@@ -668,39 +637,14 @@ test.describe('P2P session workflow', () => {
     await gm.getByRole('button', { name: 'Бросить', exact: true }).click();
     await expect(player.locator('.player-dice-overlay .polyhedral-dice-stage')).toBeVisible({ timeout: 20_000 });
 
-    await openGameLibrary(gm);
-    const gmWorkspace = gm.getByRole('dialog', { name: 'Библиотека игры' });
-    await gmWorkspace.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Сцены' }).click();
-    const liveMusicPicker = gmWorkspace.locator('input[type="file"][accept="audio/*"]');
-    await selectGeneratedFile(liveMusicPicker, {
-      name: 'roomstep-tone.wav',
-      mimeType: 'audio/wav',
-      buffer: silentWavBuffer(1)
-    });
-    await expect(liveMusicPicker.locator('xpath=..').getByText('roomstep-tone.wav', { exact: true })).toBeVisible();
-    await expect(player.locator('audio[data-scene-audio-status]')).toHaveAttribute('src', /^blob:/, { timeout: 30_000 });
+    await gm.getByLabel('Контекст мастера').getByRole('button', { name: 'Музыка' }).click();
+    await gm.getByRole('group', { name: 'Бард' }).getByRole('button', { name: 'Добавить' }).click();
+    const picker = gm.getByRole('dialog', { name: 'Выбор файла мира' });
+    await picker.getByLabel('Загрузить файлы мира').setInputFiles(silentFile('roomstep-tone', 15));
+    await picker.getByRole('button', { name: 'Выбрать roomstep-tone.wav' }).click();
+    await expect.poll(async () => (await status(player))[0]?.duration, { timeout: 15000 }).toBe(15);
 
     await openCurrentSettings(player, 'Подключение');
     await expect(player.getByText('Заявка мастеру')).toHaveCount(0);
   });
 });
-
-function silentWavBuffer(durationSeconds = 1): Buffer {
-  const sampleRate = 8_000;
-  const bytesPerSample = 2;
-  const dataSize = Math.max(1, Math.round(durationSeconds * sampleRate)) * bytesPerSample;
-  const buffer = Buffer.alloc(44 + dataSize);
-  buffer.write('RIFF', 0);
-  buffer.writeUInt32LE(36 + dataSize, 4);
-  buffer.write('WAVEfmt ', 8);
-  buffer.writeUInt32LE(16, 16);
-  buffer.writeUInt16LE(1, 20);
-  buffer.writeUInt16LE(1, 22);
-  buffer.writeUInt32LE(sampleRate, 24);
-  buffer.writeUInt32LE(sampleRate * bytesPerSample, 28);
-  buffer.writeUInt16LE(2, 32);
-  buffer.writeUInt16LE(16, 34);
-  buffer.write('data', 36);
-  buffer.writeUInt32LE(dataSize, 40);
-  return buffer;
-}

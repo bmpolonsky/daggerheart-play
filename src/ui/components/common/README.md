@@ -839,3 +839,29 @@ paragraph. Existing library class names remain as compatibility hooks; the
 library export delegates to this shared implementation.
 
 `ToastViewport` keeps active notifications in a bounded, scrollable rail in the topmost `Dialog`. Dialog controls remain accessible while the message is visible. Outside dialogs, notifications appear below the main header; the text and dismiss command remain available.
+
+### WorldAssetPicker / WorldAssetBrowser
+
+The master uses one resource catalog for all games of the currently loaded world.
+`WorldAssetPicker` is the reusable action; it opens `WorldAssetPickerDialog`
+with type filtering, search, previews and optional file import. It never displays
+the full catalog to a connected player. It returns the existing `MapAsset`, not
+a second file or an Object URL. Editors that also accept native files can pass
+`onAssetSelect` and `selectedAssetId` to `FilePicker` / `ImageFilePicker`.
+
+```tsx
+<WorldAssetPicker kind="image" selectedId={scene.backgroundAssetId}
+  onSelect={(asset) => sceneTableService.updateScene(scene.id, {
+    backgroundAssetId: asset.id, backgroundUrl: ''
+  })} />
+```
+
+Generated images and local audio enter the same store via
+`await assetService.saveFile(file)`; preserve the returned asset ID in the
+scene, or use `worldAssetImageSource(asset)` for image URL fields. In management
+mode `WorldAssetBrowser` also checks all world references before enabling
+deletion. Never persist a temporary Object URL.
+
+For a controlled slider beside a visible icon or between timestamps, use
+`<RangeField size="inline" label="Громкость" min={0} max={100} value={level} />`.
+The label names the input for assistive technology. An optional valueLabel is shown at the right.

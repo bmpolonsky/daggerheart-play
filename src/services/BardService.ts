@@ -1,0 +1,325 @@
+import { localAppStorageStore } from '../core/persistence/appBrowserStorage';
+import { Store } from '../core/store/Store';
+import { ambienceSeconds, createAmbience } from '../domain/audio/ambience';
+import { bardTracks, initialBard, layers, positionAt, type BardSnapshot, type Layer } from '../domain/audio/bard';
+import type { MapAsset } from '../domain/tabletop/types';
+import type { AssetService } from './AssetService';
+
+type Channel = 'music' | Layer;
+type Voice = { audio: HTMLAudioElement; url: string; owned: boolean; attempt: number };
+type Output = { volume: number; muted: boolean };
+type Playback = Output & { duration: number; position: number; loading: boolean; decodeFailed: boolean; errors: Partial<Record<Channel, string>> };
+const level = (n: number) => Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0;
+const initialPlayback = (): Playback => ({ volume: 0.8, muted: false, duration: 0, position: 0, loading: false, decodeFailed: false, errors: {} });
+
+/** Lives for the table, independently of the GM tab. No transport dependencies. */
+export class BardService {
+  private readonly state = new Store(initialBard());
+  private readonly playback = new Store(initialPlayback());
+  readonly snapshot$ = this.state.toStream();
+  readonly playback$ = this.playback.toStream();
+  private readonly voices = new Map<Channel, Voice>();
+  private queue: string[] = [];
+  private preferredId?: string;
+  private follower = false;
+  private offsetMs = 0;
+  private generation = 0;
+  // undefined uses the local library, null waits for the room hook to provide a URL.
+  private roomSource: string | null | undefined;
+
+  constructor(private assets: Pick<AssetService, 'getBlob'>,
+    private makeAudio = () => new Audio(), private now = Date.now) {
+    const saved = localAppStorageStore.getState().preferences?.bardOutput;
+    if (saved) this.patch(saved);
+  }
+
+  setLibrary(assets: Record<string, MapAsset>, preferred?: string) {
+    if (this.follower) return;
+    this.queue = bardTracks(assets).map(track => track.id);
+    const current = this.state.get().assetId;
+    if (current && !this.queue.includes(current)) this.change({ assetId: null, position: 0, startedAtMs: null });
+    if (preferred && this.queue.includes(preferred) && this.state.get().startedAtMs === null
+      && (preferred !== this.preferredId || !this.state.get().assetId)) {
+      this.change({ assetId: preferred, position: 0, startedAtMs: null }, true);
+    }
+    this.preferredId = preferred;
+  }
+
+  /** Explicit authority stream. Call reset before changing room/authority.
+   * A follower never advances through its own library on ended. */
+  applySnapshot(next: BardSnapshot, authorityMinusLocalMs = 0, source?: string | null) {
+    const current = this.state.get();
+    if (this.follower && next.revision < current.revision) return false;
+    const same = this.follower && next.revision === current.revision;
+    if (same && (next.assetId !== current.assetId || source === undefined || this.roomSource === source)) return false;
+    const reload = source !== this.roomSource;
+    this.roomSource = source;
+    const joining = !this.follower;
+    this.follower = true;
+    this.offsetMs = authorityMinusLocalMs;
+    const previous = this.state.get();
+    const timelineChanged = previous.position !== next.position || previous.startedAtMs !== next.startedAtMs
+      || previous.repeat !== next.repeat;
+    this.render(same ? current : next, joining || timelineChanged, reload);
+    return true;
+  }
+
+  select(id: string) {
+    if (!this.queue.includes(id)) return;
+    this.change({ assetId: id, position: 0, startedAtMs: this.now() }, true);
+  }
+
+  skip(direction: 1 | -1) {
+    const index = this.queue.indexOf(this.state.get().assetId ?? '');
+    const count = this.queue.length;
+    if (!count) return;
+    const start = index < 0 && direction === -1 ? 0 : index;
+    this.select(this.queue[(start + count + direction) % count]);
+  }
+
+  toggleMusic() {
+    const state = this.state.get();
+    if (!state.assetId) return this.skip(1);
+    const { position, duration } = this.playback.get();
+    if (state.startedAtMs !== null) {
+      this.change({ position: this.voices.get('music')?.audio.currentTime ?? position, startedAtMs: null });
+    } else {
+      this.change({ position: duration && position >= duration ? 0 : position, startedAtMs: this.now() }, true);
+    }
+  }
+
+  seek(seconds: number) {
+    const { duration } = this.playback.get();
+    if (!duration || !Number.isFinite(seconds)) return;
+    this.change({ position: Math.max(0, Math.min(seconds, duration)),
+      startedAtMs: this.state.get().startedAtMs === null ? null : this.now() }, true);
+  }
+
+  toggleRepeat() {
+    const state = this.state.get();
+    const playing = state.startedAtMs !== null;
+    const position = this.voices.get('music')?.audio.currentTime ?? this.playback.get().position;
+    this.change({ repeat: !state.repeat, position,
+      startedAtMs: playing ? this.now() : null });
+  }
+
+  setVolume(channel: Channel, volume: number) {
+    if (channel === 'music') this.change({ volume: level(volume) });
+    else this.layerChange(channel, { volume: level(volume) });
+  }
+
+  toggleLayer(layer: Layer) {
+    const current = this.state.get().ambience[layer];
+    this.layerChange(layer, { startedAtMs: current.startedAtMs === null ? this.now() : null });
+  }
+
+  setOutput(update: Partial<Output>) {
+    const current = this.playback.get();
+    const bardOutput = { volume: level(update.volume ?? current.volume), muted: update.muted ?? current.muted };
+    this.patch(bardOutput);
+    localAppStorageStore.update(state => ({ preferences: { ...state.preferences, bardOutput } }));
+    this.mix();
+  }
+
+  stopAll() {
+    const ambience = { ...this.state.get().ambience };
+    for (const key of layers) ambience[key] = { ...ambience[key], startedAtMs: null };
+    this.change({ startedAtMs: null, position: 0, ambience }, true);
+    if (!this.follower) this.patch({ errors: {} });
+  }
+
+  /** Retry after a user gesture or after Roomstep has stored the missing blob. */
+  retry(channel: Channel) {
+    const state = this.state.get();
+    const voice = this.voices.get(channel);
+    this.error(channel);
+    if (voice && !voice.audio.error) {
+      if (channel === 'music') voice.audio.loop = state.repeat;
+      this.align(channel, voice);
+      this.play(channel, voice);
+    } else if (channel === 'music' && state.assetId) {
+      void this.loadMusic(state.assetId);
+    } else if (channel !== 'music') {
+      this.release(channel);
+      this.render(state);
+    }
+  }
+
+  reset() {
+    ++this.generation;
+    for (const key of this.voices.keys()) this.release(key);
+    this.queue = [];
+    this.preferredId = undefined;
+    this.roomSource = undefined;
+    this.follower = false;
+    this.offsetMs = 0;
+    const { volume, muted } = this.playback.get();
+    this.playback.set({ ...initialPlayback(), volume, muted });
+    this.state.set(initialBard());
+  }
+
+  private patch(update: Partial<Playback>) {
+    this.playback.update(current => ({ ...current, ...update }));
+  }
+
+  private error(channel: Channel, message?: string) {
+    const errors = { ...this.playback.get().errors };
+    if (message) errors[channel] = message;
+    else delete errors[channel];
+    this.patch({ errors });
+  }
+
+  private layerChange(layer: Layer, patch: Partial<BardSnapshot['ambience'][Layer]>) {
+    const { ambience } = this.state.get();
+    this.change({ ambience: { ...ambience, [layer]: { ...ambience[layer], ...patch } } });
+  }
+
+  private change(patch: Partial<BardSnapshot>, align = false) {
+    if (this.follower) return;
+    const state = this.state.get();
+    this.render({ ...state, ...patch, revision: state.revision + 1 }, align);
+  }
+
+  private render(next: BardSnapshot, align = false, reload = false) {
+    const prev = this.state.get();
+    this.state.set(next);
+    if (reload || next.assetId !== prev.assetId) {
+      if (next.assetId) void this.loadMusic(next.assetId);
+      else {
+        ++this.generation;
+        this.release('music');
+        this.patch({ duration: 0, position: 0, loading: false, decodeFailed: false });
+        this.error('music');
+      }
+    } else {
+      const voice = this.voices.get('music');
+      const unavailable = (!voice && !this.playback.get().loading) || voice?.audio.error || this.playback.get().errors.music;
+      if (next.assetId && next.startedAtMs !== null && unavailable && !this.follower && align) {
+        this.retry('music');
+      } else if (voice) {
+        voice.audio.loop = next.repeat;
+        if (align) this.align('music', voice);
+        if (next.startedAtMs === null) {
+          ++voice.attempt;
+          voice.audio.pause();
+        } else if (prev.startedAtMs === null || (next.startedAtMs !== prev.startedAtMs && voice.audio.paused)) {
+          this.play('music', voice);
+        }
+      }
+    }
+    for (const layer of layers) {
+      const start = next.ambience[layer].startedAtMs;
+      const voice = this.voices.get(layer);
+      if (start === null) {
+        if (voice) this.release(layer);
+        if (this.playback.get().errors[layer]) this.error(layer);
+      } else if (!voice) {
+        this.attach(layer, createAmbience(layer));
+      } else if (prev.ambience[layer].startedAtMs !== start) this.align(layer, voice);
+    }
+    this.mix();
+  }
+
+  private async loadMusic(id: string) {
+    const token = ++this.generation;
+    this.release('music');
+    this.error('music');
+    this.patch({ position: 0, duration: 0, loading: true, decodeFailed: false });
+    if (this.roomSource !== undefined) {
+      if (this.roomSource) this.attach('music', this.roomSource);
+      return;
+    }
+    try {
+      const blob = await this.assets.getBlob(id);
+      if (token !== this.generation) return;
+      if (!blob) throw new Error();
+      this.attach('music', blob);
+    } catch {
+      if (token !== this.generation) return;
+      this.patch({ loading: false });
+      this.error('music', 'Файл недоступен на этом устройстве.');
+    }
+  }
+
+  private attach(channel: Channel, blob: Blob | string) {
+    const voice = { audio: this.makeAudio(), owned: typeof blob !== 'string', url: typeof blob === 'string' ? blob : URL.createObjectURL(blob), attempt: 0 };
+    const { audio } = voice;
+    this.voices.set(channel, voice);
+    audio.loop = channel !== 'music' || this.state.get().repeat;
+    this.mix();
+    audio.onloadedmetadata = () => {
+      if (channel === 'music') this.patch({ duration: Number.isFinite(audio.duration) ? audio.duration : 0, loading: false });
+      this.align(channel, voice);
+    };
+    // Metadata can arrive well before playback, especially after a seek beyond
+    // the downloaded prefix. Correct once on actual startup or after rebuffering.
+    let catchUp = true;
+    audio.onwaiting = () => { if (!audio.seeking) catchUp = true; };
+    audio.onplaying = () => {
+      if (!catchUp || audio.paused) return;
+      catchUp = false;
+      this.align(channel, voice, 0.045);
+    };
+    audio.onerror = () => {
+      if (channel === 'music') this.patch({ loading: false, decodeFailed: true });
+      this.error(channel, 'Не удалось прочитать звук. Проверьте формат файла.');
+    };
+    if (channel === 'music') {
+      audio.ontimeupdate = () => this.patch({ position: audio.currentTime });
+      audio.ondurationchange = () => {
+        if (Number.isFinite(audio.duration)) this.patch({ duration: audio.duration });
+      };
+      audio.onended = () => {
+        if (this.follower || audio.loop || !audio.ended) return;
+        const index = this.queue.indexOf(this.state.get().assetId ?? '');
+        if (index >= 0 && index + 1 < this.queue.length) this.skip(1);
+        else this.change({ position: 0, startedAtMs: null }, true);
+      };
+    }
+    audio.preload = 'metadata';
+    audio.src = voice.url;
+    this.play(channel, voice);
+  }
+
+  private align(channel: Channel, voice: Voice, tolerance = 0) {
+    const state = this.state.get();
+    const time = this.now() + this.offsetMs;
+    const target = channel === 'music'
+      ? positionAt(state, time, this.playback.get().duration)
+      : positionAt({ startedAtMs: state.ambience[channel].startedAtMs, position: 0, repeat: true }, time, ambienceSeconds);
+    if (Math.abs(voice.audio.currentTime - target) < tolerance) return;
+    voice.audio.currentTime = target;
+    if (channel === 'music') this.patch({ position: target });
+  }
+
+  private play(channel: Channel, voice: Voice) {
+    if (channel === 'music' && this.state.get().startedAtMs === null) return;
+    const attempt = ++voice.attempt;
+    void voice.audio.play().catch(() => {
+      if (voice.attempt !== attempt || voice.audio.error) return;
+      this.error(channel, 'Браузер заблокировал звук.');
+    });
+  }
+
+  private mix() {
+    const state = this.state.get();
+    const output = this.playback.get();
+    for (const [channel, { audio }] of this.voices) {
+      audio.volume = level(output.volume * (channel === 'music' ? state.volume : state.ambience[channel].volume));
+      audio.muted = output.muted;
+    }
+  }
+
+  private release(channel: Channel) {
+    const voice = this.voices.get(channel);
+    if (!voice) return;
+    ++voice.attempt;
+    this.voices.delete(channel);
+    const { audio } = voice;
+    audio.onplaying = audio.onwaiting = audio.onloadedmetadata = audio.onerror = audio.ontimeupdate = audio.ondurationchange = audio.onended = null;
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
+    if (voice.owned) URL.revokeObjectURL(voice.url);
+  }
+}

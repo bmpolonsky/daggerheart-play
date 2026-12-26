@@ -80,9 +80,7 @@ export function SceneEditorRow({
     };
   }, [assets, scene.backgroundAssetId]);
 
-  const selectBackgroundImage = async (file: File | null | undefined) => {
-    if (!file) return;
-    const asset = await assetService.saveFile(file);
+  const selectBackgroundAsset = (asset: MapAsset) => {
     sceneTableService.updateScene(scene.id, {
       backgroundAssetId: asset.id,
       backgroundUrl: '',
@@ -90,11 +88,11 @@ export function SceneEditorRow({
     });
   };
 
-  const selectMusicFile = async (file: File | null | undefined) => {
-    if (!file) return;
-    const asset = await assetService.saveFile(file);
-    sceneTableService.setSceneMusicTrack(scene.id, { assetId: asset.id, sourceUrl: '', title: file.name });
+  const selectBackgroundImage = async (file: File) => selectBackgroundAsset(await assetService.saveFile(file));
+  const selectMusicAsset = (asset: MapAsset) => {
+    sceneTableService.setSceneMusicTrack(scene.id, { assetId: asset.id, sourceUrl: '', title: asset.name });
   };
+  const selectMusicFile = async (file: File) => selectMusicAsset(await assetService.saveFile(file));
   const clearBackgroundImage = () => {
     sceneTableService.updateScene(scene.id, { backgroundAssetId: undefined, backgroundUrl: '' });
   };
@@ -106,8 +104,6 @@ export function SceneEditorRow({
   const previewTokens = buildPlayerTokens(scene.tokens, characters.entities, encounter, 'gm');
   const backgroundFraming = normalizeSceneBackgroundFraming(scene.backgroundFraming);
   const musicTitle = scene.music.title || 'Не выбрана';
-  const imageAssets = Object.values(assets).filter((asset) => asset.mimeType.startsWith('image/'));
-  const audioAssets = Object.values(assets).filter((asset) => asset.mimeType.startsWith('audio/'));
   const publishScene = () => {
     if (draftWeather !== null) {
       sceneTableService.updateScene(scene.id, { weather });
@@ -160,7 +156,9 @@ export function SceneEditorRow({
             aspectRatio="16 / 9"
             previewContent={<SceneDisplayPreview imageUrl={previewImage} scene={scene} tokens={previewTokens} weather={weather} />}
             onFileSelect={selectBackgroundImage}
-            onClear={previewUrl ? clearBackgroundImage : undefined}
+            onAssetSelect={selectBackgroundAsset}
+            selectedAssetId={scene.backgroundAssetId}
+            onClear={scene.backgroundAssetId || previewUrl ? clearBackgroundImage : undefined}
           />
           <SelectField label="Эффект сцены" value={weather} onChange={(event) => {
             const next = sceneWeather(event.currentTarget.value);
@@ -186,21 +184,6 @@ export function SceneEditorRow({
           </section>
           <section className="player-tools-scene-editor__section" aria-label="Изображение">
             <SectionHeader title="Изображение" />
-            <SelectField
-              label="Из хранилища"
-              value={scene.backgroundAssetId ?? ''}
-              onChange={(event) => {
-                const assetId = event.currentTarget.value || undefined;
-                sceneTableService.updateScene(scene.id, {
-                  backgroundAssetId: assetId,
-                  backgroundUrl: '',
-                  backgroundFraming: { ...DEFAULT_SCENE_BACKGROUND_FRAMING }
-                });
-              }}
-            >
-              <option value="">Не выбрано</option>
-              {imageAssets.map((asset) => <option key={asset.id} value={asset.id}>{asset.name}</option>)}
-            </SelectField>
             <div className="player-tools-scene-framing">
               <SelectField
                 label="Привязка"
@@ -306,21 +289,6 @@ export function SceneEditorRow({
           </section>
           <section className="player-tools-scene-editor__section" aria-label="Музыка">
             <SectionHeader title="Музыка" />
-            <SelectField
-              label="Из хранилища"
-              value={scene.music.assetId ?? ''}
-              onChange={(event) => {
-                const asset = assets[event.currentTarget.value];
-                sceneTableService.setSceneMusicTrack(scene.id, {
-                  assetId: asset?.id,
-                  sourceUrl: '',
-                  title: asset?.name ?? ''
-                });
-              }}
-            >
-              <option value="">Не выбрано</option>
-              {audioAssets.map((asset) => <option key={asset.id} value={asset.id}>{asset.name}</option>)}
-            </SelectField>
             <FilePicker
               className="player-tools-scene-music-picker"
               label="Трек"
@@ -330,6 +298,8 @@ export function SceneEditorRow({
               aspectRatio="1 / 1"
               icon="music"
               onFileSelect={selectMusicFile}
+              onAssetSelect={selectMusicAsset}
+              selectedAssetId={scene.music.assetId}
               onClear={clearMusicFile}
             />
           </section>

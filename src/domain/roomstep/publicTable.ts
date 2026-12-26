@@ -1,3 +1,5 @@
+import { readRoomBard, type RoomBard } from './roomBard';
+import { createSceneMusicState } from '../audio/sceneAudio';
 import { assetIdFromReference } from '../game/assetReferences';
 import type { PersistedState, RollLogEntry } from '../rules/types';
 import type { TableScene } from '../tabletop/types';
@@ -8,7 +10,7 @@ function publicRoll(roll: RollLogEntry) {
 }
 
 /** A player's view is disposable. Never hydrate this back into the GM's document. */
-export function publicTable(source: PersistedState): PersistedState {
+export function publicTable(source: PersistedState, frame?: RoomBard | null): PersistedState & { bard?: RoomBard } {
   const { schemaVersion, sceneTable: table, encounter, game, characters } = source;
   const live = table.scenes[table.liveSceneId];
   // A missing live scene must never reveal the GM's current preview.
@@ -18,6 +20,9 @@ export function publicTable(source: PersistedState): PersistedState {
     layers: live.layers.filter(layer => layer.visible && layer.kind !== 'annotation'),
     tokens: live.tokens.filter(token => !token.hidden && token.ownership.visibility === 'public')
   };
+  const bard = readRoomBard({ bard: frame }, source);
+  // Only the ephemeral frame drives playback. Do not also publish an old scene selection.
+  if (frame !== undefined) scene.music = createSceneMusicState({ updatedAt: live.updatedAt });
   const visible = new Set(scene.tokens.map(token => token.actor.id));
   const handouts = game.handouts.filter(item => item.visibleToPlayers);
   const published = new Set(handouts.map(item => item.id));
@@ -67,7 +72,7 @@ export function publicTable(source: PersistedState): PersistedState {
       participants: table.participants, updatedAt: table.updatedAt
     }
   };
-  const ids = new Set([scene.backgroundAssetId, scene.music.assetId, ...scene.layers.map(layer => layer.assetId)]);
+  const ids = new Set([scene.backgroundAssetId, scene.music.assetId, bard?.snapshot.assetId, ...scene.layers.map(layer => layer.assetId)]);
   // Portraits, handouts, cards and companions can use asset: references.
   // A chat message or note that happens to contain "asset:<id>" cannot grant file access.
   JSON.stringify(view, (field, value) => {
@@ -79,5 +84,5 @@ export function publicTable(source: PersistedState): PersistedState {
   });
   view.sceneTable.assets = Object.fromEntries(Object.entries(table.assets)
     .filter(([id]) => ids.has(id)).map(([id, { resourcePath, ...asset }]) => [id, asset]));
-  return view;
+  return bard ? { ...view, bard } : view;
 }

@@ -19,7 +19,7 @@ import { resolveTableSessionContext } from '../../domain/p2p/sessionPresentation
 import { diceAnimationContextKey, shouldAnimateInitialDiceRoll } from '../../domain/tabletop/diceAnimation';
 import { nowIso } from '../../core/utils/date';
 import { normalizeSceneBackgroundFraming, sceneBackgroundTransform } from '../../domain/tabletop/sceneBackground';
-import { gameService, characterService, contentService, encounterService, feedService, p2pSessionService, rollLogService, sceneTableService } from '../../services/serviceRegistry';
+import { bardService, gameService, characterService, contentService, encounterService, feedService, p2pSessionService, rollLogService, sceneTableService } from '../../services/serviceRegistry';
 import { CharacterBuilderModal } from '../characters/CharacterBuilderModal';
 import { CharacterEditor } from '../characters/CharacterEditor';
 import { PlayerTopBar, PlayerLeftRail, PlayerSeatPicker } from './playerView/PlayerChrome';
@@ -48,7 +48,7 @@ import {
   parseRoutedPlayerViewState
 } from './playerView/routedUiState';
 import { playerViewUiActions } from './playerView/playerViewUiState';
-import type { SceneMusicState } from '../../domain/audio/sceneAudio';
+import { incomingBard, shareBard } from '../../stores/roomBard';
 import type { Character, DaggerheartClass, DomainCardRecord, DomainName, EncounterEnvironment } from '../../domain/rules/types';
 import type { PlayerViewDomainCard } from './playerView/domainCards/types';
 import type { PlayerMobileLayer, PlayerViewedActor, SharedToolsTab, TableViewRole } from './playerView/types';
@@ -101,7 +101,17 @@ export function PlayerViewApp({ role: roleProp }: { role?: TableViewRole }) {
   const [playerCharacterBuilderOpen, setPlayerCharacterBuilderOpen] = useState(false);
   const [editingCharacterId, setEditingCharacterId] = useState<string | null>(null);
   const [contentPreviewItem, setContentPreviewItem] = useState<TableFeedItem | null>(null);
-  const assetUrls = useLiveSceneAssetUrls(viewedScene, sceneTable.assets, role, liveScene?.music.assetId);
+  const frame = useStream(incomingBard.toStream());
+  const trackId = role === 'player' ? frame?.snapshot.assetId : null;
+  const assetUrls = useLiveSceneAssetUrls(viewedScene, sceneTable.assets, role, trackId ?? undefined);
+  useEffect(() => {
+    if (role !== 'gm') return;
+    const detach = shareBard(game.id, bardService.snapshot$);
+    return () => { detach(); bardService.reset(); };
+  }, [role, game.id]);
+  useEffect(() => {
+    if (role === 'gm') bardService.setLibrary(sceneTable.assets, liveScene?.music.assetId);
+  }, [role, game.id, sceneTable.assets, liveScene?.music.assetId]);
   const viewedCharacterId = viewedActor?.kind === 'character' ? viewedActor.actorId : null;
   const viewedAdversaryId = viewedActor?.kind === 'adversary' ? viewedActor.actorId : null;
   const viewedEnvironmentId = viewedActor?.kind === 'environment' ? viewedActor.actorId : null;
@@ -548,9 +558,8 @@ export function PlayerViewApp({ role: roleProp }: { role?: TableViewRole }) {
           onOpenActor={openActor}
           onRollComplete={completeDiceRoll}
         />
-        <SceneAudioRuntime
-          music={resolveSceneMusicSource(liveScene?.music ?? model.scene.music, assetUrls)}
-        />
+        {role === 'player' && frame && <SceneAudioRuntime key={frame.epoch} snapshot={frame.snapshot}
+          source={trackId ? assetUrls[trackId] ?? null : null} />}
         {needsSeatSelection && (
           <PlayerSeatPicker
             characters={characters}
@@ -712,10 +721,4 @@ function resolveEnvironmentDisplay(
     item.name === environment.name
   ));
   return libraryMatch?.imageUrl ? { ...environment, imageUrl: libraryMatch.imageUrl } : environment;
-}
-
-function resolveSceneMusicSource(music: SceneMusicState, assetUrls: Record<string, string>): SceneMusicState {
-  if (!music.assetId || music.sourceUrl) return music;
-  const sourceUrl = assetUrls[music.assetId];
-  return sourceUrl ? { ...music, sourceUrl } : music;
 }

@@ -1,0 +1,52 @@
+import type { MapAsset } from '../tabletop/types';
+import { filterWorldAssets } from '../tabletop/worldAssets';
+
+export const layers = ['wind', 'rain', 'fire'] as const;
+export type Layer = typeof layers[number];
+export interface Ambience {
+  volume: number;
+  startedAtMs: number | null;
+}
+
+/** One authority per room. Times are in the authority's clock, position in seconds.
+ * Never include local mute/output level, URLs, catalog contents or media bytes. */
+export interface BardSnapshot {
+  revision: number;
+  assetId: string | null;
+  position: number;
+  startedAtMs: number | null;
+  repeat: boolean;
+  volume: number;
+  ambience: Record<Layer, Ambience>;
+}
+
+export function initialBard(): BardSnapshot {
+  return {
+    revision: 0, assetId: null, position: 0, startedAtMs: null, repeat: true, volume: 0.7,
+    ambience: {
+      wind: { volume: 0.38, startedAtMs: null },
+      rain: { volume: 0.32, startedAtMs: null },
+      fire: { volume: 0.5, startedAtMs: null }
+    }
+  };
+}
+
+export function positionAt(state: Pick<BardSnapshot, 'position' | 'startedAtMs' | 'repeat'>, nowMs: number, duration: number) {
+  const elapsed = state.startedAtMs === null ? 0 : Math.max(0, nowMs - state.startedAtMs) / 1000;
+  const value = Math.max(0, state.position + elapsed);
+  if (!(duration > 0)) return value;
+  return state.repeat && state.startedAtMs !== null ? value % duration : Math.min(value, duration);
+}
+
+export function bardTracks(assets: Record<string, MapAsset>, query = '') {
+  return filterWorldAssets(assets, 'audio', query).filter(asset => asset.storage === 'indexeddb');
+}
+
+export function trackName(name: string) {
+  return name.replace(/\.[^.]+$/, '') || name;
+}
+
+export function timeLabel(seconds: number) {
+  const n = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0;
+  return [Math.floor(n / 60), n % 60].map(v => String(v).padStart(2, '0')).join(':');
+}

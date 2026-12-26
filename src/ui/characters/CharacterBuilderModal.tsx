@@ -1,5 +1,6 @@
 import { cleanLibraryHtmlText } from '../../domain/content/libraryPresentation';
 import { type ContentAccessInput } from '../../domain/content/access';
+import { assetIdFromReference, worldAssetImageSource } from '../../domain/game/assetReferences';
 import { p2pSessionService } from '../../services/serviceRegistry';
 import { Sparkles, X } from 'lucide-react';
 import { useState } from 'preact/hooks';
@@ -39,6 +40,7 @@ export function CharacterBuilderModal({
   classes,
   equipment,
   includePlaytest = false,
+  allowWorldAssets = false,
   onCancel,
   onCreate
 }: {
@@ -46,6 +48,7 @@ export function CharacterBuilderModal({
   classes: ContentState['classes'];
   equipment: LibraryEquipmentItem[];
   includePlaytest?: ContentAccessInput;
+  allowWorldAssets?: boolean;
   onCancel: () => void;
   onCreate: (input: Partial<Character> & { className?: DaggerheartClass }) => void;
 }) {
@@ -253,6 +256,8 @@ export function CharacterBuilderModal({
                     imageUrl={fields.portraitUrl}
                     size="compact"
                     onFileSelect={handlePortraitUpload}
+                    selectedAssetId={assetIdFromReference(fields.portraitUrl) ?? undefined}
+                    onAssetSelect={allowWorldAssets ? (asset) => handlers.setPortraitUrl(worldAssetImageSource(asset)) : undefined}
                     onClear={() => handlers.setPortraitUrl('')}
                   />
                   <TextAreaField className="character-builder-appearance-field" label="Внешность" value={fields.appearance} onChange={(event) => handlers.setAppearance(event.currentTarget.value)} />

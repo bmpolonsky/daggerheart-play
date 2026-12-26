@@ -1,8 +1,8 @@
 import { EventRollService } from './EventRollService';
 import { unifiedRollDraftService } from './UnifiedRollDraftService';
+import { BardService } from './BardService';
 import { AssetService } from './AssetService';
 import { OfflineService } from './OfflineService';
-import { AudioService } from './AudioService';
 import { GameService } from './GameService';
 import { GmLobbyService } from './GmLobbyService';
 import { ContentService } from './ContentService';
@@ -34,10 +34,10 @@ import { NpcGeneratorService } from './NpcGeneratorService';
 
 export const nameGeneratorService = new NameGeneratorService();
 export const assetService = new AssetService();
+export const bardService = new BardService(assetService);
 export const offlineService = new OfflineService(assetService);
 export const persistenceService = new PersistenceService(undefined, assetService);
 export const importExportService = new ImportExportService(assetService, persistenceService);
-export const audioService = new AudioService();
 export const gameService = new GameService();
 export const characterService = new CharacterService();
 export const contentService = new ContentService();
@@ -66,7 +66,7 @@ const sessionTransportFactory = (
 };
 const supabaseSessionConfig = readSupabaseSessionConfig();
 export const worldBackupService = supabaseSessionConfig ? new WorldBackupService(supabaseSessionConfig, importExportService) : null;
-export const p2pSessionService = new P2PSessionService(syncService, playerActionRequestService, playerActivationQueueService, playerPresenceService, feedService, sceneTableService, diceService, assetService, audioService, sessionTransportFactory, undefined, characterService);
+export const p2pSessionService = new P2PSessionService(syncService, playerActionRequestService, playerActivationQueueService, playerPresenceService, feedService, sceneTableService, diceService, assetService, sessionTransportFactory, undefined, characterService);
 export const gmLobbyService = new GmLobbyService(p2pSessionService);
 characterService.setDeathMoveRequestHandler((character, transition) => {
   if (p2pSessionService.isConnectedPlayerSession()) return;

@@ -1,3 +1,5 @@
+import { incomingBard, outgoingBard } from '../stores/roomBard';
+import { readRoomBard } from '../domain/roomstep/roomBard';
 import { readSessionFeatures, withSessionFeatures } from '../domain/p2p/sessionFeatures';
 import { isSharedTagTeam } from '../domain/rules/teamwork';
 import { isValidExtraDice, normalizeExtraDice } from '../domain/rules/extraDice';
@@ -28,7 +30,6 @@ import type { PlayerActionRequest, SubmitPlayerActionRequestInput } from './Play
 import type { PlayerActionRequestService } from './PlayerActionRequestService';
 import type { PlayerActivationInput, PlayerActivationQueueItem, PlayerActivationQueueService } from './PlayerActivationQueueService';
 import type { PlayerPresence, PlayerPresenceService } from './PlayerPresenceService';
-import type { AudioService } from './AudioService';
 import type { AssetService } from './AssetService';
 import type { DiceService } from './DiceService';
 import type { FeedService } from './FeedService';
@@ -256,7 +257,6 @@ export class P2PSessionService {
     private sceneTableService: SceneTableService,
     private diceService: DiceService | undefined,
     private assetService: AssetService,
-    private audioService?: AudioService,
     private transportFactory: (options: object, context?: P2PTransportFactoryContext) => P2PTransportAdapter = () => { throw new Error('Roomstep не настроен.'); },
     private roomConnectionConfig: P2PRoomConnectionConfig = {},
     private characterService?: CharacterService,
@@ -563,6 +563,7 @@ export class P2PSessionService {
     }));
     this.subscriptions.add(this.assetTransferService.subscribeGm());
     this.subscriptions.add(this.portraitUploadService.subscribe(transport));
+    this.subscriptions.add(outgoingBard.subscribe(() => this.scheduleSnapshot()));
     subscribeToSyncedGameStores(() => this.scheduleSnapshot()).forEach((unsubscribe) => this.subscriptions.add(unsubscribe));
     this.subscriptions.add(subscribeCustomContentChanges('all', () => this.scheduleSnapshot()));
     this.sessionStore.update((state) => {
@@ -654,6 +655,10 @@ export class P2PSessionService {
         this.suppressPlayerStoreForwarding = true;
         try {
           hydratePersistedState(this.preserveUnacknowledgedPlayerCharacter(state));
+          const frame = readRoomBard(event.value, state);
+          const last = incomingBard.get();
+          if (!frame || !last || frame.epoch !== last.epoch || frame.snapshot.revision > last.snapshot.revision)
+            incomingBard.set(frame);
           this.capturePlayerForwardingBaseline();
           this.observeGmSnapshotAuthority(context, event.value);
           const expected = this.canonicalCharacterConfirmation;
@@ -800,6 +805,7 @@ export class P2PSessionService {
     this.pendingPlayerRollOperationHash = null;
     this.stopGmActivityGuard();
     this.hasDirectGmSnapshot = false;
+    incomingBard.set(null);
     const stoppedSession = this.sessionStore.get();
     if (options.forgetSession !== false && stoppedSession.role === 'gm' && stoppedSession.transportMode === 'roomstep') {
       try {
@@ -896,7 +902,7 @@ export class P2PSessionService {
       }
       return false;
     }
-    const snapshot = snapshotPersistedState();
+    const snapshot = { ...snapshotPersistedState(), bard: outgoingBard.get() };
     const ok = await this.syncService.publishSnapshot(snapshot, options.targetPeer);
     if (ok) {
       this.patchSession({
@@ -2122,7 +2128,7 @@ export class P2PSessionService {
         displayName: participant.name,
         worldId: gameStore.get().id,
         connectionMode,
-        ...(participant.role === 'gm' ? { initialSnapshot: withSessionFeatures(snapshotPersistedState(), participant.id) } : {}),
+        ...(participant.role === 'gm' ? { initialSnapshot: { ...withSessionFeatures(snapshotPersistedState(), participant.id), bard: outgoingBard.get() } } : {}),
         readCustomContent: readBrowserCustomContent,
         applyCustomContent: (content) => applyBrowserCustomContent(content as GameCustomContent)
       }

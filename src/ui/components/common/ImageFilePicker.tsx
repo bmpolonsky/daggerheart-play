@@ -6,6 +6,8 @@ import type { CSSProperties, ChangeEvent } from 'react';
 import { publicAssetUrl } from '../../../domain/content/publicAssets';
 import { IconButton } from './IconButton';
 import styles from './ImageFilePicker.module.css';
+import { WorldAssetPicker } from './WorldAssetPicker';
+import type { MapAsset } from '../../../domain/tabletop/types';
 
 export type FilePickerPreviewStyle = Pick<CSSProperties, 'objectFit' | 'objectPosition' | 'transform' | 'transformOrigin'>;
 type UiNode = any;
@@ -25,6 +27,8 @@ export interface FilePickerProps {
   icon?: 'image' | 'music';
   onFileSelect: (file: File) => void | Promise<void>;
   onClear?: () => void;
+  onAssetSelect?: (asset: MapAsset) => void | Promise<void>;
+  selectedAssetId?: string;
 }
 
 export function FilePicker({
@@ -41,7 +45,9 @@ export function FilePicker({
   hideLabel = false,
   icon = 'image',
   onFileSelect,
-  onClear
+  onClear,
+  onAssetSelect,
+  selectedAssetId
 }: FilePickerProps) {
   const [pending, setPending] = useState(false);
   const resolvedPreviewUrl = previewUrl?.trim() ?? '';
@@ -82,12 +88,18 @@ export function FilePicker({
           ))}
           <input disabled={pending} aria-busy={pending} type="file" accept={accept} onChange={handleChange} aria-label={label} />
         </label>
+        {size === 'compact' && onAssetSelect && (
+          <WorldAssetPicker compact disabled={pending} kind={icon === 'music' ? 'audio' : 'image'} selectedId={selectedAssetId} onSelect={onAssetSelect} />
+        )}
         {hasFile && onClear && (
           <IconButton disabled={pending} className={`image-file-picker__clear ${styles.clear}`} variant="danger" size="sm" type="button" onClick={onClear} aria-label={`Убрать ${label.toLowerCase()}`}>
             <X size={14} aria-hidden="true" />
           </IconButton>
         )}
       </div>
+      {size !== 'compact' && onAssetSelect && (
+        <WorldAssetPicker disabled={pending} kind={icon === 'music' ? 'audio' : 'image'} selectedId={selectedAssetId} onSelect={onAssetSelect} />
+      )}
     </div>
   );
 }

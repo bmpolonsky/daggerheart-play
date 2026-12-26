@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useStream } from '../../../core/hooks/useStream';
 import type { MapAsset, TableScene } from '../../../domain/tabletop/types';
-import { assetService, audioService, p2pSessionService } from '../../../services/serviceRegistry';
+import { assetService, bardService, p2pSessionService } from '../../../services/serviceRegistry';
 import { watchTrack } from '../../../services/roomstep/bufferedTrack';
 import type { TableViewRole } from './types';
 
@@ -25,8 +25,8 @@ export function useLiveSceneAssetUrls(
   // fall back to the completed IndexedDB blob. Never restart a healthy player.
   useEffect(() => {
     if (!stream) return;
-    return audioService.audio$.subscribe(state => {
-      if (state.sceneAudioStatus === 'error') setStream(null);
+    return bardService.playback$.subscribe(state => {
+      if (state.decodeFailed) setStream(null);
     });
   }, [stream]);
   const liveSceneAssetIds = useMemo(() => [

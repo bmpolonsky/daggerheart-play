@@ -3,6 +3,7 @@ import { token } from '@bmpolonsky/roomstep';
 import { testDatabase } from './database.mjs';
 import { RoomstepTransport } from '../../src/services/roomstep/RoomstepTransport';
 import { snapshotPersistedState } from '../../src/stores/persistedState';
+import { initialBard } from '../../src/domain/audio/bard';
 import { resetAllStores } from '../../src/stores/gameStores';
 
 test('two isolated players and GM use Roomstep with SQL, recover a dropped acknowledgement and expire only room data', async () => {
@@ -79,14 +80,19 @@ test('two isolated players and GM use Roomstep with SQL, recover a dropped ackno
     await expect.poll(() => player.events.at(-1)?.payload.value.game.fear, { timeout: 6000 }).toBe(9);
     const table = world.sceneTable;
     const track = table.scenes[table.liveSceneId].music;
-    const liveMusic = client => client.events.at(-1)?.payload.value.sceneTable.scenes[table.liveSceneId].music;
+    const liveMusic = client => client.events.at(-1)?.payload.value.bard?.snapshot;
     table.musicDeliveryMode = 'broadcast'; // Legacy world. No tab or stream exists.
     Object.assign(track, { assetId: 'track', deliveryMode: 'broadcast', title: 'Roomstep.wav', playing: true,
       position: 7, volume: 0.25, startedAt: new Date().toISOString() });
     table.assets.track = { id: 'track', storage: 'indexeddb', name: track.title, mimeType: 'audio/wav' };
+    const snapshot = { ...initialBard(), revision: 1, assetId: 'track', position: 7, volume: 0.25, startedAtMs: Date.now() };
+    world.bard = { gameId: world.game.id, epoch: 'session', snapshot };
     await gm.adapter.send(event('snapshot', world));
-    for (const client of [player, other])
-      await expect.poll(() => liveMusic(client)).toMatchObject({ ...track, deliveryMode: 'download' });
+    for (const client of [player, other]) {
+      await expect.poll(() => liveMusic(client)).toEqual(snapshot);
+      expect(client.events.at(-1).payload.value.sceneTable.scenes[table.liveSceneId].music)
+        .toMatchObject({ deliveryMode: 'download', playing: false });
+    }
     expect(track.deliveryMode).toBe('broadcast');
     const progress = [];
     player.adapter.subscribeBinaryProgress(value => progress.push(value));
@@ -118,14 +124,14 @@ test('two isolated players and GM use Roomstep with SQL, recover a dropped ackno
     await expect.poll(() => received?.length, { timeout: 5000 }).toBe(bytes.length);
     expect(Buffer.compare(received, bytes)).toBe(0);
     expect(leaked).toBe(false);
-    Object.assign(track, { playing: false, position: 12, startedAt: null });
+    world.bard.snapshot = { ...snapshot, revision: 2, startedAtMs: null, position: 12 };
     await gm.adapter.send(event('snapshot', world));
-    await expect.poll(() => liveMusic(player)).toMatchObject({ playing: false, position: 12 });
+    await expect.poll(() => liveMusic(player)).toMatchObject({ startedAtMs: null, position: 12 });
     expect(gm.events.length).toBe(1);
     await player.adapter.disconnect();
     const rejoined = await connect('bob', 'replacement');
     expect(rejoined.adapter.peerId).toBe('bob');
-    expect(liveMusic(rejoined)).toMatchObject({ assetId: 'track', playing: false, position: 12, deliveryMode: 'download' });
+    expect(liveMusic(rejoined)).toMatchObject({ assetId: 'track', startedAtMs: null, position: 12 });
     expect(rejoined.events.at(-1).payload.value.game.fear).toBe(9);
     expect(JSON.stringify(rejoined.events)).not.toContain('private');
     await expect(relay('eve', { action: 'open', role: 'gm', code, peer: 'fake' })).rejects.toMatchObject({ status: 409 });

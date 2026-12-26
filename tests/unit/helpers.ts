@@ -308,7 +308,6 @@ export function createTestP2PSession(network: ScriptedP2PNetwork, options: { dic
     options.sceneTableService ?? new SceneTableService(),
     options.dice ? diceService : undefined,
     options.assetService ?? new AssetService(null),
-    undefined,
     options.transportFactory ?? ((transportOptions) => {
       const transport = network.createTransport(transportOptions);
       if (options.hybrid) Object.defineProperty(transport, 'sessionMode', { value: 'hybrid' });

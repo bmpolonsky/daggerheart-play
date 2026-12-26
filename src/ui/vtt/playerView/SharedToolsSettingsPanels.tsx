@@ -31,7 +31,6 @@ import type { TableViewRole } from './types';
 import { OfflineSettings } from './sharedTools/OfflineSettings';
 
 export function SharedToolsGameSettingsPanel({ game }: { game: GameState }) {
-  const sceneTable = useStream(sceneTableService.sceneTable$);
   return (
     <section className="player-tools-settings-panel">
       <TextField

@@ -1,6 +1,7 @@
 import { isObject, key, RoomError, Session, token, type Report, type Request as Exchange } from '@bmpolonsky/roomstep';
 import { strFromU8, strToU8 } from 'fflate';
 import { boardModel, changes, fields, materialize, type Board, type Command } from '../../domain/roomstep/board';
+import type { RoomBard } from '../../domain/roomstep/roomBard';
 import { publicTable } from '../../domain/roomstep/publicTable';
 import { withSessionFeatures } from '../../domain/p2p/sessionFeatures';
 import type { PersistedState } from '../../domain/rules/types';
@@ -45,7 +46,7 @@ export class RoomstepTransport implements P2PTransportAdapter {
   }>();
   private watermark = -1;
   private displayed = 'empty';
-  private queued?: { state: PersistedState; force: boolean };
+  private queued?: { state: PersistedState & { bard?: RoomBard | null }; force: boolean };
   private publishing = false;
 
   constructor(private context: P2PTransportFactoryContext, private call: Call) {
@@ -122,7 +123,7 @@ export class RoomstepTransport implements P2PTransportAdapter {
     if (!client || !this.queued || this.publishing || !client.status.caughtUp || client.status.pending > 128) return;
     const { state, force } = this.queued;
     this.queued = undefined;
-    const patch = changes(client.state, fields(publicTable(state)), force);
+    const patch = changes(client.state, fields(publicTable(state, state.bard ?? null)), force);
     for (const chunk of patch) client.send(chunk);
     this.publishing = patch.length > 0;
   }

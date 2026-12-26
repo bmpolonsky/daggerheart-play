@@ -60,3 +60,40 @@
 .compact .input {
   height: 16px;
 }
+
+.inline {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dh-paper-muted);
+  font-size: 0.75rem;
+}
+
+.inline output { min-width: 4ch; text-align: end; }
+
+.inline .input {
+  appearance: none;
+  --fill: var(--dh-primary-bg, var(--dh-gold-400));
+  background: linear-gradient(to right, var(--fill) var(--range-fill), var(--dh-border-strong) var(--range-fill)) center / 100% 4px no-repeat;
+  height: 24px;
+  padding: 0;
+  border: none;
+}
+
+.inline .input::-webkit-slider-thumb {
+  appearance: none;
+  background: var(--fill);
+  border-radius: 50%;
+  width: 11px;
+  height: 11px;
+}
+
+.inline .input::-moz-range-thumb {
+  background: var(--fill);
+  border-radius: 50%;
+  width: 11px;
+  height: 11px;
+  border: none;
+}
