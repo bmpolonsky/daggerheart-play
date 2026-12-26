@@ -1,0 +1,304 @@
+### clockbase
+
+BUFFER {"stalled":{"prefix":true,"time":120.463,"paused":false,"volume":0.5599999999999999,"muted":false,"duration":196},"downloads":4,"elapsedMs":1862,"driftMs":-1}
+GM [[0,"waiting",0,0,0],[0,"loadedmetadata",3,0,1],[0,"seeking",3,9,1],[0,"seeked",151,9,4],[0,"playing",151,9,4],[0,"seeking",152,157,1],[0,"waiting",152,157,1],[0,"seeked",153,157,4],[0,"playing",153,157,4],[0,"seeking",1841,120000,1],[0,"waiting",1841,120000,1],[0,"seeked",1841,120000,4],[0,"playing",1841,120000,4]]
+Player [[0,"waiting",907,0,0],[0,"loadedmetadata",909,0,1],[0,"seeking",910,915,1],[0,"seeked",912,915,4],[0,"playing",912,915,4],[0,"seeking",2302,120463,1],[0,"waiting",2302,120463,1],[0,"seeked",5488,120463,4],[0,"playing",5488,120463,4],[0,"seeking",5488,123649,1],[0,"waiting",5488,123649,1],[0,"seeked",5488,123649,4],[0,"playing",5488,123649,4]]
+✓  1 [chromium] › tests/e2e/roomstep-bard.spec.ts:285:1 › Roomstep resumes after seek beyond a stalled prefix (8.7s)
+QA {"scenario":"jump","skew":0,"stats":[{"exchanges":67,"dropped":0,"blocked":0,"downloads":0,"maxPost":524454,"leaked":false},{"exchanges":36,"dropped":6,"blocked":5,"downloads":25,"maxPost":2380,"leaked":false},{"exchanges":51,"dropped":0,"blocked":0,"downloads":25,"maxPost":1677,"leaked":false}],"worldBytes":2593991,"joinMs":521,"audioBytes":9600044,"startMs":1961,"lateMs":1314,"before":[0,154,166],"clocks":[0,0,0],"jumped":[0,30001,14999],"recoveryMs":6887,"after":[0,29977,15008]}
+✘  2 [chromium] › tests/e2e/roomstep-resilience.spec.ts:17:50 › Roomstep network recovery jump (20.9s)
+BUFFER {"stalled":{"prefix":true,"time":120.426,"paused":false,"volume":0.5599999999999999,"muted":false,"duration":null},"downloads":4,"elapsedMs":1613,"driftMs":-1052}
+GM [[0,"waiting",0,0,0],[0,"loadedmetadata",32,0,1],[0,"seeking",48,43,1],[0,"playing",54,43,4],[0,"seeked",54,43,4],[0,"seeking",855,120000,4],[0,"seeked",925,120020,4]]
+Player [[0,"waiting",588,0,0],[0,"stalled",3750,120426,0],[0,"loadedmetadata",4465,120426,1],[0,"seeking",4466,123612,1],[0,"seeking",4470,123612,1],[0,"seeked",4477,123612,3],[0,"playing",4477,123612,3]]
+✘  3 [webkit] › tests/e2e/roomstep-bard.spec.ts:285:1 › Roomstep resumes after seek beyond a stalled prefix (7.9s)
+QA {"scenario":"jump","skew":0,"stats":[{"exchanges":56,"dropped":0,"blocked":0,"downloads":0,"maxPost":524454,"leaked":false},{"exchanges":35,"dropped":5,"blocked":5,"downloads":25,"maxPost":2380,"leaked":false},{"exchanges":39,"dropped":0,"blocked":0,"downloads":25,"maxPost":1677,"leaked":false}],"worldBytes":2593991,"joinMs":680,"audioBytes":9600044,"startMs":1948,"lateMs":1467,"before":[0,145,95],"clocks":[0,2,3],"jumped":[0,30003,15000],"recoveryMs":2881,"after":[0,29847,14918]}
+✘  4 [webkit] › tests/e2e/roomstep-resilience.spec.ts:17:50 › Roomstep network recovery jump (17.4s)
+Received:   29977
+Received:   1052
+Received:   29847
+3 failed
+
+### loopbase
+
+{ loop: true, gap: 65.99999999999318, interrupted: false },
+{ loop: true, gap: 68.00000000000045, interrupted: false },
+{ loop: true, gap: 67.99999999999335, interrupted: false }
+Nature late join differences in ms [ 895, 1002, 839 ]
+AMBIENT [-682,-619,-541]
+GM [[0,"waiting",0,0,0],[1,"waiting",30,0,0],[0,"loadedmetadata",45,0,1],[0,"seeking",65,53,1],[1,"loadedmetadata",65,0,1],[1,"seeking",66,36,1],[2,"waiting",80,0,0],[1,"playing",273,38,4],[0,"playing",274,53,4],[1,"seeked",274,244,4],[0,"seeked",274,282,4],[1,"seeking",282,244,4],[0,"seeking",282,282,4],[2,"loadedmetadata",287,0,1],[2,"seeking",287,210,1],[0,"seeked",614,283,4],[1,"seeked",614,245,4],[2,"seeked",698,210,4],[2,"playing",698,210,4],[2,"seeking",698,621,4],[2,"seeked",795,633,4],[1,"seeking",35771,0,4],[1,"seeked",35772,0,4],[2,"seeking",37649,0,4],[2,"seeked",37656,0,4],[0,"seeking",39612,0,4],[0,"seeked",39613,0,4]]
+Player [[0,"waiting",40166,0,0],[1,"waiting",40166,0,0],[2,"waiting",40166,0,0],[0,"loadedmetadata",40210,0,3],[2,"loadedmetadata",40210,0,3],[1,"loadedmetadata",40210,0,3],[0,"playing",40213,1194,3],[2,"playing",40213,3101,3],[1,"playing",40213,5141,3],[0,"seeking",40219,1194,3],[2,"seeking",40220,3101,3],[1,"seeking",40220,5141,3],[0,"seeked",40220,1194,3],[2,"seeked",40220,3101,3],[1,"seeked",40220,5141,3]]
+✘  1 [webkit] › tests/e2e/roomstep-bard.spec.ts:191:1 › Nature loops play through their own boundaries without music, with a synchronized late join (44.0s)
+Received:   1.0015757227851507
+1 failed
+
+### clock1
+
+QA {"scenario":"normal","skew":0,"stats":[{"exchanges":67,"dropped":0,"blocked":0,"downloads":0,"maxPost":524454,"leaked":false},{"exchanges":37,"dropped":6,"blocked":5,"downloads":25,"maxPost":2380,"leaked":false},{"exchanges":51,"dropped":0,"blocked":0,"downloads":25,"maxPost":1677,"leaked":false}],"worldBytes":2593991,"joinMs":497,"audioBytes":9600044,"startMs":1942,"lateMs":1256,"before":[0,132,68],"clocks":[0,0,0],"recoveryMs":6886,"after":[0,71,24]}
+✓  1 [chromium] › tests/e2e/roomstep-resilience.spec.ts:17:50 › Roomstep network recovery normal (21.3s)
+QA {"scenario":"skew","skew":15000,"stats":[{"exchanges":53,"dropped":0,"blocked":0,"downloads":0,"maxPost":524453,"leaked":false},{"exchanges":34,"dropped":5,"blocked":4,"downloads":4,"maxPost":2380,"leaked":false},{"exchanges":39,"dropped":0,"blocked":0,"downloads":4,"maxPost":1677,"leaked":false}],"worldBytes":2112911,"joinMs":525,"audioBytes":1440044,"startMs":1902,"lateMs":1364,"before":[0,235,184],"clocks":[0,14999,-15001],"recoveryMs":2869,"after":[0,78,31]}
+✓  2 [chromium] › tests/e2e/roomstep-resilience.spec.ts:17:50 › Roomstep network recovery skew (16.7s)
+QA {"scenario":"jump","skew":0,"stats":[{"exchanges":68,"dropped":0,"blocked":0,"downloads":0,"maxPost":524454,"leaked":false},{"exchanges":37,"dropped":6,"blocked":5,"downloads":25,"maxPost":2380,"leaked":false},{"exchanges":52,"dropped":0,"blocked":0,"downloads":25,"maxPost":1677,"leaked":false}],"worldBytes":2593991,"joinMs":457,"audioBytes":9600044,"startMs":1962,"lateMs":1322,"before":[0,119,66],"clocks":[0,0,-1],"jumped":[0,30002,15000],"recoveryMs":6882,"after":[0,61,29]}
+✓  3 [chromium] › tests/e2e/roomstep-resilience.spec.ts:17:50 › Roomstep network recovery jump (21.2s)
+QA {"scenario":"normal","skew":0,"stats":[{"exchanges":67,"dropped":0,"blocked":0,"downloads":0,"maxPost":524454,"leaked":false},{"exchanges":36,"dropped":6,"blocked":5,"downloads":25,"maxPost":2380,"leaked":false},{"exchanges":52,"dropped":0,"blocked":0,"downloads":25,"maxPost":1677,"leaked":false}],"worldBytes":2593991,"joinMs":750,"audioBytes":9600044,"startMs":1994,"lateMs":1509,"before":[0,-951,211],"clocks":[0,0,0],"recoveryMs":6886,"after":[0,60,-89]}
+✘  4 [webkit] › tests/e2e/roomstep-resilience.spec.ts:17:50 › Roomstep network recovery normal (22.5s)
+QA {"scenario":"skew","skew":15000,"stats":[{"exchanges":55,"dropped":0,"blocked":0,"downloads":0,"maxPost":524453,"leaked":false},{"exchanges":35,"dropped":5,"blocked":5,"downloads":4,"maxPost":2380,"leaked":false},{"exchanges":40,"dropped":0,"blocked":0,"downloads":4,"maxPost":1677,"leaked":false}],"worldBytes":2112911,"joinMs":752,"audioBytes":1440044,"startMs":1999,"lateMs":1528,"before":[0,139,118],"clocks":[0,14998,-15000],"recoveryMs":2887,"after":[0,-84,-173]}
+✓  5 [webkit] › tests/e2e/roomstep-resilience.spec.ts:17:50 › Roomstep network recovery skew (17.6s)
+QA {"scenario":"jump","skew":0,"stats":[{"exchanges":62,"dropped":0,"blocked":0,"downloads":0,"maxPost":524454,"leaked":false},{"exchanges":40,"dropped":6,"blocked":4,"downloads":25,"maxPost":1676,"leaked":false},{"exchanges":40,"dropped":0,"blocked":0,"downloads":25,"maxPost":1677,"leaked":false}],"worldBytes":2593991,"joinMs":1411,"audioBytes":9600044,"startMs":5978,"lateMs":1544,"before":[0,220,157],"clocks":[0,0,0],"jumped":[0,30002,15000],"recoveryMs":1870,"after":[0,-43,-164]}
+✓  6 [webkit] › tests/e2e/roomstep-resilience.spec.ts:17:50 › Roomstep network recovery jump (24.7s)
+Received:   951
+1 failed
+
+### timeline
+
+BUFFER {"stalled":{"prefix":true,"time":120.634,"paused":false,"volume":0.5599999999999999,"muted":false,"duration":null},"downloads":4,"elapsedMs":1863,"driftMs":-1029}
+GM [[0,"waiting",0,0,0],[0,"loadedmetadata",62,0,1],[0,"seeking",85,80,1],[0,"timeupdate",93,80,1],[0,"timeupdate",119,80,4],[0,"seeked",119,80,4],[0,"playing",119,80,4],[0,"seeking",121,137,4],[0,"timeupdate",132,148,4],[0,"seeked",133,149,4],[0,"timeupdate",335,149,4],[0,"timeupdate",583,278,4],[0,"timeupdate",834,529,4],[0,"seeking",949,120000,4],[0,"timeupdate",1025,120011,4],[0,"seeked",1025,120011,4],[0,"timeupdate",1086,120072,4],[0,"timeupdate",1100,120072,4],[0,"timeupdate",1351,120250,4],[0,"timeupdate",1602,120502,4],[0,"timeupdate",1853,120753,4],[0,"timeupdate",2105,121005,4],[0,"timeupdate",2355,121005,4],[0,"timeupdate",3357,121123,4],[0,"timeupdate",3609,121375,4],[0,"timeupdate",3861,121627,4],[0,"timeupdate",4113,121879,4],[0,"timeupdate",4365,122131,4],[0,"timeupdate",4617,122383,4],[0,"timeupdate",4867,122634,4],[0,"timeupdate",5119,122886,4],[0,"timeupdate",5370,123136,4],[0,"timeupdate",5620,123386,4],[0,"timeupdate",5871,123637,4],[0,"timeupdate",6123,123889,4]]
+Player [[0,"waiting",898,0,0],[0,"stalled",4059,120634,0],[0,"loadedmetadata",4792,120634,1],[0,"seeking",4792,123845,1],[0,"timeupdate",4794,123845,1],[0,"seeking",4799,123845,1],[0,"timeupdate",4808,123845,3],[0,"seeked",4808,123845,3],[0,"playing",4808,123845,3],[0,"timeupdate",4940,123845,4],[0,"timeupdate",5192,123987,4],[0,"timeupdate",5443,124238,4],[0,"timeupdate",5694,124489,4],[0,"timeupdate",5945,124740,4],[0,"timeupdate",6196,124991,4]]
+✘  1 [webkit] › tests/e2e/roomstep-bard.spec.ts:285:1 › Roomstep resumes after seek beyond a stalled prefix (9.0s)
+Received:   1029
+1 failed
+
+### webnew
+
+✘  1 [webkit] › tests/e2e/roomstep-bard.spec.ts:34:1 › Roomstep plays a quarter-file, pauses, seeks, switches, joins late and respects local mute (12.3s)
+{ loop: true, gap: -544.7722733419407, interrupted: false },
+{ loop: true, gap: 51, interrupted: false },
+{ loop: true, gap: 124.99999999999648, interrupted: false }
+✘  2 [webkit] › tests/e2e/roomstep-bard.spec.ts:191:1 › Nature loops play through their own boundaries without music, with a synchronized late join (40.6s)
+BUFFER {"stalled":{"prefix":true,"time":120.657,"paused":false,"volume":0.5599999999999999,"muted":false,"duration":null},"downloads":4,"elapsedMs":1923,"driftMs":-51}
+GM [[0,"waiting",0,0,0],[0,"loadedmetadata",33,0,1],[0,"seeking",55,43,1],[0,"playing",85,43,4],[0,"timeupdate",86,96,4],[0,"seeked",86,96,4],[0,"timeupdate",86,96,4],[0,"seeking",87,96,4],[0,"timeupdate",94,103,4],[0,"seeked",94,104,4],[0,"timeupdate",270,104,4],[0,"timeupdate",522,238,4],[0,"seeking",523,532,4],[0,"timeupdate",621,543,4],[0,"seeked",622,543,4],[0,"timeupdate",696,543,4],[0,"timeupdate",948,784,4],[0,"seeking",954,120000,4],[0,"timeupdate",1047,120010,4],[0,"seeked",1048,120011,4],[0,"timeupdate",1123,120011,4],[0,"timeupdate",1375,120252,4],[0,"timeupdate",1627,120504,4],[0,"timeupdate",1879,120756,4],[0,"timeupdate",2130,121007,4],[0,"timeupdate",2381,121008,4],[0,"timeupdate",3386,121129,4],[0,"seeking",3390,122434,4],[0,"timeupdate",3437,122445,4],[0,"seeked",3438,122446,4],[0,"timeupdate",3512,122446,4],[0,"timeupdate",3765,122687,4],[0,"timeupdate",4016,122938,4],[0,"timeupdate",4266,123188,4],[0,"timeupdate",4519,123440,4],[0,"timeupdate",4770,123441,4],[0,"timeupdate",5777,123565,4],[0,"seeking",5780,124824,4],[0,"timeupdate",5828,124834,4],[0,"seeked",5829,124835,4],[0,"timeupdate",5904,124835,4],[0,"timeupdate",6156,125076,4]]
+Player [[0,"waiting",920,0,0],[0,"stalled",4084,120657,0],[0,"loadedmetadata",4796,120657,1],[0,"seeking",4796,123843,1],[0,"timeupdate",4797,123843,1],[0,"seeking",4798,123843,1],[0,"timeupdate",4879,123843,4],[0,"seeked",4879,123843,4],[0,"playing",4879,123843,4],[0,"seeking",4880,123927,4],[0,"timeupdate",4975,123937,4],[0,"seeked",4975,123937,4],[0,"timeupdate",5051,123937,4],[0,"timeupdate",5303,124179,4],[0,"timeupdate",5554,124430,4],[0,"timeupdate",5804,124681,4],[0,"timeupdate",6056,124932,4],[0,"timeupdate",6306,124932,4],[0,"seeking",6306,125354,4]]
+✓  3 [webkit] › tests/e2e/roomstep-bard.spec.ts:285:1 › Roomstep resumes after seek beyond a stalled prefix (8.6s)
+✓  4 [webkit] › tests/e2e/roomstep-live-acceptance.spec.ts:48:1 › @live-roomstep: initial roster and wound ACK; trusted-room player/GM reload and concurrent devices (10.2s)
+✓  5 [webkit] › tests/e2e/roomstep-live-acceptance.spec.ts:133:1 › @live-roomstep shares the assigned editor image once and keeps unassigned files local (4.2s)
+EDIT {"blocked":3,"ackMs":1298}
+✓  6 [webkit] › tests/e2e/roomstep-live-acceptance.spec.ts:193:1 › Roomstep restores a pending edit after exchange outage and preserves it across both reloads (6.1s)
+QA {"scenario":"normal","skew":0,"stats":[{"exchanges":66,"dropped":0,"blocked":0,"downloads":0,"maxPost":524454,"leaked":false},{"exchanges":36,"dropped":6,"blocked":5,"downloads":25,"maxPost":2380,"leaked":false},{"exchanges":52,"dropped":0,"blocked":0,"downloads":25,"maxPost":1677,"leaked":false}],"worldBytes":2593991,"joinMs":737,"audioBytes":9600044,"startMs":1990,"lateMs":1467,"before":[0,856,670],"clocks":[0,0,0],"recoveryMs":6883,"after":[0,-13,-543]}
+✘  7 [webkit] › tests/e2e/roomstep-resilience.spec.ts:17:50 › Roomstep network recovery normal (21.9s)
+QA {"scenario":"skew","skew":15000,"stats":[{"exchanges":56,"dropped":0,"blocked":0,"downloads":0,"maxPost":524453,"leaked":false},{"exchanges":35,"dropped":5,"blocked":5,"downloads":4,"maxPost":2380,"leaked":false},{"exchanges":40,"dropped":0,"blocked":0,"downloads":4,"maxPost":1677,"leaked":false}],"worldBytes":2112911,"joinMs":736,"audioBytes":1440044,"startMs":1940,"lateMs":1498,"before":[0,475,419],"clocks":[0,14997,-15001],"recoveryMs":2897,"after":[0,-313,-111]}
+✘  8 [webkit] › tests/e2e/roomstep-resilience.spec.ts:17:50 › Roomstep network recovery skew (17.8s)
+QA {"scenario":"jump","skew":0,"stats":[{"exchanges":68,"dropped":0,"blocked":0,"downloads":0,"maxPost":524454,"leaked":false},{"exchanges":36,"dropped":6,"blocked":5,"downloads":25,"maxPost":2380,"leaked":false},{"exchanges":51,"dropped":0,"blocked":0,"downloads":25,"maxPost":1677,"leaked":false}],"worldBytes":2593991,"joinMs":742,"audioBytes":9600044,"startMs":1990,"lateMs":1524,"before":[0,622,606],"clocks":[0,1,0],"jumped":[0,30003,14997],"recoveryMs":6883,"after":[0,-508,-752]}
+✘  9 [webkit] › tests/e2e/roomstep-resilience.spec.ts:17:50 › Roomstep network recovery jump (21.8s)
+Received:   0
+Received:   544.7722733419407
+Received:   856
+Received:   543
+Received:   475
+Received:   622
+Received:   752
+5 failed
+
+### chrnew
+
+✘  1 [chromium] › tests/e2e/roomstep-bard.spec.ts:34:1 › Roomstep plays a quarter-file, pauses, seeks, switches, joins late and respects local mute (6.4s)
+{ loop: true, gap: 26.692000095365984, interrupted: false },
+{ loop: true, gap: 35.363999904632564, interrupted: false },
+{ loop: true, gap: 31.402000143048227, interrupted: false }
+Nature late join differences in ms [ 102, 114, 104 ]
+AMBIENT [-102,-114,-104]
+GM [[0,"waiting",0,0,0],[0,"loadedmetadata",6,0,1],[0,"seeking",6,8,1],[1,"waiting",25,0,0],[1,"loadedmetadata",29,0,1],[1,"seeking",29,11,1],[2,"waiting",42,0,0],[2,"loadedmetadata",45,0,1],[2,"seeking",45,11,1],[0,"seeked",165,8,4],[0,"playing",165,8,4],[0,"seeking",165,167,1],[0,"waiting",165,167,1],[0,"seeked",166,167,4],[0,"playing",166,167,4],[1,"seeked",167,11,4],[1,"playing",167,11,4],[1,"seeking",167,149,1],[1,"waiting",167,149,1],[1,"seeked",168,149,4],[1,"playing",168,149,4],[2,"seeked",168,11,4],[2,"playing",168,11,4],[2,"seeking",169,135,1],[2,"waiting",169,135,1],[2,"seeked",169,135,4],[2,"playing",169,135,4]]
+Player [[0,"waiting",39682,0,0],[1,"waiting",39682,0,0],[2,"waiting",39682,0,0],[2,"loadedmetadata",39719,0,1],[1,"loadedmetadata",39719,0,1],[0,"loadedmetadata",39719,0,1],[2,"seeking",39719,2685,1],[1,"seeking",39719,4701,1],[0,"seeking",39719,721,1],[2,"seeked",39723,2685,4],[2,"playing",39723,2685,4],[1,"seeked",39726,4701,4],[1,"playing",39726,4701,4],[0,"seeked",39728,721,4],[0,"playing",39728,721,4]]
+✓  2 [chromium] › tests/e2e/roomstep-bard.spec.ts:191:1 › Nature loops play through their own boundaries without music, with a synchronized late join (45.6s)
+BUFFER {"stalled":{"prefix":true,"time":120.485,"paused":false,"volume":0.5599999999999999,"muted":false,"duration":196},"downloads":4,"elapsedMs":1863,"driftMs":-18}
+GM [[0,"waiting",0,0,0],[0,"loadedmetadata",1,0,1],[0,"seeking",2,6,1],[0,"timeupdate",4,6,4],[0,"seeked",4,6,4],[0,"playing",4,6,4],[0,"timeupdate",267,159,4],[0,"timeupdate",531,423,4],[0,"timeupdate",796,688,4],[0,"timeupdate",1063,955,4],[0,"timeupdate",1328,1220,4],[0,"timeupdate",1594,1486,4],[0,"seeking",1828,120000,1],[0,"waiting",1828,120000,1],[0,"timeupdate",1828,120000,4],[0,"seeked",1828,120000,4],[0,"playing",1828,120000,4],[0,"timeupdate",2095,120210,4],[0,"timeupdate",2360,120476,4],[0,"timeupdate",2624,120739,4],[0,"timeupdate",2890,121006,4],[0,"timeupdate",3157,121272,4],[0,"timeupdate",3421,121536,4],[0,"timeupdate",3688,121803,4],[0,"timeupdate",3952,122068,4],[0,"timeupdate",4220,122335,4],[0,"timeupdate",4484,122599,4],[0,"timeupdate",4751,122866,4],[0,"timeupdate",5015,123131,4],[0,"timeupdate",5282,123397,4],[0,"timeupdate",5547,123662,4],[0,"timeupdate",5813,123928,4],[0,"timeupdate",6078,124193,4],[0,"timeupdate",6344,124459,4],[0,"timeupdate",6610,124725,4],[0,"timeupdate",6875,124990,4],[0,"timeupdate",7141,125256,4]]
+Player [[0,"waiting",909,0,0],[0,"loadedmetadata",912,0,1],[0,"seeking",912,917,1],[0,"timeupdate",914,917,4],[0,"seeked",914,917,4],[0,"playing",914,917,4],[0,"timeupdate",1171,1142,4],[0,"timeupdate",1437,1408,4],[0,"timeupdate",1704,1675,4],[0,"timeupdate",1970,1941,4],[0,"timeupdate",2235,2206,4],[0,"seeking",2310,120485,1],[0,"waiting",2310,120485,1],[0,"timeupdate",5491,120485,4],[0,"seeked",5491,123666,1],[0,"playing",5491,123666,1],[0,"seeking",5491,123666,1],[0,"waiting",5491,123666,1],[0,"timeupdate",5491,123666,4],[0,"seeked",5491,123666,4],[0,"playing",5491,123666,4],[0,"timeupdate",5751,123884,4],[0,"timeupdate",6015,124149,4],[0,"timeupdate",6282,124415,4],[0,"timeupdate",6547,124680,4],[0,"timeupdate",6813,124946,4],[0,"timeupdate",7078,125211,4]]
+✓  3 [chromium] › tests/e2e/roomstep-bard.spec.ts:285:1 › Roomstep resumes after seek beyond a stalled prefix (8.8s)
+✓  4 [chromium] › tests/e2e/roomstep-live-acceptance.spec.ts:48:1 › @live-roomstep: initial roster and wound ACK; trusted-room player/GM reload and concurrent devices (15.1s)
+✓  5 [chromium] › tests/e2e/roomstep-live-acceptance.spec.ts:133:1 › @live-roomstep shares the assigned editor image once and keeps unassigned files local (3.5s)
+EDIT {"blocked":3,"ackMs":1075}
+✓  6 [chromium] › tests/e2e/roomstep-live-acceptance.spec.ts:193:1 › Roomstep restores a pending edit after exchange outage and preserves it across both reloads (4.9s)
+QA {"scenario":"normal","skew":0,"stats":[{"exchanges":67,"dropped":0,"blocked":0,"downloads":0,"maxPost":524454,"leaked":false},{"exchanges":37,"dropped":6,"blocked":5,"downloads":25,"maxPost":2380,"leaked":false},{"exchanges":52,"dropped":0,"blocked":0,"downloads":25,"maxPost":1677,"leaked":false}],"worldBytes":2593991,"joinMs":480,"audioBytes":9600044,"startMs":1935,"lateMs":1340,"before":[0,221,170],"clocks":[0,1,1],"recoveryMs":6876,"after":[0,67,32]}
+✓  7 [chromium] › tests/e2e/roomstep-resilience.spec.ts:17:50 › Roomstep network recovery normal (21.2s)
+QA {"scenario":"skew","skew":15000,"stats":[{"exchanges":55,"dropped":0,"blocked":0,"downloads":0,"maxPost":524453,"leaked":false},{"exchanges":35,"dropped":5,"blocked":5,"downloads":4,"maxPost":2380,"leaked":false},{"exchanges":40,"dropped":0,"blocked":0,"downloads":4,"maxPost":1677,"leaked":false}],"worldBytes":2112911,"joinMs":551,"audioBytes":1440044,"startMs":1960,"lateMs":1378,"before":[0,185,135],"clocks":[0,15000,-15001],"recoveryMs":2902,"after":[0,90,26]}
+✓  8 [chromium] › tests/e2e/roomstep-resilience.spec.ts:17:50 › Roomstep network recovery skew (16.8s)
+QA {"scenario":"jump","skew":0,"stats":[{"exchanges":69,"dropped":0,"blocked":0,"downloads":0,"maxPost":524454,"leaked":false},{"exchanges":37,"dropped":6,"blocked":5,"downloads":25,"maxPost":2380,"leaked":false},{"exchanges":51,"dropped":0,"blocked":0,"downloads":25,"maxPost":1677,"leaked":false}],"worldBytes":2593991,"joinMs":594,"audioBytes":9600044,"startMs":1990,"lateMs":1287,"before":[0,152,91],"clocks":[0,0,1],"jumped":[0,30001,15001],"recoveryMs":6877,"after":[0,69,19]}
+✓  9 [chromium] › tests/e2e/roomstep-resilience.spec.ts:17:50 › Roomstep network recovery jump (21.5s)
+Received:   0.12106900000000032
+1 failed
+
+### wkguard
+
+{ loop: true, gap: -434.9999999999972, interrupted: false },
+{ loop: true, gap: 78.47404170037044, interrupted: false },
+{ loop: true, gap: -544.9999999999965, interrupted: false }
+✘  1 [webkit] › tests/e2e/roomstep-bard.spec.ts:191:1 › Nature loops play through their own boundaries without music, with a synchronized late join (41.1s)
+BUFFER {"stalled":{"prefix":true,"time":120.677,"paused":false,"volume":0.5599999999999999,"muted":false,"duration":null},"downloads":4,"elapsedMs":2373,"driftMs":336}
+GM [[0,"waiting",0,0,0],[0,"loadedmetadata",28,0,1],[0,"seeking",45,39,1],[0,"playing",55,39,4],[0,"timeupdate",55,39,4],[0,"seeked",55,39,4],[0,"timeupdate",303,106,4],[0,"timeupdate",555,248,4],[0,"seeking",556,565,4],[0,"timeupdate",673,575,4],[0,"seeked",673,576,4],[0,"timeupdate",748,576,4],[0,"seeking",949,120000,4],[0,"timeupdate",1000,120000,4],[0,"timeupdate",1015,120011,4],[0,"seeked",1015,120012,4],[0,"timeupdate",1090,120012,4],[0,"timeupdate",1342,120252,4],[0,"timeupdate",1593,120503,4],[0,"timeupdate",1845,120755,4],[0,"timeupdate",2097,121007,4],[0,"timeupdate",2349,121007,4],[0,"timeupdate",3357,121133,4],[0,"seeking",3359,122409,4],[0,"timeupdate",3404,122420,4],[0,"seeked",3405,122421,4],[0,"timeupdate",3479,122421,4],[0,"timeupdate",3731,122661,4],[0,"timeupdate",3983,122912,4],[0,"timeupdate",4234,123164,4],[0,"timeupdate",4484,123414,4],[0,"timeupdate",4736,123415,4],[0,"timeupdate",5744,123541,4],[0,"seeking",5750,124797,4],[0,"timeupdate",5794,124809,4],[0,"seeked",5795,124809,4],[0,"timeupdate",5869,124810,4],[0,"timeupdate",6121,125049,4],[0,"timeupdate",6373,125301,4],[0,"timeupdate",6624,125553,4]]
+Player [[0,"waiting",934,0,0],[0,"stalled",4096,120677,0],[0,"loadedmetadata",4839,120677,1],[0,"seeking",4839,123892,1],[0,"timeupdate",4840,123892,1],[0,"seeking",4842,123892,1],[0,"timeupdate",4854,123892,3],[0,"seeked",4854,123892,3],[0,"playing",4854,123892,3],[0,"timeupdate",5105,123982,4],[0,"timeupdate",5358,124125,4],[0,"seeking",5358,124411,4],[0,"timeupdate",5454,124424,4],[0,"seeked",5454,124424,4],[0,"timeupdate",5528,124424,4],[0,"timeupdate",5780,124663,4],[0,"timeupdate",6031,124914,4],[0,"timeupdate",6283,125166,4],[0,"timeupdate",6535,125419,4],[0,"timeupdate",6786,125419,4]]
+✓  2 [webkit] › tests/e2e/roomstep-bard.spec.ts:285:1 › Roomstep resumes after seek beyond a stalled prefix (9.0s)
+{ loop: true, gap: -437.000000000002, interrupted: false },
+{ loop: true, gap: 49.27832876303768, interrupted: false },
+{ loop: true, gap: -449.00000000000256, interrupted: false }
+✘  3 [webkit] › tests/e2e/roomstep-bard.spec.ts:191:1 › Nature loops play through their own boundaries without music, with a synchronized late join (40.9s)
+BUFFER {"stalled":{"prefix":true,"time":120.644,"paused":false,"volume":0.5599999999999999,"muted":false,"duration":null},"downloads":4,"elapsedMs":1886,"driftMs":-48}
+GM [[0,"waiting",0,0,0],[0,"loadedmetadata",26,0,1],[0,"seeking",42,38,1],[0,"playing",47,38,4],[0,"timeupdate",47,38,4],[0,"seeked",47,38,4],[0,"timeupdate",298,102,4],[0,"timeupdate",549,243,4],[0,"seeking",550,561,4],[0,"timeupdate",673,574,4],[0,"seeked",674,575,4],[0,"timeupdate",746,575,4],[0,"seeking",952,120000,4],[0,"timeupdate",997,120000,4],[0,"timeupdate",1015,120013,4],[0,"seeked",1015,120013,4],[0,"timeupdate",1088,120014,4],[0,"timeupdate",1340,120252,4],[0,"timeupdate",1592,120504,4],[0,"timeupdate",1844,120756,4],[0,"timeupdate",2096,121008,4],[0,"timeupdate",2348,121009,4],[0,"timeupdate",3353,121132,4],[0,"seeking",3356,122403,4],[0,"timeupdate",3407,122418,4],[0,"seeked",3407,122419,4],[0,"timeupdate",3479,122419,4],[0,"timeupdate",3729,122655,4],[0,"timeupdate",3982,122907,4],[0,"timeupdate",4232,123158,4],[0,"timeupdate",4485,123411,4],[0,"timeupdate",4736,123412,4],[0,"timeupdate",5741,123533,4],[0,"seeking",5747,124791,4],[0,"timeupdate",5793,124804,4],[0,"seeked",5794,124805,4],[0,"timeupdate",5867,124805,4],[0,"timeupdate",6119,125043,4]]
+Player [[0,"waiting",901,0,0],[0,"stalled",4066,120644,0],[0,"loadedmetadata",4789,120644,1],[0,"seeking",4789,123840,1],[0,"timeupdate",4790,123840,1],[0,"seeking",4791,123840,1],[0,"timeupdate",4842,123840,4],[0,"seeked",4842,123840,4],[0,"playing",4842,123840,4],[0,"seeking",4843,123893,4],[0,"timeupdate",4937,123904,4],[0,"seeked",4938,123904,4],[0,"timeupdate",5013,123904,4],[0,"timeupdate",5265,124145,4],[0,"timeupdate",5517,124397,4],[0,"timeupdate",5767,124647,4],[0,"timeupdate",6018,124897,4],[0,"timeupdate",6269,124898,4],[0,"seeking",6269,125320,4]]
+✓  4 [webkit] › tests/e2e/roomstep-bard.spec.ts:285:1 › Roomstep resumes after seek beyond a stalled prefix (8.6s)
+Received:   434.9999999999972
+Received:   437.000000000002
+2 failed
+
+### crguard
+
+First of four parts, measured clock difference (ms) 62
+✓  1 [chromium] › tests/e2e/roomstep-bard.spec.ts:34:1 › Roomstep plays a quarter-file, pauses, seeks, switches, joins late and respects local mute (16.2s)
+{ loop: true, gap: 33.5879999046291, interrupted: false },
+{ loop: true, gap: 9.373000000001753, interrupted: false },
+{ loop: true, gap: 10.017999809263756, interrupted: false }
+Nature late join differences in ms [ 8, 18, 146 ]
+AMBIENT [-8,-18,-146]
+GM [[0,"waiting",0,0,0],[0,"loadedmetadata",4,0,1],[0,"seeking",4,13,1],[0,"seeked",8,13,4],[0,"playing",8,13,4],[1,"waiting",16,0,0],[1,"loadedmetadata",21,0,1],[1,"seeking",21,11,1],[1,"seeked",25,11,4],[1,"playing",25,11,4],[2,"waiting",42,0,0],[2,"loadedmetadata",47,0,1],[2,"seeking",47,13,1],[2,"seeked",52,13,4],[2,"playing",52,13,4]]
+Player [[0,"waiting",39481,0,0],[1,"waiting",39481,0,0],[2,"waiting",39482,0,0],[1,"loadedmetadata",39504,0,1],[0,"loadedmetadata",39504,0,1],[2,"loadedmetadata",39504,0,1],[1,"seeking",39504,4495,1],[0,"seeking",39504,513,1],[2,"seeking",39504,2471,1],[1,"seeked",39506,4495,4],[1,"playing",39506,4495,4],[0,"seeked",39508,513,4],[0,"playing",39508,513,4],[2,"seeked",39510,2471,4],[2,"playing",39510,2471,4]]
+✓  2 [chromium] › tests/e2e/roomstep-bard.spec.ts:191:1 › Nature loops play through their own boundaries without music, with a synchronized late join (45.5s)
+BUFFER {"stalled":{"prefix":true,"time":120.447,"paused":false,"volume":0.5599999999999999,"muted":false,"duration":196},"downloads":4,"elapsedMs":1859,"driftMs":13}
+GM [[0,"waiting",0,0,0],[0,"loadedmetadata",1,0,1],[0,"seeking",1,7,1],[0,"timeupdate",3,7,4],[0,"seeked",3,7,4],[0,"playing",3,7,4],[0,"timeupdate",267,113,4],[0,"timeupdate",532,379,4],[0,"timeupdate",796,643,4],[0,"timeupdate",1063,910,4],[0,"timeupdate",1328,1175,4],[0,"timeupdate",1595,1441,4],[0,"seeking",1847,120000,1],[0,"waiting",1847,120000,1],[0,"timeupdate",1847,120000,4],[0,"seeked",1847,120000,4],[0,"playing",1847,120000,4],[0,"timeupdate",2109,120221,4],[0,"timeupdate",2377,120488,4],[0,"timeupdate",2641,120753,4],[0,"timeupdate",2906,121018,4],[0,"timeupdate",3174,121285,4],[0,"timeupdate",3437,121548,4],[0,"timeupdate",3704,121816,4],[0,"timeupdate",3969,122080,4],[0,"timeupdate",4235,122346,4],[0,"timeupdate",4500,122611,4],[0,"timeupdate",4766,122878,4],[0,"timeupdate",5031,123143,4],[0,"timeupdate",5298,123410,4],[0,"timeupdate",5563,123674,4],[0,"timeupdate",5828,123940,4],[0,"timeupdate",6093,124204,4],[0,"timeupdate",6360,124472,4],[0,"timeupdate",6625,124736,4],[0,"timeupdate",6891,125003,4],[0,"timeupdate",7157,125268,4]]
+Player [[0,"waiting",1265,0,0],[0,"loadedmetadata",1267,0,1],[0,"seeking",1268,1273,1],[0,"timeupdate",1270,1273,4],[0,"seeked",1270,1273,4],[0,"playing",1270,1273,4],[0,"timeupdate",1532,1493,4],[0,"timeupdate",1798,1758,4],[0,"timeupdate",2064,2025,4],[0,"seeking",2290,120447,1],[0,"waiting",2290,120447,1],[0,"timeupdate",5478,120447,4],[0,"seeked",5478,123635,1],[0,"playing",5478,123635,1],[0,"seeking",5478,123635,1],[0,"waiting",5478,123635,1],[0,"timeupdate",5478,123635,4],[0,"seeked",5478,123635,4],[0,"playing",5478,123635,4],[0,"timeupdate",5736,123835,4],[0,"timeupdate",6002,124100,4],[0,"timeupdate",6267,124365,4],[0,"timeupdate",6531,124630,4],[0,"timeupdate",6798,124897,4],[0,"timeupdate",7064,125163,4]]
+✓  3 [chromium] › tests/e2e/roomstep-bard.spec.ts:285:1 › Roomstep resumes after seek beyond a stalled prefix (8.6s)
+
+### guardunit
+
+Test Files  8 passed (8)
+Tests  35 passed (35)
+Duration  5.12s (transform 6.25s, setup 0ms, import 8.53s, tests 6.88s, environment 1ms)
+
+### wkfinal
+
+✘  1 [webkit] › tests/e2e/roomstep-bard.spec.ts:34:1 › Roomstep plays a quarter-file, pauses, seeks, switches, joins late and respects local mute (11.1s)
+{ loop: true, gap: 110.00000000000091, interrupted: false },
+{ loop: true, gap: 89.00000000000045, interrupted: false },
+{ loop: true, gap: -36788.38445215051, interrupted: false }
+✘  2 [webkit] › tests/e2e/roomstep-bard.spec.ts:191:1 › Nature loops play through their own boundaries without music, with a synchronized late join (41.6s)
+BUFFER {"stalled":{"prefix":true,"time":120.636,"paused":false,"volume":0.5599999999999999,"muted":false,"duration":null},"downloads":4,"elapsedMs":1871,"driftMs":-759}
+GM [[0,"waiting",0,0,0],[0,"loadedmetadata",67,0,1],[0,"seeking",84,83,1],[0,"playing",89,83,4],[0,"timeupdate",89,83,4],[0,"seeked",89,83,4],[0,"timeupdate",339,125,4],[0,"timeupdate",589,265,4],[0,"timeupdate",840,516,4],[0,"seeking",948,120000,4],[0,"timeupdate",997,120018,4],[0,"seeked",998,120018,4],[0,"timeupdate",1067,120019,4],[0,"timeupdate",1316,120251,4],[0,"timeupdate",1567,120502,4],[0,"timeupdate",1819,120754,4],[0,"timeupdate",2071,121006,4],[0,"timeupdate",2323,121006,4],[0,"timeupdate",3327,121129,4],[0,"seeking",3330,122381,4],[0,"timeupdate",3380,122392,4],[0,"seeked",3381,122393,4],[0,"timeupdate",3455,122393,4],[0,"timeupdate",3707,122633,4],[0,"timeupdate",3957,122884,4],[0,"timeupdate",4209,123136,4],[0,"timeupdate",4460,123386,4],[0,"timeupdate",4711,123387,4],[0,"timeupdate",5716,123509,4],[0,"timeupdate",5968,123761,4],[0,"timeupdate",6220,124013,4]]
+Player [[0,"waiting",884,0,0],[0,"stalled",4045,120636,0],[0,"loadedmetadata",4774,120636,1],[0,"seeking",4774,123827,1],[0,"seeking",4779,123827,1],[0,"timeupdate",4780,123827,1],[0,"timeupdate",4820,123827,4],[0,"seeked",4820,123827,4],[0,"playing",4820,123827,4],[0,"seeking",4822,123873,4],[0,"timeupdate",4915,123884,4],[0,"seeked",4915,123884,4],[0,"timeupdate",4991,123884,4],[0,"timeupdate",5243,124125,4],[0,"timeupdate",5493,124375,4],[0,"timeupdate",5745,124627,4],[0,"timeupdate",5996,124878,4],[0,"timeupdate",6246,124878,4]]
+✘  3 [webkit] › tests/e2e/roomstep-bard.spec.ts:285:1 › Roomstep resumes after seek beyond a stalled prefix (8.5s)
+✓  4 [webkit] › tests/e2e/roomstep-live-acceptance.spec.ts:48:1 › @live-roomstep: initial roster and wound ACK; trusted-room player/GM reload and concurrent devices (10.1s)
+✓  5 [webkit] › tests/e2e/roomstep-live-acceptance.spec.ts:133:1 › @live-roomstep shares the assigned editor image once and keeps unassigned files local (4.4s)
+EDIT {"blocked":3,"ackMs":1296}
+✓  6 [webkit] › tests/e2e/roomstep-live-acceptance.spec.ts:193:1 › Roomstep restores a pending edit after exchange outage and preserves it across both reloads (5.7s)
+QA {"scenario":"normal","skew":0,"stats":[{"exchanges":66,"dropped":0,"blocked":0,"downloads":0,"maxPost":524454,"leaked":false},{"exchanges":36,"dropped":6,"blocked":5,"downloads":25,"maxPost":2380,"leaked":false},{"exchanges":52,"dropped":0,"blocked":0,"downloads":25,"maxPost":1677,"leaked":false}],"worldBytes":2593991,"joinMs":780,"audioBytes":9600044,"startMs":1957,"lateMs":1471,"before":[0,-910,199],"clocks":[0,0,1],"recoveryMs":6884,"after":[0,48,-107]}
+✘  7 [webkit] › tests/e2e/roomstep-resilience.spec.ts:17:50 › Roomstep network recovery normal (22.4s)
+QA {"scenario":"skew","skew":15000,"stats":[{"exchanges":56,"dropped":0,"blocked":0,"downloads":0,"maxPost":524453,"leaked":false},{"exchanges":35,"dropped":5,"blocked":5,"downloads":4,"maxPost":2380,"leaked":false},{"exchanges":40,"dropped":0,"blocked":0,"downloads":4,"maxPost":1677,"leaked":false}],"worldBytes":2112911,"joinMs":744,"audioBytes":1440044,"startMs":1938,"lateMs":1589,"before":[0,123,64],"clocks":[0,14997,-15004],"recoveryMs":2872,"after":[0,-179,-128]}
+✓  8 [webkit] › tests/e2e/roomstep-resilience.spec.ts:17:50 › Roomstep network recovery skew (18.0s)
+QA {"scenario":"jump","skew":0,"stats":[{"exchanges":68,"dropped":0,"blocked":0,"downloads":0,"maxPost":524454,"leaked":false},{"exchanges":36,"dropped":6,"blocked":5,"downloads":25,"maxPost":2380,"leaked":false},{"exchanges":51,"dropped":0,"blocked":0,"downloads":25,"maxPost":1677,"leaked":false}],"worldBytes":2593991,"joinMs":723,"audioBytes":9600044,"startMs":1991,"lateMs":1528,"before":[0,-955,67],"clocks":[0,-2,-2],"jumped":[0,30002,14999],"recoveryMs":6885,"after":[0,58,89]}
+✘  9 [webkit] › tests/e2e/roomstep-resilience.spec.ts:17:50 › Roomstep network recovery jump (21.6s)
+Received:   0
+Received:   36788.38445215051
+Received:   759
+Received:   910
+Received:   955
+5 failed
+
+### crfinal
+
+✘  1 [chromium] › tests/e2e/roomstep-bard.spec.ts:34:1 › Roomstep plays a quarter-file, pauses, seeks, switches, joins late and respects local mute (5.3s)
+{ loop: true, gap: 37.52500014305298, interrupted: false },
+{ loop: true, gap: 49.417999952316286, interrupted: false },
+{ loop: true, gap: 51.40000009536743, interrupted: false }
+Nature late join differences in ms [ 137, 25, 59 ]
+AMBIENT [-61,-25,-28]
+GM [[0,"waiting",0,0,0],[0,"loadedmetadata",4,0,1],[0,"seeking",4,9,1],[1,"waiting",26,0,0],[1,"loadedmetadata",29,0,1],[1,"seeking",29,10,1],[2,"waiting",43,0,0],[2,"loadedmetadata",46,0,1],[2,"seeking",46,11,1],[0,"seeked",155,9,4],[0,"playing",155,9,4],[0,"seeking",156,160,1],[0,"waiting",156,160,1],[0,"seeked",156,160,4],[0,"playing",156,160,4],[1,"seeked",157,10,4],[1,"playing",157,10,4],[1,"seeking",157,138,1],[1,"waiting",157,138,1],[1,"seeked",158,138,4],[1,"playing",158,138,4],[2,"seeked",159,11,4],[2,"playing",159,11,4],[2,"seeking",159,123,1],[2,"waiting",159,123,1],[2,"seeked",159,123,4],[2,"playing",159,123,4]]
+Player [[0,"waiting",39448,0,0],[1,"waiting",39448,0,0],[2,"waiting",39448,0,0],[1,"loadedmetadata",39471,0,1],[0,"loadedmetadata",39471,0,1],[2,"loadedmetadata",39471,0,1],[1,"seeking",39471,4452,1],[0,"seeking",39471,475,1],[2,"seeking",39471,2435,1],[1,"seeked",39474,4452,4],[1,"playing",39474,4452,4],[0,"seeked",39476,475,4],[0,"playing",39476,475,4],[2,"seeked",39478,2435,4],[2,"playing",39478,2435,4]]
+✓  2 [chromium] › tests/e2e/roomstep-bard.spec.ts:191:1 › Nature loops play through their own boundaries without music, with a synchronized late join (45.4s)
+BUFFER {"stalled":{"prefix":true,"time":120.47,"paused":false,"volume":0.5599999999999999,"muted":false,"duration":196},"downloads":4,"elapsedMs":1863,"driftMs":-9}
+GM [[0,"waiting",0,0,0],[0,"loadedmetadata",1,0,1],[0,"seeking",1,6,1],[0,"timeupdate",3,6,4],[0,"seeked",3,6,4],[0,"playing",3,6,4],[0,"timeupdate",270,110,4],[0,"timeupdate",534,374,4],[0,"timeupdate",801,641,4],[0,"timeupdate",1066,906,4],[0,"timeupdate",1331,1171,4],[0,"timeupdate",1596,1436,4],[0,"seeking",1838,120000,1],[0,"waiting",1838,120000,1],[0,"timeupdate",1839,120000,4],[0,"seeked",1839,120000,4],[0,"playing",1839,120000,4],[0,"timeupdate",2096,120202,4],[0,"timeupdate",2364,120469,4],[0,"timeupdate",2629,120734,4],[0,"timeupdate",2896,121002,4],[0,"timeupdate",3160,121266,4],[0,"timeupdate",3425,121531,4],[0,"timeupdate",3691,121797,4],[0,"timeupdate",3957,122062,4],[0,"timeupdate",4223,122329,4],[0,"timeupdate",4488,122594,4],[0,"timeupdate",4754,122859,4],[0,"timeupdate",5019,123124,4],[0,"timeupdate",5284,123390,4],[0,"timeupdate",5549,123655,4],[0,"timeupdate",5817,123922,4],[0,"timeupdate",6082,124187,4],[0,"timeupdate",6347,124453,4],[0,"timeupdate",6613,124718,4],[0,"timeupdate",6879,124985,4],[0,"timeupdate",7144,125249,4]]
+Player [[0,"waiting",1275,0,0],[0,"loadedmetadata",1277,0,1],[0,"seeking",1278,1283,1],[0,"timeupdate",1282,1283,4],[0,"seeked",1282,1283,4],[0,"playing",1282,1283,4],[0,"timeupdate",1533,1498,4],[0,"timeupdate",1800,1765,4],[0,"timeupdate",2067,2032,4],[0,"seeking",2305,120470,1],[0,"waiting",2305,120470,1],[0,"timeupdate",5492,120470,4],[0,"seeked",5492,123657,1],[0,"playing",5492,123657,1],[0,"seeking",5492,123657,1],[0,"waiting",5492,123657,1],[0,"timeupdate",5492,123657,4],[0,"seeked",5492,123657,4],[0,"playing",5492,123657,4],[0,"timeupdate",5753,123868,4],[0,"timeupdate",6020,124135,4],[0,"timeupdate",6285,124400,4],[0,"timeupdate",6551,124666,4],[0,"timeupdate",6816,124931,4],[0,"timeupdate",7083,125197,4]]
+✓  3 [chromium] › tests/e2e/roomstep-bard.spec.ts:285:1 › Roomstep resumes after seek beyond a stalled prefix (8.6s)
+✓  4 [chromium] › tests/e2e/roomstep-live-acceptance.spec.ts:48:1 › @live-roomstep: initial roster and wound ACK; trusted-room player/GM reload and concurrent devices (18.3s)
+✓  5 [chromium] › tests/e2e/roomstep-live-acceptance.spec.ts:133:1 › @live-roomstep shares the assigned editor image once and keeps unassigned files local (3.3s)
+EDIT {"blocked":3,"ackMs":1292}
+✓  6 [chromium] › tests/e2e/roomstep-live-acceptance.spec.ts:193:1 › Roomstep restores a pending edit after exchange outage and preserves it across both reloads (4.9s)
+QA {"scenario":"normal","skew":0,"stats":[{"exchanges":68,"dropped":0,"blocked":0,"downloads":0,"maxPost":524454,"leaked":false},{"exchanges":37,"dropped":6,"blocked":5,"downloads":25,"maxPost":2380,"leaked":false},{"exchanges":52,"dropped":0,"blocked":0,"downloads":25,"maxPost":1677,"leaked":false}],"worldBytes":2593991,"joinMs":537,"audioBytes":9600044,"startMs":1976,"lateMs":1269,"before":[0,180,135],"clocks":[0,0,0],"recoveryMs":6896,"after":[0,80,41]}
+✓  7 [chromium] › tests/e2e/roomstep-resilience.spec.ts:17:50 › Roomstep network recovery normal (21.4s)
+QA {"scenario":"skew","skew":15000,"stats":[{"exchanges":57,"dropped":0,"blocked":0,"downloads":0,"maxPost":524453,"leaked":false},{"exchanges":37,"dropped":5,"blocked":5,"downloads":4,"maxPost":2380,"leaked":false},{"exchanges":42,"dropped":0,"blocked":0,"downloads":4,"maxPost":1677,"leaked":false}],"worldBytes":2112911,"joinMs":557,"audioBytes":1440044,"startMs":1928,"lateMs":2357,"before":[0,196,161],"clocks":[0,14999,-15000],"recoveryMs":2870,"after":[0,89,49]}
+✓  8 [chromium] › tests/e2e/roomstep-resilience.spec.ts:17:50 › Roomstep network recovery skew (17.9s)
+QA {"scenario":"jump","skew":0,"stats":[{"exchanges":67,"dropped":0,"blocked":0,"downloads":0,"maxPost":524454,"leaked":false},{"exchanges":36,"dropped":6,"blocked":5,"downloads":25,"maxPost":2380,"leaked":false},{"exchanges":51,"dropped":0,"blocked":0,"downloads":25,"maxPost":1677,"leaked":false}],"worldBytes":2593991,"joinMs":544,"audioBytes":9600044,"startMs":1942,"lateMs":1362,"before":[0,104,63],"clocks":[0,-1,-2],"jumped":[0,30003,15000],"recoveryMs":6874,"after":[0,54,22]}
+✓  9 [chromium] › tests/e2e/roomstep-resilience.spec.ts:17:50 › Roomstep network recovery jump (21.2s)
+Received:   0.09022200000000025
+1 failed
+
+### lastunit
+
+Test Files  8 passed (8)
+Tests  36 passed (36)
+Duration  4.63s (transform 4.74s, setup 0ms, import 6.27s, tests 5.78s, environment 0ms)
+
+### repeat
+
+{ loop: true, gap: 58.886659871933375, interrupted: false },
+{ loop: true, gap: 68.00000000000045, interrupted: false },
+{ loop: true, gap: 140.9999999999892, interrupted: false }
+Nature late join differences in ms [ 1245, 487, 1353 ]
+AMBIENT [262,1064,-186]
+GM [[0,"waiting",0,0,0],[1,"waiting",38,0,0],[0,"loadedmetadata",50,0,1],[0,"seeking",51,56,1],[1,"loadedmetadata",97,0,1],[1,"seeking",98,60,1],[0,"seeked",229,56,3],[0,"playing",229,56,3],[1,"playing",229,60,4],[1,"seeked",229,192,4],[2,"waiting",238,0,0],[0,"seeking",242,235,3],[1,"seeking",242,192,4],[2,"loadedmetadata",273,0,1],[2,"seeking",275,38,1],[0,"seeked",655,235,4],[1,"seeked",655,193,4],[2,"playing",1081,38,4],[2,"seeked",1081,845,4],[2,"seeking",1083,845,4],[2,"seeked",1266,861,4]]
+Player [[0,"waiting",40611,0,0],[1,"waiting",40611,0,0],[2,"waiting",40611,0,0],[1,"loadedmetadata",40665,0,3],[1,"playing",40665,5522,3],[0,"loadedmetadata",40666,0,1],[0,"playing",40761,1606,4],[2,"loadedmetadata",40761,0,1],[1,"seeking",40762,5522,3],[0,"seeking",40762,1677,4],[0,"seeking",40766,1677,4],[2,"seeking",40766,3459,1],[2,"playing",41020,3459,4],[2,"seeked",41020,3686,4],[2,"seeking",41021,3686,4],[1,"seeked",41204,5522,4],[0,"seeked",41788,1677,4],[2,"seeked",42049,3947,4]]
+✘  1 [webkit] › tests/e2e/roomstep-bard.spec.ts:191:1 › Nature loops play through their own boundaries without music, with a synchronized late join (44.4s)
+BUFFER {"stalled":{"prefix":true,"time":120.592,"paused":false,"volume":0.5599999999999999,"muted":false,"duration":null},"downloads":4,"elapsedMs":1865,"driftMs":-1019}
+GM [[0,"waiting",0,0,0],[0,"loadedmetadata",35,0,1],[0,"seeking",58,52,1],[0,"playing",65,52,4],[0,"timeupdate",65,52,4],[0,"seeked",65,52,4],[0,"timeupdate",260,52,4],[0,"timeupdate",510,193,4],[0,"timeupdate",762,444,4],[0,"seeking",947,120000,4],[0,"timeupdate",1012,120000,4],[0,"timeupdate",1041,120013,4],[0,"seeked",1041,120014,4],[0,"timeupdate",1114,120014,4],[0,"timeupdate",1366,120252,4],[0,"timeupdate",1618,120504,4],[0,"timeupdate",1868,120755,4],[0,"timeupdate",2118,121005,4],[0,"timeupdate",2369,121005,4],[0,"timeupdate",3372,121125,4],[0,"seeking",3376,122426,4],[0,"timeupdate",3428,122437,4],[0,"seeked",3430,122439,4],[0,"timeupdate",3503,122439,4],[0,"timeupdate",3755,122678,4],[0,"timeupdate",4005,122928,4],[0,"timeupdate",4257,123180,4],[0,"timeupdate",4507,123430,4],[0,"timeupdate",4757,123431,4],[0,"timeupdate",5762,123551,4],[0,"timeupdate",6013,123803,4],[0,"timeupdate",6263,124053,4]]
+Player [[0,"waiting",858,0,0],[0,"stalled",4018,120592,0],[0,"loadedmetadata",4732,120592,1],[0,"seeking",4732,123786,1],[0,"seeking",4735,123786,1],[0,"timeupdate",4735,123786,1],[0,"timeupdate",4744,123786,3],[0,"seeked",4744,123786,3],[0,"playing",4744,123786,3],[0,"timeupdate",4868,123786,4],[0,"timeupdate",5118,123927,4],[0,"timeupdate",5369,124178,4],[0,"timeupdate",5620,124429,4],[0,"timeupdate",5872,124680,4],[0,"timeupdate",6124,124933,4]]
+✘  2 [webkit] › tests/e2e/roomstep-bard.spec.ts:285:1 › Roomstep resumes after seek beyond a stalled prefix (8.7s)
+Received:   1.3530033352886361
+Received:   1019
+2 failed
+
+### chromium_rc
+
+First of four parts, measured clock difference (ms) 17
+✓  1 [chromium] › tests/e2e/roomstep-bard.spec.ts:34:1 › Roomstep plays a quarter-file, pauses, seeks, switches, joins late and respects local mute (17.1s)
+{ loop: true, gap: 32.069999856945344, interrupted: false },
+{ loop: true, gap: 15.138999904629884, interrupted: false },
+{ loop: true, gap: 29.40300004768608, interrupted: false }
+Nature late join differences in ms [ 98, 94, 102 ]
+AMBIENT [-98,-94,-102]
+GM [[0,"waiting",0,0,0],[0,"loadedmetadata",4,0,1],[0,"seeking",4,10,1],[1,"waiting",16,0,0],[0,"seeked",16,16,4],[0,"playing",16,16,4],[1,"loadedmetadata",21,0,1],[1,"seeking",21,12,1],[1,"seeked",26,12,4],[1,"playing",26,12,4],[2,"waiting",36,0,0],[2,"loadedmetadata",41,0,1],[2,"seeking",41,12,1],[2,"seeked",48,12,4],[2,"playing",48,12,4]]
+Player [[0,"waiting",39432,0,0],[1,"waiting",39432,0,0],[2,"waiting",39432,0,0],[0,"loadedmetadata",39455,0,1],[1,"loadedmetadata",39455,0,1],[2,"loadedmetadata",39455,0,1],[0,"seeking",39455,461,1],[1,"seeking",39455,4446,1],[2,"seeking",39455,2427,1],[0,"seeked",39458,461,4],[0,"playing",39458,461,4],[1,"seeked",39460,4446,4],[1,"playing",39460,4446,4],[2,"seeked",39462,2427,4],[2,"playing",39462,2427,4]]
+✓  2 [chromium] › tests/e2e/roomstep-bard.spec.ts:191:1 › Nature loops play through their own boundaries without music, with a synchronized late join (45.4s)
+BUFFER {"stalled":{"prefix":true,"time":120.483,"paused":false,"volume":0.5599999999999999,"muted":false,"duration":196},"downloads":4,"elapsedMs":1864,"driftMs":-17}
+GM [[0,"waiting",0,0,0],[0,"loadedmetadata",1,0,1],[0,"seeking",1,6,1],[0,"timeupdate",2,6,4],[0,"seeked",2,6,4],[0,"playing",2,6,4],[0,"timeupdate",268,131,4],[0,"timeupdate",534,396,4],[0,"timeupdate",798,661,4],[0,"timeupdate",1064,927,4],[0,"timeupdate",1330,1192,4],[0,"timeupdate",1595,1458,4],[0,"seeking",1836,120000,1],[0,"waiting",1836,120000,1],[0,"timeupdate",1836,120000,4],[0,"seeked",1836,120000,4],[0,"playing",1836,120000,4],[0,"timeupdate",2096,120204,4],[0,"timeupdate",2359,120467,4],[0,"timeupdate",2626,120734,4],[0,"timeupdate",2894,121001,4],[0,"timeupdate",3158,121265,4],[0,"timeupdate",3423,121531,4],[0,"timeupdate",3688,121796,4],[0,"timeupdate",3954,122062,4],[0,"timeupdate",4221,122328,4],[0,"timeupdate",4486,122593,4],[0,"timeupdate",4752,122859,4],[0,"timeupdate",5016,123123,4],[0,"timeupdate",5283,123391,4],[0,"timeupdate",5548,123656,4],[0,"timeupdate",5814,123921,4],[0,"timeupdate",6080,124188,4],[0,"timeupdate",6345,124453,4],[0,"timeupdate",6610,124718,4],[0,"timeupdate",6876,124984,4],[0,"timeupdate",7142,125250,4]]
+Player [[0,"waiting",1284,0,0],[0,"loadedmetadata",1287,0,1],[0,"seeking",1287,1292,1],[0,"timeupdate",1291,1292,4],[0,"seeked",1291,1292,4],[0,"playing",1291,1292,4],[0,"timeupdate",1548,1524,4],[0,"timeupdate",1815,1791,4],[0,"timeupdate",2080,2056,4],[0,"seeking",2318,120483,1],[0,"waiting",2318,120483,1],[0,"timeupdate",5499,120483,4],[0,"seeked",5499,120483,4],[0,"playing",5499,120483,4],[0,"seeking",5499,123665,1],[0,"waiting",5499,123665,1],[0,"timeupdate",5500,123665,4],[0,"seeked",5500,123665,4],[0,"playing",5500,123665,4],[0,"timeupdate",5751,123876,4],[0,"timeupdate",6018,124143,4],[0,"timeupdate",6283,124408,4],[0,"timeupdate",6549,124674,4],[0,"timeupdate",6814,124939,4],[0,"timeupdate",7081,125206,4]]
+✓  3 [chromium] › tests/e2e/roomstep-bard.spec.ts:285:1 › Roomstep resumes after seek beyond a stalled prefix (8.6s)
+✓  4 [chromium] › tests/e2e/roomstep-live-acceptance.spec.ts:48:1 › @live-roomstep: initial roster and wound ACK; trusted-room player/GM reload and concurrent devices (17.6s)
+✓  5 [chromium] › tests/e2e/roomstep-live-acceptance.spec.ts:133:1 › @live-roomstep shares the assigned editor image once and keeps unassigned files local (3.4s)
+EDIT {"blocked":3,"ackMs":1074}
+✓  6 [chromium] › tests/e2e/roomstep-live-acceptance.spec.ts:193:1 › Roomstep restores a pending edit after exchange outage and preserves it across both reloads (5.7s)
+QA {"scenario":"normal","skew":0,"stats":[{"exchanges":67,"dropped":0,"blocked":0,"downloads":0,"maxPost":524454,"leaked":false},{"exchanges":36,"dropped":6,"blocked":5,"downloads":25,"maxPost":2380,"leaked":false},{"exchanges":52,"dropped":0,"blocked":0,"downloads":25,"maxPost":1677,"leaked":false}],"worldBytes":2593991,"joinMs":550,"audioBytes":9600044,"startMs":1951,"lateMs":1328,"before":[0,228,167],"clocks":[0,0,0],"recoveryMs":6878,"after":[0,75,36]}
+✓  7 [chromium] › tests/e2e/roomstep-resilience.spec.ts:17:50 › Roomstep network recovery normal (21.3s)
+QA {"scenario":"skew","skew":15000,"stats":[{"exchanges":54,"dropped":0,"blocked":0,"downloads":0,"maxPost":524453,"leaked":false},{"exchanges":33,"dropped":5,"blocked":4,"downloads":4,"maxPost":2380,"leaked":false},{"exchanges":39,"dropped":0,"blocked":0,"downloads":4,"maxPost":1677,"leaked":false}],"worldBytes":2112911,"joinMs":522,"audioBytes":1440044,"startMs":1903,"lateMs":1293,"before":[0,214,163],"clocks":[0,15000,-15001],"recoveryMs":2867,"after":[0,76,11]}
+✓  8 [chromium] › tests/e2e/roomstep-resilience.spec.ts:17:50 › Roomstep network recovery skew (16.3s)
+QA {"scenario":"jump","skew":0,"stats":[{"exchanges":56,"dropped":0,"blocked":0,"downloads":0,"maxPost":524454,"leaked":false},{"exchanges":39,"dropped":6,"blocked":5,"downloads":25,"maxPost":2380,"leaked":false},{"exchanges":42,"dropped":0,"blocked":0,"downloads":25,"maxPost":1677,"leaked":false}],"worldBytes":2593991,"joinMs":553,"audioBytes":9600044,"startMs":2001,"lateMs":2367,"before":[0,204,148],"clocks":[0,-2,-3],"jumped":[0,30005,14999],"recoveryMs":2866,"after":[0,94,40]}
+✓  9 [chromium] › tests/e2e/roomstep-resilience.spec.ts:17:50 › Roomstep network recovery jump (18.1s)
+
+### webkit_rc
+
+✘  1 [webkit] › tests/e2e/roomstep-bard.spec.ts:34:1 › Roomstep plays a quarter-file, pauses, seeks, switches, joins late and respects local mute (12.3s)
+{ loop: true, gap: 54.86058499875679, interrupted: false },
+{ loop: true, gap: 67.00000000000045, interrupted: false },
+{ loop: true, gap: 67.99999999999335, interrupted: false }
+Nature late join differences in ms [ 602, 901, 972 ]
+AMBIENT [-414,-544,-700]
+GM [[0,"waiting",0,0,0],[1,"waiting",35,0,0],[0,"loadedmetadata",65,0,1],[0,"seeking",66,73,1],[0,"playing",70,73,3],[0,"seeked",70,73,3],[1,"loadedmetadata",93,0,1],[1,"seeking",93,60,1],[2,"waiting",97,0,0],[1,"playing",179,60,4],[1,"seeked",179,146,4],[2,"loadedmetadata",260,0,1],[1,"seeking",262,146,4],[2,"seeking",262,164,1],[1,"seeked",355,146,4],[2,"playing",355,164,4],[2,"seeked",355,259,4],[2,"seeking",518,259,4],[2,"seeked",610,269,4]]
+Player [[0,"waiting",39932,0,0],[1,"waiting",39932,0,0],[2,"waiting",39932,0,0],[0,"loadedmetadata",39982,0,1],[0,"seeking",39983,926,1],[0,"playing",39992,926,3],[0,"seeked",39992,926,3],[1,"loadedmetadata",39992,0,1],[2,"loadedmetadata",39993,0,1],[1,"seeking",40005,4896,3],[2,"seeking",40005,2833,4],[1,"playing",40005,4896,3],[2,"playing",40005,2833,4],[1,"seeked",40005,4896,3],[2,"seeked",40005,2833,4]]
+✘  2 [webkit] › tests/e2e/roomstep-bard.spec.ts:191:1 › Nature loops play through their own boundaries without music, with a synchronized late join (43.7s)
+BUFFER {"stalled":{"prefix":true,"time":120.644,"paused":false,"volume":0.5599999999999999,"muted":false,"duration":null},"downloads":4,"elapsedMs":1864,"driftMs":-1012}
+GM [[0,"waiting",0,0,0],[0,"loadedmetadata",26,0,1],[0,"seeking",43,38,1],[0,"playing",49,38,4],[0,"timeupdate",49,38,4],[0,"seeked",49,38,4],[0,"timeupdate",301,106,4],[0,"timeupdate",553,248,4],[0,"timeupdate",805,500,4],[0,"seeking",957,120000,4],[0,"timeupdate",1014,120013,4],[0,"seeked",1015,120014,4],[0,"timeupdate",1057,120056,4],[0,"timeupdate",1087,120057,4],[0,"timeupdate",1339,120252,4],[0,"timeupdate",1591,120504,4],[0,"timeupdate",1841,120754,4],[0,"timeupdate",2093,121006,4],[0,"timeupdate",2345,121007,4],[0,"timeupdate",3352,121132,4],[0,"timeupdate",3602,121382,4],[0,"timeupdate",3854,121634,4],[0,"timeupdate",4107,121886,4],[0,"timeupdate",4358,122138,4],[0,"timeupdate",4608,122388,4],[0,"timeupdate",4858,122638,4],[0,"timeupdate",5110,122890,4],[0,"timeupdate",5362,123142,4],[0,"timeupdate",5614,123394,4],[0,"timeupdate",5865,123645,4],[0,"timeupdate",6116,123896,4]]
+Player [[0,"waiting",908,0,0],[0,"stalled",4070,120644,0],[0,"loadedmetadata",4781,120644,1],[0,"seeking",4781,123828,1],[0,"timeupdate",4782,123828,1],[0,"seeking",4784,123828,1],[0,"timeupdate",4796,123828,4],[0,"seeked",4796,123828,4],[0,"playing",4797,123828,4],[0,"timeupdate",4927,123828,4],[0,"timeupdate",5178,123970,4],[0,"timeupdate",5430,124222,4],[0,"timeupdate",5682,124474,4],[0,"timeupdate",5934,124726,4],[0,"timeupdate",6185,124977,4]]
+✘  3 [webkit] › tests/e2e/roomstep-bard.spec.ts:285:1 › Roomstep resumes after seek beyond a stalled prefix (8.4s)
+✓  4 [webkit] › tests/e2e/roomstep-live-acceptance.spec.ts:48:1 › @live-roomstep: initial roster and wound ACK; trusted-room player/GM reload and concurrent devices (11.0s)
+✓  5 [webkit] › tests/e2e/roomstep-live-acceptance.spec.ts:133:1 › @live-roomstep shares the assigned editor image once and keeps unassigned files local (4.2s)
+EDIT {"blocked":3,"ackMs":1298}
+✓  6 [webkit] › tests/e2e/roomstep-live-acceptance.spec.ts:193:1 › Roomstep restores a pending edit after exchange outage and preserves it across both reloads (5.4s)
+QA {"scenario":"normal","skew":0,"stats":[{"exchanges":56,"dropped":0,"blocked":0,"downloads":0,"maxPost":524454,"leaked":false},{"exchanges":34,"dropped":5,"blocked":5,"downloads":25,"maxPost":2380,"leaked":false},{"exchanges":39,"dropped":0,"blocked":0,"downloads":25,"maxPost":1677,"leaked":false}],"worldBytes":2593991,"joinMs":715,"audioBytes":9600044,"startMs":1936,"lateMs":1490,"before":[0,169,177],"clocks":[0,0,0],"recoveryMs":2869,"after":[0,30,-114]}
+✓  7 [webkit] › tests/e2e/roomstep-resilience.spec.ts:17:50 › Roomstep network recovery normal (17.6s)
+QA {"scenario":"skew","skew":15000,"stats":[{"exchanges":56,"dropped":0,"blocked":0,"downloads":0,"maxPost":524453,"leaked":false},{"exchanges":35,"dropped":5,"blocked":5,"downloads":4,"maxPost":2380,"leaked":false},{"exchanges":40,"dropped":0,"blocked":0,"downloads":4,"maxPost":1677,"leaked":false}],"worldBytes":2112911,"joinMs":699,"audioBytes":1440044,"startMs":1921,"lateMs":1470,"before":[0,120,37],"clocks":[0,15000,-15000],"recoveryMs":2871,"after":[0,-52,147]}
+✓  8 [webkit] › tests/e2e/roomstep-resilience.spec.ts:17:50 › Roomstep network recovery skew (17.3s)
+QA {"scenario":"jump","skew":0,"stats":[{"exchanges":69,"dropped":0,"blocked":0,"downloads":0,"maxPost":524454,"leaked":false},{"exchanges":36,"dropped":6,"blocked":5,"downloads":25,"maxPost":2380,"leaked":false},{"exchanges":51,"dropped":0,"blocked":0,"downloads":25,"maxPost":1677,"leaked":false}],"worldBytes":2593991,"joinMs":706,"audioBytes":9600044,"startMs":1982,"lateMs":1505,"before":[0,-1005,36],"clocks":[0,-1,-2],"jumped":[0,30002,14998],"recoveryMs":6881,"after":[0,-70,176]}
+✘  9 [webkit] › tests/e2e/roomstep-resilience.spec.ts:17:50 › Roomstep network recovery jump (21.4s)
+Received:   0
+Received:   0.9716707626487608
+Received:   1012
+Received:   1005
+4 failed
+
+### rcunit
+
+Test Files  8 passed (8)
+Tests  34 passed (34)
+Duration  5.09s (transform 7.26s, setup 0ms, import 9.63s, tests 6.21s, environment 0ms)
