@@ -6,10 +6,10 @@ import { layers, type BardSnapshot } from '../../../domain/audio/bard';
 import { bardService as bard } from '../../../services/serviceRegistry';
 import { Button, IconButton, RangeField } from '../../components/common';
 
-export function SceneAudioRuntime({ snapshot, source }: { snapshot: BardSnapshot; source: string | null }) {
+export function SceneAudioRuntime({ snapshot, source, offsetMs = 0 }: { snapshot: BardSnapshot; offsetMs?: number; source: string | null }) {
   const output = useStream(bard.playback$);
   useEffect(() => () => bard.reset(), []);
-  useEffect(() => { bard.applySnapshot(snapshot, 0, source); }, [snapshot, source]);
+  useEffect(() => { bard.applySnapshot(snapshot, offsetMs, source); }, [snapshot, offsetMs, source]);
   const active = snapshot.assetId || layers.some(key => snapshot.ambience[key].startedAtMs !== null);
   if (!active) return null;
   const failed = (['music', ...layers] as const).filter(key => output.errors[key]);

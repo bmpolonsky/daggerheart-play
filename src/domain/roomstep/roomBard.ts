@@ -6,6 +6,9 @@ export interface RoomBard {
   gameId: string;
   epoch: string;
   snapshot: BardSnapshot;
+  serverMinusAuthorityMs?: number;
+  /** Derived by the receiving adapter, never trusted from the sender. */
+  authorityMinusLocalMs?: number;
 }
 
 function timestamp(value: number | null) {

@@ -124,7 +124,7 @@ async function exchange(tx: Transaction, uid: string, member: Member, input: Rec
   const deliveries = result.entries.length ? await tx.query(
     'select seq,envelope from play_packets where room=$1 and seq between $2 and $3 and (recipient=$4 or recipient is null) order by seq',
     [member.room, result.entries[0].seq, result.entries[result.entries.length - 1].seq, member.peer]) : [];
-  return { result, deliveries };
+  return { result, deliveries, serverMs: Date.now() };
 }
 
 export function playRelay(sql: postgres.Sql) {

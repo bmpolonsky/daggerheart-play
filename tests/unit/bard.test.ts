@@ -269,3 +269,20 @@ test('a follower corrects a buffered seek once even when waiting fires during se
   expect(audio.currentTime).toBe(6.5);
   service.reset();
 });
+
+test('audio clock combines opposite offsets and ignores delayed and missing samples', async () => {
+  const { AudioClock } = await import('../../src/services/roomstep/audioClock');
+  const gm = new AudioClock();
+  const p = new AudioClock();
+  expect(p.authorityMinusLocalMs()).toBe(0);
+  gm.observe(84990,85010,100000);
+  p.observe(114990,115010,100000);
+  p.observe(115000,115800,100790);
+  expect(p.authorityMinusLocalMs(gm.serverMinusLocalMs)).toBe(-30000);
+  expect(gm.authorityMinusLocalMs(p.serverMinusLocalMs)).toBe(30000);
+  const legacy = new AudioClock();
+  legacy.observe(0,10);
+  legacy.observe(0,3000,100000);
+  expect(legacy.authorityMinusLocalMs(15000)).toBe(0);
+  expect(p.authorityMinusLocalMs(legacy.serverMinusLocalMs)).toBe(0);
+});

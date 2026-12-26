@@ -1,3 +1,4 @@
+import { audioNow, AudioClock } from './audioClock';
 import { isObject, key, RoomError, Session, token, type Report, type Request as Exchange } from '@bmpolonsky/roomstep';
 import { strFromU8, strToU8 } from 'fflate';
 import { boardModel, changes, fields, materialize, type Board, type Command } from '../../domain/roomstep/board';
@@ -44,6 +45,7 @@ export class RoomstepTransport implements P2PTransportAdapter {
   private readonly downloads = new Map<string, {
     prefix: Blob; next: number; ready: number; reading: boolean; timeout?: ReturnType<typeof setTimeout>;
   }>();
+  private audioClock = new AudioClock();
   private watermark = -1;
   private displayed = 'empty';
   private queued?: { state: PersistedState & { bard?: RoomBard | null }; force: boolean };
@@ -79,9 +81,11 @@ export class RoomstepTransport implements P2PTransportAdapter {
   private async exchange(request: Exchange, signal?: AbortSignal) {
     if (request.action !== 'sync') throw Error('Unexpected client allocation');
     const packets = Object.fromEntries(request.ops.filter(op => this.packets.has(op.id)).map(op => [op.id, this.packets.get(op.id)]));
-    const reply = await this.call<{ result: Report; deliveries: Delivery[] }>({
+    const sent = audioNow();
+    const reply = await this.call<{ result: Report; deliveries: Delivery[]; serverMs?: number }>({
       action: 'exchange', room: request.room, request, packets
     }, signal);
+    this.audioClock.observe(sent, audioNow(), reply.serverMs);
     if (this.watermark < 0) this.watermark = reply.result.head.seq;
     for (const { seq, envelope } of reply.deliveries) {
       if (seq > this.watermark && isP2PWireEnvelope(envelope) && envelope.sender.peerId !== this.peerId)
@@ -106,7 +110,10 @@ export class RoomstepTransport implements P2PTransportAdapter {
     const { revision } = client.state;
     if (this.context.role === 'player' && revision !== this.displayed) {
       const gm = this.member!.gm;
-      const state = withSessionFeatures(materialize(client.state.fields), gm);
+      const state = withSessionFeatures(materialize(client.state.fields), gm) as PersistedState & { bard?: RoomBard };
+      if (isObject(state.bard)) {
+        state.bard.authorityMinusLocalMs = this.audioClock.authorityMinusLocalMs(state.bard.serverMinusAuthorityMs);
+      }
       const now = new Date().toISOString();
       this.displayed = revision;
       this.emit({ version: 2, id: revision, sentAt: now, channel: 'data', sender: { peerId: gm, role: 'gm' },
@@ -123,7 +130,8 @@ export class RoomstepTransport implements P2PTransportAdapter {
     if (!client || !this.queued || this.publishing || !client.status.caughtUp || client.status.pending > 128) return;
     const { state, force } = this.queued;
     this.queued = undefined;
-    const patch = changes(client.state, fields(publicTable(state, state.bard ?? null)), force);
+    const bard = state.bard ? { ...state.bard, serverMinusAuthorityMs: this.audioClock.serverMinusLocalMs } : null;
+    const patch = changes(client.state, fields(publicTable(state, bard)), force);
     for (const chunk of patch) client.send(chunk);
     this.publishing = patch.length > 0;
   }
@@ -270,6 +278,7 @@ export class RoomstepTransport implements P2PTransportAdapter {
     this.queued = undefined;
     this.publishing = false;
     this.displayed = 'empty';
+    this.audioClock = new AudioClock();
     this.watermark = -1;
     this.packets.clear();
     this.deliveries.clear();

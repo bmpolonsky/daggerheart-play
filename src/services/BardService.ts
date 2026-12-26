@@ -1,3 +1,4 @@
+import { audioNow } from './roomstep/audioClock';
 import { localAppStorageStore } from '../core/persistence/appBrowserStorage';
 import { Store } from '../core/store/Store';
 import { standardTrack } from '../domain/audio/standardTracks';
@@ -29,7 +30,7 @@ export class BardService {
   private roomSource: string | null | undefined;
 
   constructor(private assets: Pick<AssetService, 'getBlob'>,
-    private makeAudio = () => new Audio(), private now = Date.now) {
+    private makeAudio = () => new Audio(), private now = audioNow) {
     const saved = localAppStorageStore.getState().preferences?.bardOutput;
     if (saved) this.patch(saved);
   }

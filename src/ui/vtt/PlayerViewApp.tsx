@@ -560,7 +560,7 @@ export function PlayerViewApp({ role: roleProp }: { role?: TableViewRole }) {
           onOpenActor={openActor}
           onRollComplete={completeDiceRoll}
         />
-        {role === 'player' && frame && <SceneAudioRuntime key={frame.epoch} snapshot={frame.snapshot}
+        {role === 'player' && frame && <SceneAudioRuntime key={frame.epoch} snapshot={frame.snapshot} offsetMs={frame.authorityMinusLocalMs}
           source={trackId ? assetUrls[trackId] ?? null : null} />}
         {needsSeatSelection && (
           <PlayerSeatPicker
