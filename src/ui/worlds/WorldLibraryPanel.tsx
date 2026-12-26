@@ -5,10 +5,12 @@ import type { StoredGameSummary, StoredWorldSummary } from '../../core/persisten
 import { useStream } from '../../core/hooks/useStream';
 import { formatDateTime } from '../../core/utils/date';
 import { readSupabaseSessionConfig } from '../../domain/p2p/supabaseSession';
-import { importExportService, persistenceService, worldBackupService } from '../../services/serviceRegistry';
+import { importExportService, localWorldBackupService, persistenceService, worldBackupService } from '../../services/serviceRegistry';
 import { initializeSupabaseMasterAuth, supabaseMasterAuth$ } from '../../services/supabaseClient';
 import type { ServerWorldSummary } from '../../services/WorldBackupService';
-import { ActionMenu, Badge, Button, ConfirmDialog, EmptyState, IconButton, ListItem, Notice, SectionHeader, Surface, Toolbar } from '../components/common';
+import { ActionMenu, Badge, Button, ConfirmDialog, EmptyState, IconButton, ListItem, Notice, SectionHeader, SelectField, Surface, TabButton, Tabs, Toolbar } from '../components/common';
+import { MasterAccountControl } from '../auth/MasterSignInDialog';
+import { FolderBackup } from './FolderBackup';
 import { RenameWorldDialog } from './RenameWorldDialog';
 import styles from './WorldLibraryPanel.module.css';
 
@@ -19,6 +21,12 @@ type PendingDelete =
 
 export function WorldLibraryPanel({ onOpen }: { onOpen?: () => void }) {
   const worlds = useStream(persistenceService.storedWorlds$);
+  const [backupId, setBackupId] = useState<string | null>(null);
+  const targetWorld = worlds.find(world => world.id === backupId) ?? worlds.find(world => world.active) ?? worlds[0];
+  const openBackups = (id: string | null) => {
+    setMessage(null);
+    setBackupId(id);
+  };
   const auth = useStream(supabaseMasterAuth$);
   const config = readSupabaseSessionConfig();
   const worldImportRef = useRef<HTMLInputElement | null>(null);
@@ -98,6 +106,14 @@ export function WorldLibraryPanel({ onOpen }: { onOpen?: () => void }) {
     await refreshServer();
     setMessage({ tone: 'success', text: `Мир «${world.name}» сохранён на сервере.` });
   });
+  const restoreVersion = (world: StoredWorldSummary, name: string) => run('restore-version', async () => {
+    const file = await localWorldBackupService.readVersion(world.id, name);
+    const result = await importExportService.importFile(file, { expectedKind: 'world' });
+    if (!result.ok) throw new Error(result.message);
+    await refreshLocal();
+    setBackupId('');
+    setMessage({ tone: 'success', text: 'Копия восстановлена как отдельный мир.' });
+  });
   const restoreFromServer = (world: ServerWorldSummary) => run(`restore:${world.id}`, async () => {
     if (!worldBackupService) throw new Error('Серверные копии недоступны.');
     await worldBackupService.restore(world.id);
@@ -136,6 +152,7 @@ export function WorldLibraryPanel({ onOpen }: { onOpen?: () => void }) {
         setMessage({ tone: 'success', text: 'Серверная копия удалена.' });
       } else if (target.kind === 'world') {
         if (!await persistenceService.removeStoredWorld(target.item.id)) throw new Error('Не удалось удалить мир.');
+        await localWorldBackupService.disconnect(target.item.id);
         await refreshLocal();
         setMessage({ tone: 'success', text: 'Мир удалён.' });
       } else {
@@ -149,6 +166,36 @@ export function WorldLibraryPanel({ onOpen }: { onOpen?: () => void }) {
 
   return (
     <section className={styles.root} aria-label="Миры">
+      <Tabs label="Управление мирами" variant="underline" align="start">
+        <TabButton active={backupId === null} onClick={() => openBackups(null)}>Библиотека</TabButton>
+        <TabButton active={backupId !== null} onClick={() => openBackups('')}>Резервные копии</TabButton>
+      </Tabs>
+      {backupId !== null ? (
+        <section className={styles.backups} aria-label="Резервные копии">
+          {targetWorld && (
+            <SelectField label="Мир для копирования" value={targetWorld.id} onChange={event => openBackups(event.currentTarget.value)}>
+              {worlds.map(world => <option key={world.id} value={world.id}>{world.name || 'Без названия'}</option>)}
+            </SelectField>
+          )}
+          {targetWorld && <FolderBackup key={targetWorld.id} id={targetWorld.id} restoring={busyId === 'restore-version'}
+            onRestore={name => void restoreVersion(targetWorld, name)} />}
+          <section className={styles.section}>
+            <SectionHeader title="Файл мира" subtitle="При восстановлении появится отдельный мир. Текущий сохранится." />
+            <Toolbar className={styles.backupActions}>
+              {targetWorld && <Button size="sm" disabled={busyId === 'export-world'} iconBefore={<Download size={15} />}
+                onClick={() => void run('export-world', () => importExportService.downloadWorldArchive(targetWorld.id))}>Скачать .dhworld</Button>}
+              <Button size="sm" variant="ghost" disabled={busyId === 'import-world'} iconBefore={<Upload size={15} />}
+                onClick={() => worldImportRef.current?.click()}>Восстановить из файла</Button>
+            </Toolbar>
+          </section>
+          {config && <SectionHeader title="Облако" subtitle="Для серверных копий нужен аккаунт." actions={(
+            <Toolbar>
+              {targetWorld && serverEnabled && <Button size="sm" disabled={busyId === `backup:${targetWorld.id}`} onClick={() => void saveToServer(targetWorld)}>На сервер</Button>}
+              <MasterAccountControl config={config} />
+            </Toolbar>
+          )} />}
+        </section>
+      ) : (
       <section className={styles.section} aria-labelledby="local-worlds-title">
         <SectionHeader
           title={<span id="local-worlds-title">Миры на устройстве</span>}
@@ -180,7 +227,8 @@ export function WorldLibraryPanel({ onOpen }: { onOpen?: () => void }) {
                         { id: 'new-game', label: 'Новая игра', icon: <Plus size={14} />, onSelect: () => void createGame(world) },
                         { id: 'import-game', label: 'Импорт игры', icon: <Upload size={14} />, onSelect: () => { setGameImportWorldId(world.id); gameImportRef.current?.click(); } },
                         { id: 'rename', label: 'Переименовать', icon: <Pencil size={14} />, onSelect: () => { setMessage(null); setPendingRename(world); } },
-                        { id: 'export', label: 'Экспортировать', icon: <Download size={14} />, onSelect: () => void importExportService.downloadWorldArchive(world.id) },
+                        { id: 'backups', label: 'Резервные копии', icon: <FolderOpen size={14} />, onSelect: () => openBackups(world.id) },
+                        { id: 'export', label: 'Экспортировать', icon: <Download size={14} />, onSelect: () => void run('export-world', () => importExportService.downloadWorldArchive(world.id)) },
                         { id: 'delete', label: 'Удалить с устройства', icon: <Trash2 size={14} />, onSelect: () => setPendingDelete({ kind: 'world', item: world }) }
                       ]}
                       renderTrigger={(props) => <IconButton {...props} variant="ghost" size="sm" title="Ещё" aria-label={`Действия с миром ${world.name || 'Без названия'}`}><Ellipsis size={15} aria-hidden="true" /></IconButton>}
@@ -218,6 +266,7 @@ export function WorldLibraryPanel({ onOpen }: { onOpen?: () => void }) {
           {worlds.length === 0 && <EmptyState className={styles.empty} size="sm" title="Миров пока нет" body="Создайте новый мир или импортируйте архив." />}
         </div>
       </section>
+      )}
 
       {serverEnabled && (
         <section className={styles.section} aria-labelledby="server-worlds-title">

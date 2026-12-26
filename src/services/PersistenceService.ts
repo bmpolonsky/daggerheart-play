@@ -299,6 +299,10 @@ export class PersistenceService {
     }
   }
 
+  async readCommittedWorld(id: string): Promise<WorldArchiveDocument | null> {
+    return this.documentStore?.exportWorld(id) ?? null;
+  }
+
   async exportWorldDocument(id?: string): Promise<WorldArchiveDocument | null> {
     await this.flushPersistNow();
     return this.documentStore?.exportWorld(id) ?? null;
@@ -858,7 +862,7 @@ function storedDocumentToGameDocument(value: unknown) {
   return null;
 }
 
-function isRemotePlayerJoin(): boolean {
+export function isRemotePlayerJoin(): boolean {
   if (typeof window === 'undefined') return false;
   const location = (window as Window & { location?: Location }).location;
   const pathname = location?.pathname ?? '';

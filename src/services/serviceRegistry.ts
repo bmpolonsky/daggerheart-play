@@ -17,7 +17,8 @@ import type { P2PTransportFactoryContext } from './p2p/P2PTransportAdapter';
 import { RoomstepTransport } from './roomstep/RoomstepTransport';
 import { roomApi } from './roomstep/api';
 import { readSupabaseSessionConfig } from '../domain/p2p/supabaseSession';
-import { PersistenceService } from './PersistenceService';
+import { LocalWorldBackupService } from './LocalWorldBackupService';
+import { isRemotePlayerJoin, PersistenceService } from './PersistenceService';
 import { PlayerActionRequestService } from './PlayerActionRequestService';
 import { PlayerActivationQueueService } from './PlayerActivationQueueService';
 import { PlayerPresenceService } from './PlayerPresenceService';
@@ -67,6 +68,9 @@ const sessionTransportFactory = (
 const supabaseSessionConfig = readSupabaseSessionConfig();
 export const worldBackupService = supabaseSessionConfig ? new WorldBackupService(supabaseSessionConfig, importExportService) : null;
 export const p2pSessionService = new P2PSessionService(syncService, playerActionRequestService, playerActivationQueueService, playerPresenceService, feedService, sceneTableService, diceService, assetService, sessionTransportFactory, undefined, characterService);
+export const localWorldBackupService = new LocalWorldBackupService(
+  persistenceService, importExportService, () => !isRemotePlayerJoin() && !p2pSessionService.isConnectedPlayerSession()
+);
 export const gmLobbyService = new GmLobbyService(p2pSessionService);
 characterService.setDeathMoveRequestHandler((character, transition) => {
   if (p2pSessionService.isConnectedPlayerSession()) return;
@@ -107,6 +111,7 @@ export const uiService = new UiService();
 export async function bootServices(): Promise<void> {
   persistenceService.start();
   await persistenceService.whenReady();
+  localWorldBackupService.start();
   sceneTableService.pruneOrphanTokens(characterService.characters$.get(), encounterService.encounter$.get());
   contentService.ensureLoaded();
 }

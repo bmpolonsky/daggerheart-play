@@ -105,3 +105,42 @@
   display: grid;
   gap: 16px;
 }
+
+.backups {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.backups .backupActions {
+  justify-content: flex-start;
+}
+
+.privacy {
+  color: var(--dh-paper-muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  margin: 0;
+}
+
+.versions {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+  color: var(--dh-paper-muted);
+}
+
+.versions li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.versions li:first-child {
+  color: var(--dh-paper-100);
+}
