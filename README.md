@@ -109,7 +109,7 @@ GitHub CI дополнительно выполняет typecheck, unit и E2E. 
 
 ### Локальная проверка
 
-`npm run test:unit` запускает в том числе три миграции, настоящий обработчик запросов Play с адаптером Roomstep на PGlite и проверку Range в service worker. Локальный стенд подменяет Supabase Auth одноразовыми тестовыми идентификаторами и слушает только loopback. В одном терминале запустите `node tests/roomstep/local.mjs`. Для замедления передачи можно задать `ROOMSTEP_TEST_DELAY_MS=2200`. Во втором терминале выполните команды ниже.
+`npm run test:unit` запускает в том числе три миграции, настоящий обработчик запросов Play с адаптером Roomstep через postgres.js и локальный сокет PGlite, а также проверку Range в service worker. Локальный стенд подменяет Supabase Auth одноразовыми тестовыми идентификаторами и слушает только loopback. В одном терминале запустите `node tests/roomstep/local.mjs`. Для замедления передачи можно задать `ROOMSTEP_TEST_DELAY_MS=2200`. Во втором терминале выполните команды ниже.
 
 ```bash
 VITE_DAGGERHEART_SUPABASE_URL=http://127.0.0.1:54583 \

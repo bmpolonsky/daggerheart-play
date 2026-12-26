@@ -1,3 +1,5 @@
+import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
+import postgres from 'postgres';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { playRelay } from '../../supabase/functions/roomstep/relay.ts';
@@ -9,10 +11,23 @@ export async function testDatabase() {
     const migration = new URL('../../supabase/migrations/' + name + '.sql', import.meta.url);
     await db.exec(await readFile(migration, 'utf8'));
   }
-  const relay = playRelay({
-    begin: work => db.transaction(tx => work({
-      unsafe: async (text, args) => (await tx.query(text, args)).rows
-    }))
+  // Exercise the same PostgreSQL wire protocol and JSONB encoders as the Edge
+  // Function. Direct db.query() hides driver bugs such as double encoding.
+  const server = new PGLiteSocketServer({ db, host: '127.0.0.1', port: 0 });
+  await server.start();
+  const sql = postgres('postgres://postgres@' + server.getServerConn() + '/postgres', {
+    prepare: false, max: 1, ssl: false, connect_timeout: 3, onnotice: () => {}
   });
-  return { relay, db };
+  return {
+    relay: playRelay(sql),
+    db: {
+      exec: text => sql.unsafe(text),
+      query: async text => ({ rows: await sql.unsafe(text) }),
+      close: async () => {
+        await sql.end({ timeout: 1 });
+        await server.stop();
+        await db.close();
+      }
+    }
+  };
 }

@@ -11,6 +11,7 @@ test('two isolated players and GM use Roomstep with SQL, recover a dropped ackno
   const errors = [];
   let lost = false;
   let offline;
+  let guestRequest;
   let droppedChunk = false;
   let holdTail;
   let releaseTail;
@@ -21,6 +22,7 @@ test('two isolated players and GM use Roomstep with SQL, recover a dropped ackno
     const role = uid === 'alice' ? 'gm' : 'player';
     const adapter = new RoomstepTransport({ role, participantId: peer, initialSnapshot: role === 'gm' ? world : undefined },
       async input => {
+        if (uid === 'bob' && input.request?.ops.length) guestRequest = structuredClone(input);
         if (uid === offline) throw new TypeError('offline');
         if (holdTail && input.action === 'upload' && input.part === 1) await holdTail;
         const result = await relay(uid, JSON.parse(JSON.stringify(input)));
@@ -53,6 +55,19 @@ test('two isolated players and GM use Roomstep with SQL, recover a dropped ackno
     await expect.poll(() => gm.events.length, { timeout: 5000 }).toBe(1);
     expect(gm.events[0].sender).toEqual({ role: 'player', peerId: 'bob' });
     expect(lost).toBe(true);
+    // The relay must reject a guest checkpoint or table edit before committing
+    // it, even if the browser bypasses the UI.
+    const edit = structuredClone(guestRequest);
+    edit.request.ops[0].body = { type: 'table', id: token() };
+    await expect(relay('bob', edit)).rejects.toMatchObject({ code: 'forbidden-command', status: 403 });
+    const checkpoint = structuredClone(guestRequest);
+    checkpoint.request.checkpoint = { revision: 'invalid' };
+    await expect(relay('bob', checkpoint)).rejects.toMatchObject({ code: 'forbidden-frame', status: 403 });
+    const { rows: [timing] } = await db.query(
+      'select expires - floor(extract(epoch from clock_timestamp()) * 1000)::bigint as remaining from roomstep.rl_rooms'
+    );
+    expect(Number(timing.remaining)).toBeGreaterThan(86_370_000);
+    expect(Number(timing.remaining)).toBeLessThanOrEqual(86_400_000);
     await gm.adapter.send(event('playerRollAck', 'private ack'), 'bob');
     await expect.poll(() => player.events.some(e => e.payload.kind === 'playerRollAck')).toBe(true);
     offline = 'bob';

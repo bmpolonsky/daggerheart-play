@@ -41,7 +41,8 @@ async function open(tx: Transaction, uid: string, input: Record<string, unknown>
     room = { room: owner.room, invitations: seats, creator: uid };
     await send(uid, { ...owner, instance: token(), action: 'create', game: GAME, clock: false,
       mode: 'fixed', seats, state: { revision: 'empty', view: null, stream: null } });
-    await tx.query('insert into play_rooms values ($1,$2,$3::jsonb)',
+    // postgres.js serializes JSONB parameters itself. These values are already encoded.
+    await tx.query('insert into play_rooms values ($1,$2,$3::text::jsonb)',
       [code, room.room, JSON.stringify(seats)]);
   }
   check((role === GM) === (room.creator === uid), 'room-exists', 409);
@@ -115,7 +116,7 @@ async function exchange(tx: Transaction, uid: string, member: Member, input: Rec
     const envelope = { version: 2, id, channel, sentAt, payload, sender: { peerId: member.peer, role: host ? GM : 'player' } };
     const receipt = result.receipts.find(r => r.id === op.id)!;
     if (receipt.seq > result.base.seq) {
-      await tx.query('insert into play_packets values($1,$2,$3,$4::jsonb) on conflict do nothing',
+      await tx.query('insert into play_packets values($1,$2,$3,$4::text::jsonb) on conflict do nothing',
         [member.room, receipt.seq, target, JSON.stringify(envelope)]);
     }
   }
