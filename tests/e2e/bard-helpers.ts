@@ -9,7 +9,7 @@ export async function listen(page: Page, blockOnce = false) {
         const audio = new target(...args);
         voices.push(audio);
         const events = ((window as any).audioEvents ??= []);
-        for (const event of ['loadedmetadata','seeking','seeked','waiting','playing','stalled','error']) {
+        for (const event of ['loadedmetadata','seeking','seeked','waiting','playing','stalled','error','timeupdate']) {
           audio.addEventListener(event, () => {
             if (events.length < 80) events.push([voices.indexOf(audio),event,Date.now(), Math.round(audio.currentTime*1000),audio.readyState]);
           });
