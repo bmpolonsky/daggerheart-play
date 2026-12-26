@@ -6,7 +6,7 @@ import { gameStore, sceneTableStore } from '../../stores/gameStores';
 import { DEFAULT_SCENE_BACKGROUND_FRAMING } from '../../domain/tabletop/sceneBackground';
 import { assetService, sceneTableService } from '../../services/serviceRegistry';
 import { Badge, Button, ConfirmDialog, Dialog, EmptyState, IconButton, Notice, SectionHeader, SelectField, Surface, TextAreaField, TextField, Toolbar } from '../../ui/components/common';
-import { generateRpgImage, imageGatewayConfigured } from './imageGateway';
+import { generateRpgImage, imageGatewayConfigured, type ImageGateway } from './imageGateway';
 import { compileImagePrompt, imageStyles, type ImageMode, type ImageModel, type ImageQuality, type ImageSize, type ImageStyle } from './prompt';
 import { SketchCanvas } from './SketchCanvas';
 import styles from './ImageGenerator.module.css';
@@ -21,11 +21,13 @@ interface Result {
 export interface ImageGeneratorDialogProps {
   onClose: () => void;
   initialSceneId?: string;
+  /** Authorized server gateway, explicitly available for this session. */
+  gateway?: ImageGateway;
   /** Common asset picker can use this callback to select the new file. */
   onAssetSaved?: (assetId: string) => void;
 }
 
-export function ImageGeneratorDialog({ onClose, initialSceneId, onAssetSaved }: ImageGeneratorDialogProps) {
+export function ImageGeneratorDialog({ onClose, initialSceneId, onAssetSaved, gateway }: ImageGeneratorDialogProps) {
   const sceneTable = useStream(sceneTableService.sceneTable$);
   const initialGameId = useRef(gameStore.get().id);
   const [mode, setMode] = useState<ImageMode>('battlemap');
@@ -52,7 +54,7 @@ export function ImageGeneratorDialog({ onClose, initialSceneId, onAssetSaved }: 
   const urls = useRef<string[]>([]);
   const mounted = useRef(true);
   const current = results.find(item => item.id === selected);
-  const configured = imageGatewayConfigured();
+  const configured = !!gateway || imageGatewayConfigured();
   const scenes = Object.values(sceneTable.scenes);
 
   useEffect(() => () => {
@@ -72,7 +74,7 @@ export function ImageGeneratorDialog({ onClose, initialSceneId, onAssetSaved }: 
     setError('');
     setStatus('');
     try {
-      const blob = await generateRpgImage({ mode, style, description, sketch, model, quality, size }, controller.signal);
+      const blob = await generateRpgImage({ mode, style, description, sketch, model, quality, size }, controller.signal, gateway);
       if (controller.signal.aborted || !mounted.current) return;
       const id = nextId.current++;
       const url = URL.createObjectURL(blob);
@@ -187,7 +189,7 @@ export function ImageGeneratorDialog({ onClose, initialSceneId, onAssetSaved }: 
             <option value="medium">Среднее</option>
             <option value="high">Высокое</option>
           </SelectField>
-          <p className={styles.muted}>Один запрос создаёт одно изображение. Оплачивается по тарифу вашего API. Текст не отправляется на отдельную LLM.</p>
+          <p className={styles.muted}>Один запрос создаёт одно изображение и расходует лимит генераций. Текст не отправляется на отдельную LLM.</p>
           <Button fullWidth variant="primary" iconBefore={<Sparkles size={17} />} disabled={!canGenerate} onClick={() => void generate()}>{busy ? 'Генерация…' : 'Сгенерировать'}</Button>
           {busy && <Button fullWidth variant="ghost" onClick={() => pending.current?.abort()}>Отменить запрос</Button>}
           {!configured && <Notice>Для генерации подключите OpenAI в настройках. Эскиз можно нарисовать без API.</Notice>}
