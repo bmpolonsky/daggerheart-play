@@ -232,7 +232,7 @@ test('Nature loops play through their own boundaries without music, with a synch
         const watch = window.setInterval(() => {
           const now = performance.now();
           const current = audio.currentTime;
-          if (current < previous && previous > audio.duration - 1) {
+          if (current < 1 && previous > audio.duration - 1) {
             clearInterval(watch);
             const gap = (now - sample) - (audio.duration - previous + current) * 1000;
             resolve({ loop: audio.loop && !audio.paused && !audio.error, gap, interrupted });
