@@ -1,23 +1,22 @@
 /** @jsxImportSource preact */
-import { Sparkles } from 'lucide-react';
 import { useState } from 'preact/hooks';
-import { Button, Notice, SectionHeader, Surface } from '../../ui/components/common';
-import { ImageGeneratorDialog } from './ImageGeneratorDialog';
+import { useStream } from '../../core/hooks/useStream';
+import { Button, Checkbox, Notice, SectionHeader, Surface } from '../../ui/components/common';
+import { experimentalImageGenerator$, setExperimentalImageGenerator } from './experimentalFlag';
+import { configureImageGateway } from './imageGateway';
 import { checkServerImageAccess, createServerImageGateway } from './serverGateway';
 import { configuredServerImageGateway } from './supabaseImageGateway';
-import type { ImageGateway } from './imageGateway';
 import styles from './ImageGenerator.module.css';
 
 export function ImageGenerationSettings() {
-  const [open, setOpen] = useState(false);
+  const enabled = useStream(experimentalImageGenerator$);
   const [checking, setChecking] = useState(false);
   const [access, setAccess] = useState('');
   const [error, setError] = useState(false);
-  const [gateway, setGateway] = useState<ImageGateway | null>(null);
-  const config = configuredServerImageGateway();
+  const config = enabled && configuredServerImageGateway();
   const checkAccess = async () => {
     if (!config || checking) return;
-    setChecking(true); setError(false); setAccess(''); setGateway(null);
+    setChecking(true); setError(false); setAccess(''); configureImageGateway(null);
     try {
       const response = await checkServerImageAccess(config);
       if (!response.allowed || response.remaining === 0) {
@@ -25,7 +24,7 @@ export function ImageGenerationSettings() {
         setError(true);
         return;
       }
-      setGateway(() => createServerImageGateway(config));
+      configureImageGateway(createServerImageGateway(config));
       setAccess(response.remaining === undefined ? 'Генерация доступна.' : 'Осталось генераций: ' + response.remaining);
     } catch (failure) {
       setAccess(failure instanceof Error ? failure.message : 'Не удалось проверить доступ.');
@@ -34,12 +33,15 @@ export function ImageGenerationSettings() {
   };
   return (
     <Surface className={styles.connection} tone="subtle" padding="md">
-      <SectionHeader title="Генератор изображений" subtitle="Экспериментальный инструмент мастера" />
-      <Notice>Создавайте карты, локации и персонажей из описания и эскиза. Платную генерацию можно подключить только через настроенный сервер.</Notice>
-      {config && <Button size="sm" variant="secondary" disabled={checking} onClick={() => void checkAccess()}>{checking ? 'Проверяем…' : 'Проверить доступ к генерации'}</Button>}
-      {access && <Notice tone={error ? 'warning' : 'success'}>{access}</Notice>}
-      <Button size="sm" iconBefore={<Sparkles size={15} />} onClick={() => setOpen(true)}>Открыть генератор</Button>
-      {open && <ImageGeneratorDialog onClose={() => setOpen(false)} gateway={gateway ?? undefined} />}
+      <SectionHeader title="Экспериментальные возможности" />
+      <Checkbox layout="row" wrapLabel label="Генератор изображений" checked={enabled} onChange={e => {
+        const value = e.currentTarget.checked;
+        setExperimentalImageGenerator(value);
+        if (!value) { configureImageGateway(null); setAccess(''); }
+      }} />
+      <p className={styles.muted}>Добавляет инструмент мастера «Генератор изображений» в меню «Ещё». Работает с ChatGPT без API-ключа: копируйте промпт и эскиз, возвращайте готовое изображение в файлы мира. Настройка действует только в этом браузере.</p>
+      {config && <Button size="sm" variant="secondary" disabled={checking} onClick={() => void checkAccess()}>{checking ? 'Проверяем…' : 'Проверить доступ к серверной генерации'}</Button>}
+      {enabled && access && <Notice tone={error ? 'warning' : 'success'}>{access}</Notice>}
     </Surface>
   );
 }

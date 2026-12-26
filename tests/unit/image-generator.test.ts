@@ -82,3 +82,33 @@ describe('server image gateway contract', () => {
     expect(request).toHaveBeenCalledTimes(2);
   });
 });
+
+import { compileManualPrompt, pngSketchBlob, pastedImageFiles, validateImportedImage } from '../../src/tools/image-generator/manualHandoff';
+import { readImageGeneratorFlag, IMAGE_GENERATOR_FLAG_KEY } from '../../src/tools/image-generator/experimentalFlag';
+describe('manual image handoff', () => {
+  it('uses one plain text prompt with sketch instructions and chosen orientation',()=>{
+    const prompt=compileManualPrompt({...base,hasSketch:true},'1024x1536');
+    expect(prompt).toContain('REFERENCE INTERPRETATION');
+    expect(prompt).toContain('portrait (2:3)');
+    expect(prompt).toContain(base.description);
+  });
+  it('converts only a PNG data URL to an image blob, with no mixed text format',async()=>{
+    const blob=pngSketchBlob('data:image/png;base64,AAEC');
+    expect(blob.type).toBe('image/png'); expect(new Uint8Array(await blob.arrayBuffer())).toEqual(new Uint8Array([0,1,2]));
+    expect(()=>pngSketchBlob('data:text/plain;base64,AAEC')).toThrow('PNG');
+  });
+  it('filters text paste and accepts images without taking the text',()=>{
+    const image=new File(['mock'],'result.png',{type:'image/png'});
+    const item={kind:'file',type:'image/png',getAsFile:()=>image};
+    expect(pastedImageFiles({items:[{kind:'string',type:'text/plain'}],files:[]} as any)).toEqual([]);
+    expect(pastedImageFiles({items:[item],files:[image]} as any)).toEqual([image]);
+    expect(validateImportedImage(image)).toBe(image);
+    expect(()=>validateImportedImage(new File(['x'],'bad.svg',{type:'image/svg+xml'}))).toThrow('PNG');
+  });
+  it('defaults the experimental preference to off and never trusts malformed values',()=>{
+    expect(readImageGeneratorFlag({getItem:()=>null})).toBe(false);
+    expect(readImageGeneratorFlag({getItem:key=>key===IMAGE_GENERATOR_FLAG_KEY?'true':null})).toBe(true);
+    expect(readImageGeneratorFlag({getItem:()=> 'yes'})).toBe(false);
+    expect(readImageGeneratorFlag({getItem:()=>{throw Error('blocked')}} as any)).toBe(false);
+  });
+});
