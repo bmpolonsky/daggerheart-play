@@ -177,6 +177,20 @@ export class PersistenceService {
     return this.documentStore?.listWorlds() ?? [];
   }
 
+  /** Establish the first local world's stable ID before storing world-scoped data. */
+  async ensureActiveWorldId(): Promise<string> {
+    await this.whenReady();
+    let worlds = await this.refreshStoredWorlds();
+    if (!worlds.length) {
+      this.persistNow();
+      await this.flushPersistNow();
+      worlds = await this.refreshStoredWorlds();
+    }
+    const active = worlds.find(world => world.active);
+    if (!active) throw new Error('Нет активного мира.');
+    return active.id;
+  }
+
   async refreshStoredWorlds(): Promise<StoredWorldSummary[]> {
     const worlds = await this.listStoredWorlds();
     this.storedWorldsStore.set(worlds);

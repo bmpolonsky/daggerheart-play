@@ -7,6 +7,7 @@ import { reportOperationalError } from '../core/observability/sentry';
 export interface SupabaseMasterAuthState {
   status: 'loading' | 'signedOut' | 'signedIn' | 'error';
   email: string;
+  userId?: string;
 }
 
 let authClient: SupabaseClient | null = null;
@@ -192,8 +193,8 @@ function ensureClients(config: SupabaseSessionConfig): void {
   }
 }
 
-function masterAuthState(session: { user?: { email?: string; is_anonymous?: boolean } } | null): SupabaseMasterAuthState {
+function masterAuthState(session: { user?: { id?: string; email?: string; is_anonymous?: boolean } } | null): SupabaseMasterAuthState {
   return session?.user && !session.user.is_anonymous
-    ? { status: 'signedIn', email: session.user.email ?? '' }
+    ? { status: 'signedIn', email: session.user.email ?? '', userId: session.user.id }
     : { status: 'signedOut', email: '' };
 }

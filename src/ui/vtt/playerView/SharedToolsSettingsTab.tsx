@@ -1,6 +1,7 @@
 /** @jsxImportSource preact */
 import type { GameState, Character } from '../../../domain/rules/types';
 import type { MapAsset, TableParticipant } from '../../../domain/tabletop/types';
+import { ImageGenerationSettings } from '../../../tools/image-generator/ImageGenerationSettings';
 import { SharedToolsGamesTab } from './SharedToolsGamesTab';
 import { SharedToolsAssetsTab } from './sharedTools/SharedToolsAssetsTab';
 import {
@@ -58,7 +59,10 @@ export function SharedToolsSettingsTab({
     <section className="player-tools-section player-tools-settings-section">
       <div className="player-tools-settings-body">
         {section === 'game' && role === 'gm' && (
-          <SharedToolsGameSettingsPanel game={game} />
+          <>
+            <SharedToolsGameSettingsPanel game={game} />
+            <ImageGenerationSettings />
+          </>
         )}
         {section === 'projectGames' && role === 'gm' && (
           <SharedToolsGamesTab />

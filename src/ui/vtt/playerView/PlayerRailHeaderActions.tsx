@@ -1,6 +1,8 @@
 /** @jsxImportSource preact */
-import { Ellipsis, NotebookPen, Settings, Trash2 } from 'lucide-react';
+import { Ellipsis, NotebookPen, Settings, Sparkles, Trash2 } from 'lucide-react';
 import { useState } from 'preact/hooks';
+import { experimentalImageGenerator$ } from '../../../tools/image-generator/experimentalFlag';
+import { ImageGeneratorDialog } from '../../../tools/image-generator/ImageGeneratorDialog';
 import { useStream } from '../../../core/hooks/useStream';
 import { feedService } from '../../../services/serviceRegistry';
 import { P2PHealthIndicator } from '../../p2p/P2PHealthIndicator';
@@ -11,6 +13,8 @@ import { OfflineCopyIndicator } from './playerChrome/OfflineCopyIndicator';
 
 export function PlayerRailHeaderActions({ role, onOpenTool }: { role: TableViewRole; onOpenTool?: (tab: SharedToolsTab) => void }) {
   const [clearChronicleOpen, setClearChronicleOpen] = useState(false);
+  const [imageGeneratorOpen, setImageGeneratorOpen] = useState(false);
+  const imageGeneratorEnabled = useStream(experimentalImageGenerator$);
   const feed = useStream(feedService.feed$);
   const { ephemeralFeedItem } = useStream(playerViewUi$);
   const hasClearableActivity = feed.length > 0 || Boolean(ephemeralFeedItem);
@@ -29,6 +33,12 @@ export function PlayerRailHeaderActions({ role, onOpenTool }: { role: TableViewR
                 icon: <NotebookPen size={15} />,
                 onSelect: () => onOpenTool?.('notes')
               },
+              ...(imageGeneratorEnabled ? [{
+                id: 'image-generator',
+                label: 'Генератор изображений',
+                icon: <Sparkles size={15} />,
+                onSelect: () => setImageGeneratorOpen(true)
+              }] : []),
               {
                 id: 'settings',
                 label: 'Настройки',
@@ -50,6 +60,7 @@ export function PlayerRailHeaderActions({ role, onOpenTool }: { role: TableViewR
           )}
         />}
       </div>
+      {role === 'gm' && imageGeneratorOpen && <ImageGeneratorDialog onClose={() => setImageGeneratorOpen(false)} />}
       {clearChronicleOpen && (
         <ConfirmDialog
           title="Очистить чат?"
