@@ -144,6 +144,7 @@ export function SharedToolsCharactersTab({
           classes={content.classes}
           equipment={content.equipment}
           includePlaytest={includePlaytest}
+          allowWorldAssets={actor.role === 'gm'}
           onCancel={onCharacterBuilderClose}
           onCreate={(input) => {
             const characterId = onCharacterBuilderCreate(input);

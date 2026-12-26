@@ -25,3 +25,8 @@ export function remapAssetReferences<T>(value: T, ids: Record<string, string>): 
   if (!value || typeof value !== 'object') return value;
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, remapAssetReferences(item, ids)])) as T;
 }
+
+/** Images selected from world files keep a durable reference; legacy linked assets keep their original URL. */
+export function worldAssetImageSource(asset: { id: string; storage: string; url?: string }): string {
+  return asset.storage === 'remote' ? asset.url ?? '' : assetReference(asset.id);
+}

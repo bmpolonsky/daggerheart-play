@@ -3,7 +3,8 @@ import { Eye, EyeOff, Image, Plus, RadioTower, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'preact/hooks';
 import { cleanMarkdownText } from '../../../../core/utils/markdownText';
 import type { GameHandout, GameState } from '../../../../domain/rules/types';
-import { gameService } from '../../../../services/serviceRegistry';
+import { assetIdFromReference, worldAssetImageSource } from '../../../../domain/game/assetReferences';
+import { gameService, assetService } from '../../../../services/serviceRegistry';
 import { AssetImage } from '../../../components/common/AssetImage';
 import { Badge } from '../../../components/common/Badge';
 import { Button } from '../../../components/common/Button';
@@ -19,7 +20,6 @@ import { Toolbar } from '../../../components/common/Toolbar';
 import { cssImageUrl } from '../helpers';
 import { renderRulesText } from '../sheetText';
 import type { TableViewRole } from '../types';
-import { readFileAsDataUrl } from './readFileAsDataUrl';
 
 export function SharedToolsHandoutsTab({ game, role, initialHandoutId, onHandoutChange }: {
   game: GameState;
@@ -98,7 +98,7 @@ export function SharedToolsHandoutsTab({ game, role, initialHandoutId, onHandout
 function HandoutEditor({ handout, presented }: { handout: GameHandout; presented: boolean }) {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const selectHandoutImage = async (file: File) => {
-    const imageUrl = await readFileAsDataUrl(file);
+    const imageUrl = worldAssetImageSource(await assetService.saveFile(file));
     gameService.updateHandout(handout.id, { imageUrl });
   };
 
@@ -127,6 +127,8 @@ function HandoutEditor({ handout, presented }: { handout: GameHandout; presented
           imageUrl={handout.imageUrl ? cssImageUrl(handout.imageUrl) : ''}
           aspectRatio="4 / 3"
           onFileSelect={selectHandoutImage}
+          selectedAssetId={assetIdFromReference(handout.imageUrl ?? '') ?? undefined}
+          onAssetSelect={(asset) => gameService.updateHandout(handout.id, { imageUrl: worldAssetImageSource(asset) })}
           onClear={() => gameService.updateHandout(handout.id, { imageUrl: null })}
         />
         <div className="player-tools-handout-editor__fields">

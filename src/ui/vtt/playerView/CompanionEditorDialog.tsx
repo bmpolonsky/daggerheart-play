@@ -1,4 +1,5 @@
 /** @jsxImportSource preact */
+import { assetIdFromReference, worldAssetImageSource } from '../../../domain/game/assetReferences';
 import { p2pSessionService } from '../../../services/serviceRegistry';
 import { useState } from 'preact/hooks';
 import { X } from 'lucide-react';
@@ -14,11 +15,13 @@ import { Toolbar } from '../../components/common/Toolbar';
 export function CompanionEditorDialog({
   companion,
   actorId,
+  allowWorldAssets = false,
   onClose,
   onSave
 }: {
   companion: CharacterCompanionState | null;
   actorId: string;
+  allowWorldAssets?: boolean;
   onClose: () => void;
   onSave: (input: Partial<CharacterCompanionState>) => void;
 }) {
@@ -52,6 +55,8 @@ export function CompanionEditorDialog({
           aspectRatio="1 / 1"
           size="compact"
           onFileSelect={async (file) => setImageUrl(await p2pSessionService.savePortraitFile(file, actorId))}
+          selectedAssetId={assetIdFromReference(imageUrl) ?? undefined}
+          onAssetSelect={allowWorldAssets ? (asset) => setImageUrl(worldAssetImageSource(asset)) : undefined}
           onClear={() => setImageUrl('')}
         />
         <div className="player-companion-editor__fields">

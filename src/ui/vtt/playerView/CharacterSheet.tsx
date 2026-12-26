@@ -365,6 +365,7 @@ export function CharacterSheet({
         {companionEditorOpen && (
           <CompanionEditorDialog
             actorId={character.id}
+            allowWorldAssets={role === 'gm'}
             companion={character.companion}
             onClose={() => setCompanionEditorOpen(false)}
             onSave={(input) => {
