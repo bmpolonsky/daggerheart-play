@@ -1,0 +1,56 @@
+.dialog {
+  width: calc(100vw - 32px);
+  height: calc(100dvh - 32px);
+  max-height: calc(100dvh - 32px) !important;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: var(--dh-ink-900);
+  padding: 18px;
+  gap: 14px;
+}
+.header { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.header > div { flex: 1; min-width: 0; }
+.header h2 { margin: 3px 0 0; font-size: clamp(1.25rem, 2vw, 1.65rem); }
+.eyebrow { color: var(--dh-gold-400); font-weight: 800; letter-spacing: .12em; font-size: .68rem; }
+.workspace { min-height: 0; display: grid; grid-template-columns: minmax(250px, 290px) minmax(0, 1fr) minmax(250px, 330px); gap: 12px; }
+.settings, .resultPanel { min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: stretch; gap: 12px; overflow: auto; }
+.canvasPanel { display: flex; flex-direction: column; min-width: 0; min-height: 0; gap: 12px; overflow: auto; }
+.muted { font-size: .78rem; line-height: 1.4; color: var(--dh-paper-muted); margin: 0; }
+.divider { flex: 0 0 1px; background: var(--dh-border); margin: 3px 0; }
+.sketch { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 10px; min-height: 310px; }
+.sketchTools { gap: 5px; flex-wrap: wrap; align-items: center; }
+.separator { width: 1px; height: 24px; background: var(--dh-border); flex: 0 0 auto; }
+.color { display: flex; align-items: center; gap: 5px; color: var(--dh-paper-muted); font-size: .72rem; }
+.color input { height: 30px; width: 30px; padding: 2px; border: none; background: var(--dh-control); border-radius: var(--dh-radius-sm); cursor: pointer; }
+.range { min-width: 95px; max-width: 110px; flex: 1; }
+.canvasStage { flex: 1; min-height: 245px; display: grid; place-items: center; overflow: hidden; background: var(--dh-ink-950); border-radius: var(--dh-radius); padding: 12px; }
+.canvasFrame { position: relative; width: min(100%, 960px); aspect-ratio: 3 / 2; min-width: 0; max-height: 100%; box-shadow: 0 0 0 1px var(--dh-border); }
+.canvasFrame canvas { display: block; width: 100%; height: 100%; background: #000; touch-action: none; cursor: crosshair; }
+.canvasFrame canvas:focus-visible { outline: 2px solid var(--dh-gold-400); outline-offset: 2px; }
+.grid { position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(to right, #aaa4 1px, transparent 1px), linear-gradient(to bottom, #aaa4 1px, transparent 1px); background-size: 4.167% 6.25%; }
+.resultPreview { flex: 0 0 auto; min-height: 185px; aspect-ratio: 3 / 2; display: grid; place-items: center; padding: 7px; border-radius: var(--dh-radius); background: var(--dh-ink-950); overflow: hidden; }
+.resultPreview img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.gallery { display: flex; flex-wrap: wrap; gap: 7px; }
+.thumbnail { position: relative; background: var(--dh-control); border: 0; border-radius: var(--dh-radius-sm); padding: 2px; cursor: pointer; width: 76px; height: 56px; overflow: hidden; }
+.thumbnail[aria-pressed="true"] { outline: 2px solid var(--dh-gold-400); }
+.thumbnail img { width: 100%; height: 100%; object-fit: cover; border-radius: 5px; }
+.thumbnail span { position: absolute; bottom: 3px; right: 4px; font-size: .7rem; padding: 1px 4px; background: var(--dh-ink-900); border-radius: 4px; color: var(--dh-paper-100); }
+.resultActions { display: flex; flex-wrap: wrap; }
+.connection { display: grid; gap: 10px; }
+@media (max-width: 1080px) {
+  .workspace { grid-template-columns: minmax(230px, 265px) minmax(0, 1fr); overflow: auto; }
+  .settings { grid-row: span 2; overflow: visible; }
+  .canvasPanel, .resultPanel { overflow: visible; }
+  .canvasPanel { min-height: 420px; }
+  .resultPreview { max-height: 350px; }
+}
+@media (max-width: 680px) {
+  .dialog { width: calc(100vw - 16px); height: calc(100dvh - 16px); max-height: calc(100dvh - 16px) !important; padding: 10px; gap: 8px; }
+  .workspace { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .settings { grid-row: auto; }
+  .canvasPanel { min-height: 360px; overflow: visible; }
+  .header { gap: 8px; }
+  .header h2 { font-size: 1.2rem; }
+  .eyebrow { font-size: .58rem; }
+  .canvasStage { padding: 6px; min-height: 190px; }
+  .sketch { min-height: 260px; }
+}
