@@ -247,3 +247,25 @@ test('late join wraps each field recording independently and mix changes keep it
   bard.reset();
   expect(voices.every(v => v.paused && !v.src)).toBe(true);
 });
+
+test('a follower corrects a buffered seek once even when waiting fires during seeking', async () => {
+  const { service, voices, setTime } = setup();
+  const live = { ...initialBard(), revision: 1, assetId: 'a', startedAtMs: 12000, position: 0 };
+  service.applySnapshot(live);
+  await Promise.resolve();
+  const audio = voices[0];
+  audio.onloadedmetadata?.(new Event('loadedmetadata'));
+  audio.onplaying?.(new Event('playing'));
+  service.applySnapshot({ ...live, revision: 2, position: 3 });
+  expect(audio.currentTime).toBe(3);
+  Object.defineProperty(audio, 'seeking', { value: true });
+  audio.onwaiting?.(new Event('waiting'));
+  setTime(15500);
+  audio.onplaying?.(new Event('playing'));
+  expect(audio.currentTime).toBe(6.5);
+  audio.onwaiting?.(new Event('waiting'));
+  setTime(15800);
+  audio.onplaying?.(new Event('playing'));
+  expect(audio.currentTime).toBe(6.5);
+  service.reset();
+});

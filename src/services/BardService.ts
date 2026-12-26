@@ -7,7 +7,7 @@ import type { MapAsset } from '../domain/tabletop/types';
 import type { AssetService } from './AssetService';
 
 type Channel = 'music' | Layer;
-type Voice = { audio: HTMLAudioElement; url: string; owned: boolean; attempt: number };
+type Voice = { audio: HTMLAudioElement; url: string; owned: boolean; attempt: number; catchUp: boolean };
 type Output = { volume: number; muted: boolean };
 type Playback = Output & { duration: number; position: number; loading: boolean; decodeFailed: boolean; errors: Partial<Record<Channel, string>> };
 const level = (n: number) => Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0;
@@ -199,7 +199,12 @@ export class BardService {
         this.retry('music');
       } else if (voice) {
         voice.audio.loop = next.repeat;
-        if (align) this.align('music', voice);
+        if (align) {
+          // A seek outside the prefix fires waiting while seeking. Arm one
+          // correction for the new timeline, never for the correction itself.
+          voice.catchUp = true;
+          this.align('music', voice);
+        }
         if (next.startedAtMs === null) {
           ++voice.attempt;
           voice.audio.pause();
@@ -250,7 +255,7 @@ export class BardService {
   }
 
   private attach(channel: Channel, blob: Blob | string) {
-    const voice = { audio: this.makeAudio(), owned: typeof blob !== 'string', url: typeof blob === 'string' ? blob : URL.createObjectURL(blob), attempt: 0 };
+    const voice = { audio: this.makeAudio(), owned: typeof blob !== 'string', url: typeof blob === 'string' ? blob : URL.createObjectURL(blob), attempt: 0, catchUp: true };
     const { audio } = voice;
     this.voices.set(channel, voice);
     audio.loop = channel !== 'music' || this.state.get().repeat;
@@ -261,11 +266,10 @@ export class BardService {
     };
     // Metadata can arrive well before playback, especially after a seek beyond
     // the downloaded prefix. Correct once on actual startup or after rebuffering.
-    let catchUp = true;
-    audio.onwaiting = () => { if (!audio.seeking) catchUp = true; };
+    audio.onwaiting = () => { if (!audio.seeking) voice.catchUp = true; };
     audio.onplaying = () => {
-      if (!catchUp || audio.paused) return;
-      catchUp = false;
+      if (!voice.catchUp || audio.paused) return;
+      voice.catchUp = false;
       this.align(channel, voice, 0.045);
     };
     audio.onerror = () => {
