@@ -323,7 +323,7 @@ export function ImageGeneratorDialog({ onClose, initialSceneId, onAssetSaved, ga
         </Surface>
         <div className={styles.stage}>
           <div className={styles.canvasPanel} hidden={viewingResult}>
-            <SketchCanvas onChange={setSketch} reference={reference} size={size} />
+            <SketchCanvas active={!viewingResult} onChange={setSketch} reference={reference} size={size} />
           </div>
           {viewingResult && <section className={styles.resultPanel} aria-label="Галерея">
             <Toolbar className={styles.resultActions}>

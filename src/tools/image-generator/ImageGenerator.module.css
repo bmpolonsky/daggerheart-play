@@ -90,14 +90,14 @@
   grid-template-columns: minmax(0, 1fr);
   margin: 20px;
 }
-.canvasFrame { position: relative; min-width: 0; box-shadow: 0 0 0 1px var(--dh-border-strong), var(--dh-shadow); }
+.canvasFrame { position: relative; min-width: 0; overflow: hidden; box-shadow: 0 0 0 1px var(--dh-border-strong), var(--dh-shadow); }
 .canvasFrame canvas { display: block; width: 100%; height: 100%; background: #000; touch-action: none; cursor: crosshair; }
-.canvasFrame canvas:focus-visible { outline: 2px solid var(--dh-chrome-accent); outline-offset: 2px; }
+.canvasFrame:has(canvas:focus-visible) { outline: 2px solid var(--dh-chrome-accent); outline-offset: 2px; }
 .grid {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background-image: linear-gradient(to right, #aaa4 1px, transparent 1px), linear-gradient(to bottom, #aaa4 1px, transparent 1px);
+  background-image: linear-gradient(to right, #aaa4 var(--grid-line, 1px), transparent 1px), linear-gradient(to bottom, #aaa4 var(--grid-line, 1px), transparent 1px);
 }
 .blank {
   position: absolute;
@@ -159,4 +159,32 @@
 @media (max-width: 360px) {
   .copyActions svg { display: none; }
   .modes button span { font-size: .72rem; }
+}
+
+.paper { position: absolute; inset: 0; transform-origin: 0 0; }
+.brushCursor {
+  position: absolute;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px white, 0 0 0 1px black;
+}
+.sketch .shapeOptions { display: none; }
+.utilities button { font-variant-numeric: tabular-nums; }
+.help { max-width: min(460px, 90vw); grid-template-rows: auto minmax(0, 1fr); background: var(--dh-ink-900); }
+.help h2 { font-size: 1.05rem; margin: 0; }
+.help dl { margin: 0; overflow: auto; }
+.help dl > div { display: grid; grid-template-columns: 36% 1fr; gap: 8px; padding-block: 8px; font-size: .84rem; }
+.help dt { color: var(--dh-chrome-accent); font-weight: 800; }
+.help dd { margin: 0; }
+@media (any-pointer: coarse), (max-width: 600px) {
+  .sketch .shapeOptions { display: flex; justify-content: center; padding: 4px 0 8px; background: var(--dh-glass); }
+}
+@media (max-width: 1024px) {
+  .sketch .utilities { justify-content: center; }
+}
+@media (max-width: 374px) {
+  .sketch .utilities > button { padding-inline: 4px; }
+  .sketch .utilities > button svg { display: none; }
 }

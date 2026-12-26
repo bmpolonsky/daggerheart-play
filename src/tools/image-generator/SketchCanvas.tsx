@@ -1,23 +1,24 @@
 /** @jsxImportSource preact */
-import { Circle, Eraser, Grid3X3, ImagePlus, Minus, PaintBucket, Pencil, Pipette, Redo2, Square, Trash2, Undo2 } from 'lucide-react';
+import { Circle, Crosshair, Eraser, Hand, Keyboard, Magnet, Plus, Grid3X3, ImagePlus, Minus, PaintBucket, Pencil, Pipette, Redo2, Square, Trash2, Undo2 } from 'lucide-react';
 import { useLayoutEffect, useEffect, useRef, useState } from 'preact/hooks';
 import { Button, ConfirmDialog, IconButton, Notice, RangeField, Toolbar } from '../../ui/components/common';
 import type { ImageSize } from './prompt';
-import { fitSketch, sketchFrames } from './sketchGeometry';
+import { fitSketch, gridStep, maxZoom, sketchFrames, snapPoint, type Point } from './sketchGeometry';
+import { drawStroke, isBrush, type Stroke, type Tool } from './sketchStroke';
+import { useSketchView } from './useSketchView';
+import { SketchHelp } from './SketchHelp';
 import styles from './ImageGenerator.module.css';
 
-type Tool = 'pen' | 'eraser' | 'rect' | 'circle' | 'line';
-type Point = { x: number; y: number };
 const palette = [
   ['Белый', '#ffffff'], ['Песок', '#e2b474'], ['Лес', '#83b991'], ['Вода', '#69a9db'], ['Красный', '#e47b73']
 ] as const;
 const MAX_HISTORY = 30;
 const tools = [
-  { id: 'pen', label: 'Карандаш (B)', Icon: Pencil },
-  { id: 'eraser', label: 'Ластик (E)', Icon: Eraser },
-  { id: 'rect', label: 'Прямоугольник', Icon: Square },
-  { id: 'circle', label: 'Окружность', Icon: Circle },
-  { id: 'line', label: 'Отрезок', Icon: Minus }
+  { id: 'pen', label: 'Карандаш (B)', key: '', Icon: Pencil },
+  { id: 'eraser', label: 'Ластик (E)', key: '', Icon: Eraser },
+  { id: 'rect', label: 'Прямоугольник', key: 'R', Icon: Square },
+  { id: 'ellipse', label: 'Эллипс', key: 'O', Icon: Circle },
+  { id: 'line', label: 'Отрезок', key: 'L', Icon: Minus }
 ] as const;
 
 const colored = (image: ImageData) => {
@@ -26,19 +27,34 @@ const colored = (image: ImageData) => {
   return false;
 };
 
-export function SketchCanvas({ onChange, reference, size }: { size: ImageSize; onChange: (data: string | null) => void; reference?: { url: string; serial: number } }) {
+export function SketchCanvas({ onChange, reference, size, active }: { active: boolean; size: ImageSize; onChange: (data: string | null) => void; reference?: { url: string; serial: number } }) {
   const { width: frameWidth, height: frameHeight } = sketchFrames[size];
   const aspectRatio = frameWidth + ' / ' + frameHeight;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const history = useRef<ImageData[]>([]);
   const index = useRef(0);
-  const stroke = useRef<{ id: number; start: Point; last: Point; snapshot: ImageData; tool: Tool; color: string; width: number; fill: boolean } | null>(null);
+  const stroke = useRef<Stroke | null>(null);
+  const navigation = useSketchView(() => !!stroke.current);
+  const { view } = navigation;
+  const cursor = useRef<HTMLSpanElement>(null);
+  const keys = useRef({ space: false, shift: false, alt: false }).current;
+  const hold = useRef<{ time: number; previous: Tool; used: boolean } | null>(null);
+  const [help, setHelp] = useState(false);
+  const [hand, setHand] = useState(false);
+  const [space, setSpace] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [snap, setSnap] = useState(false);
+  const [center, setCenter] = useState(false);
+  const [constrain, setConstrain] = useState(false);
   const [position, setPosition] = useState({ index: 0, count: 1 });
   const [blank, setBlank] = useState(true);
   const [tool, setTool] = useState<Tool>('pen');
   const [color, setColor] = useState('#ffffff');
-  const [width, setWidth] = useState(8);
+  const [penWidth, setPenWidth] = useState(8);
+  const [eraserWidth, setEraserWidth] = useState(28);
+  const width = tool === 'eraser' ? eraserWidth : penWidth;
+  const setWidth = tool === 'eraser' ? setEraserWidth : setPenWidth;
   const [fill, setFill] = useState(false);
   const [grid, setGrid] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -85,6 +101,7 @@ export function SketchCanvas({ onChange, reference, size }: { size: ImageSize; o
   };
   useLayoutEffect(() => {
     stroke.current = null;
+    navigation.reset();
     const image = history.current[index.current];
     if (image) restore(image);
     else reset();
@@ -112,6 +129,7 @@ export function SketchCanvas({ onChange, reference, size }: { size: ImageSize; o
     catch { setError('Не удалось открыть изображение.'); return; }
     const ctx = context();
     if (!ctx || stroke.current) return;
+    navigation.reset();
     paintReference(ctx, img);
     commit();
     setError('');
@@ -129,109 +147,253 @@ export function SketchCanvas({ onChange, reference, size }: { size: ImageSize; o
     try { await importImage(url); } finally { URL.revokeObjectURL(url); }
   };
 
+  const selectTool = (next: Tool) => {
+    setPicking(false);
+    setHand(false);
+    setTool(next);
+  };
+  const chooseColor = (ink: string) => {
+    setColor(ink);
+    selectTool(tool === 'eraser' ? 'pen' : tool);
+  };
   const coordinates = (event: PointerEvent): Point => {
     const rect = canvasRef.current!.getBoundingClientRect();
     return { x: (event.clientX - rect.left) * frameWidth / rect.width, y: (event.clientY - rect.top) * frameHeight / rect.height };
   };
-  const drawTo = (point: Point) => {
+  const sample = (point: Point) => {
+    const p = context()?.getImageData(Math.floor(point.x), Math.floor(point.y), 1, 1).data;
+    if (p) chooseColor('#' + Array.from(p.slice(0, 3), v => v.toString(16).padStart(2, '0')).join(''));
+  };
+  const draw = (point: Point) => {
     const ctx = context(), current = stroke.current;
-    if (!ctx || !current) return;
-    const { start, last, snapshot, tool: selected, color: ink, width: lineWidth } = current;
-    ctx.lineWidth = lineWidth; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = ink; ctx.fillStyle = ink;
-    if (selected === 'pen' || selected === 'eraser') {
-      ctx.beginPath();
-      ctx.moveTo(last.x, last.y);
-      ctx.lineTo(point.x, point.y);
-      ctx.stroke();
-      ctx.beginPath(); ctx.arc(point.x, point.y, lineWidth / 2, 0, Math.PI * 2); ctx.fill();
-    } else {
-      ctx.putImageData(snapshot, 0, 0);
-      ctx.beginPath();
-      if (selected === 'rect') ctx.rect(start.x, start.y, point.x - start.x, point.y - start.y);
-      else if (selected === 'circle') ctx.arc(start.x, start.y, Math.hypot(point.x - start.x, point.y - start.y), 0, Math.PI * 2);
-      else { ctx.moveTo(start.x, start.y); ctx.lineTo(point.x, point.y); }
-      if (current.fill && selected !== 'line') ctx.fill();
-      ctx.stroke();
-    }
-    current.last = point;
+    return ctx && current && drawStroke(ctx, current, point, {
+      shift: keys.shift || constrain, alt: keys.alt || center, space: keys.space
+    });
+  };
+  const cancel = () => {
+    const current = stroke.current;
+    if (!current) return;
+    stroke.current = null;
+    context()?.putImageData(current.snapshot, 0, 0);
+    setBlank(!colored(current.snapshot));
   };
   const start = (event: PointerEvent) => {
     const ctx = context();
-    if (!ctx || stroke.current || event.button !== 0) return;
+    if (!ctx || event.button > 1) return;
+    // A second finger may switch a touch stroke to a pinch. Ignore palms
+    // while a stylus or mouse is drawing.
+    if (stroke.current && !(stroke.current.touch && event.pointerType === 'touch')) return;
     event.preventDefault();
-    setBlank(false);
-    canvasRef.current?.focus({ preventScroll: true });
-    canvasRef.current?.setPointerCapture(event.pointerId);
-    const point = coordinates(event);
-    stroke.current = { id: event.pointerId, start: point, last: point, snapshot: ctx.getImageData(0, 0, frameWidth, frameHeight), tool, color: tool === 'eraser' ? '#000000' : color, width, fill };
-    if (tool === 'pen' || tool === 'eraser') drawTo(point);
-  };
-  const end = (event: PointerEvent, cancel = false) => {
-    const current = stroke.current;
-    if (!current || current.id !== event.pointerId) return;
-    if (cancel) context()?.putImageData(current.snapshot, 0, 0);
-    else drawTo(coordinates(event));
-    stroke.current = null;
-    if (canvasRef.current?.hasPointerCapture(event.pointerId)) canvasRef.current.releasePointerCapture(event.pointerId);
-    if (!cancel) commit();
-    else setBlank(!colored(current.snapshot));
-  };
-  const keyboard = (event: KeyboardEvent) => {
-    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return;
-    const key = event.key.toLowerCase();
-    if (event.ctrlKey || event.metaKey) {
-      if (key === 'z' || key === 'y') { event.preventDefault(); travel(key === 'y' || event.shiftKey ? 1 : -1); }
+    ctx.canvas.focus({ preventScroll: true });
+    ctx.canvas.setPointerCapture(event.pointerId);
+    if (navigation.down(event, hand || keys.space)) {
+      cancel();
       return;
     }
-    if (key === 'b') setTool('pen');
-    if (key === 'e') setTool('eraser');
-    if (key === 'g') setGrid(v => !v);
-    if (key === '[') setWidth(v => Math.max(1, v - 2));
-    if (key === ']') setWidth(v => Math.min(50, v + 2));
+    if (stroke.current || navigation.panning) return;
+    const point = coordinates(event);
+    keys.alt = event.altKey;
+    keys.shift = event.shiftKey;
+    if (picking || (event.altKey && isBrush(tool))) {
+      sample(point);
+      return;
+    }
+    if (hold.current) hold.current.used = true;
+    const start = snapPoint(point, snap && !isBrush(tool));
+    setBlank(false);
+    stroke.current = {
+      id: event.pointerId, touch: event.pointerType === 'touch', start: { ...start }, last: start,
+      snapshot: ctx.getImageData(0, 0, frameWidth, frameHeight),
+      tool, color: tool === 'eraser' ? '#000000' : color, width, fill, snap
+    };
+    if (isBrush(tool)) draw(point);
   };
-  const chooseColor = (ink: string) => {
-    setColor(ink);
-    if (tool === 'eraser') setTool('pen');
+  const move = (event: PointerEvent) => {
+    const current = stroke.current;
+    if (cursor.current && event.pointerType !== 'touch') {
+      const rect = navigation.frame.current!.getBoundingClientRect();
+      cursor.current.style.left = (event.clientX - rect.left) + 'px';
+      cursor.current.style.top = (event.clientY - rect.top) + 'px';
+      cursor.current.hidden = false;
+    }
+    if (navigation.move(event) || !current || current.id !== event.pointerId) return;
+    keys.alt = event.altKey;
+    keys.shift = event.shiftKey;
+    draw(coordinates(event));
   };
-  const shape = tool === 'circle' || tool === 'rect';
+  const end = (event: PointerEvent, aborted = false) => {
+    navigation.up(event.pointerId);
+    const current = stroke.current;
+    if (!current || current.id !== event.pointerId) return;
+    if (aborted) { cancel(); return; }
+    const point = coordinates(event);
+    if (!draw(point)) {
+      cancel();
+      if (event.altKey) sample(point);
+      return;
+    }
+    stroke.current = null;
+    commit();
+  };
+
+  const releaseKeys = () => {
+    keys.alt = keys.shift = keys.space = false;
+    setSpace(false);
+    if (hold.current) setTool(hold.current.previous);
+    hold.current = null;
+  };
+  const keyboard = (e: KeyboardEvent) => {
+    const down = e.type === 'keydown';
+    const code = e.code;
+    const target = e.target;
+    if (down && (e.isComposing || (target instanceof HTMLInputElement && target.type !== 'range') || target instanceof HTMLTextAreaElement
+      || target instanceof HTMLSelectElement || (target instanceof HTMLElement && target.isContentEditable))) return;
+    const current = stroke.current;
+    if (code === 'Escape' && down && e.repeat) {
+      e.stopPropagation();
+      return;
+    }
+    if (code === 'Escape' && down && (current || picking || hand || navigation.panning)) {
+      e.preventDefault();
+      e.stopPropagation();
+      cancel();
+      navigation.stop();
+      setHand(false);
+      setPicking(false);
+      releaseKeys();
+      return;
+    }
+    if (code === 'KeyE' && !down && hold.current) {
+      if (hold.current.used || e.timeStamp - hold.current.time > 250) setTool(hold.current.previous);
+      hold.current = null;
+    }
+    if (code.startsWith('Shift') || code.startsWith('Alt') || code === 'Space') {
+      if (code === 'Space') {
+        if (down && !current && target instanceof HTMLButtonElement && !canvasRef.current?.matches(':hover')) return;
+        if (down) e.preventDefault();
+        keys.space = down;
+        setSpace(down && !current);
+      }
+      keys.alt = e.altKey;
+      keys.shift = e.shiftKey;
+      if (current && !isBrush(current.tool)) draw(current.last);
+      return;
+    }
+    if (!down) return;
+    if (e.ctrlKey || e.metaKey) {
+      if (code === 'KeyZ' || code === 'KeyY') {
+        e.preventDefault();
+        travel(code === 'KeyY' || e.shiftKey ? 1 : -1);
+      }
+      return;
+    }
+    if (current || e.altKey || (e.repeat && !code.startsWith('Bracket'))) return;
+    switch (code) {
+      case 'KeyB': selectTool('pen'); break;
+      case 'KeyE':
+        hold.current = { previous: tool, time: e.timeStamp, used: false };
+        selectTool('eraser');
+        break;
+      case 'KeyR': selectTool('rect'); break;
+      case 'KeyO': selectTool('ellipse'); break;
+      case 'KeyL': selectTool('line'); break;
+      case 'KeyI': setPicking(v => !v); setHand(false); break;
+      case 'KeyG': setGrid(v => !v); break;
+      case 'KeyS': setSnap(v => !v); break;
+      case 'Digit0': navigation.reset(); break;
+      case 'BracketLeft': setWidth(v => Math.max(1, v - 2)); break;
+      case 'BracketRight': setWidth(v => Math.min(50, v + 2)); break;
+      default: return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  // Scope shortcuts to the editor dialog, including when a toolbar button has
+  // focus. Nested dialogs live in their own portals. A window keyup still ends
+  // a temporary tool if focus moved outside the editor.
+  const handleKey = useRef(keyboard);
+  handleKey.current = keyboard;
+  useLayoutEffect(() => {
+    const dialog = canvasRef.current?.closest<HTMLElement>('[role="dialog"]');
+    if (!dialog || !active) return;
+    const key = (e: KeyboardEvent) => handleKey.current(e);
+    const interrupt = () => { cancel(); releaseKeys(); navigation.stop(); };
+    dialog.addEventListener('keydown', key, true);
+    window.addEventListener('keyup', key);
+    window.addEventListener('blur', interrupt);
+    return () => {
+      dialog.removeEventListener('keydown', key, true);
+      window.removeEventListener('keyup', key);
+      window.removeEventListener('blur', interrupt);
+      interrupt();
+    };
+  }, [active]);
+
+  const shape = tool === 'ellipse' || tool === 'rect';
+  const moving = hand || space || navigation.panning;
+  const ring = isBrush(tool) && !picking && !moving;
   return (
-    <section className={styles.sketch} aria-label="Эскиз" onKeyDown={keyboard}>
+    <section className={styles.sketch} aria-label="Эскиз">
       <Toolbar className={styles.sketchTools} aria-label="Инструменты эскиза">
         <div className={styles.toolGroup}>
-          {tools.map(({ id, label, Icon }) => <IconButton key={id} variant={tool === id ? 'primary' : 'ghost'} aria-pressed={tool === id} aria-label={label} title={label} onClick={() => setTool(id)}><Icon size={18} /></IconButton>)}
+          {tools.map(({ id, label, Icon, key: shortcut }) => {
+            const selected = !picking && !hand && tool === id;
+            const title = shortcut ? label + ' (' + shortcut + ')' : label;
+            return <IconButton key={id} variant={selected ? 'primary' : 'ghost'} aria-pressed={selected}
+              aria-label={label} title={title} onClick={() => selectTool(id)}><Icon size={18} /></IconButton>;
+          })}
           <IconButton variant={shape && fill ? 'primary' : 'ghost'} aria-label="Заливка" title="Заливка фигур" aria-pressed={shape && fill} disabled={!shape} onClick={() => setFill(v => !v)}><PaintBucket size={17} /></IconButton>
         </div>
         <div className={styles.toolGroup} role="group" aria-label="Палитра">
           {palette.map(([label, value]) => <IconButton key={value} size="sm" variant="ghost" aria-label={label} title={label} aria-pressed={color === value && tool !== 'eraser'} onClick={() => chooseColor(value)}>
             <span className={styles.swatch} style={{ backgroundColor: value }} />
           </IconButton>)}
+          <IconButton size="sm" variant={picking ? 'primary' : 'ghost'} aria-pressed={picking} aria-label="Пипетка" title="Взять цвет (I или Alt + клик)" onClick={() => { setHand(false); setPicking(v => !v); }}><Pipette size={16} /></IconButton>
           <label className={styles.color} title="Выбрать другой цвет">
-            <Pipette size={16} />
             <input aria-label="Цвет кисти" type="color" value={color} onInput={e => chooseColor(e.currentTarget.value)} />
           </label>
         </div>
-        <div className={styles.range}><RangeField label="Толщина" size="compact" min={1} max={50} value={width} valueLabel={width + ' px'} onInput={e => setWidth(Number(e.currentTarget.value))} /></div>
+        <div className={styles.range}><RangeField label={tool === 'eraser' ? 'Ластик' : 'Толщина'} size="compact" min={1} max={50} value={width} valueLabel={width + ' px'} onInput={e => setWidth(Number(e.currentTarget.value))} /></div>
       </Toolbar>
       <input ref={fileRef} hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={e => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ''; void upload(file); }} />
       <div className={styles.canvasStage} style={{ aspectRatio }}>
-        <div className={styles.canvasFrame} style={{ aspectRatio, width: 'min(100%, ' + (100 * frameWidth / frameHeight) + 'cqh)' }}>
-          <canvas ref={canvasRef} tabIndex={0} aria-label="Полотно эскиза" width={frameWidth} height={frameHeight}
-            onPointerDown={start} onPointerMove={e => { if (stroke.current?.id === e.pointerId) drawTo(coordinates(e)); }} onPointerUp={e => end(e)} onPointerCancel={e => end(e, true)} />
-          {grid && <div aria-hidden="true" className={styles.grid} style={{ backgroundSize: (4000 / frameWidth) + '% ' + (4000 / frameHeight) + '%' }} />}
+        <div ref={navigation.frame} className={styles.canvasFrame} style={{ aspectRatio, width: 'min(100%, ' + (100 * frameWidth / frameHeight) + 'cqh)' }}>
+          <div className={styles.paper} style={{ transform: 'translate(' + (100 * view.x) + '%, ' + (100 * view.y) + '%) scale(' + view.zoom + ')' }}>
+            <canvas ref={canvasRef} tabIndex={0} aria-label="Полотно эскиза" width={frameWidth} height={frameHeight}
+              style={{ cursor: navigation.panning ? 'grabbing' : moving ? 'grab' : ring ? 'none' : 'crosshair' }}
+              onPointerDown={start} onPointerMove={move} onPointerUp={e => end(e)} onPointerCancel={e => end(e, true)}
+              onLostPointerCapture={e => end(e, true)} onPointerLeave={() => { if (cursor.current) cursor.current.hidden = true; }} />
+            {grid && <div aria-hidden="true" className={styles.grid} style={{ ['--grid-line']: 1 / view.zoom + 'px', backgroundSize: (100 * gridStep / frameWidth) + '% ' + (100 * gridStep / frameHeight) + '%' }} />}
+          </div>
+          <span ref={cursor} className={styles.brushCursor} hidden aria-hidden="true"
+            style={{ width: (100 * width * view.zoom / frameWidth) + '%', visibility: ring ? 'visible' : 'hidden' }} />
           {blank && <div className={styles.blank} aria-hidden="true"><Pencil size={24} />Нарисуйте эскиз<small>или оставьте холст пустым</small></div>}
         </div>
       </div>
       {error && <Notice tone="error" role="alert">{error}</Notice>}
       <Toolbar className={styles.utilities} aria-label="Холст">
         <Button variant="secondary" aria-label="Загрузить референс" iconBefore={<ImagePlus size={16} />} onClick={() => fileRef.current?.click()}>Референс</Button>
-        <small className={styles.muted}>{frameWidth} × {frameHeight} px</small>
+        <div className={styles.toolGroup}>
+          <IconButton variant={hand ? 'primary' : 'ghost'} aria-label="Перемещать холст" aria-pressed={hand} title="Перемещать холст (Пробел)" onClick={() => { setHand(v => !v); setPicking(false); }}><Hand size={17} /></IconButton>
+          <IconButton variant="ghost" aria-label="Уменьшить" disabled={view.zoom <= 1} onClick={() => navigation.zoom(1 / 1.25)}><Minus size={17} /></IconButton>
+          <Button size="sm" variant="ghost" aria-label="Показать холст целиком" title={'Показать целиком (0) · ' + frameWidth + ' × ' + frameHeight + ' px'} onClick={navigation.reset}>{Math.round(view.zoom * 100)}%</Button>
+          <IconButton variant="ghost" aria-label="Увеличить" disabled={view.zoom >= maxZoom} onClick={() => navigation.zoom(1.25)}><Plus size={17} /></IconButton>
+        </div>
         <div className={styles.toolGroup}>
           <IconButton variant={grid ? 'primary' : 'ghost'} aria-pressed={grid} aria-label="Сетка эскиза (G)" title="Сетка только в редакторе (G)" onClick={() => setGrid(v => !v)}><Grid3X3 size={17} /></IconButton>
+          <IconButton variant={snap ? 'primary' : 'ghost'} aria-label="Привязка к сетке" title="Привязка фигур и отрезков к сетке (S)" aria-pressed={snap} onClick={() => setSnap(v => !v)}><Magnet size={17} /></IconButton>
           <IconButton variant="ghost" disabled={position.index === 0} aria-label="Отменить" title="Отменить (Ctrl/⌘+Z)" onClick={() => travel(-1)}><Undo2 size={18} /></IconButton>
           <IconButton variant="ghost" disabled={position.index >= position.count - 1} aria-label="Повторить" title="Повторить (Ctrl/⌘+Shift+Z)" onClick={() => travel(1)}><Redo2 size={18} /></IconButton>
           <IconButton variant="ghost" disabled={blank} aria-label="Очистить эскиз" title="Очистить эскиз" onClick={() => setConfirmClear(true)}><Trash2 size={17} /></IconButton>
+          <IconButton variant="ghost" aria-label="Управление эскизом" title="Управление и горячие клавиши" onClick={() => setHelp(true)}><Keyboard size={18} /></IconButton>
         </div>
       </Toolbar>
+      {!isBrush(tool) && <Toolbar className={styles.shapeOptions} aria-label="Параметры фигуры">
+        {shape && <Button size="sm" variant={center ? 'primary' : 'secondary'} aria-pressed={center} iconBefore={<Crosshair size={14} />} onClick={() => setCenter(v => !v)}>Из центра</Button>}
+        <Button size="sm" variant={constrain ? 'primary' : 'secondary'} aria-pressed={constrain} onClick={() => setConstrain(v => !v)}>{tool === 'line' ? 'Шаг 45°' : tool === 'ellipse' ? 'Круг' : 'Квадрат'}</Button>
+      </Toolbar>}
+      {help && <SketchHelp onClose={() => setHelp(false)} />}
       {confirmClear && <ConfirmDialog title="Очистить эскиз?" body="Очистку можно отменить кнопкой «Отменить»." confirmLabel="Очистить" onCancel={() => setConfirmClear(false)} onConfirm={() => { reset(); setConfirmClear(false); }} />}
     </section>
   );

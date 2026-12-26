@@ -315,3 +315,178 @@ test('reframing and browsing results preserve the sketch and undo history', asyn
   await button('Отменить').click();
   expect(await pixels()).toBe(blank);
 });
+
+async function openSketch(page: Page) {
+  const dialog = await openGenerator(page);
+  const canvas = dialog.getByLabel('Полотно эскиза');
+  await canvas.scrollIntoViewIfNeeded();
+  const bounds = (await canvas.boundingBox())!;
+  const xy = (x: number, y: number) => [bounds.x + x * bounds.width / 960, bounds.y + y * bounds.height / 640] as const;
+  return {
+    dialog, canvas, bounds, xy,
+    move: (x: number, y: number) => page.mouse.move(...xy(x, y)),
+    button: (name: string) => dialog.getByRole('button', { name, exact: true }),
+    pixels: () => canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL()),
+    ink: (x: number, y: number) => canvas.evaluate((c: HTMLCanvasElement, [x, y]) =>
+      c.getContext('2d')!.getImageData(x, y, 1, 1).data[0] > 0, [x, y])
+  };
+}
+
+test('shape preview reacts to modifiers, moves with Space and cancels without an undo entry', async ({ page }) => {
+  const { canvas, pixels, button, ink, move } = await openSketch(page);
+  const { mouse, keyboard } = page;
+  const empty = await pixels();
+  await canvas.focus();
+  await keyboard.press('o');
+  await expect(button('Эллипс')).toHaveAttribute('aria-pressed', 'true');
+  await move(320, 240);
+  await mouse.down();
+  await move(480, 320);
+  expect(await ink(400, 240)).toBe(true);
+  expect(await ink(320, 280)).toBe(true);
+  expect(await ink(320, 240)).toBe(false);
+  await keyboard.down('Shift');
+  expect(await ink(400, 400)).toBe(true);
+  await keyboard.down('Alt');
+  expect(await ink(160, 240)).toBe(true);
+  expect(await ink(320, 80)).toBe(true);
+  await keyboard.up('Shift');
+  expect(await ink(320, 160)).toBe(true);
+  await keyboard.up('Alt');
+  await mouse.up();
+  const oval = await pixels();
+  await keyboard.press('r');
+  await move(100, 100);
+  await mouse.down();
+  await move(200, 140);
+  await keyboard.down('Space');
+  await move(300, 180);
+  await keyboard.up('Space');
+  await keyboard.down('Shift');
+  await mouse.up();
+  await keyboard.up('Shift');
+  expect(await ink(100, 100)).toBe(false);
+  expect(await ink(200, 140)).toBe(true);
+  expect(await ink(300, 240)).toBe(true);
+  const two = await pixels();
+  await keyboard.press('b');
+  await move(80, 80);
+  await mouse.down();
+  await move(700, 420);
+  await keyboard.press('Escape');
+  await mouse.up();
+  await expect(canvas).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Закрыть генератор?' })).toHaveCount(0);
+  expect(await pixels()).toBe(two);
+  await keyboard.press('Control+z');
+  expect(await pixels()).toBe(oval);
+  await keyboard.press('Meta+z');
+  expect(await pixels()).toBe(empty);
+  await keyboard.press('Meta+Shift+z');
+  expect(await pixels()).toBe(oval);
+});
+
+test('Russian layout shortcuts, grid snapping, sampler and temporary eraser work together', async ({ page }) => {
+  const { canvas, pixels, button, ink, move, xy, dialog } = await openSketch(page);
+  const { mouse, keyboard } = page;
+  const ru = (code: string, key: string) => canvas.dispatchEvent('keydown', { code, key, bubbles: true });
+  await canvas.focus();
+  await ru('KeyS', 'ы');
+  await ru('KeyG', 'п');
+  await ru('KeyL', 'д');
+  await expect(button('Привязка к сетке')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button('Сетка эскиза (G)')).toHaveAttribute('aria-pressed', 'true');
+  await move(87, 93);
+  await mouse.down();
+  await keyboard.down('Shift');
+  await move(241, 201);
+  await mouse.up();
+  await keyboard.up('Shift');
+  expect(await ink(80, 80)).toBe(true);
+  expect(await ink(239, 239)).toBe(true);
+  expect(await ink(240, 200)).toBe(false);
+  await ru('KeyB', 'и');
+  await button('Вода').click();
+  await mouse.click(...xy(413, 307));
+  expect(await ink(413, 307)).toBe(true);
+  expect(await ink(400, 320)).toBe(false);
+  const drawn = await pixels();
+  await button('Лес').click();
+  await keyboard.down('Alt');
+  await mouse.click(...xy(413, 307));
+  await keyboard.up('Alt');
+  await expect(dialog.getByLabel('Цвет кисти')).toHaveValue('#69a9db');
+  expect(await pixels()).toBe(drawn);
+  const range = dialog.getByRole('slider');
+  await keyboard.down('e');
+  await keyboard.press(']');
+  await expect(range).toHaveValue('30');
+  await mouse.click(...xy(413, 307));
+  await keyboard.up('e');
+  expect(await ink(413, 307)).toBe(false);
+  await expect(button('Карандаш (B)')).toHaveAttribute('aria-pressed', 'true');
+  await expect(range).toHaveValue('8');
+  await keyboard.press('e');
+  await expect(range).toHaveValue('30');
+  await keyboard.press('Control+z');
+  expect(await pixels()).toBe(drawn);
+  const description = dialog.getByLabel('Описание', { exact: true });
+  await description.pressSequentially('rblgos');
+  await expect(description).toHaveValue('rblgos');
+  await expect(button('Ластик (E)')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('wheel zoom stays anchored through drawing, pan and resize', async ({page}) => {
+  const { canvas, pixels, ink, move, bounds, button, xy } = await openSketch(page);
+  const { mouse, keyboard } = page;
+  const empty = await pixels();
+  await move(240, 160);
+  await mouse.wheel(0, -240);
+  await expect.poll(async () => (await canvas.boundingBox())!.width).toBeGreaterThan(bounds.width * 1.5);
+  await mouse.click(...xy(240, 160));
+  expect(await ink(240, 160)).toBe(true);
+  const zoomed = (await canvas.boundingBox())!;
+  const drawn = await pixels();
+  await keyboard.down('Space');
+  await mouse.down();
+  await mouse.move(...xy(320, 160), { steps: 5 });
+  await mouse.up();
+  await keyboard.up('Space');
+  const moved = (await canvas.boundingBox())!;
+  expect(moved.x).toBeGreaterThan(zoomed.x + 20);
+  await mouse.wheel(16, 2);
+  await expect.poll(async () => (await canvas.boundingBox())!.x).toBeLessThan(moved.x - 10);
+  await page.setViewportSize({ width: 1100, height: 780 });
+  expect(await pixels()).toBe(drawn);
+  await keyboard.press('0');
+  await expect(button('Показать холст целиком')).toHaveText('100%');
+  await keyboard.press('Control+z');
+  expect(await pixels()).toBe(empty);
+});
+
+test('pinch zoom rolls back a touch mark and allows the next finger to draw', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { canvas, pixels, bounds, button, xy } = await openSketch(page);
+  const empty = await pixels();
+  const session = await context.newCDPSession(page);
+  await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', positions: number[]) =>
+    session.send('Input.dispatchTouchEvent', { type, touchPoints: positions.map((pos, id) => {
+      const [x, y] = xy(pos, 320);
+      return { x, y, id };
+    }) });
+  await touch('touchStart', [320]);
+  await touch('touchStart', [320, 640]);
+  await touch('touchMove', [160, 800]);
+  await touch('touchEnd', []);
+  await expect.poll(async () => (await canvas.boundingBox())!.width).toBeGreaterThan(bounds.width * 1.5);
+  expect(await pixels()).toBe(empty);
+  await expect(button('Отменить')).toBeDisabled();
+  await touch('touchStart', [340]);
+  await touch('touchMove', [490]);
+  await touch('touchEnd', []);
+  await expect(button('Отменить')).toBeEnabled();
+  expect(await pixels()).not.toBe(empty);
+  await button('Отменить').click();
+  expect(await pixels()).toBe(empty);
+});

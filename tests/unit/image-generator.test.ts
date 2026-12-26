@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { changeView, fitView, maxZoom, shapeEnds } from '../../src/tools/image-generator/sketchGeometry';
 import { compileImagePrompt, imageStyles } from '../../src/tools/image-generator/prompt';
 import { generateRpgImage, generationErrorMessage, type GenerationRequest } from '../../src/tools/image-generator/imageGateway';
 
@@ -110,5 +111,29 @@ describe('manual image handoff', () => {
     expect(readImageGeneratorFlag({getItem:key=>key===IMAGE_GENERATOR_FLAG_KEY?'true':null})).toBe(true);
     expect(readImageGeneratorFlag({getItem:()=> 'yes'})).toBe(false);
     expect(readImageGeneratorFlag({getItem:()=>{throw Error('blocked')}} as any)).toBe(false);
+  });
+});
+
+describe('sketch geometry', () => {
+  it('constructs centered and constrained shapes across quadrants', () => {
+    const origin = { x: 200, y: 120 };
+    expect(shapeEnds('rect', origin, { x: 120, y: 160 }, true, true)).toEqual({
+      a: { x: 280, y: 40 }, b: { x: 120, y: 200 }
+    });
+    expect(shapeEnds('ellipse', origin, { x: 120, y: 160 }, false, true)).toEqual({
+      a: { x: 280, y: 80 }, b: { x: 120, y: 160 }
+    });
+    expect(shapeEnds('line', origin, { x: 120, y: 115 }, true, false).b).toEqual({ x: 120, y: 120 });
+    expect(shapeEnds('line', origin, { x: 211, y: 190 }, true, false).b).toEqual({ x: 200, y: 190 });
+    expect(shapeEnds('line', origin, { x: 251, y: 50 }, true, false).b).toEqual({ x: 270, y: 50 });
+  });
+
+  it('keeps the zoom anchor fixed and clamps panning to the paper', () => {
+    const anchor = { x: .25, y: .75 };
+    const view = changeView(fitView, anchor, anchor, 2);
+    expect(view).toEqual({ x: -.25, y: -.75, zoom: 2 });
+    expect(changeView(view, anchor, { x: 1, y: 0 }, 1)).toEqual({ x: 0, y: -1, zoom: 2 });
+    expect(changeView(view, anchor, anchor, 100).zoom).toBe(maxZoom);
+    expect(changeView(view, anchor, anchor, .1)).toEqual(fitView);
   });
 });
