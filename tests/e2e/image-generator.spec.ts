@@ -154,7 +154,9 @@ test('mobile generator remains scrollable and supports reference upload, shapes 
   await dialog.getByRole('button',{name:'Отменить',exact:true}).click();
   expect(await canvas.evaluate((el:HTMLCanvasElement)=>el.toDataURL())).toBe(uploaded);
   const bounds = await canvas.boundingBox();
+  expect(bounds!.width).toBeGreaterThan(280);
   expect(bounds!.width).toBeLessThan(390);
+  expect(bounds!.width / bounds!.height).toBeCloseTo(1.5, 2);
   await expect(dialog.getByRole('button',{name:'Закрыть генератор'})).toBeInViewport();
 });
 
@@ -265,4 +267,51 @@ test('manual handoff copies separate MIME types, opens plain ChatGPT, and accept
   const library = await openGeneratorSettings(page);
   await library.getByLabel('Разделы настроек').getByRole('button',{name:'Файлы',exact:true}).click();
   await expect(library.getByText(/Ручная карта\.(png|webp)/)).toHaveCount(1);
+});
+
+test('reframing and browsing results preserve the sketch and undo history', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const dialog = await openGenerator(page);
+  const button = (name: string) => dialog.getByRole('button', { name, exact: true });
+  const canvas = dialog.getByLabel('Полотно эскиза');
+  const pixels = () => canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL());
+  const blank = await pixels();
+  await button('Вода').click();
+  await canvas.click();
+  const original = await pixels();
+  expect(original).not.toBe(blank);
+
+  await button('Персонаж').click();
+  await expect(canvas).toHaveAttribute('width', '640');
+  await expect(canvas).toHaveAttribute('height', '960');
+  expect(await canvas.evaluate((el: HTMLCanvasElement) => [...el.getContext('2d')!.getImageData(320, 480, 1, 1).data]))
+    .toEqual([105, 169, 219, 255]);
+  await button('1:1').click();
+  await button('Персонаж').click();
+  await expect(button('1:1')).toHaveAttribute('aria-pressed', 'true');
+  await button('Карта').click();
+  expect(await pixels()).toBe(original);
+
+  const result = await page.evaluate(() => {
+    const c = document.createElement('canvas');
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = 'tomato';
+    ctx.fillRect(0, 0, c.width, c.height);
+    return c.toDataURL().split(',')[1];
+  });
+  await dialog.locator('input[type=file][multiple]').setInputFiles({
+    name: 'new-map.png', mimeType: 'image/png', buffer: Buffer.from(result, 'base64')
+  });
+  await expect(dialog.getByLabel('Название файла')).toHaveValue('new-map');
+  await expect(canvas).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await button('Эскиз').click();
+  expect(await pixels()).toBe(original);
+  await dialog.getByRole('button', { name: /Галерея/ }).click();
+  await button('В эскиз').click();
+  await expect.poll(pixels).not.toBe(original);
+  await button('Отменить').click();
+  expect(await pixels()).toBe(original);
+  await button('Отменить').click();
+  expect(await pixels()).toBe(blank);
 });

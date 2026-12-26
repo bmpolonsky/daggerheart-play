@@ -1,13 +1,16 @@
 /** @jsxImportSource preact */
-import { Circle, Eraser, Grid3X3, ImagePlus, Minus, Pencil, Redo2, Square, Trash2, Undo2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { Circle, Eraser, Grid3X3, ImagePlus, Minus, PaintBucket, Pencil, Pipette, Redo2, Square, Trash2, Undo2 } from 'lucide-react';
+import { useLayoutEffect, useEffect, useRef, useState } from 'preact/hooks';
 import { Button, ConfirmDialog, IconButton, Notice, RangeField, Toolbar } from '../../ui/components/common';
+import type { ImageSize } from './prompt';
+import { fitSketch, sketchFrames } from './sketchGeometry';
 import styles from './ImageGenerator.module.css';
 
 type Tool = 'pen' | 'eraser' | 'rect' | 'circle' | 'line';
 type Point = { x: number; y: number };
-const WIDTH = 960;
-const HEIGHT = 640;
+const palette = [
+  ['Белый', '#ffffff'], ['Песок', '#e2b474'], ['Лес', '#83b991'], ['Вода', '#69a9db'], ['Красный', '#e47b73']
+] as const;
 const MAX_HISTORY = 30;
 const tools = [
   { id: 'pen', label: 'Карандаш (B)', Icon: Pencil },
@@ -23,13 +26,16 @@ const colored = (image: ImageData) => {
   return false;
 };
 
-export function SketchCanvas({ onChange, reference }: { onChange: (data: string | null) => void; reference?: { url: string; serial: number } }) {
+export function SketchCanvas({ onChange, reference, size }: { size: ImageSize; onChange: (data: string | null) => void; reference?: { url: string; serial: number } }) {
+  const { width: frameWidth, height: frameHeight } = sketchFrames[size];
+  const aspectRatio = frameWidth + ' / ' + frameHeight;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const history = useRef<ImageData[]>([]);
   const index = useRef(0);
   const stroke = useRef<{ id: number; start: Point; last: Point; snapshot: ImageData; tool: Tool; color: string; width: number; fill: boolean } | null>(null);
   const [position, setPosition] = useState({ index: 0, count: 1 });
+  const [blank, setBlank] = useState(true);
   const [tool, setTool] = useState<Tool>('pen');
   const [color, setColor] = useState('#ffffff');
   const [width, setWidth] = useState(8);
@@ -43,40 +49,60 @@ export function SketchCanvas({ onChange, reference }: { onChange: (data: string 
   const context = () => canvasRef.current?.getContext('2d', { willReadFrequently: true });
   const emit = (image: ImageData) => {
     setPosition({ index: index.current, count: history.current.length });
-    changeRef.current(colored(image) ? canvasRef.current?.toDataURL('image/png') ?? null : null);
+    const hasInk = colored(image);
+    setBlank(!hasInk);
+    changeRef.current(hasInk ? canvasRef.current?.toDataURL('image/png') ?? null : null);
   };
   const commit = () => {
     const ctx = context();
     if (!ctx) return;
-    const image = ctx.getImageData(0, 0, WIDTH, HEIGHT);
+    const image = ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height);
     history.current = [...history.current.slice(0, index.current + 1), image].slice(-MAX_HISTORY);
     index.current = history.current.length - 1;
     emit(image);
   };
-  useEffect(() => {
+  const paintReference = (ctx: CanvasRenderingContext2D, source: HTMLCanvasElement | HTMLImageElement) => {
+    const { x, y, width, height } = fitSketch(source, ctx.canvas);
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.drawImage(source, x, y, width, height);
+  };
+  // Always reframe from the original history entry. Changing the format alone
+  // must neither resample the source repeatedly nor consume an undo step.
+  const restore = (image: ImageData) => {
     const ctx = context();
     if (!ctx) return;
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(0, 0, WIDTH, HEIGHT);
-    history.current = [ctx.getImageData(0, 0, WIDTH, HEIGHT)];
-    index.current = 0;
-    emit(history.current[0]);
-  }, []);
+    if (image.width === frameWidth && image.height === frameHeight) {
+      ctx.putImageData(image, 0, 0);
+    } else {
+      const source = document.createElement('canvas');
+      source.width = image.width;
+      source.height = image.height;
+      source.getContext('2d')!.putImageData(image, 0, 0);
+      paintReference(ctx, source);
+    }
+    emit(image);
+  };
+  useLayoutEffect(() => {
+    stroke.current = null;
+    const image = history.current[index.current];
+    if (image) restore(image);
+    else reset();
+  }, [size]);
   const travel = (delta: number) => {
     if (stroke.current) return;
     const next = index.current + delta;
     const image = history.current[next];
     if (!image) return;
     index.current = next;
-    context()?.putImageData(image, 0, 0);
-    emit(image);
+    restore(image);
   };
   const reset = () => {
     if (stroke.current) return;
     const ctx = context();
     if (!ctx) return;
     ctx.fillStyle = '#000000';
-    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    ctx.fillRect(0, 0, frameWidth, frameHeight);
     commit();
   };
   const importImage = async (url: string) => {
@@ -86,10 +112,7 @@ export function SketchCanvas({ onChange, reference }: { onChange: (data: string 
     catch { setError('Не удалось открыть изображение.'); return; }
     const ctx = context();
     if (!ctx || stroke.current) return;
-    const scale = Math.min(WIDTH / img.width, HEIGHT / img.height);
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(0, 0, WIDTH, HEIGHT);
-    ctx.drawImage(img, (WIDTH - img.width * scale) / 2, (HEIGHT - img.height * scale) / 2, img.width * scale, img.height * scale);
+    paintReference(ctx, img);
     commit();
     setError('');
   };
@@ -108,7 +131,7 @@ export function SketchCanvas({ onChange, reference }: { onChange: (data: string 
 
   const coordinates = (event: PointerEvent): Point => {
     const rect = canvasRef.current!.getBoundingClientRect();
-    return { x: (event.clientX - rect.left) * WIDTH / rect.width, y: (event.clientY - rect.top) * HEIGHT / rect.height };
+    return { x: (event.clientX - rect.left) * frameWidth / rect.width, y: (event.clientY - rect.top) * frameHeight / rect.height };
   };
   const drawTo = (point: Point) => {
     const ctx = context(), current = stroke.current;
@@ -136,10 +159,11 @@ export function SketchCanvas({ onChange, reference }: { onChange: (data: string 
     const ctx = context();
     if (!ctx || stroke.current || event.button !== 0) return;
     event.preventDefault();
-    canvasRef.current?.focus();
+    setBlank(false);
+    canvasRef.current?.focus({ preventScroll: true });
     canvasRef.current?.setPointerCapture(event.pointerId);
     const point = coordinates(event);
-    stroke.current = { id: event.pointerId, start: point, last: point, snapshot: ctx.getImageData(0, 0, WIDTH, HEIGHT), tool, color: tool === 'eraser' ? '#000000' : color, width, fill };
+    stroke.current = { id: event.pointerId, start: point, last: point, snapshot: ctx.getImageData(0, 0, frameWidth, frameHeight), tool, color: tool === 'eraser' ? '#000000' : color, width, fill };
     if (tool === 'pen' || tool === 'eraser') drawTo(point);
   };
   const end = (event: PointerEvent, cancel = false) => {
@@ -150,6 +174,7 @@ export function SketchCanvas({ onChange, reference }: { onChange: (data: string 
     stroke.current = null;
     if (canvasRef.current?.hasPointerCapture(event.pointerId)) canvasRef.current.releasePointerCapture(event.pointerId);
     if (!cancel) commit();
+    else setBlank(!colored(current.snapshot));
   };
   const keyboard = (event: KeyboardEvent) => {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return;
@@ -164,31 +189,49 @@ export function SketchCanvas({ onChange, reference }: { onChange: (data: string 
     if (key === '[') setWidth(v => Math.max(1, v - 2));
     if (key === ']') setWidth(v => Math.min(50, v + 2));
   };
+  const chooseColor = (ink: string) => {
+    setColor(ink);
+    if (tool === 'eraser') setTool('pen');
+  };
+  const shape = tool === 'circle' || tool === 'rect';
   return (
     <section className={styles.sketch} aria-label="Эскиз" onKeyDown={keyboard}>
       <Toolbar className={styles.sketchTools} aria-label="Инструменты эскиза">
-        {tools.map(({ id, label, Icon }) => <IconButton key={id} size="md" variant={tool === id ? 'primary' : 'ghost'} aria-pressed={tool === id} aria-label={label} title={label} onClick={() => setTool(id)}><Icon size={17} /></IconButton>)}
-        <span className={styles.separator} />
-        <IconButton size="md" variant={grid ? 'secondary' : 'ghost'} aria-pressed={grid} aria-label="Сетка эскиза (G)" title="Сетка только в редакторе" onClick={() => setGrid(v => !v)}><Grid3X3 size={17} /></IconButton>
-        <label className={styles.color}> <span>Цвет</span><input aria-label="Цвет кисти" type="color" value={color} onInput={e => { setColor(e.currentTarget.value); if (tool === 'eraser') setTool('pen'); }} /></label>
-        <div className={styles.range}><RangeField label="Толщина" size="compact" min={1} max={50} value={width} valueLabel={String(width)} onInput={e => setWidth(Number(e.currentTarget.value))} /></div>
-        <Button size="xs" variant={fill ? 'secondary' : 'ghost'} aria-pressed={fill} disabled={tool !== 'rect' && tool !== 'circle'} onClick={() => setFill(v => !v)}>Заливка</Button>
-        <span className={styles.separator} />
-        <IconButton size="md" variant="ghost" disabled={position.index === 0} aria-label="Отменить" title="Отменить (Ctrl/⌘+Z)" onClick={() => travel(-1)}><Undo2 size={17} /></IconButton>
-        <IconButton size="md" variant="ghost" disabled={position.index >= position.count - 1} aria-label="Повторить" title="Повторить (Ctrl/⌘+Shift+Z)" onClick={() => travel(1)}><Redo2 size={17} /></IconButton>
-        <IconButton size="md" variant="ghost" aria-label="Загрузить референс" title="Загрузить референс" onClick={() => fileRef.current?.click()}><ImagePlus size={17} /></IconButton>
-        <IconButton size="md" variant="ghost" aria-label="Очистить эскиз" title="Очистить эскиз" onClick={() => setConfirmClear(true)}><Trash2 size={17} /></IconButton>
+        <div className={styles.toolGroup}>
+          {tools.map(({ id, label, Icon }) => <IconButton key={id} variant={tool === id ? 'primary' : 'ghost'} aria-pressed={tool === id} aria-label={label} title={label} onClick={() => setTool(id)}><Icon size={18} /></IconButton>)}
+          <IconButton variant={shape && fill ? 'primary' : 'ghost'} aria-label="Заливка" title="Заливка фигур" aria-pressed={shape && fill} disabled={!shape} onClick={() => setFill(v => !v)}><PaintBucket size={17} /></IconButton>
+        </div>
+        <div className={styles.toolGroup} role="group" aria-label="Палитра">
+          {palette.map(([label, value]) => <IconButton key={value} size="sm" variant="ghost" aria-label={label} title={label} aria-pressed={color === value && tool !== 'eraser'} onClick={() => chooseColor(value)}>
+            <span className={styles.swatch} style={{ backgroundColor: value }} />
+          </IconButton>)}
+          <label className={styles.color} title="Выбрать другой цвет">
+            <Pipette size={16} />
+            <input aria-label="Цвет кисти" type="color" value={color} onInput={e => chooseColor(e.currentTarget.value)} />
+          </label>
+        </div>
+        <div className={styles.range}><RangeField label="Толщина" size="compact" min={1} max={50} value={width} valueLabel={width + ' px'} onInput={e => setWidth(Number(e.currentTarget.value))} /></div>
       </Toolbar>
       <input ref={fileRef} hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={e => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ''; void upload(file); }} />
-      <div className={styles.canvasStage}>
-        <div className={styles.canvasFrame}>
-          <canvas ref={canvasRef} tabIndex={0} aria-label="Полотно эскиза" width={WIDTH} height={HEIGHT}
+      <div className={styles.canvasStage} style={{ aspectRatio }}>
+        <div className={styles.canvasFrame} style={{ aspectRatio, width: 'min(100%, ' + (100 * frameWidth / frameHeight) + 'cqh)' }}>
+          <canvas ref={canvasRef} tabIndex={0} aria-label="Полотно эскиза" width={frameWidth} height={frameHeight}
             onPointerDown={start} onPointerMove={e => { if (stroke.current?.id === e.pointerId) drawTo(coordinates(e)); }} onPointerUp={e => end(e)} onPointerCancel={e => end(e, true)} />
-          {grid && <div aria-hidden="true" className={styles.grid} />}
+          {grid && <div aria-hidden="true" className={styles.grid} style={{ backgroundSize: (4000 / frameWidth) + '% ' + (4000 / frameHeight) + '%' }} />}
+          {blank && <div className={styles.blank} aria-hidden="true"><Pencil size={24} />Нарисуйте эскиз<small>или оставьте холст пустым</small></div>}
         </div>
       </div>
       {error && <Notice tone="error" role="alert">{error}</Notice>}
-      <small className={styles.muted}>960 × 640 · сетка не попадает в изображение · эскиз необязателен</small>
+      <Toolbar className={styles.utilities} aria-label="Холст">
+        <Button variant="secondary" aria-label="Загрузить референс" iconBefore={<ImagePlus size={16} />} onClick={() => fileRef.current?.click()}>Референс</Button>
+        <small className={styles.muted}>{frameWidth} × {frameHeight} px</small>
+        <div className={styles.toolGroup}>
+          <IconButton variant={grid ? 'primary' : 'ghost'} aria-pressed={grid} aria-label="Сетка эскиза (G)" title="Сетка только в редакторе (G)" onClick={() => setGrid(v => !v)}><Grid3X3 size={17} /></IconButton>
+          <IconButton variant="ghost" disabled={position.index === 0} aria-label="Отменить" title="Отменить (Ctrl/⌘+Z)" onClick={() => travel(-1)}><Undo2 size={18} /></IconButton>
+          <IconButton variant="ghost" disabled={position.index >= position.count - 1} aria-label="Повторить" title="Повторить (Ctrl/⌘+Shift+Z)" onClick={() => travel(1)}><Redo2 size={18} /></IconButton>
+          <IconButton variant="ghost" disabled={blank} aria-label="Очистить эскиз" title="Очистить эскиз" onClick={() => setConfirmClear(true)}><Trash2 size={17} /></IconButton>
+        </div>
+      </Toolbar>
       {confirmClear && <ConfirmDialog title="Очистить эскиз?" body="Очистку можно отменить кнопкой «Отменить»." confirmLabel="Очистить" onCancel={() => setConfirmClear(false)} onConfirm={() => { reset(); setConfirmClear(false); }} />}
     </section>
   );

@@ -1,11 +1,11 @@
 /** @jsxImportSource preact */
-import { ClipboardPaste, Copy, Download, ExternalLink, Image as ImageIcon, ImagePlus, Layers2, Map, Maximize2, Sparkles, X } from 'lucide-react';
+import { Check, Copy, Download, DraftingCompass, ExternalLink, Images, ImageUp, Layers2, Map, Maximize2, Mountain, Pencil, RectangleHorizontal, RectangleVertical, Sparkles, Square, UserRound, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useStream } from '../../core/hooks/useStream';
 import { gameStore, sceneTableStore } from '../../stores/gameStores';
 import { DEFAULT_SCENE_BACKGROUND_FRAMING } from '../../domain/tabletop/sceneBackground';
 import { assetService, sceneTableService } from '../../services/serviceRegistry';
-import { Badge, Button, ConfirmDialog, Dialog, EmptyState, IconButton, Notice, SectionHeader, SelectField, Surface, TextAreaField, TextField, Toolbar } from '../../ui/components/common';
+import { Badge, Button, ChoiceCard, ConfirmDialog, Dialog, IconButton, Notice, SectionHeader, SegmentedControl, SelectField, Surface, TabButton, Tabs, TextAreaField, TextField, Toolbar } from '../../ui/components/common';
 import { generateRpgImage, imageGatewayConfigured, type ImageGateway } from './imageGateway';
 import { imageStyles, type ImageMode, type ImageModel, type ImageQuality, type ImageSize, type ImageStyle } from './prompt';
 import { compileManualPrompt, copySketchPng, pastedImageFiles, validateImportedImage } from './manualHandoff';
@@ -41,6 +41,11 @@ export function ImageGeneratorDialog({ onClose, initialSceneId, onAssetSaved, ga
   const [reference, setReference] = useState<{ url: string; serial: number }>();
   const [results, setResults] = useState<Result[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const workspace = useRef<HTMLDivElement>(null);
+  const settings = useRef<HTMLElement>(null);
+  const gallery = useRef<HTMLDivElement>(null);
   const [targetScene, setTargetScene] = useState(initialSceneId ?? '');
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -59,6 +64,13 @@ export function ImageGeneratorDialog({ onClose, initialSceneId, onAssetSaved, ga
   const urls = useRef<string[]>([]);
   const mounted = useRef(true);
   const current = results.find(item => item.id === selected);
+  const viewingResult = galleryOpen && !!current;
+  const showGallery = (show: boolean) => {
+    setGalleryOpen(show);
+    setCopyStatus('');
+    workspace.current?.scrollTo(0, 0);
+    settings.current?.scrollTo(0, 0);
+  };
   const configured = !!gateway || imageGatewayConfigured();
   const scenes = Object.values(sceneTable.scenes);
 
@@ -67,7 +79,14 @@ export function ImageGeneratorDialog({ onClose, initialSceneId, onAssetSaved, ga
     pending.current?.abort();
     urls.current.forEach(url => URL.revokeObjectURL(url));
   }, []);
+  useEffect(() => {
+    if (!viewingResult) return;
+    const row = gallery.current;
+    const active = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (row && active) row.scrollLeft = active.offsetLeft - (row.clientWidth - active.offsetWidth) / 2;
+  }, [viewingResult, selected]);
   const changeMode = (next: ImageMode) => {
+    if (next === mode) return;
     setMode(next);
     setSize(next === 'character' ? '1024x1536' : '1536x1024');
   };
@@ -76,6 +95,7 @@ export function ImageGeneratorDialog({ onClose, initialSceneId, onAssetSaved, ga
     urls.current.push(url);
     setResults(v => [...v, { id, blob, url, name }]);
     setSelected(id);
+    showGallery(true);
   };
   const importResults = async (files: File[]) => {
     if (!files.length || importing || saving || busy) return;
@@ -203,46 +223,75 @@ export function ImageGeneratorDialog({ onClose, initialSceneId, onAssetSaved, ga
     anchor.download = 'sketch.png';
     anchor.click();
   };
-  const canGenerate = configured && !busy && !importing && (!!description.trim() || !!sketch);
+  const locked = busy || saving || importing;
+  const pasteShortcut = navigator.platform.includes('Mac') ? '⌘V' : 'Ctrl+V';
+  const canGenerate = configured && !locked && (!!description.trim() || !!sketch);
+  useEffect(() => {
+    if (!copyStatus || sketchFallback || promptFallback) return;
+    const timer = window.setTimeout(() => setCopyStatus(''), 3000);
+    return () => window.clearTimeout(timer);
+  }, [copyStatus, sketchFallback, promptFallback]);
   return (
     <Dialog aria-label="Генератор изображений" className={styles.dialog} onClose={close}>
       <header className={styles.header}>
-        <div>
-          <span className={styles.eyebrow}>МАСТЕРСКАЯ · ФАЙЛЫ МИРА</span>
+        <div className={styles.title}>
+          <DraftingCompass size={24} aria-hidden="true" />
           <h2>Генератор изображений</h2>
         </div>
-        <Badge tone={configured ? 'success' : 'neutral'}>{configured ? 'OpenAI подключён' : 'Через ChatGPT'}</Badge>
+        {current && <Tabs label="Рабочая область" className={styles.views} variant="underline">
+          <TabButton active={!viewingResult} onClick={() => showGallery(false)}><Pencil size={15} />Эскиз</TabButton>
+          <TabButton active={viewingResult} onClick={() => showGallery(true)}><Images size={16} />Галерея <Badge>{results.length}</Badge></TabButton>
+        </Tabs>}
         <IconButton variant="ghost" title="Закрыть" aria-label="Закрыть генератор" onClick={close} disabled={saving || importing}><X size={21} /></IconButton>
       </header>
-      <div className={styles.workspace}>
-        <Surface className={styles.settings} padding="md" tone="subtle">
-          <SectionHeader eyebrow="01 / Задача" title="Что создать" />
-          <SelectField label="Тип изображения" value={mode} onChange={e => changeMode(e.currentTarget.value as ImageMode)}>
-            <option value="battlemap">Боевая карта</option>
-            <option value="location">Локация</option>
-            <option value="character">Персонаж</option>
-          </SelectField>
-          <TextAreaField label="Описание" rows={6} maxLength={6000} placeholder="Например: лесная река, деревянный мост и мелководный брод. Тропинки ведут к обоим переходам." value={description} onInput={e => setDescription(e.currentTarget.value)} />
-          <SelectField label="Стиль" value={style} onChange={e => setStyle(e.currentTarget.value as ImageStyle)}>
-            {Object.entries(imageStyles).map(([key, item]) => <option key={key} value={key}>{item.label}</option>)}
-          </SelectField>
-          <SelectField label="Ориентация" value={size} onChange={e => setSize(e.currentTarget.value as ImageSize)}>
-            <option value="1536x1024">Горизонтальное · 3:2</option>
-            <option value="1024x1024">Квадрат · 1:1</option>
-            <option value="1024x1536">Вертикальное · 2:3</option>
-          </SelectField>
-          <div className={styles.divider} />
-          <SectionHeader title="Через ChatGPT" />
-          <p className={styles.muted}>Откройте ChatGPT, вставьте скетч и промпт отдельно, затем верните готовое изображение в галерею.</p>
-          <div className={styles.handoffActions}>
-            <Button fullWidth variant="primary" iconBefore={<ExternalLink size={16} />} onClick={openChatGPT}>Открыть ChatGPT</Button>
-            <Button fullWidth variant="secondary" iconBefore={<Copy size={16} />} disabled={!sketch} onClick={() => void copySketch()}>Копировать скетч</Button>
-            <Button fullWidth variant="secondary" iconBefore={<Copy size={16} />} disabled={!description.trim() && !sketch} onClick={() => void copyPrompt()}>Копировать промпт</Button>
+      <div className={styles.workspace} ref={workspace}>
+        <Surface elementRef={settings} className={styles.settings} tone="subtle" padding="none">
+          <div className={styles.fields} hidden={viewingResult}>
+            <SegmentedControl<ImageMode> label="Тип изображения" layout="equal" tone="gold" value={mode} onChange={changeMode}
+              options={[
+                { value: 'battlemap', label: <span title="Боевая карта"><Map size={18} />Карта</span> },
+                { value: 'location', label: <span><Mountain size={18} />Локация</span> },
+                { value: 'character', label: <span><UserRound size={18} />Персонаж</span> }
+              ]} className={styles.modes} />
+            <TextAreaField label="Описание" rows={5} maxLength={6000}
+              placeholder={mode === 'battlemap' ? 'Лесная река, деревянный мост и брод ниже по течению…' : mode === 'location' ? 'Портовый город на закате…' : 'Следопыт в плаще с серебряной застёжкой…'}
+              value={description} onInput={e => setDescription(e.currentTarget.value)} />
+            <SelectField className={styles.styleField} label="Стиль" value={style} onChange={e => setStyle(e.currentTarget.value as ImageStyle)}>
+              {Object.entries(imageStyles).map(([key, item]) => <option key={key} value={key}>{item.label}</option>)}
+            </SelectField>
+            <div className={styles.format}>
+              <span>Формат</span>
+              <SegmentedControl<ImageSize> label="Ориентация" layout="equal" tone="gold" value={size} onChange={setSize} options={[
+                { value: '1536x1024', label: <span title="Горизонтальный"><RectangleHorizontal size={18} />3:2</span> },
+                { value: '1024x1024', label: <span title="Квадрат"><Square size={15} />1:1</span> },
+                { value: '1024x1536', label: <span title="Вертикальный"><RectangleVertical size={18} />2:3</span> }
+              ]} />
+            </div>
           </div>
-          {sketchFallback && <Button fullWidth size="sm" variant="ghost" iconBefore={<Download size={14} />} onClick={downloadSketch}>Скачать эскиз (PNG)</Button>}
-          {promptFallback && <TextAreaField label="Готовый промпт" readOnly rows={5} value={compileManualPrompt({ mode, style, description, hasSketch: !!sketch }, size)} />}
-          {copyStatus && <small role="status" className={styles.muted}>{copyStatus}</small>}
-          {configured && <>
+          {viewingResult && <div className={styles.saveFields}>
+            <TextField label="Название файла" value={current.name} disabled={saving || !!current.savedAssetId} onInput={e => { const name = e.currentTarget.value; setResults(items => items.map(item => item.id === current.id ? { ...item, name } : item)); }} />
+            {current.savedAssetId && !status && <p className={styles.muted}><Check size={14} /> Сохранено в файлах мира</p>}
+            {!current.savedAssetId && <Button fullWidth variant="primary" disabled={locked} onClick={() => void save()}>Сохранить в файлы мира</Button>}
+            <SelectField label="Поместить на сцену" value={targetScene} onChange={e => setTargetScene(e.currentTarget.value)}>
+              <option value="">Выберите сцену</option>
+              {scenes.map(scene => <option key={scene.id} value={scene.id}>{scene.name}</option>)}
+            </SelectField>
+            <Button fullWidth variant="secondary" iconBefore={<Map size={16} />} disabled={!targetScene || locked} onClick={requestScene}>Назначить фоном</Button>
+            {status && <Notice tone="success" role="status">{status}</Notice>}
+          </div>}
+          <div className={styles.handoff}>
+            <SectionHeader title="ChatGPT" actions={
+              <Button size="sm" variant="ghost" aria-label="Открыть ChatGPT" iconAfter={<ExternalLink size={14} />} onClick={openChatGPT}>Открыть</Button>
+            } />
+            <div className={styles.copyActions}>
+              <Button variant={viewingResult ? 'secondary' : 'primary'} iconBefore={<Copy size={15} />} aria-label="Копировать промпт" disabled={!description.trim() && !sketch} onClick={() => void copyPrompt()}>Копировать промпт</Button>
+              <Button variant="secondary" iconBefore={<Copy size={15} />} aria-label="Копировать скетч" title="Копировать скетч (PNG)" disabled={!sketch} onClick={() => void copySketch()}>Копировать скетч</Button>
+            </div>
+            {copyStatus && <small role="status" className={styles.muted}>{copyStatus}</small>}
+            {sketchFallback && sketch && <Button fullWidth size="sm" variant="ghost" iconBefore={<Download size={14} />} onClick={downloadSketch}>Скачать эскиз (PNG)</Button>}
+            {promptFallback && <TextAreaField label="Готовый промпт" readOnly rows={5} value={compileManualPrompt({ mode, style, description, hasSketch: !!sketch }, size)} />}
+          </div>
+          {configured && !viewingResult && <>
             <div className={styles.divider} />
             <SectionHeader title="Прямая генерация" />
             <SelectField label="Модель OpenAI" value={model} onChange={e => setModel(e.currentTarget.value as ImageModel)}>
@@ -256,51 +305,43 @@ export function ImageGeneratorDialog({ onClose, initialSceneId, onAssetSaved, ga
               <option value="medium">Среднее</option>
               <option value="high">Высокое</option>
             </SelectField>
-            <p className={styles.muted}>Один запрос создаёт одно изображение и расходует лимит генераций. Текст не отправляется на отдельную LLM.</p>
+            <p className={styles.muted}>Один запрос расходует одну генерацию.</p>
             <Button fullWidth variant="primary" iconBefore={<Sparkles size={17} />} disabled={!canGenerate} onClick={() => void generate()}>{busy ? 'Генерация…' : 'Сгенерировать'}</Button>
-            {busy && <Button fullWidth variant="ghost" onClick={() => pending.current?.abort()}>Отменить запрос</Button>}
           </>}
-        </Surface>
-        <Surface className={styles.canvasPanel} padding="md" tone="subtle">
-          <SectionHeader eyebrow="02 / Композиция" title="Эскиз" subtitle={mode === 'battlemap' ? 'Геометрия и проходы · взгляд строго сверху' : 'Задайте композицию свободным наброском'} />
-          <SketchCanvas onChange={setSketch} reference={reference} />
-        </Surface>
-        <Surface className={styles.resultPanel} padding="md" tone="subtle">
-          <SectionHeader eyebrow="03 / Результат" title="Изображения" actions={results.length > 0 && <><Badge>{results.length}</Badge><IconButton variant="ghost" size="md" aria-label="Развернуть изображение" onClick={() => setPreviewOpen(true)}><Maximize2 size={17} /></IconButton></>} />
-          <div className={styles.resultPreview}>
-            {current ? <img src={current.url} alt="Изображение в галерее" /> : <EmptyState icon={<ImageIcon size={36} />} title={busy ? 'Создаём изображение' : 'Пока пусто'} body={busy ? 'Генерация может занять несколько минут.' : 'Верните результат из ChatGPT.'} />}
-          </div>
-          <div className={styles.importZone} tabIndex={0} role="group" aria-label="Вставить готовое изображение" onPaste={pasteResult}
-            onDragOver={e => { if (Array.from(e.dataTransfer?.types ?? []).includes('Files')) e.preventDefault(); }}
-            onDrop={e => { const files = Array.from(e.dataTransfer?.files ?? []); if (files.length) { e.preventDefault(); void importResults(files); } }}>
-            <ClipboardPaste size={20} aria-hidden="true" />
-            <div><strong>Вставьте изображение</strong><small>Нажмите сюда, затем Ctrl/⌘+V или перетащите файл</small></div>
-            <Button size="sm" fullWidth variant="secondary" iconBefore={<ImagePlus size={14} />} disabled={importing || busy || saving} onClick={() => importInput.current?.click()}>{importing ? 'Открываем…' : 'Загрузить файл'}</Button>
+          {busy && <Button fullWidth variant="ghost" onClick={() => pending.current?.abort()}>Отменить запрос</Button>}
+          <div className={styles.importZone} data-dragging={dragging} tabIndex={0} role="group" aria-label="Вставить готовое изображение" onPaste={pasteResult}
+            onDragOver={e => { if (Array.from(e.dataTransfer?.types ?? []).includes('Files')) { e.preventDefault(); setDragging(true); } }}
+            onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false); }}
+            onDrop={e => { setDragging(false); const files = Array.from(e.dataTransfer?.files ?? []); if (files.length) { e.preventDefault(); void importResults(files); } }}>
+            <ImageUp size={22} aria-hidden="true" />
+            <strong>{current ? 'Ещё вариант' : 'Готовое изображение'}</strong>
+            <small>Перетащите файл или кликните сюда и нажмите {pasteShortcut}</small>
+            <Button size="sm" variant="secondary" disabled={locked} onClick={() => importInput.current?.click()}>{importing ? 'Открываем…' : 'Загрузить файл'}</Button>
           </div>
           <input ref={importInput} hidden type="file" multiple accept="image/png,image/jpeg,image/webp" onChange={e => { const files = Array.from(e.currentTarget.files ?? []); e.currentTarget.value = ''; void importResults(files); }} />
-          {status && <Notice tone="success" role="status">{status}</Notice>}
           {error && <Notice tone="error" role="alert">{error}</Notice>}
-          {results.length > 1 && <div className={styles.gallery} role="group" aria-label="Варианты">
-            {results.map(item => <button key={item.id} className={styles.thumbnail} aria-label={'Вариант ' + item.id} aria-pressed={item.id === selected} onClick={() => { setSelected(item.id); setStatus(''); }}>
-              <img src={item.url} alt="" />
-              <span>{item.id}</span>
-            </button>)}
-          </div>}
-          {current && <>
-            <TextField label="Название файла" value={current.name} disabled={!!current.savedAssetId} onInput={e => { const name = e.currentTarget.value; setResults(items => items.map(item => item.id === current.id ? { ...item, name } : item)); }} />
-            <Toolbar className={styles.resultActions}>
-              <Button grow variant="secondary" size="sm" iconBefore={<Download size={14} />} onClick={download}>Скачать</Button>
-              <Button grow variant="secondary" size="sm" iconBefore={<Layers2 size={14} />} onClick={() => setReference({ url: current.url, serial: Date.now() })}>В эскиз</Button>
-            </Toolbar>
-            {current.savedAssetId ? <p role="status" className={styles.muted}>Сохранено в файлах мира</p> : <Button fullWidth variant="primary" size="sm" disabled={saving || busy || importing} onClick={() => void save()}>Сохранить в файлы мира</Button>}
-            <div className={styles.divider} />
-            <SelectField label="Поместить на сцену" value={targetScene} onChange={e => setTargetScene(e.currentTarget.value)}>
-              <option value="">Выберите сцену</option>
-              {scenes.map(scene => <option key={scene.id} value={scene.id}>{scene.name}</option>)}
-            </SelectField>
-            <Button fullWidth size="sm" variant="secondary" iconBefore={<Map size={14} />} disabled={!targetScene || saving || busy || importing} onClick={requestScene}>Назначить фоном</Button>
-          </>}
         </Surface>
+        <div className={styles.stage}>
+          <div className={styles.canvasPanel} hidden={viewingResult}>
+            <SketchCanvas onChange={setSketch} reference={reference} size={size} />
+          </div>
+          {viewingResult && <section className={styles.resultPanel} aria-label="Галерея">
+            <Toolbar className={styles.resultActions}>
+              <Button variant="secondary" iconBefore={<Layers2 size={16} />} onClick={() => { setReference({ url: current.url, serial: Date.now() }); showGallery(false); }}>В эскиз</Button>
+              <Button variant="secondary" iconBefore={<Download size={16} />} onClick={download}>Скачать</Button>
+              <IconButton variant="ghost" aria-label="Развернуть изображение" title="Развернуть изображение" onClick={() => setPreviewOpen(true)}><Maximize2 size={18} /></IconButton>
+            </Toolbar>
+            <div className={styles.resultPreview}><img src={current.url} alt="Изображение в галерее" /></div>
+            <div ref={gallery} className={styles.gallery} role="group" aria-label="Варианты">
+              {results.map(item => <ChoiceCard key={item.id} className={styles.thumbnail} aria-label={'Вариант ' + item.id}
+                selected={item.id === selected} aria-pressed={item.id === selected} title={item.name} disabled={saving || importing}
+                onClick={() => { setSelected(item.id); setStatus(''); setError(''); }}>
+                <img src={item.url} alt="" />
+                <span>{item.id}</span>
+              </ChoiceCard>)}
+            </div>
+          </section>}
+        </div>
       </div>
       {previewOpen && current && <Dialog aria-label="Просмотр изображения" className={styles.fullPreview} onClose={() => setPreviewOpen(false)}>
         <header className={styles.header}>
