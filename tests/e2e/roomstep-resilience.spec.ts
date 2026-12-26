@@ -14,16 +14,18 @@ async function join(page: Page, url: string, name: string) {
   await lobby.getByRole('button', { name: 'Войти в игру' }).click();
   await expect(page.locator('[data-vtt-root]')).toBeVisible({ timeout: 15000 });
 }
-for (const skew of [0, 15000]) test('Roomstep network recovery skew=' + skew, async ({browser}) => {
+for (const scenario of ['normal','skew','jump']) test('Roomstep network recovery ' + scenario, async ({browser}) => {
+  const skew = scenario === 'skew' ? 15000 : 0;
   test.skip(!process.env.ROOMSTEP_QA_PORT, 'Only via local QA runner');
   test.setTimeout(145000);
   const contexts = await Promise.all([0,1,2].map(() => browser.newContext({viewport:{width:1560,height:960}})));
   const stats = contexts.map(() => ({exchanges:0, dropped:0, blocked:0, downloads:0, maxPost:0, leaked:false}));
   let offline = false, lossy = false;
-  const metrics: Record<string,unknown> = {skew, stats};
+  const metrics: Record<string,unknown> = {scenario, skew, stats};
   try {
     for (const [i,c] of contexts.entries()) {
       const s = stats[i];
+      if (scenario === 'jump') await c.clock.setSystemTime(new Date());
       if (i && skew) await c.clock.setSystemTime(new Date(Date.now() + (i === 1 ? skew : -skew)));
       await c.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
       await probeRoomstep(c, async body => {
@@ -90,6 +92,12 @@ for (const skew of [0, 15000]) test('Roomstep network recovery skew=' + skew, as
     metrics.before = await sample();
     const clocks = await Promise.all([gm,p,late].map(page => page.evaluate(() => Date.now())));
     metrics.clocks = clocks.map(t => t-clocks[0]);
+    if (scenario === 'jump') {
+      await contexts[0].clock.setSystemTime(new Date(Date.now()-15000));
+      await contexts[1].clock.setSystemTime(new Date(Date.now()+15000));
+      const jumped = await Promise.all([gm,p,late].map(page => page.evaluate(() => Date.now())));
+      metrics.jumped = jumped.map(t => t-jumped[0]);
+    }
     offline = true;
     await expect.poll(() => stats[1].blocked,{timeout:10000}).toBeGreaterThan(0);
     await button('Пауза').click();
@@ -108,6 +116,7 @@ for (const skew of [0, 15000]) test('Roomstep network recovery skew=' + skew, as
     await delay(2000);
     const after = await sample();
     metrics.after = after;
+    expect.soft(Math.max(...(metrics.before as number[]).map(Math.abs))).toBeLessThan(350);
     expect(stats.some(s => s.leaked)).toBe(false);
     expect(Math.max(...after.map(Math.abs))).toBeLessThan(350);
   } finally {

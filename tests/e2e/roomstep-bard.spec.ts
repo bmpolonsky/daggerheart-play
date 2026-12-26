@@ -253,6 +253,10 @@ test('Nature loops play through their own boundaries without music, with a synch
     const [a, b] = await Promise.all([status(gm), status(late)]);
     const drift = a.map((v, i) => Math.abs(v.time - b[i].time));
     console.log('Nature late join differences in ms', drift.map(d => Math.round(d * 1000)));
+    await late.waitForTimeout(2000);
+    const [c,d] = await Promise.all([status(gm),status(late)]);
+    console.log('AMBIENT', JSON.stringify(c.map((v,i) => Math.round((v.time-d[i].time)*1000))));
+    console.log('LOOP_EVENTS', JSON.stringify(await Promise.all([gm,late].map(page => page.evaluate(() => (window as any).audioEvents)))));
     expect(Math.max(...drift)).toBeLessThan(0.35);
     expect(b[1].volume).toBeCloseTo(0.8 * 0.44);
     await late.getByLabel('Громкость у меня').fill('40');
@@ -320,6 +324,7 @@ test('Roomstep resumes after seek beyond a stalled prefix', async ({ browser }) 
     console.log('BUFFER', JSON.stringify({stalled,downloads,elapsedMs:Date.now()-start,driftMs}));
     expect(downloads).toBe(4);
     expect(b[0].paused).toBe(false);
+    console.log('SEEK_EVENTS', JSON.stringify(await Promise.all([gm,p].map(page => page.evaluate(() => (window as any).audioEvents)))));
     expect(Math.abs(driftMs)).toBeLessThan(350);
   } finally {
     release();

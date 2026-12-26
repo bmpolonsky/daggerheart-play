@@ -8,6 +8,12 @@ export async function listen(page: Page, blockOnce = false) {
       construct(target, args) {
         const audio = new target(...args);
         voices.push(audio);
+        const events = ((window as any).audioEvents ??= []);
+        for (const event of ['loadedmetadata','seeking','seeked','waiting','playing','stalled','error']) {
+          audio.addEventListener(event, () => {
+            if (events.length < 80) events.push([voices.indexOf(audio),event,Date.now(), Math.round(audio.currentTime*1000),audio.readyState]);
+          });
+        }
         const play = audio.play.bind(audio);
         audio.play = () => {
           if (!block) return play();
