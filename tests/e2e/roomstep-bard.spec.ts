@@ -1,3 +1,4 @@
+import { probeRoomstep } from './roomstep-probe';
 import { test, expect, type Page } from '@playwright/test';
 import { importPopulatedGame, filledCharacterName } from './filled-game-helpers';
 import { listen, status } from './bard-helpers';
@@ -56,16 +57,15 @@ test('Roomstep plays a quarter-file, pauses, seeks, switches, joins late and res
       return route.fulfill({ status: range ? 206 : 200, contentType: substitute.mimeType, headers,
         body: substitute.buffer.subarray(start, end + 1) });
     }
-    if (request.method() === 'POST' && request.url().endsWith('/functions/v1/roomstep')) {
-      const body = request.postDataJSON();
-      if (body.action === 'upload') uploads++;
-      if (body.action === 'upload' && body.part === 1) { held = true; await tail; }
-      if (body.action === 'download') {
-        parts++;
-        if (body.part === 3) completed = true;
-      }
-    }
     await route.continue();
+  });
+  for (const context of contexts) await probeRoomstep(context, async body => {
+    if (body.action === 'upload') uploads++;
+    if (body.action === 'upload' && body.part === 1) { held = true; await tail; }
+    if (body.action === 'download') {
+      parts++;
+      if (body.part === 3) completed = true;
+    }
   });
   const [gm, player, late] = await Promise.all(contexts.map(c => c.newPage()));
   try {
@@ -73,7 +73,7 @@ test('Roomstep plays a quarter-file, pauses, seeks, switches, joins late and res
     await listen(player);
     await listen(late, true);
     const url = await openBardRoom(gm);
-    if (new URL(url).port === '54650') {
+    if (!process.env.ROOMSTEP_QA_PORT && new URL(url).port === '54650') {
       // The local preview offers a second origin for a separate storage partition.
       await player.goto('http://127.0.0.1:54649/');
       await player.getByRole('button', { name: 'Игрок', exact: true }).click();
@@ -274,6 +274,55 @@ test('Nature loops play through their own boundaries without music, with a synch
     await expect.poll(() => status(late)).toHaveLength(0);
     expect(await status(gm)).toHaveLength(0);
   } finally {
+    await Promise.all(contexts.map(c => c.close()));
+  }
+});
+
+test('Roomstep resumes after seek beyond a stalled prefix', async ({ browser }) => {
+  test.skip(!process.env.ROOMSTEP_QA_PORT, 'Only via local QA runner');
+  test.setTimeout(60000);
+  const contexts = await Promise.all([0, 1].map(() => browser.newContext({ viewport: {width:1560,height:960} })));
+  let release!: () => void;
+  const tail = new Promise<void>(resolve => { release = resolve; });
+  let held = false;
+  let downloads = 0;
+  try {
+    for (const context of contexts) {
+      await context.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+      await probeRoomstep(context, async body => {
+        if (body.action === 'upload' && body.part === 1) { held = true; await tail; }
+        if (body.action === 'download') downloads++;
+      });
+    }
+    const [gm, p] = await Promise.all(contexts.map(c => c.newPage()));
+    await listen(gm);
+    await listen(p);
+    await join(p, await openBardRoom(gm));
+    await gm.getByLabel('Контекст мастера').getByRole('button', { name: 'Музыка' }).click();
+    const panel = gm.getByRole('group', { name: 'Бард' });
+    await panel.getByRole('button', { name:'Добавить', exact:true }).click();
+    const dialog = gm.getByRole('dialog', { name: 'Выбор файла мира' });
+    await dialog.getByLabel('Загрузить файлы мира').setInputFiles(silentFile('Stall',196));
+    await dialog.getByRole('button', { name:'Выбрать Stall.wav' }).click();
+    await expect.poll(() => held, {timeout:10000}).toBe(true);
+    await expect.poll(() => downloads, {timeout:10000}).toBe(1);
+    await panel.getByLabel('Перемотка').fill('120');
+    await expect.poll(async () => (await status(gm))[0]?.time).toBeGreaterThanOrEqual(120);
+    await p.waitForTimeout(3500); // deliberately hold the missing range while the GM advances
+    const stalled = (await status(p))[0];
+    expect(downloads).toBe(1);
+    const start = Date.now();
+    release();
+    await expect.poll(async () => (await status(p))[0]?.time, {timeout:15000}).toBeGreaterThan(121);
+    await p.waitForTimeout(1500);
+    const [a,b] = await Promise.all([status(gm),status(p)]);
+    const driftMs = Math.round((a[0].time-b[0].time)*1000);
+    console.log('BUFFER', JSON.stringify({stalled,downloads,elapsedMs:Date.now()-start,driftMs}));
+    expect(downloads).toBe(4);
+    expect(b[0].paused).toBe(false);
+    expect(Math.abs(driftMs)).toBeLessThan(350);
+  } finally {
+    release();
     await Promise.all(contexts.map(c => c.close()));
   }
 });

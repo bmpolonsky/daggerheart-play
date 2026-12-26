@@ -1,3 +1,4 @@
+import { probeRoomstep } from './roomstep-probe';
 import { randomBytes } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
@@ -46,7 +47,7 @@ async function markWounds(player: Page, gm: Page, marked: number): Promise<void>
 test.use({ trace: 'off', video: 'off' });
 test(`@live-roomstep: initial roster and wound ACK; trusted-room player/GM reload and concurrent devices`, async ({ browser, browserName }, testInfo) => {
   test.skip(process.env.RUN_ROOMSTEP_E2E !== '1', 'Requires the local Roomstep test build.');
-  test.skip(browserName !== 'chromium', 'Run Roomstep acceptance once in Chromium.');
+  test.skip(browserName !== 'chromium' && !process.env.ROOMSTEP_QA_PORT, 'Run Roomstep acceptance once in Chromium.');
   test.setTimeout(210_000);
   const contexts = await Promise.all([0, 1, 2].map(() => browser.newContext()));
   for (const context of contexts) await context.route('**/*', route =>
@@ -137,9 +138,10 @@ test('@live-roomstep shares the assigned editor image once and keeps unassigned 
   for (const context of contexts) await context.route('**/*', route => {
     const request = route.request();
     if (new URL(request.url()).hostname !== '127.0.0.1') return route.abort();
-    if (request.method() === 'POST' && request.url().endsWith('/functions/v1/roomstep')
-      && request.postDataJSON().action === 'upload') uploads++;
     return route.continue();
+  });
+  for (const context of contexts) await probeRoomstep(context, body => {
+    if (body.action === 'upload') uploads++;
   });
   const [gm, guest] = await Promise.all(contexts.map(context => context.newPage()));
   const room = randomBytes(3).toString('hex').toUpperCase();
@@ -185,5 +187,49 @@ test('@live-roomstep shares the assigned editor image once and keeps unassigned 
     expect(uploads).toBe(1);
   } finally {
     await Promise.all(contexts.map(context => context.close()));
+  }
+});
+
+test('Roomstep restores a pending edit after exchange outage and preserves it across both reloads', async ({browser}) => {
+  test.skip(!process.env.ROOMSTEP_QA_PORT, 'Only via local QA runner');
+  test.setTimeout(110000);
+  const contexts = await Promise.all([0,1].map(() => browser.newContext({viewport:{width:1560,height:960}})));
+  let blocked = 0;
+  let offline = false;
+  try {
+    for (const c of contexts)
+      await c.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+    await probeRoomstep(contexts[1], body => {
+      if (offline && body.action === 'exchange') { blocked++; return false; }
+    });
+    const [gm, p] = await Promise.all(contexts.map(c => c.newPage()));
+    const room = randomBytes(3).toString('hex').toUpperCase();
+    await openSharedGmGame(gm,room);
+    await importGameDocument(gm,createPopulatedGameDocument(),'synthetic-edit.dhgame');
+    await joinSeat(p,room);
+    await openGmSheet(gm);
+    await markWounds(p,gm,2);
+    const wound = (page: Page, n: number) => page.getByLabel('Персонаж игрока')
+      .getByRole('group',{name:'Раны',exact:true}).getByRole('button',{name:'Раны '+n+' из 5',exact:true});
+    offline = true;
+    await wound(p,4).click();
+    await expect(wound(p,4)).toHaveAttribute('aria-pressed','true');
+    await expect.poll(() => blocked,{timeout:15000}).toBeGreaterThanOrEqual(3);
+    await expect(wound(gm,4)).toHaveAttribute('aria-pressed','false');
+    const start = Date.now();
+    offline = false;
+    await expect(wound(gm,4)).toHaveAttribute('aria-pressed','true',{timeout:30000});
+    await expect(p.getByLabel('Синхронизация персонажа').getByRole('status'))
+      .toContainText('Подтверждено мастером',{timeout:30000});
+    console.log('EDIT',JSON.stringify({blocked,ackMs:Date.now()-start}));
+    await p.reload();
+    await expect(wound(p,4)).toHaveAttribute('aria-pressed','true',{timeout:20000});
+    await gm.reload();
+    await expect(gm.locator('[data-vtt-root]')).toBeVisible({timeout:20000});
+    await openGmSheet(gm);
+    await expect(wound(gm,4)).toHaveAttribute('aria-pressed','true',{timeout:20000});
+    await markWounds(p,gm,5);
+  } finally {
+    await Promise.all(contexts.map(c => c.close()));
   }
 });
