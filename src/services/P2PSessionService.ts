@@ -57,7 +57,6 @@ import type {
 } from './SyncService';
 import type { SceneTableService } from './SceneTableService';
 import type { SceneAudioBroadcastService } from './SceneAudioBroadcastService';
-import type { CallPresenceMessage, MediaCallService } from './MediaCallService';
 import type { TrysteroP2PTransportOptions } from './TrysteroSyncTransport';
 import { toastService } from './ToastService';
 import {
@@ -270,7 +269,6 @@ export class P2PSessionService {
     private sceneAudioBroadcastService?: SceneAudioBroadcastService,
     private transportFactory: (options: TrysteroP2PTransportOptions, context?: P2PTransportFactoryContext) => P2PTransportAdapter = (options) => createConfiguredP2PTransport(options),
     private roomConnectionConfig: P2PRoomConnectionConfig = {},
-    private mediaCallService?: MediaCallService,
     private characterService?: CharacterService,
     private supabaseAssetService?: SupabaseAssetService
   ) {
@@ -486,12 +484,9 @@ export class P2PSessionService {
       connected: true
     });
     this.sceneAudioBroadcastService?.setTransport(transport);
-    this.mediaCallService?.setMediaTransport(transport);
-    this.mediaCallService?.setRoom({ roomId, participantId: participant.id, displayName: participant.name, role: 'gm' });
     this.sceneTableService.ensurePlayerSeatsForCharacters(Object.values(charactersStore.get().entities));
     this.syncService.setTransport(transport);
     this.bindSessionCapabilitiesSync();
-    this.bindCallPresenceSync();
     this.subscriptions.add(this.syncService.subscribeSnapshotRequests((_request, _event, context) => {
       this.patchSession({ lastRequestAt: nowIso(), message: 'Игрок запрашивает данные игры.' });
       void this.publishSnapshot({ targetPeer: context?.sourcePeerId, preserveScheduled: Boolean(context?.sourcePeerId) });
@@ -660,11 +655,8 @@ export class P2PSessionService {
       connected: true
     });
     this.sceneAudioBroadcastService?.setTransport(transport);
-    this.mediaCallService?.setMediaTransport(transport);
-    this.mediaCallService?.setRoom({ roomId, participantId: participant.id, displayName: participant.name, role: 'player' });
     this.syncService.setTransport(transport);
     this.bindSessionCapabilitiesSync();
-    this.bindCallPresenceSync();
     this.patchSession({ status: 'connecting', role: 'player', roomId, message: 'Подключаемся к игре.' });
     try {
       await this.syncService.connectReadOnly(roomId, transportParticipant, (state, event, context) => {
@@ -709,7 +701,6 @@ export class P2PSessionService {
       await this.syncService.publishSnapshotRequest('join', transport.gmPeerId() ?? undefined);
     } catch (error) {
       this.sceneAudioBroadcastService?.setTransport(null);
-      this.mediaCallService?.setMediaTransport(null);
       this.subscriptions.clear();
       await this.syncService.disconnect().catch(() => undefined);
       this.patchSession({
@@ -735,13 +726,6 @@ export class P2PSessionService {
       this.playerActivationQueueService.receiveRemote(message);
       if (message.type === 'clear') {
         this.patchSession({ lastRequestAt: nowIso(), message: 'Мастер дал активацию.' });
-      }
-    }));
-    this.subscriptions.add(this.syncService.subscribePlayerVoiceControls((message) => {
-      const peerMatches = !message.peerId || message.peerId === transport.peerId;
-      if (message.type === 'forceMute' && peerMatches) {
-        void this.mediaCallService?.muteMicrophone();
-        this.patchSession({ lastRequestAt: nowIso(), message: 'Мастер заглушил микрофон.' });
       }
     }));
     this.sessionStore.update((state) => ({
@@ -855,7 +839,6 @@ export class P2PSessionService {
     this.subscriptions.clear();
     await this.syncService.disconnect();
     this.sceneAudioBroadcastService?.setTransport(null);
-    this.mediaCallService?.setMediaTransport(null);
     if (options.forgetSession !== false) {
       forgetActiveSession();
     }
@@ -1361,22 +1344,6 @@ export class P2PSessionService {
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Не удалось отправить статус игрока.';
       this.patchSession({ status: 'degraded', message });
-      return false;
-    }
-  }
-
-  async forceMutePlayer(input: { actorId: string; peerId?: string }): Promise<boolean> {
-    const session = this.session$.get();
-    if (session.role !== 'gm' || !session.connected) {
-      return false;
-    }
-    try {
-      await this.syncService.publishPlayerVoiceControl(this.playerPresenceService.createForceMute(input), input.peerId || undefined);
-      this.patchSession({ lastRequestAt: nowIso(), message: 'Команда заглушить микрофон отправлена.' });
-      return true;
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Не удалось заглушить микрофон игрока.';
-      this.patchSession({ status: 'error', message });
       return false;
     }
   }
@@ -2267,7 +2234,6 @@ export class P2PSessionService {
     if (event.type === 'peer-joined') {
       const session = this.session$.get();
       const isGmRestored = session.role === 'player' && event.role === 'gm';
-      void this.mediaCallService?.publishPresence();
       this.patchSession({
         peers: event.peers,
         routes,
@@ -2281,7 +2247,6 @@ export class P2PSessionService {
     }
     if (event.type === 'peer-left') {
       this.sceneAudioBroadcastService?.removeRemotePeer(event.peerId);
-      this.mediaCallService?.removeRemotePeer(event.peerId);
       const disconnectedRequesterIds = Object.values(this.playerPresenceService.presence$.get())
         .filter((presence) => presence.peerId === event.peerId)
         .map((presence) => presence.requesterId);
@@ -2342,7 +2307,6 @@ export class P2PSessionService {
       void this.republishPendingRequests();
       void this.republishPendingPlayerCharacterUpdates();
       void this.republishRaisedHand();
-      void this.mediaCallService?.publishPresence();
       return;
     }
     if (event.type === 'diagnostics-updated') {
@@ -2438,7 +2402,6 @@ export class P2PSessionService {
     if (!session.connected || !session.role) {
       return;
     }
-    await this.mediaCallService?.publishPresence();
     if (session.role === 'gm') {
       await this.publishSnapshot({ targetPeer: routeSwitch.peerId });
       return;
@@ -2461,14 +2424,6 @@ export class P2PSessionService {
       connected: true,
       updatedAt: nowIso()
     };
-  }
-
-  private bindCallPresenceSync(): void {
-    if (!this.mediaCallService) return;
-    this.subscriptions.add(this.syncService.subscribeCallPresence((presence, _event, context) => {
-      this.mediaCallService?.receiveRemotePresence(presence, context?.sourcePeerId);
-      this.upsertParticipantFromCallPresence(presence, remotePeerContext(context));
-    }));
   }
 
   renameLocalParticipant(name: string): void {
@@ -2507,21 +2462,6 @@ export class P2PSessionService {
     return session.role === 'gm' && session.connected && Boolean(session.roomId)
       && this.hasTransportSourceContext(peerContext)
       && peers.includes(peerContext!.logicalPeerId!);
-  }
-
-  private upsertParticipantFromCallPresence(presence: CallPresenceMessage, peerContext?: RemotePeerContext): void {
-    const participant = this.findExistingParticipantForPresence({
-      participantId: presence.participantId, peerId: peerContext?.logicalPeerId
-    });
-    if (!participant) return;
-    const trustedLocal = this.isTrustedLocalAuthorityCall(peerContext);
-    if (!trustedLocal && (!this.isCurrentRoomPlayerSource(peerContext) || participant.role !== 'player'
-      || participant.id !== presence.participantId || participant.peerId !== peerContext!.logicalPeerId)) return;
-    // Call metadata does not choose a character or replace the current routing hint.
-    this.sceneTableService.upsertParticipantPresence({
-      id: participant.id, name: presence.displayName, role: participant.role,
-      actorIds: participant.actorIds, peerId: participant.peerId, connected: presence.connected
-    });
   }
 
   private upsertParticipantFromPlayerPresence(presence: PlayerPresence, peerContext?: RemotePeerContext): void {
@@ -2599,8 +2539,6 @@ export class P2PSessionService {
       actorName: this.playerActorContext.actorName?.trim() || participant?.name || 'Игрок',
       playerName: participant?.name || this.playerActorContext.actorName?.trim() || 'Игрок',
       connected: true,
-      voiceMuted: false,
-      voiceLive: false
     });
   }
 

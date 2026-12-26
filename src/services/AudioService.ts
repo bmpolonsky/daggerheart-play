@@ -16,7 +16,6 @@ const initialAudioLayerState: AudioLayerState = {
   sceneAudioMessage: 'Звук сцены выключен.'
 };
 
-/** Scene music only. Voice and video live in MediaCallService. */
 export class AudioService {
   private audioStore = new Store<AudioLayerState>(initialAudioLayerState);
   readonly audio$ = this.audioStore.toStream();

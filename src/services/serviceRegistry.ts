@@ -11,7 +11,6 @@ import { DiceService } from './DiceService';
 import { EncounterService } from './EncounterService';
 import { FeedService } from './FeedService';
 import { ImportExportService } from './ImportExportService';
-import { MediaCallService } from './MediaCallService';
 import { P2PSessionService } from './P2PSessionService';
 import type { P2PTransportAdapter } from './p2p/P2PTransportAdapter';
 import type { P2PTransportFactoryContext } from './p2p/P2PTransportAdapter';
@@ -59,7 +58,6 @@ export const sceneTableService = new SceneTableService();
 export const preparedActorService = new PreparedActorService(encounterService, sceneTableService);
 export const sceneAudioBroadcastService = new SceneAudioBroadcastService();
 export const syncService = new SyncService();
-export const mediaCallService = new MediaCallService(syncService);
 const e2eP2PTransportFactory = typeof window !== 'undefined' && navigator.webdriver
   ? (window as typeof window & { __DAGGERHEART_E2E_P2P_TRANSPORT_FACTORY__?: () => P2PTransportAdapter }).__DAGGERHEART_E2E_P2P_TRANSPORT_FACTORY__
   : undefined;
@@ -83,7 +81,7 @@ const sessionTransportFactory = (
 const supabaseSessionConfig = readSupabaseSessionConfig();
 const supabaseAssetService = supabaseSessionConfig ? new SupabaseAssetService(supabaseSessionConfig) : undefined;
 export const worldBackupService = supabaseSessionConfig ? new WorldBackupService(supabaseSessionConfig, importExportService) : null;
-export const p2pSessionService = new P2PSessionService(syncService, playerActionRequestService, playerActivationQueueService, playerPresenceService, feedService, sceneTableService, diceService, assetService, audioService, sceneAudioBroadcastService, sessionTransportFactory, undefined, mediaCallService, characterService, supabaseAssetService);
+export const p2pSessionService = new P2PSessionService(syncService, playerActionRequestService, playerActivationQueueService, playerPresenceService, feedService, sceneTableService, diceService, assetService, audioService, sceneAudioBroadcastService, sessionTransportFactory, undefined, characterService, supabaseAssetService);
 export const gmLobbyService = new GmLobbyService(p2pSessionService);
 characterService.setDeathMoveRequestHandler((character, transition) => {
   if (p2pSessionService.isConnectedPlayerSession()) return;

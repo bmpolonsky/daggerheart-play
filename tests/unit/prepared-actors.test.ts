@@ -14,7 +14,6 @@ import {
   sceneTableService
 } from '../../src/services/serviceRegistry';
 import { PlayerActivationQueueService } from '../../src/services/PlayerActivationQueueService';
-import type { MediaCallState } from '../../src/services/MediaCallService';
 import { buildConnectedPlayerRows, buildSessionRosterActors } from '../../src/ui/vtt/playerView/helpers';
 import { hydratePersistedState, snapshotPersistedState } from '../../src/stores/persistedState';
 
@@ -232,21 +231,6 @@ test('connected people merge call state and hands independently from scene actor
   assert.equal(raised.type, 'raise');
   if (raised.type !== 'raise') throw new Error('Activation request was not raised');
   const request = raised.request;
-  const call = {
-    remoteParticipants: {
-      'seat-tala': {
-        type: 'callPresence',
-        participantId: 'seat-tala',
-        displayName: 'Аня',
-        role: 'player',
-        connected: true,
-        micMuted: true,
-        cameraOff: false,
-        updatedAt: '2026-08-09T00:00:00.000Z',
-        stream: null
-      }
-    }
-  } as unknown as MediaCallState;
   const rows = buildConnectedPlayerRows(charactersStore.get(), {
     [hero.id]: {
       peerId: 'peer-tala',
@@ -255,8 +239,6 @@ test('connected people merge call state and hands independently from scene actor
       actorName: hero.name,
       playerName: 'Аня',
       connected: true,
-      voiceMuted: false,
-      voiceLive: true,
       updatedAt: '2026-08-09T00:00:00.000Z'
     },
     offline: {
@@ -266,20 +248,15 @@ test('connected people merge call state and hands independently from scene actor
       actorName: 'Не в игре',
       playerName: 'Борис',
       connected: false,
-      voiceMuted: false,
-      voiceLive: false,
       updatedAt: '2026-08-09T00:00:00.000Z'
     }
-  }, call, queueService.queue$.get());
+  }, queueService.queue$.get());
 
   assert.deepEqual(rows.map((row) => ({
     playerName: row.playerName,
     characterName: row.characterName,
-    inCall: row.inCall,
-    micMuted: row.micMuted,
-    cameraOff: row.cameraOff,
     hand: row.activationRequest?.id
-  })), [{ playerName: 'Аня', characterName: 'Тала', inCall: true, micMuted: true, cameraOff: false, hand: request.id }]);
+  })), [{ playerName: 'Аня', characterName: 'Тала', hand: request.id }]);
 
   queueService.removeRequester('peer-tala');
   assert.deepEqual(queueService.queue$.get(), []);

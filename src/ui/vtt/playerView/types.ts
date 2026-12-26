@@ -30,9 +30,6 @@ export type ConnectedPlayerRow = {
   playerName: string;
   characterName: string;
   peerId: string;
-  inCall: boolean;
-  micMuted: boolean;
-  cameraOff: boolean;
   activationRequest?: PlayerActivationQueueItem;
 };
 

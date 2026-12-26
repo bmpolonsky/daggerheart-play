@@ -147,7 +147,7 @@ test('Hope synchronizes for a legacy portrait across player reload and GM room r
     await gm.waitFor(() => assert.equal(player.characterService.getCharacter(actor.id)?.portraitUrl, portrait));
     await gm.waitFor(() => assert.equal(player.session.session$.get().status, 'connected'));
     await player.session.publishPresence({ requesterId: 'player', actorId: actor.id, actorName: actor.name,
-      playerName: 'Игрок', connected: true, voiceMuted: false, voiceLive: false });
+      playerName: 'Игрок', connected: true, });
     await gm.waitFor(() => assert.equal(gm.sceneTable.sceneTable$.get().participants.player.peerId, 'lobby-peer'));
     unsubscribe = player.session.session$.subscribe(state => statuses.push(state.status));
     player.characterService.setHope(actor.id, 4);
@@ -212,7 +212,7 @@ test('Hope synchronizes for a legacy portrait across player reload and GM room r
     await player.session.startPlayerRoom({ roomId: 'SYNCROOM', participantId: 'player', participantName: 'Игрок', actorIds: [actor.id] });
     await gm.waitFor(() => assert.equal(player.session.session$.get().status, 'connected'));
     await player.session.publishPresence({ requesterId: 'player', actorId: actor.id, actorName: actor.name,
-      playerName: 'Игрок', connected: true, voiceMuted: false, voiceLive: false });
+      playerName: 'Игрок', connected: true, });
     player.characterService.setHope(actor.id, 4);
     await gm.waitFor(() => assert.equal(gm.characterService.getCharacter(actor.id)?.hope.value, 4));
     gm.characterService.setHope(actor.id, 1);
@@ -228,7 +228,7 @@ test('Hope synchronizes for a legacy portrait across player reload and GM room r
     await gm.waitFor(() => assert.ok(db.playerJoins > joins), 20_000);
     await gm.waitFor(() => assert.equal(player.session.session$.get().status, 'connected'));
     await player.session.publishPresence({ requesterId: 'player', actorId: actor.id, actorName: actor.name,
-      playerName: 'Игрок', connected: true, voiceMuted: false, voiceLive: false });
+      playerName: 'Игрок', connected: true, });
     // The rejoined room membership is sufficient: seats are shared selections,
     // not exclusive credentials. A restarted GM must accept the next edit.
     player.characterService.setHope(actor.id, 5);

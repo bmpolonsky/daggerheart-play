@@ -313,8 +313,6 @@ test('P2P GM executes player roll intents authoritatively and rejects tampered a
       actorName: character.name,
       playerName: 'Игрок',
       connected: true,
-      voiceMuted: false,
-      voiceLive: false,
       updatedAt: '2026-05-26T00:00:00.000Z'
     }), true);
     await waitFor(() => {
@@ -450,8 +448,6 @@ test('P2P GM clamps owned resource patches and rejects patches for another actor
       actorName: character.name,
       playerName: 'Игрок',
       connected: true,
-      voiceMuted: false,
-      voiceLive: false,
       updatedAt: '2026-05-26T00:00:00.000Z'
     }), true);
     await waitFor(() => {
@@ -524,8 +520,6 @@ test('P2P GM accepts an owned full-character update, replaces client audit data,
       actorName: character.name,
       playerName: 'Игрок Ари',
       connected: true,
-      voiceMuted: false,
-      voiceLive: false,
       updatedAt: '2026-05-26T00:00:00.000Z'
     }), true);
     await waitFor(() => {
@@ -685,8 +679,6 @@ test('P2P GM rejects a full-character update for an actor the sending player doe
       actorName: ownedCharacter.name,
       playerName: 'Игрок Ари',
       connected: true,
-      voiceMuted: false,
-      voiceLive: false,
       updatedAt: '2026-05-26T00:00:00.000Z'
     }), true);
     await waitFor(() => {

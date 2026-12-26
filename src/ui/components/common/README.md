@@ -227,12 +227,12 @@ Guidance:
 
 ### DraggableSurface
 
-Use for floating movable panels over the VTT, such as call widgets or roll confirmation tools.
+Use for floating movable panels over the VTT, such as roll confirmation tools.
 
 ```tsx
 <DraggableSurface
-  aria-label="Видео звонок"
-  title="Звонок"
+  aria-label="Подтверждение броска"
+  title="Бросок"
   resizable
   actions={<IconButton aria-label="Свернуть" title="Свернуть">...</IconButton>}
   defaultPosition={() => ({ x: window.innerWidth - 338, y: window.innerHeight - 316 })}

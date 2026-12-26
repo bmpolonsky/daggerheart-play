@@ -59,7 +59,6 @@ function parseLocalStorageState(value: unknown): AppLocalStorageState | null {
     p2p: p2p ? {
       activeSession: toStoredP2PSession(p2p.activeSession) ?? (p2p.activeSession === null ? null : undefined),
       inviteDraft: toStoredP2PInviteDraft(p2p.inviteDraft) ?? (p2p.inviteDraft === null ? null : undefined),
-      callNames: isStringRecord(p2p.callNames) ? p2p.callNames : undefined,
       connectionMode: p2p.connectionMode === 'p2p' || p2p.connectionMode === 'server' ? p2p.connectionMode : undefined
     } : undefined,
     preferences: preferences ? {

@@ -37,7 +37,6 @@ import { PlayerActionDock } from './playerView/PlayerActionDock';
 import { PlayerConnectionStatus } from './playerView/PlayerConnectionStatus';
 import { PlayerSessionRuntime } from './playerView/PlayerSessionRuntime';
 import { SessionFocusControls } from './playerView/SessionFocusControls';
-import { FloatingCallWidget } from '../call/FloatingCallWidget';
 import { buildP2PHealthSummary } from '../p2p/P2PHealthIndicator';
 import { useLiveSceneAssetUrls } from './playerView/useLiveSceneAssetUrls';
 import {
@@ -572,7 +571,6 @@ export function PlayerViewApp({ role: roleProp }: { role?: TableViewRole }) {
           selectedPlayerName={selectedPlayerName}
           selectedPlayerSeatId={selectedPlayerSeatId}
         />
-        <FloatingCallWidget />
         <div
           className="player-character-panel-a11y-guard"
           aria-hidden={!(desktopLayout ? panelOpen : mobileLayer === 'sheet')}

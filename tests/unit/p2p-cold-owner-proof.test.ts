@@ -6,7 +6,6 @@ import { charactersStore, sceneTableStore, resetAllStores } from '../../src/stor
 import { CharacterService } from '../../src/services/CharacterService';
 import { SceneTableService } from '../../src/services/SceneTableService';
 import type { PlayerPresence } from '../../src/services/PlayerPresenceService';
-import type { CallPresenceMessage } from '../../src/services/MediaCallService';
 import type { P2PSessionState } from '../../src/services/P2PSessionService';
 import { SyncService, type PlayerCharacterUpdateAckMessage, type PlayerCharacterUpdateMessage } from '../../src/services/SyncService';
 import { createTestP2PSession, installTimerWindow, ScriptedP2PNetwork } from './helpers';
@@ -16,7 +15,6 @@ interface Internals {
   activeRoomConnection: { peers(): string[]; gmPeerId(): string };
   sessionStore: { get(): P2PSessionState; set(value: P2PSessionState): void };
   upsertParticipantFromPlayerPresence(presence: PlayerPresence, source?: Source): void;
-  upsertParticipantFromCallPresence(presence: CallPresenceMessage, source?: Source): void;
   authorizePlayerActor(participantId: string, actorId: string, source?: Source): boolean;
   receivePlayerCharacterUpdate(message: PlayerCharacterUpdateMessage, context?: { sourcePeerId?: string; verifiedSourcePeerId?: string }): Promise<void>;
   observeGmSnapshotAuthority(context?: { sourcePeerId?: string; verifiedSourcePeerId?: string }): void;
@@ -41,10 +39,9 @@ function setup(virgin = false) {
   internals.sessionStore.set({ ...internals.sessionStore.get(), role: 'gm', connected: true, status: 'connected', roomId: 'COLD' });
   internals.activeRoomConnection = { peers: () => ['owner-logical', 'forged-logical'], gmPeerId: () => 'gm-peer' };
   const presence: PlayerPresence = { requesterId: seat.id, actorId: actor.id, actorName: actor.name, playerName: 'Owner',
-    peerId: 'owner-logical', connected: true, voiceMuted: true, voiceLive: false, updatedAt: 'now' };
+    peerId: 'owner-logical', connected: true, updatedAt: 'now' };
   const source: Source = { logicalPeerId: 'owner-logical', verifiedPeerId: 'native-owner' };
-  const call: CallPresenceMessage = { type: 'callPresence', participantId: seat.id, displayName: 'Call metadata', role: 'player', connected: true, micMuted: true, cameraOff: true, updatedAt: 'now' };
-  return { actor, seat, sync, session, internals, presence, source, call, restoreWindow };
+  return { actor, seat, sync, session, internals, presence, source, restoreWindow };
 }
 
 

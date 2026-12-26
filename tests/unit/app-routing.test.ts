@@ -33,14 +33,6 @@ test('all transports use the same reload-safe hash routes', () => {
     search: '',
     url: '/#/join/7K2Q'
   });
-  assert.deepEqual(routeNavigation('call', '', '', '7K2Q', 'server'), {
-    hash: '#/calls/7K2Q',
-    pathname: '/',
-    route: 'call',
-    routePath: '/calls/7K2Q',
-    search: '',
-    url: '/#/calls/7K2Q'
-  });
 });
 
 test('a disconnected player returns to the entry route with the room code in the query', () => {

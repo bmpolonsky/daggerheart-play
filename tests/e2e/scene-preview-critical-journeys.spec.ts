@@ -57,7 +57,7 @@ test('GM previews privately, including weather on a custom map, until the scene 
     await expect(player.getByRole('status').filter({ hasText: 'QA классы' })).toHaveCount(0);
     for (const page of [gm, player]) {
       await page.getByLabel('Чат игры').getByRole('button', { name: 'Ещё', exact: true }).click();
-      await expect(page.getByRole('menuitem', { name: 'Подключиться к звонку' })).toBeEnabled();
+      await expect(page.getByRole('menuitem', { name: /звонку|Звонок/ })).toHaveCount(0);
       await page.keyboard.press('Escape');
     }
     await gm.getByLabel('Контекст мастера').getByRole('button', { name: 'Сцены' }).click();

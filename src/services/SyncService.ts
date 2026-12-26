@@ -9,8 +9,7 @@ import type { SyncEvent, SyncEventContext, SyncTargetPeer, SyncTransport, TableP
 import { migratePersistedState } from '../domain/migrations/persistedState';
 import { hydratePersistedState, isPersistedState, snapshotPersistedState } from '../stores/persistedState';
 import { isPlayerActivationQueueMessage, type PlayerActivationQueueMessage } from './PlayerActivationQueueService';
-import { isPlayerPresence, isPlayerVoiceControlMessage, type PlayerPresence, type PlayerVoiceControlMessage } from './PlayerPresenceService';
-import { isCallPresenceMessage, type CallPresenceMessage } from './MediaCallService';
+import { isPlayerPresence, type PlayerPresence } from './PlayerPresenceService';
 import { reportOperationalError } from '../core/observability/sentry';
 import { isCharacterPatch, type CharacterPatch } from '../domain/p2p/characterPatch';
 
@@ -201,8 +200,6 @@ const syncChannels = {
   playerRequest: channel<unknown>('playerRequest'),
   playerActivation: channel<PlayerActivationQueueMessage>('playerActivation', isPlayerActivationQueueMessage),
   playerPresence: channel<PlayerPresence>('presence', isPlayerPresence),
-  playerVoiceControl: channel<PlayerVoiceControlMessage>('playerVoiceControl', isPlayerVoiceControlMessage),
-  callPresence: channel<CallPresenceMessage>('callPresence', isCallPresenceMessage),
   feed: channel<FeedEntry>('feed', isFeedEntry),
   playerTokenMove: channel<PlayerTokenMoveMessage>('playerTokenMove', isPlayerTokenMoveMessage),
   playerRestChoice: channel<PlayerRestChoiceMessage>('playerRestChoice', isPlayerRestChoiceMessage),
@@ -337,22 +334,6 @@ export class SyncService {
 
   subscribePlayerPresence(listener: (presence: PlayerPresence, event: SyncEvent, context?: SyncEventContext) => void): () => void {
     return this.subscribeChannel(syncChannels.playerPresence, listener);
-  }
-
-  async publishPlayerVoiceControl(message: PlayerVoiceControlMessage, targetPeer?: SyncTargetPeer): Promise<boolean> {
-    return this.publishChannel(syncChannels.playerVoiceControl, message, targetPeer);
-  }
-
-  subscribePlayerVoiceControls(listener: (message: PlayerVoiceControlMessage, event: SyncEvent) => void): () => void {
-    return this.subscribeChannel(syncChannels.playerVoiceControl, listener);
-  }
-
-  async publishCallPresence(message: CallPresenceMessage): Promise<boolean> {
-    return this.publishChannel(syncChannels.callPresence, message);
-  }
-
-  subscribeCallPresence(listener: (message: CallPresenceMessage, event: SyncEvent, context?: SyncEventContext) => void): () => void {
-    return this.subscribeChannel(syncChannels.callPresence, listener);
   }
 
   async publishFeedEntry(entry: FeedEntry): Promise<boolean> {

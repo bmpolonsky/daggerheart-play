@@ -19,10 +19,6 @@ const CardCreatorTool = lazyRoute(async () => {
   return { default: CardCreatorTool };
 });
 
-const CallRoomApp = lazyRoute(async () => {
-  const { CallRoomApp } = await import('../ui/call/CallRoomApp');
-  return { default: CallRoomApp };
-});
 
 interface AppRouteRendererProps {
   activeLocation: string;
@@ -39,7 +35,6 @@ export function AppRouteRenderer({ activeLocation, activeRoute, onNavigateRoute 
         <RoleEntry key={activeLocation} basePath={basePath} onSelectRole={onNavigateRoute} />
       )}
       {activeRoute === 'game' && <PlayerViewApp />}
-      {activeRoute === 'call' && <CallRoomApp key={activeLocation} basePath={basePath} />}
       {activeRoute === 'combat' && <CombatBuilderTool />}
       {activeRoute === 'cards' && <CardCreatorTool />}
     </Suspense>

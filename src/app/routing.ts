@@ -1,7 +1,7 @@
 import type { SessionConnectionMode } from '../domain/p2p/serverSession';
 
 export type WorkspaceId = 'play' | 'combat' | 'cards';
-export type RouteId = 'entry' | 'game' | 'join' | 'call' | 'combat' | 'cards';
+export type RouteId = 'entry' | 'game' | 'join' | 'combat' | 'cards';
 export type LegacyRouteId = 'gm' | 'player';
 export type NavigableRouteId = RouteId | LegacyRouteId;
 
@@ -9,7 +9,6 @@ const ROUTE_PATHS: Record<RouteId, string> = {
   entry: '/',
   game: '/game',
   join: '/join',
-  call: '/calls',
   combat: '/tools/combat',
   cards: '/tools/cards'
 };
@@ -117,7 +116,6 @@ export function routeNavigation(
 function routeFromPath(pathname: string): RouteId {
   const normalized = normalizeRoutePath(pathname);
   if (/^\/join\/[^/]+$/.test(normalized)) return 'join';
-  if (/^\/calls(?:\/[^/]+)?$/.test(normalized)) return 'call';
   if (/^\/library(?:\/.*)?$/.test(normalized)) return 'game';
   if (/^\/tools\/cards(?:\/.*)?$/.test(normalized)) return 'cards';
   return (Object.entries(ROUTE_PATHS).find(([, path]) => path === normalized)?.[0] as RouteId | undefined) ?? 'entry';
@@ -130,7 +128,6 @@ function isKnownRoutePath(pathname: string): boolean {
     || normalized === '/tools/combat'
     || /^\/tools\/cards(?:\/.*)?$/.test(normalized)
     || /^\/join\/[^/]+$/.test(normalized)
-    || /^\/calls(?:\/[^/]+)?$/.test(normalized)
     || /^\/library(?:\/.*)?$/.test(normalized);
 }
 
@@ -155,7 +152,6 @@ function stripBasePath(pathname: string, basePath = appBasePath()): string {
 
 function pathForRoute(routeId: RouteId, roomId?: string): string {
   if (routeId === 'join' && roomId) return `/join/${encodeURIComponent(roomId)}`;
-  if (routeId === 'call' && roomId) return `/calls/${encodeURIComponent(roomId)}`;
   return ROUTE_PATHS[routeId];
 }
 

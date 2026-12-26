@@ -29,7 +29,6 @@ export interface AppLocalStorageState {
   p2p?: {
     activeSession?: StoredP2PSession | null;
     inviteDraft?: StoredP2PInviteDraft | null;
-    callNames?: Record<string, string>;
     connectionMode?: 'p2p' | 'server';
   };
   preferences?: {

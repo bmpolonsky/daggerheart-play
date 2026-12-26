@@ -2,7 +2,6 @@
    primitives own their styles in src/ui/components/common/*.module.css. */
 :root,
 .cinematic-vtt,
-.call-room,
 .role-entry,
 .player-view,
 .tool-viewport {

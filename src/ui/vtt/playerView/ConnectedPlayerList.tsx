@@ -1,5 +1,5 @@
 /** @jsxImportSource preact */
-import { CameraOff, Hand, MicOff, Phone } from 'lucide-react';
+import { Hand } from 'lucide-react';
 import { useEffect } from 'preact/hooks';
 import type { ConnectedPlayerRow } from './types';
 import { Badge, IconButton, ListItem } from '../../components/common';
@@ -33,9 +33,6 @@ export function ConnectedPlayerList({ players, focusRaisedRequestId, onClearActi
             leftAccessory={<i className="player-roster__presence dh-is-online" aria-label="Подключён" />}
             rightAccessory={(
               <div className="player-people-row__state">
-                {player.inCall && <Phone size={13} aria-label="В звонке" />}
-                {player.inCall && player.micMuted && <MicOff size={13} aria-label="Микрофон выключен" />}
-                {player.inCall && player.cameraOff && <CameraOff size={13} aria-label="Камера выключена" />}
                 {player.activationRequest && (
                   <>
                     <Badge tone="gold" size="xs">Рука</Badge>

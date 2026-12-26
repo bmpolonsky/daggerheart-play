@@ -1,7 +1,6 @@
 import type { SubmitPlayerActionRequestInput } from '../../../services/PlayerActionRequestService';
 import type { PlayerActivationQueueItem } from '../../../services/PlayerActivationQueueService';
 import type { PlayerPresence } from '../../../services/PlayerPresenceService';
-import type { MediaCallState } from '../../../services/MediaCallService';
 import type { Adversary, CharactersState, DamageType, EncounterEnvironment, RollLogEntry, TraitId } from '../../../domain/rules/types';
 import type { TableParticipant } from '../../../domain/tabletop/types';
 import type { PlayerViewModel, PlayerViewToken } from '../../../domain/tabletop/playerView';
@@ -103,24 +102,17 @@ export function buildSessionRosterActors(input: {
 export function buildConnectedPlayerRows(
   characters: CharactersState,
   presence: Record<string, PlayerPresence>,
-  call: MediaCallState,
   queue: PlayerActivationQueueItem[]
 ): ConnectedPlayerRow[] {
   return Object.values(presence)
     .filter((player) => player.connected)
     .map((player) => {
-      const callParticipant = Object.values(call.remoteParticipants).find((participant) => (
-        participant.participantId === player.requesterId || participant.peerId === player.peerId
-      ));
       return {
         id: player.requesterId || player.peerId,
         actorId: player.actorId,
         playerName: player.playerName || player.actorName || 'Игрок',
         characterName: characters.entities[player.actorId]?.name ?? player.actorName,
         peerId: player.peerId,
-        inCall: Boolean(callParticipant?.connected),
-        micMuted: callParticipant?.micMuted ?? player.voiceMuted,
-        cameraOff: callParticipant?.cameraOff ?? true,
         activationRequest: queue.find((request) => (
           request.requesterId === player.requesterId ||
           request.requesterId === player.peerId ||

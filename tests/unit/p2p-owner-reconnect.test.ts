@@ -37,7 +37,7 @@ function setup(activePeers = ['owner-old', 'owner-new']) {
   const peers = [...activePeers];
   internals.activeRoomConnection = { peers: () => peers };
   const presence: PlayerPresence = { requesterId: owner.id, actorId: actor.id, actorName: actor.name, playerName: owner.name,
-    peerId: 'owner-new', connected: true, voiceMuted: false, voiceLive: false, updatedAt: 'now' };
+    peerId: 'owner-new', connected: true, updatedAt: 'now' };
   const context: VerifiedPeer = { logicalPeerId: 'owner-new', verifiedPeerId: 'verified-new' };
   return { actor, sync, session, internals, peers, presence, context, restoreWindow };
 }

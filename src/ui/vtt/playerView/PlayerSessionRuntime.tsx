@@ -2,7 +2,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { useStream } from '../../../core/hooks/useStream';
 import type { PlayerViewCharacterSummary } from '../../../domain/tabletop/playerView';
-import { mediaCallService, p2pSessionService } from '../../../services/serviceRegistry';
+import { p2pSessionService } from '../../../services/serviceRegistry';
 import { shouldResumeActiveSession } from '../../../services/p2p/P2PSessionPersistence';
 import type { TableViewRole } from './types';
 
@@ -25,7 +25,6 @@ export function PlayerSessionRuntime({
   selectedPlayerSeatId,
   sessionRoomId
 }: PlayerSessionRuntimeProps) {
-  const callState = useStream(mediaCallService.call$);
   const p2pSession = useStream(p2pSessionService.session$);
   const autoP2PRestoreKey = useRef<string | null>(null);
 
@@ -88,15 +87,13 @@ export function PlayerSessionRuntime({
         actorName: displayedCharacter.name,
         playerName: selectedPlayerName ?? '',
         connected: true,
-        voiceMuted: callState.micMuted,
-        voiceLive: callState.active && !callState.micMuted
       });
     };
     publish();
     if (p2pSession.transportMode === 'hybrid') return;
     const intervalId = window.setInterval(publish, 3000);
     return () => window.clearInterval(intervalId);
-  }, [callState.active, callState.micMuted, displayedCharacter?.id, displayedCharacter?.name, p2pSession.connected, p2pSession.peerId, role, selectedPlayerName, selectedPlayerSeatId]);
+  }, [displayedCharacter?.id, displayedCharacter?.name, p2pSession.connected, p2pSession.peerId, role, selectedPlayerName, selectedPlayerSeatId]);
 
   return null;
 }

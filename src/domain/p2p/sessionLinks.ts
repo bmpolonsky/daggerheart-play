@@ -1,4 +1,4 @@
-import { localAppStorageStore, sessionAppStorageStore } from '../../core/persistence/appBrowserStorage';
+import { sessionAppStorageStore } from '../../core/persistence/appBrowserStorage';
 import type { P2PNetworkSettings } from './networkSettings';
 import type { SessionConnectionMode } from './serverSession';
 
@@ -45,13 +45,6 @@ export function rebasePlayerInviteRoomCode(roomId: string, networkSettings: P2PN
   return buildPlayerInviteRoomCode(normalizeLogicalRoomId(roomId), networkSettings);
 }
 
-export function buildCallInviteUrl(input: PlayerInviteUrlInput): string {
-  const roomId = normalizeLogicalRoomId(input.roomId);
-  const invite = new URL(baseRootPath(input.basePath), input.origin);
-  invite.hash = `/calls/${encodeURIComponent(roomId)}`;
-  return invite.toString();
-}
-
 export function parsePlayerSessionLocation(pathname: string, basePath = '', hash = ''): PlayerSessionParams | null {
   const normalized = sessionRoutePath(pathname, basePath, hash);
   const match = normalized.match(/^\/join\/([^/]+)$/);
@@ -64,20 +57,8 @@ export function parsePlayerInviteRoomCode(value: string): PlayerSessionParams | 
   return { roomId };
 }
 
-export function parseCallSessionLocation(pathname: string, basePath = '', hash = ''): PlayerSessionParams | null {
-  const normalized = sessionRoutePath(pathname, basePath, hash);
-  const match = normalized.match(/^\/calls\/([^/]+)$/);
-  const roomId = match?.[1] ? normalizeLogicalRoomId(decodeURIComponent(match[1]), '') : '';
-  if (!roomId) {
-    return null;
-  }
-  return {
-    roomId
-  };
-}
-
 export function inferBasePathFromWorkspacePath(pathname: string): string {
-  return pathname.replace(/\/(?:game|join|calls)(?:\/[^/]+)?\/?$/, '').replace(/\/$/, '');
+  return pathname.replace(/\/(?:game|join)(?:\/[^/]+)?\/?$/, '').replace(/\/$/, '');
 }
 
 export function readStoredPlayerSeatId(roomId: string): string | null {
@@ -93,26 +74,6 @@ export function writeStoredPlayerSeatId(roomId: string, seatId: string): void {
       seats: {
         ...state.p2p?.seats,
         [roomId]: seatId
-      }
-    }
-  }));
-}
-
-export function readStoredCallName(roomId: string): string {
-  if (!roomId) return '';
-  const p2p = localAppStorageStore.getState().p2p;
-  return p2p?.callNames?.[roomId] ?? '';
-}
-
-export function writeStoredCallName(roomId: string, name: string): void {
-  const trimmedName = name.trim();
-  if (!roomId || !trimmedName) return;
-  localAppStorageStore.update((state) => ({
-    p2p: {
-      ...state.p2p,
-      callNames: {
-        ...state.p2p?.callNames,
-        [roomId]: trimmedName
       }
     }
   }));

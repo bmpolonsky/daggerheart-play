@@ -108,7 +108,7 @@ export interface SyncEvent {
   id: string;
   createdAt: string;
   authorId: string;
-  kind: 'scene' | 'actor' | 'roll' | 'presence' | 'asset' | 'snapshot' | 'snapshotRequest' | 'playerRequest' | 'playerTokenMove' | 'playerRestChoice' | 'playerRollIntent' | 'playerRollAck' | 'playerDecision' | 'playerActivation' | 'playerVoiceControl' | 'playerCharacterCreate' | 'playerCharacterUpdateAck' | 'callPresence' | 'feed' | 'sessionCapabilities';
+  kind: 'scene' | 'actor' | 'roll' | 'presence' | 'asset' | 'snapshot' | 'snapshotRequest' | 'playerRequest' | 'playerTokenMove' | 'playerRestChoice' | 'playerRollIntent' | 'playerRollAck' | 'playerDecision' | 'playerActivation' | 'playerCharacterCreate' | 'playerCharacterUpdateAck' | 'feed' | 'sessionCapabilities';
   value: unknown;
 }
 

@@ -17,7 +17,6 @@ import type { Character, GameState } from '../../../domain/rules/types';
 import type { TableParticipant } from '../../../domain/tabletop/types';
 import {
   gameService,
-  mediaCallService,
   p2pSessionService,
   sceneTableService
 } from '../../../services/serviceRegistry';
@@ -315,7 +314,6 @@ export function SharedToolsConnectionSettingsPanel({
 export function SharedToolsDiagnosticsSettingsPanel({ compact = false, role }: { compact?: boolean; role: TableViewRole }) {
   const liveSession = useStream(p2pSessionService.session$);
   const usesServer = (e2eP2PDiagnosticsFixture() ?? liveSession).transportMode === 'hybrid';
-  const call = useStream(mediaCallService.call$);
   const session = e2eP2PDiagnosticsFixture() ?? liveSession;
   const {
     peerId: p2pPeerId,
@@ -334,11 +332,6 @@ export function SharedToolsDiagnosticsSettingsPanel({ compact = false, role }: {
     ? displayedMediaPeers.map((peerId) => displayedRoutePeers.find((peer) => peer.peerId === peerId) ?? createEmptyPeerDiagnostic(peerId))
     : displayedRoutePeers.filter((peer) => peer.activeStrategy);
   const peerNames = participantPeerNames(sceneTable.participants);
-  Object.values(call.remoteParticipants).forEach((participant) => {
-    if (participant.peerId && participant.displayName.trim()) {
-      peerNames.set(participant.peerId, participant.displayName.trim());
-    }
-  });
   const [mediaDiagnostics, setMediaDiagnostics] = useState<DisplayMediaConnectionDiagnostic[]>([]);
   const previousMediaSamples = useRef(new Map<string, MediaCounterSample>());
   const [diagnosticNow, setDiagnosticNow] = useState(Date.now());
@@ -418,11 +411,6 @@ export function SharedToolsDiagnosticsSettingsPanel({ compact = false, role }: {
         )}
       </div>
       </details>
-      {(call.audioPlaybackBlocked || call.audioPlaybackActive) && (
-        <p className="player-tools-diagnostics__audio" role="status">
-          {call.audioPlaybackBlocked ? 'Браузер не воспроизводит звук. Разрешите воспроизведение звука.' : 'Звук воспроизводится.'}
-        </p>
-      )}
       <details className="player-tools-scene-framing__advanced">
         <summary>Этапы подключения · {stages.length}</summary>
         <p className="player-tools-diagnostics__route-note">Последний результат каждого этапа. Успешное завершение не означает, что соединение работает сейчас.</p>
@@ -430,7 +418,7 @@ export function SharedToolsDiagnosticsSettingsPanel({ compact = false, role }: {
       </details>
       <details className="player-tools-scene-framing__advanced">
         <summary>Журнал событий · {journal.length}</summary>
-        <p className="player-tools-diagnostics__route-note">Запуск, локальное сохранение, импорт, сеть и камера/микрофон, новые сверху. До 500 записей и 256 КиБ за 24 часа. {technicalJournalSurvivesReload() ? 'Сохраняются при перезагрузке этой вкладки.' : 'Хранилище вкладки недоступно: при перезагрузке записи потеряются.'} Сохранение после закрытия вкладки не гарантируется. Это не резервная копия игры. Без содержимого игры и личных данных. Успех передачи не подтверждает, что другой участник получил звук или видео.</p>
+        <p className="player-tools-diagnostics__route-note">Запуск, локальное сохранение, импорт, сеть и передача музыки, новые сверху. До 500 записей и 256 КиБ за 24 часа. {technicalJournalSurvivesReload() ? 'Сохраняются при перезагрузке этой вкладки.' : 'Хранилище вкладки недоступно: при перезагрузке записи потеряются.'} Сохранение после закрытия вкладки не гарантируется. Это не резервная копия игры. Без содержимого игры и личных данных. Успех передачи не подтверждает, что другой участник получил звук.</p>
         <Button size="sm" variant="ghost" disabled={journal.length === 0} onClick={() => { clearTechnicalJournal(); setDiagnosticNow(Date.now()); }}>Очистить журнал</Button>
         <ol className="player-tools-event-journal" aria-label="Технические события">
           {[...journal].reverse().map((event, index) => <li key={`${event.at}:${index}`}>
@@ -466,16 +454,6 @@ export function SharedToolsDiagnosticsSettingsPanel({ compact = false, role }: {
           <small>Отчёт без имён, кодов комнат и токенов. Его можно отправить для разбора проблемы.</small>
           <div className="player-tools-media-diagnostics" aria-label="Диагностика медиапотоков">
             <strong className="player-tools-media-diagnostics__title">Медиапотоки</strong>
-            <Card
-              className="player-tools-media-card"
-              title="Аудиовыход"
-              subtitle={call.audioPlaybackBlocked
-                ? 'Разрешите воспроизведение звука в браузере'
-                : undefined}
-              actions={<Badge tone={call.audioPlaybackBlocked ? 'danger' : call.audioPlaybackActive ? 'success' : 'neutral'}>
-                {call.audioPlaybackBlocked ? 'заблокирован' : call.audioPlaybackActive ? 'работает' : 'нет потока'}
-              </Badge>}
-            >{null}</Card>
             {mediaDiagnostics.map((connection) => (
               <Card
                 className="player-tools-media-card"
