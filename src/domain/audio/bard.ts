@@ -1,3 +1,4 @@
+import { standardTracks } from './standardTracks';
 import type { MapAsset } from '../tabletop/types';
 import { filterWorldAssets } from '../tabletop/worldAssets';
 
@@ -39,7 +40,12 @@ export function positionAt(state: Pick<BardSnapshot, 'position' | 'startedAtMs' 
 }
 
 export function bardTracks(assets: Record<string, MapAsset>, query = '') {
-  return filterWorldAssets(assets, 'audio', query).filter(asset => asset.storage === 'indexeddb');
+  const needle = query.trim().toLocaleLowerCase();
+  const included = standardTracks.filter(track =>
+    [track.name, track.title, track.author].some(text => text.toLocaleLowerCase().includes(needle)));
+  const local = filterWorldAssets(assets, 'audio', query)
+    .filter(asset => asset.storage === 'indexeddb' && !asset.id.startsWith('bard:'));
+  return [...included, ...local];
 }
 
 export function trackName(name: string) {

@@ -83,6 +83,6 @@ export function publicTable(source: PersistedState, frame?: RoomBard | null): Pe
     return value;
   });
   view.sceneTable.assets = Object.fromEntries(Object.entries(table.assets)
-    .filter(([id]) => ids.has(id)).map(([id, { resourcePath, ...asset }]) => [id, asset]));
+    .filter(([id]) => ids.has(id) && !id.startsWith('bard:')).map(([id, { resourcePath, ...asset }]) => [id, asset]));
   return bard ? { ...view, bard } : view;
 }

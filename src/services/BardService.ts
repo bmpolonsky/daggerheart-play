@@ -1,5 +1,6 @@
 import { localAppStorageStore } from '../core/persistence/appBrowserStorage';
 import { Store } from '../core/store/Store';
+import { standardTrack } from '../domain/audio/standardTracks';
 import { ambienceSeconds, createAmbience } from '../domain/audio/ambience';
 import { bardTracks, initialBard, layers, positionAt, type BardSnapshot, type Layer } from '../domain/audio/bard';
 import type { MapAsset } from '../domain/tabletop/types';
@@ -225,6 +226,13 @@ export class BardService {
     this.release('music');
     this.error('music');
     this.patch({ position: 0, duration: 0, loading: true, decodeFailed: false });
+    // Each client resolves the stable ID against its own build. A room can
+    // neither override the URL nor turn a built-in track into a world blob.
+    const included = standardTrack(id);
+    if (included) {
+      this.attach('music', included.url);
+      return;
+    }
     if (this.roomSource !== undefined) {
       if (this.roomSource) this.attach('music', this.roomSource);
       return;

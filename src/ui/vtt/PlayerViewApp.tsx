@@ -48,6 +48,7 @@ import {
   parseRoutedPlayerViewState
 } from './playerView/routedUiState';
 import { playerViewUiActions } from './playerView/playerViewUiState';
+import { standardTrack } from '../../domain/audio/standardTracks';
 import { incomingBard, shareBard } from '../../stores/roomBard';
 import type { Character, DaggerheartClass, DomainCardRecord, DomainName, EncounterEnvironment } from '../../domain/rules/types';
 import type { PlayerViewDomainCard } from './playerView/domainCards/types';
@@ -102,7 +103,8 @@ export function PlayerViewApp({ role: roleProp }: { role?: TableViewRole }) {
   const [editingCharacterId, setEditingCharacterId] = useState<string | null>(null);
   const [contentPreviewItem, setContentPreviewItem] = useState<TableFeedItem | null>(null);
   const frame = useStream(incomingBard.toStream());
-  const trackId = role === 'player' ? frame?.snapshot.assetId : null;
+  const activeTrack = role === 'player' ? frame?.snapshot.assetId : null;
+  const trackId = standardTrack(activeTrack) ? null : activeTrack;
   const assetUrls = useLiveSceneAssetUrls(viewedScene, sceneTable.assets, role, trackId ?? undefined);
   useEffect(() => {
     if (role !== 'gm') return;

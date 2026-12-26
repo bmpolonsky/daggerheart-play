@@ -120,3 +120,13 @@
   .output { flex-wrap: wrap; }
   .output label { min-width: 90px; }
 }
+
+.credits {
+  color: var(--dh-paper-muted);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.credits summary { cursor: pointer; padding-block: 6px; }
+.credits strong { color: var(--dh-paper-100); }
+.credits a { color: var(--dh-primary-bg); text-underline-offset: 2px; }

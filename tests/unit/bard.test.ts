@@ -19,9 +19,9 @@ function setup(getBlob: (id: string) => Promise<Blob | null> = async () => new B
   return { service, voices, setTime(value: number) { now = value; } };
 }
 
-test('only local audio enters the queue and filtering is case insensitive', () => {
+test('only built-ins and local audio enter the queue and filtering is case insensitive', () => {
   const tracks = bardTracks({ ...library, c: { ...track('c'), storage: 'remote' }, d: { ...track('d'), mimeType: 'image/jpeg' } });
-  expect(tracks.map(item => item.id)).toEqual(['a', 'b']);
+  expect(tracks.map(item => item.id)).toEqual(['bard:v1:I1', 'bard:v1:I3', 'bard:v1:M17', 'bard:v1:M13', 'bard:v1:01', 'a', 'b']);
   expect(bardTracks(library, ' B. ')).toEqual([library.b]);
   expect(timeLabel(3601)).toBe('60:01');
 });
@@ -201,4 +201,24 @@ test('room URL is borrowed once and aligned to the newest snapshot, even when pa
   expect(voices).toHaveLength(1);
   expect(getBlob).not.toHaveBeenCalled();
   expect(service.playback$.get().loading).toBe(true);
+});
+
+test('the built-in queue uses local static URLs on both sides and never reads world blobs', async () => {
+  const getBlob = vi.fn(async () => null);
+  const { service: gm, voices } = setup(getBlob);
+  const { service: guest, voices: followers } = setup(getBlob);
+  gm.setLibrary({});
+  for (const id of ['I1','I3','M17','M13','01']) {
+    gm.skip(1);
+    const state = gm.snapshot$.get();
+    expect(state.assetId).toBe('bard:v1:' + id);
+    guest.applySnapshot(state, 0, null);
+    expect(voices.at(-1)?.src).toMatch(/\.(ogg|mp3|wav)(\?|$)/);
+    expect(followers.at(-1)?.src).toBe(voices.at(-1)?.src);
+    expect(voices.filter(v => v.src)).toHaveLength(1);
+    expect(followers.filter(v => v.src)).toHaveLength(1);
+  }
+  gm.reset();
+  guest.reset();
+  expect(getBlob).not.toHaveBeenCalled();
 });

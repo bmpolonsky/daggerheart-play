@@ -1,3 +1,4 @@
+import { standardTrack } from '../audio/standardTracks';
 import { layers, type BardSnapshot } from '../audio/bard';
 import type { PersistedState } from '../rules/types';
 
@@ -22,7 +23,9 @@ export function readRoomBard(raw: unknown, state: PersistedState): RoomBard | nu
       typeof s.repeat !== 'boolean' || !layers.every(k => s.ambience?.[k] &&
         level(s.ambience[k].volume) && timestamp(s.ambience[k].startedAtMs))) return null;
   if (s.assetId !== null) {
-    const asset = typeof s.assetId === 'string' && state.sceneTable.assets[s.assetId];
+    if (typeof s.assetId !== 'string') return null;
+    if (s.assetId.startsWith('bard:')) return standardTrack(s.assetId) ? frame : null;
+    const asset = state.sceneTable.assets[s.assetId];
     if (!asset || asset.id !== s.assetId || asset.storage !== 'indexeddb' || !asset.mimeType.startsWith('audio/')) return null;
   } else if (s.startedAtMs !== null) return null;
   return frame;

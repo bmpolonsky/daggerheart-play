@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'preact/hooks';
 import { AudioLines, CloudRain, Flame, Music2, Pause, Play, Plus, Repeat1, SkipBack, SkipForward, Square, Volume2, VolumeX, Wind } from 'lucide-react';
 import { useStream } from '../../../../core/hooks/useStream';
+import { standardTrack, standardTracks } from '../../../../domain/audio/standardTracks';
 import { bardTracks, layers, timeLabel, trackName } from '../../../../domain/audio/bard';
 import type { SceneTableState } from '../../../../domain/rules/types';
 import { bardService as bard, p2pSessionService } from '../../../../services/serviceRegistry';
@@ -61,7 +62,7 @@ export function SceneMusicControls({ sceneTable }: { sceneTable: SceneTableState
   const [picker, setPicker] = useState(false);
   const tracks = useMemo(() => bardTracks(sceneTable.assets, query), [sceneTable.assets, query]);
   const total = useMemo(() => bardTracks(sceneTable.assets).length, [sceneTable.assets]);
-  const selected = state.assetId ? sceneTable.assets[state.assetId] : undefined;
+  const selected = state.assetId ? standardTrack(state.assetId) ?? sceneTable.assets[state.assetId] : undefined;
   const mute = output.muted ? 'Включить звук у себя' : 'Выключить звук у себя';
   return (
     <div className={styles.root} role="group" aria-label="Бард">
@@ -94,19 +95,28 @@ export function SceneMusicControls({ sceneTable }: { sceneTable: SceneTableState
             <Button size="xs" iconBefore={<Plus size={14} />} onClick={() => setPicker(true)}>Добавить</Button>
           } />
           <SearchField aria-label="Поиск треков" size="sm" placeholder="Поиск треков" value={query} onInput={e => setQuery(e.currentTarget.value)} />
-          {!tracks.length && <EmptyState size="sm" title={total ? 'Ничего не найдено' : 'Здесь появится музыка мира'}
-            body={total ? undefined : 'Нажмите «Добавить», чтобы загрузить аудиофайлы.'} />}
+          {!tracks.length && <EmptyState size="sm" title="Ничего не найдено" />}
           {tracks.map(asset => {
+            const included = standardTrack(asset.id);
             const current = asset.id === state.assetId;
             const playing = current && state.startedAtMs !== null;
-            return <ChoiceCard key={asset.id} selected={current} className={styles.track} title={asset.name}
+            return <ChoiceCard key={asset.id} selected={current} className={styles.track} title={included?.title ?? asset.name}
               aria-label={(playing ? 'Пауза: ' : 'Играть: ') + asset.name}
               onClick={() => current ? bard.toggleMusic() : bard.select(asset.id)}>
               {playing ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}
               <span>{trackName(asset.name)}</span>
-              {playing && <AudioLines size={16} />}
+              {playing ? <AudioLines size={16} /> : included && <small className={styles.local}>В игре</small>}
             </ChoiceCard>;
           })}
+          <details className={styles.credits}>
+            <summary>Авторы и лицензии музыки</summary>
+            {standardTracks.map(track => <p key={track.id}>
+              <strong>{track.name}</strong><br />
+              <a href={track.source} target="_blank" rel="noopener noreferrer">{track.title}</a><br />
+              {track.author} · <a href={track.licenseUrl} target="_blank" rel="noopener noreferrer">{track.license}</a>
+            </p>)}
+            <p>Все пять записей включены без изменений. Нажмите название, чтобы открыть источник.</p>
+          </details>
         </section>
       </div>
       <footer className={styles.output}>

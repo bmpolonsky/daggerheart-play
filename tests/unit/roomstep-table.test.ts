@@ -115,3 +115,27 @@ test('Bard selection stays private until play, remains available on pause and cl
   } finally { detach(); }
   assert.equal(outgoingBard.get(), null);
 });
+
+test('built-ins replay by known ID without granting access to a colliding world file', async () => {
+  const { initialBard } = await import('../../src/domain/audio/bard');
+  const { readRoomBard } = await import('../../src/domain/roomstep/roomBard');
+  resetAllStores();
+  const world = structuredClone(snapshotPersistedState());
+  const id = 'bard:v1:I3';
+  world.sceneTable.assets[id] = createMapAsset({ id, storage: 'indexeddb', name: 'SECRET.wav', mimeType: 'audio/wav' });
+  const frame = { gameId: world.game.id, epoch: 'session', snapshot: {
+    ...initialBard(), assetId: id, revision: 3, startedAtMs: 4000, position: 11
+  } };
+  const late = materialize(fields(publicTable(world, frame)));
+  expectNoPrivateMusic(late);
+  assert.deepEqual(readRoomBard(late, late), frame);
+  for (const assetId of ['bard:v1:M18', 'bard:unknown', 'https://example.invalid/track', '../private.wav']) {
+    assert.equal(readRoomBard({ bard: { ...frame, snapshot: { ...frame.snapshot, assetId } } }, world), null);
+  }
+
+  function expectNoPrivateMusic(view: typeof world) {
+    assert.deepEqual(view.sceneTable.assets, {});
+    assert.ok(!JSON.stringify(view).includes('SECRET.wav'));
+    assert.ok(!JSON.stringify(view).includes('combat.ogg'));
+  }
+});

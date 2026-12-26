@@ -128,3 +128,62 @@ test(`@live-roomstep: initial roster and wound ACK; trusted-room player/GM reloa
     await Promise.all(contexts.map(context => context.close()));
   }
 });
+
+test('@live-roomstep shares the assigned editor image once and keeps unassigned files local', async ({ browser }) => {
+  test.skip(process.env.RUN_ROOMSTEP_E2E !== '1', 'Local Roomstep relay only');
+  test.setTimeout(70000);
+  const contexts = await Promise.all([0, 1].map(() => browser.newContext({ viewport: { width: 1440, height: 900 } })));
+  let uploads = 0;
+  for (const context of contexts) await context.route('**/*', route => {
+    const request = route.request();
+    if (new URL(request.url()).hostname !== '127.0.0.1') return route.abort();
+    if (request.method() === 'POST' && request.url().endsWith('/functions/v1/roomstep')
+      && request.postDataJSON().action === 'upload') uploads++;
+    return route.continue();
+  });
+  const [gm, guest] = await Promise.all(contexts.map(context => context.newPage()));
+  const room = randomBytes(3).toString('hex').toUpperCase();
+  try {
+    await openSharedGmGame(gm, room);
+    await importGameDocument(gm, createPopulatedGameDocument(), 'editor-room.dhgame');
+    await joinSeat(guest, room);
+    const library = await openGameLibrary(gm);
+    await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Настройки', exact: true }).click();
+    await library.getByLabel('Разделы настроек').getByRole('button', { name: 'Игра', exact: true }).click();
+    await library.getByRole('checkbox', { name: 'Генератор изображений', exact: true }).check();
+    await closeLibrary(gm);
+    await gm.getByLabel('Чат игры').getByRole('button', { name: 'Ещё', exact: true }).click();
+    await gm.getByRole('menuitem', { name: 'Генератор изображений', exact: true }).click();
+    const editor = gm.getByRole('dialog', { name: 'Генератор изображений' });
+    await editor.getByLabel('Описание', { exact: true }).fill('Черновик только мастера');
+    const png = await gm.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 720;
+      canvas.height = 480;
+      const context = canvas.getContext('2d')!;
+      context.fillStyle = '#295441';
+      context.fillRect(0, 0, 720, 480);
+      return canvas.toDataURL().split(',')[1];
+    });
+    await editor.locator('input[type=file][multiple]').setInputFiles({
+      name: 'editor-test.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64')
+    });
+    await editor.getByRole('button', { name: 'Сохранить в файлы мира' }).click();
+    await expect(editor.getByText('Изображение сохранено в файлах мира.')).toBeVisible();
+    expect(uploads).toBe(0);
+    await editor.getByLabel('Поместить на сцену').selectOption({ label: 'Сцена боя' });
+    await editor.getByRole('button', { name: 'Назначить фоном' }).click();
+    await gm.getByRole('dialog', { name: 'Заменить фон сцены?' }).getByRole('button', { name: 'Заменить', exact: true }).click();
+    await expect(editor.getByText('Изображение сохранено и назначено сцене.')).toBeVisible();
+    const background = guest.locator('.player-scene-stage__background');
+    await expect(background).toHaveCSS('background-image', /blob:/, { timeout: 15000 });
+    expect(uploads).toBe(1);
+    await editor.getByRole('button', { name: 'Закрыть генератор' }).click();
+    await expect(editor).toHaveCount(0);
+    await guest.reload();
+    await expect(background).toHaveCSS('background-image', /blob:/, { timeout: 15000 });
+    expect(uploads).toBe(1);
+  } finally {
+    await Promise.all(contexts.map(context => context.close()));
+  }
+});

@@ -6,7 +6,7 @@ import { testDatabase } from './database.mjs';
 
 const { relay, db } = await testDatabase();
 const preview = process.env.ROOMSTEP_LOCAL_PREVIEW === '1';
-const origins = (preview ? [54629, 54630] : [4184, 54588, 54589]).map(port => 'http://127.0.0.1:' + port);
+const origins = (preview ? [54639, 54640] : [4184, 54588, 54589]).map(port => 'http://127.0.0.1:' + port);
 const identities = new Map();
 const server = createServer(async (req, res) => {
   const origin = req.headers.origin;
@@ -45,7 +45,7 @@ const server = createServer(async (req, res) => {
 });
 await new Promise((resolve, reject) => {
   server.once('error', reject);
-  server.listen(preview ? 54628 : 54583, '127.0.0.1', resolve);
+  server.listen(preview ? 54638 : 54583, '127.0.0.1', resolve);
 });
 console.log('Roomstep test relay ready');
 export async function closeRelay() {

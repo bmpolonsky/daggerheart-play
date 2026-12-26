@@ -22,11 +22,25 @@ test('Roomstep plays a quarter-file, pauses, seeks, switches, joins late and res
   let held = false;
   let completed = false;
   let parts = 0;
+  let uploads = 0;
+  const substitute = silentFile('standard', 23);
   for (const context of contexts) await context.route('**/*', async route => {
     const request = route.request();
     if (new URL(request.url()).hostname !== '127.0.0.1') return route.abort();
+    if (/\.(ogg|mp3|wav)(\?|$)/.test(request.url())) {
+      const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers().range ?? '');
+      const size = substitute.buffer.byteLength;
+      const start = Number(range?.[1] ?? 0);
+      const end = Math.min(size - 1, Number(range?.[2] || size - 1));
+      if (start > end) return route.fulfill({ status: 416, headers: { 'Content-Range': 'bytes */' + size } });
+      const headers: Record<string, string> = { 'Accept-Ranges': 'bytes' };
+      if (range) headers['Content-Range'] = 'bytes ' + start + '-' + end + '/' + size;
+      return route.fulfill({ status: range ? 206 : 200, contentType: substitute.mimeType, headers,
+        body: substitute.buffer.subarray(start, end + 1) });
+    }
     if (request.method() === 'POST' && request.url().endsWith('/functions/v1/roomstep')) {
       const body = request.postDataJSON();
+      if (body.action === 'upload') uploads++;
       if (body.action === 'upload' && body.part === 1) { held = true; await tail; }
       if (body.action === 'download') {
         parts++;
@@ -53,9 +67,9 @@ test('Roomstep plays a quarter-file, pauses, seeks, switches, joins late and res
     await expect(link).toHaveValue(/^http:\/\/127.0.0.1:\d+\/#\/join\//, { timeout: 15000 });
     const url = await link.inputValue();
     await network.getByRole('button', { name: 'Закрыть', exact: true }).click();
-    if (new URL(url).port === '54630') {
+    if (new URL(url).port === '54640') {
       // The local preview offers a second origin for a separate storage partition.
-      await player.goto('http://127.0.0.1:54629/');
+      await player.goto('http://127.0.0.1:54639/');
       await player.getByRole('button', { name: 'Игрок', exact: true }).click();
       await player.getByLabel('Код комнаты').fill(url.split('/').at(-1)!);
       await player.getByRole('button', { name: 'В игру', exact: true }).click();
@@ -67,6 +81,13 @@ test('Roomstep plays a quarter-file, pauses, seeks, switches, joins late and res
     const panel = gm.getByRole('group', { name: 'Бард' });
     const button = (name: string) => panel.getByRole('button', { name, exact: true });
     await expect(panel.getByText('За столом')).toBeVisible();
+    await panel.getByText('Авторы и лицензии музыки').click();
+    await expect(panel.locator('details a')).toHaveCount(10);
+    await expect(panel.getByText(/Composed by Jonathan Shaw/)).toBeVisible();
+    await panel.getByText('Авторы и лицензии музыки').click();
+    await panel.getByLabel('Поиск треков').fill('torone');
+    await expect(panel.getByRole('button', { name: /^Играть: / })).toHaveCount(3);
+    await panel.getByLabel('Поиск треков').fill('');
     await button('Добавить').click();
     const dialog = gm.getByRole('dialog', { name: 'Выбор файла мира' });
     await dialog.getByLabel('Загрузить файлы мира').setInputFiles([silentFile('Первый', 196), silentFile('Второй', 39)]);
@@ -128,6 +149,26 @@ test('Roomstep plays a quarter-file, pauses, seeks, switches, joins late and res
     await player.screenshot({ path: info.outputPath('guest.png') });
     await button('Остановить всё').click();
     for (const guest of [player, late]) await expect.poll(() => status(guest)).toHaveLength(0);
+    const transfers = { uploads, parts };
+    await button('Играть: Исследование').click();
+    for (const guest of [gm, player, late]) {
+      await expect.poll(() => status(guest)).toMatchObject([{ duration: 23, paused: false }]);
+      expect(await guest.evaluate(() => (window as any).voices.at(-1).src)).toMatch(/\/mystery-.*\.ogg$/);
+    }
+    await button('Пауза').click();
+    await panel.getByLabel('Перемотка').fill('9');
+    for (const guest of [gm, player, late]) {
+      await expect.poll(() => status(guest)).toMatchObject([{ paused: true, time: 9 }]);
+    }
+    await button('Следующий трек').click();
+    for (const guest of [player, late]) {
+      await expect.poll(() => guest.evaluate(() => (window as any).voices.at(-1).src)).toMatch(/\/combat-.*\.ogg$/);
+      await expect.poll(() => status(guest)).toMatchObject([{ duration: 23, paused: false }]);
+    }
+    expect((await status(player))[0].muted).toBe(true);
+    expect({ uploads, parts }).toEqual(transfers);
+    await gm.screenshot({ path: info.outputPath('standard.png') });
+    await button('Остановить всё').click();
   } finally {
     release();
     await Promise.all(contexts.map(c => c.close()));

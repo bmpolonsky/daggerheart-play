@@ -4,6 +4,11 @@ import { importPopulatedGame, openFilledGmGame } from './filled-game-helpers';
 
 import { silentFile } from './silent-file';
 
+test.beforeEach(async ({ page }) => {
+  await page.route(/\.(ogg|mp3|wav)(\?|$)/, route =>
+    route.fulfill({ contentType: 'audio/wav', body: silentFile('standard', 23).buffer }));
+});
+
 test('Bard plays world files locally and keeps the mix when switching GM tabs', async ({ page }, info) => {
   await page.setViewportSize({ width: 1560, height: 960 });
   await installDeterministicP2PTransport(page);
@@ -63,7 +68,7 @@ test('Bard plays world files locally and keeps the mix when switching GM tabs', 
   await open();
   await expect(button('Включить звук у себя')).toBeVisible();
   await expect(panel.getByLabel('Громкость у меня')).toHaveValue('40');
-  await expect(panel.getByRole('region', { name: 'Треки' }).getByRole('button', { name: /^Играть: / })).toHaveCount(3);
+  await expect(panel.getByRole('region', { name: 'Треки' }).getByRole('button', { name: /^Играть: .*\.wav$/ })).toHaveCount(3);
   await expect(button('Ветер')).toHaveAttribute('aria-pressed', 'false');
 });
 
@@ -74,7 +79,7 @@ test('Bard fits mobile and supports ambience without any files', async ({ page }
   await page.getByLabel('Контекст мастера').getByRole('button', { name: 'Музыка' }).click();
   const panel = page.getByRole('group', { name: 'Бард' });
   await expect(panel.getByRole('region', { name: 'Музыка сцены' })).toBeVisible();
-  await expect(panel.getByRole('button', { name: 'Играть' })).toBeDisabled();
+  await expect(panel.getByRole('button', { name: 'Играть', exact: true })).toBeEnabled();
   await panel.getByRole('button', { name: 'Дождь' }).click();
   await expect(panel.getByRole('button', { name: 'Дождь' })).toHaveAttribute('aria-pressed', 'true');
   await expect(panel.getByRole('button', { name: 'Остановить всё' })).toBeInViewport();

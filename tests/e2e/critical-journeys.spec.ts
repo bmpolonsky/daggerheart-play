@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import sharp from 'sharp';
+import { readFile } from 'node:fs/promises';
+import { unzipSync } from 'fflate';
 import { silentFile } from './silent-file';
 import { openGmGame } from './game-route-helpers';
 import { openGameLibrary } from './tools-helpers';
@@ -577,6 +579,11 @@ test.describe('critical persisted journeys', () => {
     await page.getByRole('menuitem', { name: 'Экспортировать' }).click();
     const archive = await downloading;
     expect(archive.suggestedFilename()).toMatch(/\.dhworld$/);
+    const entries = unzipSync(await readFile((await archive.path())!));
+    const archivedAudio = Object.values(entries).filter(bytes => Buffer.from(bytes.subarray(0, 4)).toString() === 'RIFF');
+    expect(archivedAudio).toHaveLength(1);
+    expect(archivedAudio[0].length).toBe(silentFile('Тишина', 16).buffer.length);
+    expect(Object.keys(entries).join(' ')).not.toMatch(/\.(ogg|mp3)|bard:v1:/);
     const clean = await browser.newPage();
     try {
       await openGmGame(clean);
@@ -587,7 +594,7 @@ test.describe('critical persisted journeys', () => {
       await target.getByRole('button', { name: 'Закрыть библиотеку' }).click();
       await clean.getByLabel('Контекст мастера').getByRole('button', { name: 'Музыка' }).click();
       const restored = clean.getByRole('group', { name: 'Бард' });
-      await expect(restored.getByRole('button', { name: /^Играть: / })).toHaveCount(1);
+      await expect(restored.getByRole('button', { name: /^Играть: .*\.wav$/ })).toHaveCount(1);
       await restored.getByRole('button', { name: 'Играть: Тишина.wav' }).click();
       await expect(restored.getByText('00:16')).toBeVisible();
     } finally {
