@@ -286,3 +286,51 @@ test('audio clock combines opposite offsets and ignores delayed and missing samp
   expect(legacy.authorityMinusLocalMs(15000)).toBe(0);
   expect(p.authorityMinusLocalMs(legacy.serverMinusLocalMs)).toBe(0);
 });
+
+test('silent media stall corrects at most once after a seek and never during pause', async () => {
+  const { service, voices, setTime } = setup();
+  const live = { ...initialBard(), revision: 1, assetId: 'a', startedAtMs: 12000, position: 0 };
+  service.applySnapshot(live);
+  await Promise.resolve();
+  const audio = voices[0];
+  Object.defineProperty(audio, 'readyState', { value: 4 });
+  audio.onloadedmetadata?.(new Event('loadedmetadata'));
+  audio.onplaying?.(new Event('playing'));
+  const update = () => audio.ontimeupdate?.(new Event('timeupdate'));
+  service.applySnapshot({ ...live, revision: 2, position: 3 });
+  setTime(13100);
+  update();
+  expect(audio.currentTime).toBeCloseTo(4.1);
+  setTime(15600);
+  update();
+  expect(audio.currentTime).toBeCloseTo(4.1);
+  service.applySnapshot({ ...live, revision: 3, startedAtMs: null, position: 6 });
+  setTime(26000);
+  update();
+  expect(audio.paused).toBe(true);
+  expect(audio.currentTime).toBe(6);
+  service.reset();
+});
+
+test('ambient correction uses the short way around the seam without seeking', () => {
+  const { service, voices, setTime } = setup();
+  const state = initialBard();
+  state.ambience.wind.startedAtMs = 12000;
+  service.applySnapshot(state);
+  const audio = voices[0];
+  Object.defineProperty(audio, 'readyState', { value: 4 });
+  audio.playbackRate = 1;
+  const update = () => audio.ontimeupdate?.(new Event('timeupdate'));
+  audio.currentTime = 9.8;
+  setTime(22100);
+  update();
+  expect(audio.playbackRate).toBe(1.04);
+  expect(audio.currentTime).toBe(9.8);
+  audio.currentTime = 0.5;
+  update();
+  expect(audio.playbackRate).toBe(0.96);
+  audio.currentTime = 0.15;
+  update();
+  expect(audio.playbackRate).toBe(1);
+  service.reset();
+});

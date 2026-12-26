@@ -8,7 +8,7 @@ import type { MapAsset } from '../domain/tabletop/types';
 import type { AssetService } from './AssetService';
 
 type Channel = 'music' | Layer;
-type Voice = { audio: HTMLAudioElement; url: string; owned: boolean; attempt: number; catchUp: boolean };
+type Voice = { audio: HTMLAudioElement; url: string; owned: boolean; attempt: number; catchUp: boolean; checkSeek: boolean };
 type Output = { volume: number; muted: boolean };
 type Playback = Output & { duration: number; position: number; loading: boolean; decodeFailed: boolean; errors: Partial<Record<Channel, string>> };
 const level = (n: number) => Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0;
@@ -204,6 +204,7 @@ export class BardService {
           // A seek outside the prefix fires waiting while seeking. Arm one
           // correction for the new timeline, never for the correction itself.
           voice.catchUp = true;
+          voice.checkSeek = next.startedAtMs !== null && next.position !== prev.position;
           this.align('music', voice);
         }
         if (next.startedAtMs === null) {
@@ -256,7 +257,7 @@ export class BardService {
   }
 
   private attach(channel: Channel, blob: Blob | string) {
-    const voice = { audio: this.makeAudio(), owned: typeof blob !== 'string', url: typeof blob === 'string' ? blob : URL.createObjectURL(blob), attempt: 0, catchUp: true };
+    const voice = { audio: this.makeAudio(), owned: typeof blob !== 'string', url: typeof blob === 'string' ? blob : URL.createObjectURL(blob), attempt: 0, catchUp: true, checkSeek: false };
     const { audio } = voice;
     this.voices.set(channel, voice);
     audio.loop = channel !== 'music' || this.state.get().repeat;
@@ -277,8 +278,25 @@ export class BardService {
       if (channel === 'music') this.patch({ loading: false, decodeFailed: true });
       this.error(channel, 'Не удалось прочитать звук. Проверьте формат файла.');
     };
+    audio.ontimeupdate = () => {
+      if (!audio.paused && !audio.ended && !audio.seeking && audio.readyState >= 3) {
+        // A seek may silently stall in WebKit with readyState 4. Only one
+        // extra correction per explicit seek, never a chain of new seeks.
+        if (channel === 'music' && voice.checkSeek && this.state.get().startedAtMs !== null) {
+          if (this.align(channel, voice, 0.6)) voice.checkSeek = false;
+        }
+        if (channel !== 'music' && Number.isFinite(audio.duration) && audio.duration > 0) {
+          // Ease ambient drift without jumping over the end of a loop.
+          const target = this.target(channel, voice);
+          const delta = target - audio.currentTime;
+          const phase = delta - Math.round(delta / audio.duration) * audio.duration;
+          const rate = Math.abs(phase) < 0.09 ? 1 : phase > 0 ? 1.04 : 0.96;
+          if (Math.abs(audio.playbackRate - rate) > 0.001) audio.playbackRate = rate;
+        }
+      }
+      if (channel === 'music') this.patch({ position: audio.currentTime });
+    };
     if (channel === 'music') {
-      audio.ontimeupdate = () => this.patch({ position: audio.currentTime });
       audio.ondurationchange = () => {
         if (Number.isFinite(audio.duration)) this.patch({ duration: audio.duration });
       };
@@ -294,16 +312,22 @@ export class BardService {
     this.play(channel, voice);
   }
 
-  private align(channel: Channel, voice: Voice, tolerance = 0) {
+  private target(channel: Channel, voice: Voice) {
     const state = this.state.get();
     const time = this.now() + this.offsetMs;
-    const target = channel === 'music'
+    return channel === 'music'
       ? positionAt(state, time, this.playback.get().duration)
       : positionAt({ startedAtMs: state.ambience[channel].startedAtMs, position: 0, repeat: true }, time,
         Number.isFinite(voice.audio.duration) && voice.audio.duration > 0 ? voice.audio.duration : ambience[channel].seconds);
-    if (Math.abs(voice.audio.currentTime - target) < tolerance) return;
+  }
+
+  private align(channel: Channel, voice: Voice, tolerance = 0) {
+    const target = this.target(channel, voice);
+    const delta = Math.abs(voice.audio.currentTime - target);
+    if (delta < tolerance || (voice.audio.loop && Math.abs(voice.audio.duration - delta) < tolerance)) return false;
     voice.audio.currentTime = target;
     if (channel === 'music') this.patch({ position: target });
+    return true;
   }
 
   private play(channel: Channel, voice: Voice) {
