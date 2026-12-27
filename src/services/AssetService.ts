@@ -9,10 +9,15 @@ interface PutAssetBlobOptions {
   updateSceneTable?: boolean;
 }
 
+interface SaveFileOptions extends PutAssetBlobOptions {
+  reuseIdentical?: boolean;
+  isCurrent?: () => boolean;
+}
+
 export class AssetService {
   constructor(private blobStore: AssetBlobStore | null = createAssetBlobStore()) {}
 
-  async saveFile(file: File, options: PutAssetBlobOptions = {}): Promise<MapAsset> {
+  async saveFile(file: File, options: SaveFileOptions = {}): Promise<MapAsset> {
     const optimized = await optimizeImageForStorage(file, file.name);
     // Safari/WebKit may reject a File instance when Dexie sends it through
     // IndexedDB's structured clone. Persist a plain Blob for every asset while
@@ -20,6 +25,10 @@ export class AssetService {
     const storedBlob = optimized.blob instanceof File
       ? optimized.blob.slice(0, optimized.blob.size, optimized.blob.type || file.type)
       : optimized.blob;
+    if (options.reuseIdentical) {
+      const existing = await this.findIdenticalFile(storedBlob);
+      if (existing) return existing;
+    }
     const asset = createMapAsset({
       name: optimized.name || 'Ассет сцены',
       mimeType: storedBlob.type || file.type || 'application/octet-stream',
@@ -27,6 +36,10 @@ export class AssetService {
       storage: 'indexeddb'
     });
     await this.putBlob(asset.id, storedBlob);
+    if (options.isCurrent && !options.isCurrent()) {
+      await this.deleteBlob(asset.id);
+      throw new Error('Мир изменился.');
+    }
     if (options.updateSceneTable !== false) {
       sceneTableStore.update((state) => ({
         ...state,
@@ -36,33 +49,26 @@ export class AssetService {
     return asset;
   }
 
-  /** Save a new immutable snapshot, or reuse the same PNG from this world. */
-  async saveSketchPng(png: Blob, isCurrent: () => boolean): Promise<MapAsset> {
+  async saveSketch(png: Blob, isCurrent: () => boolean): Promise<MapAsset> {
     if (png.type !== 'image/png' || !png.size || !isCurrent()) throw new Error('Скетч недоступен.');
-    const assets = Object.values(sceneTableStore.get().assets);
+    const names = new Set(Object.values(sceneTableStore.get().assets).map(asset => asset.name));
+    let index = 1;
+    while (names.has(`Скетч ${index}.webp`) || names.has(`Скетч ${index}.png`)) index++;
+    const file = new File([png], `Скетч ${index}.png`, { type: png.type });
+    return this.saveFile(file, { reuseIdentical: true, isCurrent });
+  }
+
+  // Compare the actual encoded bytes in this world's catalog, including after reload.
+  private async findIdenticalFile(blob: Blob): Promise<MapAsset | undefined> {
     let bytes: Uint8Array | undefined;
-    for (const asset of assets) {
-      if (!asset.sketchPng || asset.byteSize !== png.size || asset.storage !== 'indexeddb') continue;
+    for (const asset of Object.values(sceneTableStore.get().assets)) {
+      if (asset.storage !== 'indexeddb' || asset.mimeType !== blob.type || asset.byteSize !== blob.size) continue;
       const saved = await this.getBlob(asset.id);
-      if (!saved || saved.type !== png.type || saved.size !== png.size) continue;
-      bytes ??= new Uint8Array(await png.arrayBuffer());
+      if (!saved || saved.type !== blob.type || saved.size !== blob.size) continue;
+      bytes ??= new Uint8Array(await blob.arrayBuffer());
       const other = new Uint8Array(await saved.arrayBuffer());
       if (bytes.every((byte, i) => byte === other[i]) && sceneTableStore.get().assets[asset.id]) return asset;
     }
-
-    const names = new Set(assets.map(asset => asset.name));
-    let index = 1;
-    while (names.has(`Скетч ${index}.png`)) index++;
-    const asset = createMapAsset({
-      name: `Скетч ${index}.png`, mimeType: png.type, byteSize: png.size, storage: 'indexeddb', sketchPng: true
-    });
-    await this.putBlob(asset.id, png);
-    if (!isCurrent()) {
-      await this.deleteBlob(asset.id);
-      throw new Error('Мир изменился.');
-    }
-    sceneTableStore.update(state => ({ ...state, assets: { ...state.assets, [asset.id]: asset } }));
-    return asset;
   }
 
   async getObjectUrl(assetId: string): Promise<string | null> {
@@ -221,9 +227,7 @@ export class AssetService {
     const source = isOptimizableImageType(effectiveMimeType) && blob.type !== effectiveMimeType
       ? blob.slice(0, blob.size, effectiveMimeType)
       : blob;
-    const optimized = asset.sketchPng && effectiveMimeType === 'image/png'
-      ? { blob: source, name: asset.name, optimized: false }
-      : await optimizeImageForStorage(source, asset.name);
+    const optimized = await optimizeImageForStorage(source, asset.name);
     const normalized: MapAsset = {
       ...asset,
       name: optimized.name || asset.name,
@@ -231,6 +235,7 @@ export class AssetService {
       byteSize: optimized.blob.size,
       mimeType: optimized.blob.type || effectiveMimeType || 'application/octet-stream'
     };
+    if (optimized.optimized) normalized.resourcePath = undefined;
     normalized.resourcePath = assetResourcePath(normalized);
     return { asset: normalized, blob: optimized.blob, optimized: optimized.optimized };
   }

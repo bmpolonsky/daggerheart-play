@@ -647,7 +647,7 @@ test('a failed draft read cannot overwrite existing edits and can be retried', a
   await expect(description).toHaveValue('Долина туманов');
 });
 
-test('sketch PNG survives picker, reload and edits without rewriting the assigned map', async ({ page, browser }, info) => {
+test('sketch uses the world image format and survives picker, reload and edits without rewriting the assigned map', async ({ page, browser, browserName }, info) => {
   test.setTimeout(60000);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.addInitScript(() => {
@@ -693,18 +693,24 @@ test('sketch PNG survives picker, reload and edits without rewriting the assigne
   await page.mouse.move(box.x + box.width * .5, box.y + box.height - 1, { steps: 8 });
   await page.mouse.up();
   const original = await pixels();
+  // WebKit can decode WebP but may return PNG when asked to encode WebP.
+  const expected = await canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL('image/webp', 0.84));
+  const ext = expected.startsWith('data:image/webp;') ? 'webp' : 'png';
+  if (browserName === 'chromium') expect(ext).toBe('webp');
+  const firstName = `Скетч 1.${ext}`;
+  const secondName = `Скетч 2.${ext}`;
   await page.evaluate(() => sessionStorage.setItem('failBlob', '1'));
   await save.click();
   await expect(d.getByRole('alert')).toContainText('Не удалось сохранить скетч');
   expect(await pixels()).toBe(original);
   await page.evaluate(() => sessionStorage.removeItem('failBlob'));
   await save.click();
-  await expect(d.getByText('Скетч 1.png в файлах мира')).toBeVisible();
+  await expect(d.getByText(`${firstName} в файлах мира`)).toBeVisible();
   await expect(d.getByRole('alert')).toHaveCount(0);
   if (process.env.GENERATOR_SCREENSHOT_DIR) await page.screenshot({ path: process.env.GENERATOR_SCREENSHOT_DIR + '/saved.png' });
   await close();
 
-  const readMap = () => page.evaluate(async () => {
+  const readMap = (target = page) => target.evaluate(async firstName => {
     function read<T>(request: IDBRequest<T>): Promise<T> {
       return new Promise((resolve, reject) => {
         request.onsuccess = () => resolve(request.result);
@@ -715,8 +721,8 @@ test('sketch PNG survives picker, reload and edits without rewriting the assigne
     const library = await read(db.transaction('documents').objectStore('documents').get('current-game'));
     db.close();
     const world = library.worlds[library.activeWorldId];
-    const sketches = Object.values(world.shared.assets).filter((a: any) => a.sketchPng) as Array<{ id: string; name: string }>;
-    const first = sketches.find(a => a.name === 'Скетч 1.png')!;
+    const sketches = Object.values(world.shared.assets) as Array<{ id: string; name: string; mimeType: string }>;
+    const first = sketches.find(a => a.name === firstName)!;
     const scenes = Object.values(world.games[world.activeGameId].state.sceneTable.scenes) as Array<{ backgroundAssetId?: string }>;
     const files = await read(indexedDB.open('daggerheart-play-assets'));
     const blob = await read(files.transaction('assets').objectStore('assets').get(first.id));
@@ -727,11 +733,16 @@ test('sketch PNG survives picker, reload and edits without rewriting the assigne
       reader.onerror = () => reject(reader.error);
       reader.readAsDataURL(new Blob([blob.bytes], { type: blob.type }));
     });
-    return { data, id: first.id, assigned: scenes.some(s => s.backgroundAssetId === first.id),
+    const signature = String.fromCharCode(...new Uint8Array(blob.bytes, 0, 12));
+    return { data, mimeType: first.mimeType, type: blob.type, signature: signature.slice(0, 4) + signature.slice(8),
+      id: first.id, assigned: scenes.some(s => s.backgroundAssetId === first.id),
       count: sketches.length, writes: Number(sessionStorage.getItem('blobWrites')) };
-  });
+  }, firstName);
   const snapshot = await readMap();
-  expect(snapshot).toMatchObject({ data: original, assigned: false, count: 1, writes: 1 });
+  expect(snapshot).toMatchObject({ mimeType: `image/${ext}`, type: `image/${ext}`, assigned: false, count: 1, writes: 1 });
+  if (ext === 'webp') expect(snapshot.signature).toBe('RIFFWEBP');
+  else expect(snapshot.signature.startsWith('\x89PNG')).toBe(true);
+  expect(snapshot.data === expected).toBe(true);
   const library = await openGameLibrary(page);
   await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Сцены' }).click();
   await library.locator('.player-tools-scene-preview').getByRole('button', { name: 'Из хранилища' }).click();
@@ -740,7 +751,7 @@ test('sketch PNG survives picker, reload and edits without rewriting the assigne
   await expect(picker.getByRole('button', { name: /^Выбрать / })).toHaveCount(1);
   await expect.poll(() => picker.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(960);
   if (process.env.GENERATOR_SCREENSHOT_DIR) await page.screenshot({ path: process.env.GENERATOR_SCREENSHOT_DIR + '/picker.png' });
-  await picker.getByRole('button', { name: 'Выбрать Скетч 1.png' }).click();
+  await picker.getByRole('button', { name: `Выбрать ${firstName}` }).click();
   await expect(picker).toHaveCount(0);
   await library.getByRole('button', { name: 'Закрыть библиотеку' }).click();
   await expect.poll(async () => (await readMap()).assigned).toBe(true);
@@ -757,23 +768,23 @@ test('sketch PNG survives picker, reload and edits without rewriting the assigne
     });
   });
   await page.reload();
-  await expect.poll(async () => (await background(page)) === original).toBe(true);
+  await expect.poll(async () => (await background(page)) === snapshot.data).toBe(true);
   await reopenGenerator(page);
   expect(await pixels()).toBe(original);
   await save.click();
-  await expect(d.getByText('Скетч 1.png в файлах мира')).toBeVisible();
+  await expect(d.getByText(`${firstName} в файлах мира`)).toBeVisible();
   expect(await readMap()).toEqual({ ...snapshot, assigned: true });
   await canvas.click({ position: { x: 60, y: 60 } });
   expect(await pixels()).not.toBe(original);
   await save.click();
-  await expect(d.getByText('Скетч 2.png в файлах мира')).toBeVisible();
+  await expect(d.getByText(`${secondName} в файлах мира`)).toBeVisible();
   expect(await readMap()).toEqual({ ...snapshot, assigned: true, count: 2, writes: 2 });
   await close();
-  expect((await background(page)) === original).toBe(true);
+  expect((await background(page)) === snapshot.data).toBe(true);
   await openGeneratorSettings(page);
   await section('Файлы');
   await expect(settings.getByRole('checkbox', { name: label })).not.toBeChecked();
-  await expect(settings.getByRole('heading', { name: /^Скетч [12]\.png$/ })).toHaveCount(2);
+  await expect(settings.getByRole('heading', { name: new RegExp(`^Скетч [12]\\.${ext}$`) })).toHaveCount(2);
   await expect(settings.locator('.dh-card img')).toHaveCount(2);
   await page.screenshot({ path: info.outputPath('versions.png') });
   await section('Резервные копии');
@@ -790,11 +801,14 @@ test('sketch PNG survives picker, reload and edits without rewriting the assigne
     await expect(fresh.getByText(/Мир импортирован/)).toBeVisible();
     await fresh.getByRole('button', { name: 'Закрыть миры' }).click();
     await fresh.getByRole('button', { name: 'Открыть игру' }).click();
-    await expect.poll(async () => (await background(fresh)) === original).toBe(true);
+    await expect.poll(async () => (await background(fresh)) === snapshot.data).toBe(true);
+    const imported = await readMap(fresh);
+    expect(imported).toMatchObject({ mimeType: snapshot.mimeType, type: snapshot.type, signature: snapshot.signature, count: 2, assigned: true });
+    expect(imported.data === snapshot.data).toBe(true);
     await fresh.screenshot({ path: info.outputPath('restored.png') });
     const restored = await openGeneratorSettings(fresh);
     await restored.getByLabel('Разделы настроек').getByRole('button', { name: 'Файлы', exact: true }).click();
-    await expect(restored.getByRole('heading', { name: /^Скетч [12]\.png$/ })).toHaveCount(2);
+    await expect(restored.getByRole('heading', { name: new RegExp(`^Скетч [12]\\.${ext}$`) })).toHaveCount(2);
     await archive.saveAs(info.outputPath('sketch.dhworld'));
   } finally {
     await fresh.close();

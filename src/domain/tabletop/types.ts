@@ -40,8 +40,6 @@ export interface MapAsset {
   storage: 'indexeddb' | 'remote';
   url?: string;
   resourcePath?: string;
-  /** Lossless canvas snapshot. Keep PNG bytes even when preparing previews. */
-  sketchPng?: true;
   createdAt: string;
 }
 

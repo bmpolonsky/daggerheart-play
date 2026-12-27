@@ -284,7 +284,7 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
     setSaving(true);
     setSketchError('');
     try {
-      const asset = await persistenceService.saveSketchPng(pngSketchBlob(sketch), initialGameId.current);
+      const asset = await persistenceService.saveSketch(pngSketchBlob(sketch), initialGameId.current);
       if (mounted.current) setSavedSketch({ png: sketch, id: asset.id });
     } catch {
       setSketchError('Не удалось сохранить скетч в файлы мира. Попробуйте ещё раз.');
@@ -331,7 +331,7 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
           {sketchAsset
             ? <span role="status" className={styles.muted}><Check size={14} /> {sketchAsset.name} в файлах мира</span>
             : <Button variant="secondary" size="sm" iconBefore={<Save size={15} />} disabled={!sketch || locked}
-                title="Сохранить PNG в файлы мира" aria-label="Сохранить скетч в файлы мира"
+                title="Сохранить скетч в файлы мира" aria-label="Сохранить скетч в файлы мира"
                 onClick={() => void saveSketch()}>Сохранить скетч</Button>}
         </div>}
         <IconButton variant="ghost" title="Сбросить черновик" aria-label="Сбросить черновик" onClick={() => setConfirmReset(true)} disabled={locked}><RotateCcw size={17} /></IconButton>
