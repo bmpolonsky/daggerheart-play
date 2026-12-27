@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, waitForStoredMarker } from './tools-helpers';
 import { installDeterministicP2PTransport } from './game-route-helpers';
 import { importPopulatedGame, openFilledGmGame } from './filled-game-helpers';
 
@@ -153,6 +153,8 @@ test('hiding bundled resources keeps playback and custom music across picker cha
   await click('Закрыть выбор файла');
   await player.getByRole('button', { name: 'Следующий трек' }).click();
   await expect(player).toContainText('Проверка');
+  // A reload before autosave intentionally opens the draft recovery dialog.
+  await waitForStoredMarker(page, 'Проверка.wav');
   await page.reload();
   await open();
   await expect(bard.getByRole('button', { name: /^Играть: / })).toHaveCount(1);

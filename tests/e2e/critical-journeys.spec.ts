@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { unzipSync } from 'fflate';
 import { silentFile } from './silent-file';
 import { openGmGame } from './game-route-helpers';
-import { openGameLibrary, currentGameRow, renameGameRow } from './tools-helpers';
+import { openGameLibrary, currentGameRow, renameGameRow, waitForStoredMarker } from './tools-helpers';
 
 async function openWorkspace(page: Page): Promise<Locator> {
   const workspace = page.getByRole('dialog', { name: 'Библиотека игры' });
@@ -28,24 +28,6 @@ async function selectSettingsSection(workspace: Locator, name: string): Promise<
 
 async function reloadGamePage(page: Page): Promise<void> {
   await page.reload({ waitUntil: 'domcontentloaded' });
-}
-
-async function waitForStoredMarker(page: Page, marker: string, present = true): Promise<void> {
-  await expect.poll(async () => page.evaluate(async ({ marker, present }) => {
-    const project = await new Promise<unknown>((resolve, reject) => {
-      const request = indexedDB.open('daggerheart-play-game');
-      request.onerror = () => reject(request.error);
-      request.onsuccess = () => {
-        const db = request.result;
-        const transaction = db.transaction('documents', 'readonly');
-        const read = transaction.objectStore('documents').get('current-game');
-        read.onerror = () => reject(read.error);
-        read.onsuccess = () => resolve(read.result);
-        transaction.oncomplete = () => db.close();
-      };
-    });
-    return JSON.stringify(project ?? null).includes(marker) === present;
-  }, { marker, present })).toBe(true);
 }
 
 async function waitForLiveScene(page: Page, sceneName: string): Promise<void> {
