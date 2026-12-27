@@ -68,6 +68,16 @@ async function image(page: Page) {
   });
 }
 
+// The module owns one SQL relay per worker. Browser storage remains isolated per test.
+let closeRelay: (() => Promise<void>) | undefined;
+test.beforeAll(async () => {
+  const relayPath = './local.mjs';
+  const relay = await import(relayPath);
+  closeRelay = relay.closeRelay;
+  expect(relay.relayPort).toBe(54583);
+});
+test.afterAll(async () => { await closeRelay?.(); });
+
 for (const updateWorker of [false, true]) {
   test('4e9ca70 to RC with Roomstep and original map, ' + (updateWorker ? 'explicit worker update' : 'ordinary reload'), upgrade(updateWorker));
 }
@@ -85,11 +95,8 @@ function upgrade(updateWorker: boolean) {
         res.end(body);
       } catch { res.writeHead(404).end(); }
     });
-    const relayPath = './local.mjs';
-    const relay = await import(relayPath);
     const guest = await browser.newContext();
     try {
-      expect(relay.relayPort).toBe(54583);
       await new Promise<void>((ok, reject) => {
         server.once('error', reject);
         server.listen(54589, '127.0.0.1', ok);
@@ -197,7 +204,6 @@ function upgrade(updateWorker: boolean) {
       await guest.close();
       server.closeAllConnections();
       server.close();
-      await relay.closeRelay();
     }
   };
 }
