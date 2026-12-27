@@ -203,12 +203,18 @@ export class ContentService {
     contentStore.update((state) => ({ ...state, sourceFilter, tierFilter: 'all', levelFilter: 'all' }));
   }
 
-  async saveCustomContent(collection: EditableContentCollectionKey, item: EditableRawContent): Promise<EditableRawContent> {
+  async saveCustomContent(
+    collection: EditableContentCollectionKey,
+    item: EditableRawContent,
+    beforeWrite?: (existing: EditableRawContent | undefined) => void
+  ): Promise<EditableRawContent> {
     const customContent = await reloadBrowserCustomContent();
     const key = rawContentKey(item);
     const normalized = normalizeCustomRaw(collection, item);
     const items = customContent[collection] as EditableRawContent[];
-    const next = items.some((candidate) => rawContentKey(candidate) === key)
+    const existing = items.find((candidate) => rawContentKey(candidate) === key);
+    beforeWrite?.(existing);
+    const next = existing
       ? items.map((candidate) => rawContentKey(candidate) === key ? normalized : candidate)
       : [normalized, ...items];
     await replaceBrowserCustomContent({ ...customContent, [collection]: next });

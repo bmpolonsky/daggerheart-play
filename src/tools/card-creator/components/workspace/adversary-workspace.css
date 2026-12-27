@@ -1,0 +1,119 @@
+.tool-viewport--cards .adversary-workspace {
+  height: 100%;
+  overflow: auto;
+  color: var(--dh-paper-100);
+  background: var(--dh-ink-900);
+}
+.adversary-workspace h2 { border-bottom: none; }
+.adversary-workspace__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 32px;
+  align-items: start;
+  max-width: 1120px;
+  margin: auto;
+  padding: 28px 22px;
+}
+.adversary-workspace__controls, .adversary-workspace__preview {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+}
+.adversary-workspace__preview { position: sticky; top: 24px; }
+.adversary-workspace__sources {
+  --image-file-picker-compact-size: 124px;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto 124px;
+  align-items: center;
+  gap: 8px;
+}
+.adversary-workspace fieldset { margin: 0; padding: 0; border: none; min-width: 0; }
+.adversary-workspace .player-compendium-statblock { min-width: 0; grid-template-columns: minmax(0,1fr); }
+.adversary-workspace .player-compendium-statblock__damage { flex-wrap: wrap; }
+.adversary-workspace .player-compendium-statblock__prose { flex-wrap: wrap; }
+.adversary-workspace .player-compendium-statblock__prose textarea { flex: 1 1 200px; }
+.adversary-workspace .dh-toolbar { flex-wrap: wrap; }
+@media (max-width: 885px) {
+  .adversary-workspace__layout { grid-template-columns: minmax(0,1fr); padding: 16px 12px; gap: 24px; }
+  .adversary-workspace__preview { width: min(340px,100%); justify-self: center; position: static; }
+}
+@media (max-width: 720px) {
+  .adversary-workspace .player-compendium-statblock__prose textarea { flex: auto; }
+}
+@media (max-width: 520px) {
+  .adversary-workspace__sources { grid-template-columns: minmax(0,1fr) 124px; }
+  .adversary-workspace__sources > select { grid-column: 1 / -1; }
+  .adversary-workspace .player-compendium-statblock__identity { grid-template-columns: minmax(0,1fr) 58px; }
+  .adversary-workspace .player-compendium-statblock__meta select { max-width: 136px; }
+  .adversary-workspace .player-compendium-statblock__weapon { min-width: 0; }
+}
+
+/* Physical card. All type and spacing scale with its printable width. */
+.adversary-paper {
+  width: 100%;
+  aspect-ratio: 63 / 88;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  container-type: size;
+  overflow: hidden;
+  background: #fffaf0;
+  color: #261f24;
+  border-radius: 5% / 3.5%;
+  box-shadow: var(--dh-shadow);
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+.adversary-paper__body {
+  min-height: 100%;
+  background: #fffaf0;
+  font: 500 var(--adversary-font, 4.4cqw)/1.18 "DH Overpass", sans-serif;
+  padding: 5.5cqw;
+  overflow-wrap: anywhere;
+}
+.adversary-paper__body::before {
+  content: "";
+  position: absolute;
+  inset: 2cqw;
+  border: 0.32cqw solid #97713c;
+  border-radius: 3cqw;
+  pointer-events: none;
+}
+.adversary-paper .adversary-paper__body h2 {
+  font: 900 1.4em/1.1 "DH Overpass", sans-serif;
+  padding-bottom: .18em;
+  border-bottom: .4cqw solid #97713c;
+  margin: 0 0 .18em;
+  text-transform: uppercase;
+}
+.adversary-paper__body img { float: right; margin: 0 0 2cqw 2cqw; width: 21cqw; height: 21cqw; object-fit: contain; }
+.adversary-paper__body strong, .adversary-paper__body b { color: #713327; font-weight: 900; }
+.adversary-paper__body p, .adversary-paper__body article { margin: .42em 0 0; }
+.adversary-paper__rules { clear: both; padding: .44em 0; margin: .6em 0; border-block: .34cqw solid #97713c; }
+.adversary-paper__body .player-library-richtext, .adversary-paper__body .player-library-richtext * {
+  font-size: inherit;
+  color: inherit;
+  line-height: inherit;
+  margin: 0;
+}
+.adversary-paper__body .player-library-richtext ul { padding-left: 1em; }
+.adversary-paper__body .player-library-richtext table { width: 100%; table-layout: fixed; }
+@media print {
+  html:has(.adversary-workspace), body:has(.adversary-workspace),
+  #root:has(.adversary-workspace), .superapp-shell:has(.adversary-workspace),
+  .superapp-content:has(.adversary-workspace), .tool-viewport--cards:has(.adversary-workspace),
+  .tool-viewport--cards .adversary-workspace, .adversary-workspace__layout, .adversary-workspace__preview {
+    display: block;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    position: static;
+    margin: 0;
+    padding: 0;
+    background: white;
+  }
+  body:has(.adversary-workspace) > :not(#root), .adversary-workspace__controls,
+  .adversary-workspace__preview > :not(.adversary-paper) { display: none !important; }
+  .adversary-paper { width: 63mm; height: 88mm; break-inside: avoid; box-shadow: none; }
+}

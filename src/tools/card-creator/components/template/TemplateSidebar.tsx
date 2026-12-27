@@ -19,6 +19,7 @@ interface TemplateSidebarProps {
   customCards: CustomCardRecord[];
   onSelectCustomCard: (record: CustomCardRecord) => void;
   onDeleteCustomCard: (record: CustomCardRecord) => void;
+  onOpenAdversaries: () => void;
   onOpenDomainManager: () => void;
 }
 
@@ -32,6 +33,7 @@ export function TemplateSidebar({
   customCards,
   onSelectCustomCard,
   onDeleteCustomCard,
+  onOpenAdversaries,
   onOpenDomainManager,
 }: TemplateSidebarProps) {
   const normalizedSearch = searchTerm.trim().toLowerCase();
@@ -101,6 +103,7 @@ export function TemplateSidebar({
           onInput={(event: any) => onSearchChange(event.currentTarget.value)}
           inputClassName="sidebar__search-input"
         />
+        <Button fullWidth className="sidebar__domain-button" onClick={onOpenAdversaries}>Карточки противников</Button>
         <Button
           variant="secondary"
           fullWidth
