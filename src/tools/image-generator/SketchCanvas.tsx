@@ -1,5 +1,6 @@
 /** @jsxImportSource preact */
-import { Circle, Crosshair, Eraser, Hand, Keyboard, Magnet, Plus, Grid3X3, ImagePlus, Minus, PaintBucket, Pencil, Pipette, Redo2, Square, Trash2, Undo2 } from 'lucide-react';
+import { Circle, Crosshair, Eraser, Hand, Keyboard, Magnet, Plus, Grid3X3, Minus, PaintBucket, Pencil, Pipette, Redo2, Square, Trash2, Undo2 } from 'lucide-react';
+import type { RefObject } from 'preact';
 import { useLayoutEffect, useEffect, useRef, useState } from 'preact/hooks';
 import { Button, ConfirmDialog, IconButton, Notice, RangeField, Toolbar } from '../../ui/components/common';
 import type { ImageSize } from './prompt';
@@ -35,14 +36,15 @@ interface SketchCanvasProps {
   frames: ImageData[];
   onChange: (data: Pick<ImageDraft, 'sketch' | 'undo'>) => void;
   onSettings: (settings: SketchSettings) => void;
+  referenceInput: RefObject<HTMLInputElement>;
   reference?: { url: string; serial: number };
 }
 
-export function SketchCanvas({ onChange, onSettings, initial, frames, reference, size, active }: SketchCanvasProps) {
+export function SketchCanvas({ onChange, onSettings, initial, frames, reference, referenceInput, size, active }: SketchCanvasProps) {
   const { width: frameWidth, height: frameHeight } = sketchFrames[size];
   const aspectRatio = frameWidth + ' / ' + frameHeight;
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
   const history = useRef<ImageData[]>(frames);
   const index = useRef(Math.max(0, frames.length - 1));
   const encoded = useRef(new WeakMap<ImageData, string | null>());
@@ -394,8 +396,19 @@ export function SketchCanvas({ onChange, onSettings, initial, frames, reference,
         </div>
         <div className={styles.range}><RangeField label={tool === 'eraser' ? 'Ластик' : 'Толщина'} size="compact" min={1} max={50} value={width} valueLabel={width + ' px'} onInput={e => setWidth(Number(e.currentTarget.value))} /></div>
       </Toolbar>
-      <input ref={fileRef} hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={e => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ''; void upload(file); }} />
-      <div className={styles.canvasStage} style={{ aspectRatio }}>
+      <input ref={referenceInput} hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={e => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ''; void upload(file); }} />
+      <div className={styles.canvasStage} style={{ aspectRatio }} data-dragging={dragging}
+        onDragOver={event => {
+          if (!Array.from(event.dataTransfer?.types ?? []).includes('Files')) return;
+          event.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
+        onDrop={event => {
+          setDragging(false);
+          event.preventDefault();
+          void upload(event.dataTransfer?.files[0]);
+        }}>
         <div ref={navigation.frame} className={styles.canvasFrame} style={{ aspectRatio, width: 'min(100%, ' + (100 * frameWidth / frameHeight) + 'cqh)' }}>
           <div className={styles.paper} style={{ transform: 'translate(' + (100 * view.x) + '%, ' + (100 * view.y) + '%) scale(' + view.zoom + ')' }}>
             <canvas ref={canvasRef} tabIndex={0} aria-label="Полотно эскиза" width={frameWidth} height={frameHeight}
@@ -406,12 +419,13 @@ export function SketchCanvas({ onChange, onSettings, initial, frames, reference,
           </div>
           <span ref={cursor} className={styles.brushCursor} hidden aria-hidden="true"
             style={{ width: (100 * width * view.zoom / frameWidth) + '%', visibility: ring ? 'visible' : 'hidden' }} />
-          {blank && <div className={styles.blank} aria-hidden="true"><Pencil size={24} />Нарисуйте эскиз<small>или оставьте холст пустым</small></div>}
+          {(blank || dragging) && <div className={styles.blank} aria-hidden="true"><Pencil size={24} />
+            {dragging ? 'Открыть на холсте' : 'Нарисуйте скетч'}<small>{dragging ? 'Замену можно отменить' : 'или перетащите сюда изображение'}</small>
+          </div>}
         </div>
       </div>
       {error && <Notice tone="error" role="alert">{error}</Notice>}
       <Toolbar className={styles.utilities} aria-label="Холст">
-        <Button variant="secondary" aria-label="Загрузить референс" iconBefore={<ImagePlus size={16} />} onClick={() => fileRef.current?.click()}>Референс</Button>
         <div className={styles.toolGroup}>
           <IconButton variant={hand ? 'primary' : 'ghost'} aria-label="Перемещать холст" aria-pressed={hand} title="Перемещать холст (Пробел)" onClick={() => { setHand(v => !v); setPicking(false); }}><Hand size={17} /></IconButton>
           <IconButton variant="ghost" aria-label="Уменьшить" disabled={view.zoom <= 1} onClick={() => navigation.zoom(1 / 1.25)}><Minus size={17} /></IconButton>

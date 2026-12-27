@@ -1,11 +1,11 @@
 /** @jsxImportSource preact */
-import { Check, Copy, Download, DraftingCompass, ExternalLink, Images, ImageUp, Layers2, Map, Maximize2, Mountain, Pencil, RectangleHorizontal, RectangleVertical, RotateCcw, Save, Sparkles, Square, UserRound, X } from 'lucide-react';
+import { Check, ChevronDown, Copy, Download, DraftingCompass, ExternalLink, ImagePlus, Images, ImageUp, Layers2, Map, Maximize2, Mountain, Pencil, RectangleHorizontal, RectangleVertical, RotateCcw, Save, Sparkles, Square, UserRound, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useStream } from '../../core/hooks/useStream';
 import { gameStore, sceneTableStore } from '../../stores/gameStores';
 import { DEFAULT_SCENE_BACKGROUND_FRAMING } from '../../domain/tabletop/sceneBackground';
 import { assetService, persistenceService, sceneTableService } from '../../services/serviceRegistry';
-import { Badge, Button, ChoiceCard, ConfirmDialog, Dialog, IconButton, Notice, SectionHeader, SegmentedControl, SelectField, Surface, TabButton, Tabs, TextAreaField, TextField, Toolbar } from '../../ui/components/common';
+import { ActionMenu, Badge, Button, ChoiceCard, ConfirmDialog, Dialog, IconButton, Notice, SectionHeader, SegmentedControl, SelectField, Surface, TabButton, Tabs, TextAreaField, TextField, Toolbar } from '../../ui/components/common';
 import { generateRpgImage, imageGatewayConfigured, type ImageGateway } from './imageGateway';
 import { imageStyles, type ImageMode, type ImageModel, type ImageQuality, type ImageSize, type ImageStyle } from './prompt';
 import { compileManualPrompt, copySketchPng, pastedImageFiles, pngSketchBlob, validateImportedImage } from './manualHandoff';
@@ -82,6 +82,7 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
   const [sketchFallback, setSketchFallback] = useState(false);
   const [promptFallback, setPromptFallback] = useState(false);
   const [importing, setImporting] = useState(false);
+  const referenceInput = useRef<HTMLInputElement>(null);
   const importInput = useRef<HTMLInputElement>(null);
   const nextId = useRef(1);
   const pending = useRef<AbortController | null>(null);
@@ -327,13 +328,6 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
           <TabButton active={!viewingResult} onClick={() => showGallery(false)}><Pencil size={15} />Эскиз</TabButton>
           <TabButton active={viewingResult} onClick={() => showGallery(true)}><Images size={16} />Галерея <Badge>{results.length}</Badge></TabButton>
         </Tabs>}
-        {!viewingResult && <div className={styles.sketchSave}>
-          {sketchAsset
-            ? <span role="status" className={styles.muted}><Check size={14} /> {sketchAsset.name} в файлах мира</span>
-            : <Button variant="secondary" size="sm" iconBefore={<Save size={15} />} disabled={!sketch || locked}
-                title="Сохранить скетч в файлы мира" aria-label="Сохранить скетч в файлы мира"
-                onClick={() => void saveSketch()}>Сохранить скетч</Button>}
-        </div>}
         <IconButton variant="ghost" title="Сбросить черновик" aria-label="Сбросить черновик" onClick={() => setConfirmReset(true)} disabled={locked}><RotateCcw size={17} /></IconButton>
         <IconButton variant="ghost" title="Закрыть" aria-label="Закрыть генератор" onClick={close} disabled={saving || importing || draftBusy}><X size={21} /></IconButton>
       </header>
@@ -362,6 +356,21 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
               ]} />
             </div>
           </div>
+          {!viewingResult && <div className={styles.sketchFiles}>
+            <SectionHeader title="Скетч" actions={
+              <Button variant="ghost" size="xs" disabled={!sketch} title="Скачать эскиз (PNG)" aria-label="Скачать эскиз (PNG)"
+                iconBefore={<Download size={14} />} onClick={downloadSketch}>Скачать PNG</Button>
+            } />
+            <div className={styles.copyActions}>
+              <Button size="sm" disabled={locked} iconBefore={<ImagePlus size={15} />} aria-label="Открыть файл на холсте"
+                title="Открыть изображение на холсте" onClick={() => referenceInput.current?.click()}>Открыть файл</Button>
+              {sketchAsset
+                ? <span role="status" className={styles.saved} title={sketchAsset.name + ' в файлах мира'}><Check size={14} /> {sketchAsset.name}</span>
+                : <Button size="sm" iconBefore={<Save size={15} />} disabled={!sketch || locked}
+                    title="Сохранить скетч в файлы мира" aria-label="Сохранить скетч в файлы мира"
+                    onClick={() => void saveSketch()}>В файлы мира</Button>}
+            </div>
+          </div>}
           {viewingResult && <div className={styles.saveFields}>
             <TextField label="Название файла" value={current.name} disabled={saving || !!current.savedAssetId} onInput={e => { const name = e.currentTarget.value; setResults(items => items.map(item => item.id === current.id ? { ...item, name } : item)); }} />
             {current.savedAssetId && !status && <p className={styles.muted}><Check size={14} /> Сохранено в файлах мира</p>}
@@ -374,22 +383,20 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
             {status && <Notice tone="success" role="status">{status}</Notice>}
           </div>}
           <div className={styles.handoff}>
-            <SectionHeader title="Подготовить" />
+            <SectionHeader title={viewingResult ? 'Ещё вариант' : 'Генерация'} />
             <div className={styles.copyActions}>
               <Button variant={viewingResult ? 'secondary' : 'primary'} iconBefore={<Copy size={15} />} aria-label="Копировать промпт" disabled={!description.trim() && !sketch} onClick={() => void copyPrompt()}>Копировать промпт</Button>
               <Button variant="secondary" iconBefore={<Copy size={15} />} aria-label="Копировать скетч" title="Копировать скетч (PNG)" disabled={!sketch} onClick={() => void copySketch()}>Копировать скетч</Button>
             </div>
             {copyStatus && <small role="status" className={styles.muted}>{copyStatus}</small>}
-            {sketchFallback && sketch && <Button fullWidth size="sm" variant="ghost" iconBefore={<Download size={14} />} onClick={downloadSketch}>Скачать эскиз (PNG)</Button>}
+            {viewingResult && sketchFallback && sketch && <Button fullWidth size="sm" variant="ghost" iconBefore={<Download size={14} />} onClick={downloadSketch}>Скачать эскиз (PNG)</Button>}
             {promptFallback && <TextAreaField label="Готовый промпт" readOnly rows={5} value={compileManualPrompt({ mode, style, description, hasSketch: !!sketch }, size)} />}
-          </div>
-          <div className={styles.generators}>
-            <SectionHeader title="Открыть генератор" />
-            <div className={styles.copyActions}>
-              {generators.map(([label, url]) =>
-                <Button key={url} variant="ghost" size="sm" aria-label={`Открыть ${label}`} iconAfter={<ExternalLink size={13} />}
-                  onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}>{label}</Button>)}
-            </div>
+            <ActionMenu ariaLabel="Генераторы изображений" items={generators.map(([label, url]) => ({
+              id: url, label, icon: <ExternalLink size={14} />,
+              onSelect: () => window.open(url, '_blank', 'noopener,noreferrer')
+            }))} renderTrigger={props =>
+              <Button {...props} fullWidth size="sm" iconBefore={<ExternalLink size={15} />} iconAfter={<ChevronDown size={14} />}>Открыть генератор</Button>
+            } />
           </div>
           {configured && !viewingResult && <>
             <div className={styles.divider} />
@@ -413,17 +420,16 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
             onDragOver={e => { if (Array.from(e.dataTransfer?.types ?? []).includes('Files')) { e.preventDefault(); setDragging(true); } }}
             onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false); }}
             onDrop={e => { setDragging(false); const files = Array.from(e.dataTransfer?.files ?? []); if (files.length) { e.preventDefault(); void importResults(files); } }}>
-            <ImageUp size={22} aria-hidden="true" />
-            <strong>Добавить в библиотеку мира</strong>
-            <small>Перетащите файл или вставьте его сюда ({pasteShortcut}), затем нажмите «Сохранить».</small>
-            <Button size="sm" variant="secondary" disabled={locked} onClick={() => importInput.current?.click()}>{importing ? 'Открываем…' : 'Загрузить файл'}</Button>
+            <Button variant="ghost" fullWidth disabled={locked} iconBefore={<ImageUp size={18} />}
+              onClick={() => importInput.current?.click()}>{importing ? 'Открываем…' : viewingResult ? 'Загрузить ещё' : 'Результат для библиотеки мира'}</Button>
+            <small>Выберите файл, перетащите или вставьте {pasteShortcut}</small>
           </div>
           <input ref={importInput} hidden type="file" multiple accept="image/png,image/jpeg,image/webp" onChange={e => { const files = Array.from(e.currentTarget.files ?? []); e.currentTarget.value = ''; void importResults(files); }} />
           {error && <Notice tone="error" role="alert">{error}</Notice>}
         </Surface>
         <div className={styles.stage}>
           <div className={styles.canvasPanel} hidden={viewingResult}>
-            <SketchCanvas key={resetCount} active={!viewingResult && !draftBusy} onChange={update} onSettings={tools => update({ tools })}
+            <SketchCanvas referenceInput={referenceInput} key={resetCount} active={!viewingResult && !draftBusy} onChange={update} onSettings={tools => update({ tools })}
               initial={resetCount ? emptyDraft : initial} frames={resetCount ? [] : frames} reference={reference} size={size} />
           </div>
           {viewingResult && <section className={styles.resultPanel} aria-label="Галерея">

@@ -159,7 +159,9 @@ test('mobile generator remains scrollable and supports reference upload, shapes 
     const ctx=c.getContext('2d')!;ctx.fillStyle='#205c81';ctx.fillRect(0,0,160,120);
     return c.toDataURL().split(',')[1];
   });
-  await dialog.getByRole('region',{name:'Эскиз',exact:true}).locator('input[type=file]').setInputFiles({name:'reference.png',mimeType:'image/png',buffer:Buffer.from(data,'base64')});
+  const chooser = page.waitForEvent('filechooser');
+  await dialog.getByRole('button', { name: 'Открыть файл на холсте' }).click();
+  await (await chooser).setFiles({name:'reference.png',mimeType:'image/png',buffer:Buffer.from(data,'base64')});
   await expect.poll(()=>canvas.evaluate((el:HTMLCanvasElement)=>el.toDataURL())).not.toBe(initial);
   const uploaded = await canvas.evaluate((el:HTMLCanvasElement)=>el.toDataURL());
   await dialog.getByRole('button',{name:'Очистить эскиз',exact:true}).click();
@@ -228,7 +230,11 @@ test('manual handoff copies separate MIME types, opens four plain generator URLs
   const refInput = dialog.getByRole('region',{name:'Эскиз',exact:true}).locator('input[type=file]');
   await refInput.setInputFiles({name:'reference.png',mimeType:'image/png',buffer:Buffer.from(sample,'base64')});
   await expect(dialog.getByRole('button',{name:'Копировать скетч',exact:true})).toBeEnabled();
-  await dialog.getByRole('button',{name:'Открыть ChatGPT',exact:true}).click();
+  const openExternal = async (name: string) => {
+    await dialog.getByRole('button', { name: 'Открыть генератор', exact: true }).click();
+    await page.getByRole('menuitem', { name, exact: true }).click();
+  };
+  await openExternal('ChatGPT');
   await dialog.getByRole('button',{name:'Копировать скетч',exact:true}).click();
   await expect(dialog.getByText('Эскиз скопирован как PNG.')).toBeVisible();
   await dialog.getByRole('button',{name:'Копировать промпт',exact:true}).click();
@@ -242,14 +248,14 @@ test('manual handoff copies separate MIME types, opens four plain generator URLs
   expect(calls[2].text).toContain('landscape (3:2)');
   expect(calls[2].text).toContain('REFERENCE INTERPRETATION');
   for (const name of ['Gemini', 'Microsoft Copilot', 'Алиса AI']) {
-    await dialog.getByRole('button', { name: 'Открыть ' + name, exact: true }).click();
+    await openExternal(name);
   }
   expect(await page.evaluate(() => (window as any).__MANUAL_CALLS__.slice(3))).toEqual(
     ['https://gemini.google.com/', 'https://copilot.microsoft.com/', 'https://alice.yandex.ru/']
       .map(url => ({type:'open', url, target:'_blank', features:'noopener,noreferrer'}))
   );
   const zone = dialog.getByRole('group',{name:'Вставить готовое изображение'});
-  await expect(zone.getByText('Добавить в библиотеку мира')).toBeVisible();
+  await expect(zone.getByRole('button', { name: 'Результат для библиотеки мира' })).toBeVisible();
   const paste = (target: ReturnType<typeof dialog.getByLabel>, type: 'text' | 'image') => target.evaluate((el,arg)=>{
     const data=new DataTransfer();
     if(arg.type==='text') data.setData('text/plain','sample text');
@@ -705,7 +711,7 @@ test('sketch uses the world image format and survives picker, reload and edits w
   expect(await pixels()).toBe(original);
   await page.evaluate(() => sessionStorage.removeItem('failBlob'));
   await save.click();
-  await expect(d.getByText(`${firstName} в файлах мира`)).toBeVisible();
+  await expect(d.getByTitle(`${firstName} в файлах мира`)).toBeVisible();
   await expect(d.getByRole('alert')).toHaveCount(0);
   if (process.env.GENERATOR_SCREENSHOT_DIR) await page.screenshot({ path: process.env.GENERATOR_SCREENSHOT_DIR + '/saved.png' });
   await close();
@@ -772,12 +778,12 @@ test('sketch uses the world image format and survives picker, reload and edits w
   await reopenGenerator(page);
   expect(await pixels()).toBe(original);
   await save.click();
-  await expect(d.getByText(`${firstName} в файлах мира`)).toBeVisible();
+  await expect(d.getByTitle(`${firstName} в файлах мира`)).toBeVisible();
   expect(await readMap()).toEqual({ ...snapshot, assigned: true });
   await canvas.click({ position: { x: 60, y: 60 } });
   expect(await pixels()).not.toBe(original);
   await save.click();
-  await expect(d.getByText(`${secondName} в файлах мира`)).toBeVisible();
+  await expect(d.getByTitle(`${secondName} в файлах мира`)).toBeVisible();
   expect(await readMap()).toEqual({ ...snapshot, assigned: true, count: 2, writes: 2 });
   await close();
   expect((await background(page)) === snapshot.data).toBe(true);
@@ -813,4 +819,36 @@ test('sketch uses the world image format and survives picker, reload and edits w
   } finally {
     await fresh.close();
   }
+});
+
+test('dropping a reference on the canvas is undoable and separate from importing a result', async ({page}) => {
+  const dialog = await openGenerator(page);
+  const canvas = dialog.getByLabel('Полотно эскиза');
+  const pixels = () => canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL());
+  await canvas.click();
+  const original = await pixels();
+  const drop = (target: typeof canvas) => target.evaluate(async el => {
+    const sample = document.createElement('canvas');
+    const ctx = sample.getContext('2d')!;
+    ctx.fillStyle = '#4a8864';
+    ctx.fillRect(0, 0, sample.width, sample.height);
+    const png = await new Promise<Blob>(resolve => sample.toBlob(blob => resolve(blob!)));
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File([png], 'grove.png', { type: png.type }));
+    for (const type of ['dragover', 'drop']) {
+      el.dispatchEvent(new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true }));
+    }
+  });
+  await drop(canvas);
+  await expect.poll(pixels).not.toBe(original);
+  await expect(dialog.getByRole('img', { name: 'Изображение в галерее' })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Отменить', exact: true }).click();
+  expect(await pixels()).toBe(original);
+  const download = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Скачать эскиз (PNG)' }).click();
+  expect((await download).suggestedFilename()).toBe('sketch.png');
+  await drop(dialog.getByRole('group', { name: 'Вставить готовое изображение' }));
+  await expect(dialog.getByLabel('Название файла')).toHaveValue('grove');
+  await dialog.getByRole('button', { name: 'Эскиз', exact: true }).click();
+  expect(await pixels()).toBe(original);
 });
