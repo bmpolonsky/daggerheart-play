@@ -5,7 +5,7 @@ import { useLayoutEffect, useEffect, useRef, useState } from 'preact/hooks';
 import { Button, ConfirmDialog, IconButton, Notice, RangeField, Toolbar } from '../../ui/components/common';
 import type { ImageSize } from './prompt';
 import { fitSketch, gridStep, maxZoom, sketchFrames, snapPoint, type Point } from './sketchGeometry';
-import { drawStroke, isBrush, type Stroke, type Tool } from './sketchStroke';
+import { drawStroke, fillRegion, isBrush, type Stroke, type Tool } from './sketchStroke';
 import { useSketchView } from './useSketchView';
 import { recentUndo, type ImageDraft, type SketchSettings } from './imageDraft';
 import { SketchHelp } from './SketchHelp';
@@ -20,7 +20,8 @@ const tools = [
   { id: 'eraser', label: 'Ластик (E)', key: '', Icon: Eraser },
   { id: 'rect', label: 'Прямоугольник', key: 'R', Icon: Square },
   { id: 'ellipse', label: 'Эллипс', key: 'O', Icon: Circle },
-  { id: 'line', label: 'Отрезок', key: 'L', Icon: Minus }
+  { id: 'line', label: 'Отрезок', key: 'L', Icon: Minus },
+  { id: 'bucket', label: 'Залить область', key: 'F', Icon: PaintBucket }
 ] as const;
 
 const colored = (image: ImageData) => {
@@ -257,12 +258,12 @@ export function SketchCanvas({ children, onChange, onSettings, initial, frames, 
     const point = coordinates(event);
     keys.alt = event.altKey;
     keys.shift = event.shiftKey;
-    if (picking || (event.altKey && isBrush(tool))) {
+    if (picking || (event.altKey && (isBrush(tool) || tool === 'bucket'))) {
       sample(point);
       return;
     }
     if (hold.current) hold.current.used = true;
-    const start = snapPoint(point, snap && !isBrush(tool));
+    const start = snapPoint(point, snap && !isBrush(tool) && tool !== 'bucket');
     setBlank(false);
     stroke.current = {
       id: event.pointerId, touch: event.pointerType === 'touch', start: { ...start }, last: start,
@@ -275,8 +276,15 @@ export function SketchCanvas({ children, onChange, onSettings, initial, frames, 
     const current = stroke.current;
     if (cursor.current && event.pointerType !== 'touch') {
       const rect = navigation.frame.current!.getBoundingClientRect();
-      cursor.current.style.left = (event.clientX - rect.left) + 'px';
-      cursor.current.style.top = (event.clientY - rect.top) + 'px';
+      let x = event.clientX - rect.left, y = event.clientY - rect.top;
+      if (snapCursor) {
+        const point = snapPoint(coordinates(event), true);
+        const paper = canvasRef.current!.getBoundingClientRect();
+        x = paper.left - rect.left + point.x * paper.width / frameWidth;
+        y = paper.top - rect.top + point.y * paper.height / frameHeight;
+      }
+      cursor.current.style.left = x + 'px';
+      cursor.current.style.top = y + 'px';
       cursor.current.hidden = false;
     }
     if (navigation.move(event) || !current || current.id !== event.pointerId) return;
@@ -289,6 +297,13 @@ export function SketchCanvas({ children, onChange, onSettings, initial, frames, 
     const current = stroke.current;
     if (!current || current.id !== event.pointerId) return;
     if (aborted) { cancel(); return; }
+    if (current.tool === 'bucket') {
+      if (!fillRegion(current.snapshot, current.start, current.color)) { cancel(); return; }
+      stroke.current = null;
+      context()?.putImageData(current.snapshot, 0, 0);
+      commit();
+      return;
+    }
     const point = coordinates(event);
     if (!draw(point)) {
       cancel();
@@ -362,6 +377,7 @@ export function SketchCanvas({ children, onChange, onSettings, initial, frames, 
       case 'KeyR': selectTool('rect'); break;
       case 'KeyO': selectTool('ellipse'); break;
       case 'KeyL': selectTool('line'); break;
+      case 'KeyF': selectTool('bucket'); break;
       case 'KeyI': setPicking(v => !v); setHand(false); break;
       case 'KeyG': setGrid(v => !v); break;
       case 'KeyS': setSnap(v => !v); break;
@@ -398,6 +414,7 @@ export function SketchCanvas({ children, onChange, onSettings, initial, frames, 
   const shape = tool === 'ellipse' || tool === 'rect';
   const moving = hand || space || navigation.panning;
   const ring = isBrush(tool) && !picking && !moving;
+  const snapCursor = snap && (shape || tool === 'line') && !picking && !moving;
   return (
     <section className={styles.sketch} aria-label="Эскиз">
       <Toolbar className={styles.sketchTools} aria-label="Инструменты эскиза">
@@ -408,7 +425,9 @@ export function SketchCanvas({ children, onChange, onSettings, initial, frames, 
             return <IconButton key={id} variant={selected ? 'primary' : 'ghost'} aria-pressed={selected}
               aria-label={label} title={title} onClick={() => selectTool(id)}><Icon size={18} /></IconButton>;
           })}
-          <IconButton variant={shape && fill ? 'primary' : 'ghost'} aria-label="Заливка" title="Заливка фигур" aria-pressed={shape && fill} disabled={!shape} onClick={() => setFill(v => !v)}><PaintBucket size={17} /></IconButton>
+          {shape && <Button size="sm" variant={fill ? 'primary' : 'secondary'} aria-pressed={fill}
+            aria-label="Заливка новых фигур" title="Заливка новых прямоугольников и эллипсов"
+            onClick={() => setFill(v => !v)}>С заливкой</Button>}
         </div>
         <div className={styles.toolGroup} role="group" aria-label="Палитра">
           {palette.map(([label, value]) => <IconButton key={value} size="sm" variant="ghost" aria-label={label} title={label} aria-pressed={color === value && tool !== 'eraser'} onClick={() => chooseColor(value)}>
@@ -419,7 +438,8 @@ export function SketchCanvas({ children, onChange, onSettings, initial, frames, 
             <input aria-label="Цвет кисти" type="color" value={color} onInput={e => chooseColor(e.currentTarget.value)} />
           </label>
         </div>
-        <div className={styles.range}><RangeField label={tool === 'eraser' ? 'Ластик' : 'Толщина'} size="compact" min={1} max={50} value={width} valueLabel={width + ' px'} onInput={e => setWidth(Number(e.currentTarget.value))} /></div>
+        {tool === 'bucket' ? <small className={styles.muted}>Нажмите внутри контура</small> :
+          <div className={styles.range}><RangeField label={tool === 'eraser' ? 'Ластик' : 'Толщина'} size="compact" min={1} max={50} value={width} valueLabel={width + ' px'} onInput={e => setWidth(Number(e.currentTarget.value))} /></div>}
       </Toolbar>
       <input ref={referenceInput} hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={e => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ''; void upload(file); }} />
       <div className={styles.canvasStage} style={{ aspectRatio }} data-dragging={dragging}
@@ -442,8 +462,9 @@ export function SketchCanvas({ children, onChange, onSettings, initial, frames, 
               onLostPointerCapture={lostCapture} onPointerLeave={() => { if (cursor.current) cursor.current.hidden = true; }} />
             {grid && <div aria-hidden="true" className={styles.grid} style={{ ['--grid-line']: 1 / view.zoom + 'px', backgroundSize: (100 * gridStep / frameWidth) + '% ' + (100 * gridStep / frameHeight) + '%' }} />}
           </div>
-          <span ref={cursor} className={styles.brushCursor} hidden aria-hidden="true"
-            style={{ width: (100 * width * view.zoom / frameWidth) + '%', visibility: ring ? 'visible' : 'hidden' }} />
+          <span key={snapCursor ? 'snap' : 'brush'} ref={cursor} className={styles.brushCursor} hidden aria-hidden="true"
+            data-snap={snapCursor} style={{ width: snapCursor ? '10px' : (100 * width * view.zoom / frameWidth) + '%',
+              visibility: ring || snapCursor ? 'visible' : 'hidden' }} />
           {(blank || dragging) && <div className={styles.blank} aria-hidden="true"><Pencil size={24} />
             {dragging ? 'Открыть на холсте' : 'Нарисуйте скетч'}<small>{dragging ? 'Замену можно отменить' : 'или перетащите сюда изображение'}</small>
           </div>}
@@ -459,7 +480,7 @@ export function SketchCanvas({ children, onChange, onSettings, initial, frames, 
         </div>
         <div className={styles.toolGroup}>
           <IconButton variant={grid ? 'primary' : 'ghost'} aria-pressed={grid} aria-label="Сетка эскиза (G)" title="Сетка только в редакторе (G)" onClick={() => setGrid(v => !v)}><Grid3X3 size={17} /></IconButton>
-          <IconButton variant={snap ? 'primary' : 'ghost'} aria-label="Привязка к сетке" title="Привязка фигур и отрезков к сетке (S)" aria-pressed={snap} onClick={() => setSnap(v => !v)}><Magnet size={17} /></IconButton>
+          <IconButton variant={snap ? 'primary' : 'ghost'} aria-label="Привязка к сетке" title="Привязка фигур и отрезков даже при скрытой сетке (S)" aria-pressed={snap} onClick={() => setSnap(v => !v)}><Magnet size={17} /></IconButton>
           <IconButton variant="ghost" disabled={position.index === 0} aria-label="Отменить" title="Отменить (Ctrl/⌘+Z)" onClick={() => travel(-1)}><Undo2 size={18} /></IconButton>
           <IconButton variant="ghost" disabled={position.index >= position.count - 1} aria-label="Повторить" title="Повторить (Ctrl/⌘+Shift+Z)" onClick={() => travel(1)}><Redo2 size={18} /></IconButton>
           <IconButton variant="ghost" disabled={blank} aria-label="Очистить эскиз" title="Очистить эскиз" onClick={() => setConfirmClear(true)}><Trash2 size={17} /></IconButton>
@@ -467,7 +488,7 @@ export function SketchCanvas({ children, onChange, onSettings, initial, frames, 
         </div>
         {children}
       </Toolbar>
-      {!isBrush(tool) && <Toolbar className={styles.shapeOptions} aria-label="Параметры фигуры">
+      {(shape || tool === 'line') && <Toolbar className={styles.shapeOptions} aria-label="Параметры фигуры">
         {shape && <Button size="sm" variant={center ? 'primary' : 'secondary'} aria-pressed={center} iconBefore={<Crosshair size={14} />} onClick={() => setCenter(v => !v)}>Из центра</Button>}
         <Button size="sm" variant={constrain ? 'primary' : 'secondary'} aria-pressed={constrain} onClick={() => setConstrain(v => !v)}>{tool === 'line' ? 'Шаг 45°' : tool === 'ellipse' ? 'Круг' : 'Квадрат'}</Button>
       </Toolbar>}

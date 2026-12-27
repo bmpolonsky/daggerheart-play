@@ -66,7 +66,7 @@ export function draftRecord(draft: ImageDraft): ImageDraft {
     !['battlemap', 'location', 'character'].includes(mode) || !Object.hasOwn(imageStyles, style) ||
     !Object.hasOwn(sketchFrames, size) || !['low', 'medium', 'high'].includes(quality) ||
     !/^gpt-image-2\.[56]-(flare|sunburst)$/.test(model) ||
-    !['pen', 'eraser', 'rect', 'ellipse', 'line'].includes(tool) || !/^#[0-9a-f]{6}$/i.test(color) ||
+    !['pen', 'eraser', 'bucket', 'rect', 'ellipse', 'line'].includes(tool) || !/^#[0-9a-f]{6}$/i.test(color) ||
     ![penWidth, eraserWidth].every(n => Number.isInteger(n) && n >= 1 && n <= 50) ||
     ![grid, snap, fill, center, constrain].every(v => typeof v === 'boolean') ||
     !validPng(sketch) || !Array.isArray(undo) || !undo.every(validPng)) {

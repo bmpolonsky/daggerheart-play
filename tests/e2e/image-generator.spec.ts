@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openGmGame, installDeterministicP2PTransport } from './game-route-helpers';
+import { openGmGame, openPlayerGame, installDeterministicP2PTransport } from './game-route-helpers';
 import { openGameLibrary } from './tools-helpers';
 
 async function openGeneratorSettings(page: Page) {
@@ -1055,6 +1055,17 @@ test('standalone link keeps its own draft, works without login, and never offers
   await expect(page).toHaveURL(/\/$/);
 });
 
+test('player deep link offers only local sketch tools, including on reload', async ({page}) => {
+  await openPlayerGame(page);
+  await page.goto('/#/game/image-generator');
+  const d = page.getByRole('dialog', { name: 'Генератор изображений' });
+  await expect(d.getByLabel('Полотно эскиза')).toBeVisible();
+  await expect(d.getByRole('button', { name: /файл.*мира|Загрузить результат|Сгенерировать/ })).toHaveCount(0);
+  await page.reload();
+  await expect(d.getByLabel('Полотно эскиза')).toBeVisible();
+  await expect(d.getByRole('button', { name: /файл.*мира|Загрузить результат|Сгенерировать/ })).toHaveCount(0);
+});
+
 test('Back asks before dropping unsaved gallery images and returns to the game on confirmation', async ({page}) => {
   const d = await openGenerator(page);
   const png = await d.getByLabel('Полотно эскиза').evaluate((c:HTMLCanvasElement)=>c.toDataURL().split(',')[1]);
@@ -1069,4 +1080,89 @@ test('Back asks before dropping unsaved gallery images and returns to the game o
   await confirm.getByRole('button',{name:'Закрыть',exact:true}).click();
   await expect(page).toHaveURL(/#\/game$/);
   await expect(d).toHaveCount(0);
+});
+
+test('grid visibility and snapping are independent in all four states and after reload', async ({ page }) => {
+  const { canvas, button, ink, pixels } = await openSketch(page);
+  await button('Отрезок').click();
+  const grid = button('Сетка эскиза (G)');
+  const snap = button('Привязка к сетке');
+  for (const [visible, magnetic] of [[false,false], [true,false], [true,true], [false,true]]) {
+    if ((await grid.getAttribute('aria-pressed')) !== String(visible)) await grid.click();
+    if ((await snap.getAttribute('aria-pressed')) !== String(magnetic)) await snap.click();
+    await page.reload();
+    await expect(grid).toHaveAttribute('aria-pressed', String(visible));
+    await expect(snap).toHaveAttribute('aria-pressed', String(magnetic));
+    await expect(canvas.locator('~ div')).toHaveCount(visible ? 1 : 0);
+    await expect(button('Отрезок')).toHaveAttribute('aria-pressed', 'true');
+    await page.evaluate(() => document.fonts.ready);
+    await canvas.scrollIntoViewIfNeeded();
+    const r = (await canvas.boundingBox())!;
+    const move = (x: number, y: number) => page.mouse.move(r.x + x * r.width / 960, r.y + y * r.height / 640);
+    await move(92, 93);
+    await expect(page.locator('[data-snap=true]')).toHaveCount(magnetic ? 1 : 0);
+    await page.mouse.down();
+    await move(252, 93);
+    await page.mouse.up();
+    expect(await ink(160, 80)).toBe(magnetic);
+    expect(await ink(160, 93)).toBe(!magnetic);
+    const path = await pixels();
+    await page.reload();
+    await expect(canvas).toBeVisible();
+    expect((await pixels()) === path).toBe(true);
+    await button('Отменить').click();
+    expect(await ink(160, 80)).toBe(false);
+    expect(await ink(160, 93)).toBe(false);
+  }
+});
+
+test('bucket fills closed pixels while the shape toggle affects only future rectangles and ellipses', async ({ page }) => {
+  const { canvas, xy, move, button, pixels, ink } = await openSketch(page);
+  const draw = async (x: number, y: number) => {
+    await move(x,y);
+    await page.mouse.down();
+    await move(x + 180, y + 120);
+    await page.mouse.up();
+  };
+  const fill = button('Заливка новых фигур');
+  const bucket = button('Залить область');
+  await expect(bucket).toBeEnabled();
+  await button('Прямоугольник').click();
+  await draw(80,80);
+  expect(await ink(165,140)).toBe(false);
+  await button('Эллипс').click();
+  await draw(360,80);
+  const contours = await pixels();
+  await fill.click();
+  expect((await pixels()) === contours).toBe(true);
+  await button('Вода').click();
+  await draw(360,320);
+  expect(await ink(450,380)).toBe(true);
+  await button('Прямоугольник').click();
+  await draw(80,320);
+  expect(await ink(170,380)).toBe(true);
+  const before = await pixels();
+  await page.keyboard.press('f');
+  await expect(bucket).toHaveAttribute('aria-pressed', 'true');
+  await page.mouse.click(...xy(165,140));
+  await page.mouse.click(...xy(165,140)); // Same colour must not add a second undo entry.
+  expect(await ink(165,140)).toBe(true);
+  expect(await ink(70,140)).toBe(false);
+  expect(await ink(450,140)).toBe(false);
+  await button('Отменить').click();
+  expect((await pixels()) === before).toBe(true);
+  await button('Повторить').click();
+  expect(await ink(165,140)).toBe(true);
+  await button('Лес').click();
+  await page.mouse.click(...xy(450,140));
+  expect(await ink(450,140)).toBe(true);
+  expect(await ink(361,81)).toBe(false);
+  const filled = await pixels();
+  await page.reload();
+  await expect(bucket).toHaveAttribute('aria-pressed','true');
+  expect((await pixels()) === filled).toBe(true);
+  await button('Эллипс').click();
+  await expect(fill).toHaveAttribute('aria-pressed','true');
+  await button('Сохранить скетч в файлы мира').click();
+  await expect(page.getByTitle(/^Скетч 1\.(webp|png) в файлах мира$/)).toBeVisible();
 });

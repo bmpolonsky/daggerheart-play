@@ -93,6 +93,9 @@
   background: var(--dh-glass);
 }
 .toolGroup { display: flex; align-items: center; gap: 2px; }
+@media (max-width: 380px) {
+  .sketchTools .toolGroup { flex-wrap: wrap; justify-content: center; }
+}
 .swatch { width: 19px; height: 19px; border-radius: 50%; }
 [aria-pressed=true] > .swatch { outline: 1px solid var(--dh-paper-100); outline-offset: 3px; }
 .color { display: inline-flex; gap: 4px; align-items: center; margin-left: 6px; color: var(--dh-paper-muted); }
@@ -194,6 +197,7 @@
 }
 
 .paper { position: absolute; inset: 0; transform-origin: 0 0; }
+.brushCursor[data-snap=true] { background: var(--dh-chrome-accent); }
 .brushCursor {
   position: absolute;
   pointer-events: none;
