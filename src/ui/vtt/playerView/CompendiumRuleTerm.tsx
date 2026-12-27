@@ -2,7 +2,7 @@
 import type { ComponentChildren } from 'preact';
 import { useStream } from '../../../core/hooks/useStream';
 import { cleanMarkdownText } from '../../../core/utils/markdownText';
-import { contentService } from '../../../services/serviceRegistry';
+import { contentService, persistenceService } from '../../../services/serviceRegistry';
 import { RuleTerm } from '../../components/common';
 import { navigateToRuleArticle } from './routedUiState';
 
@@ -39,7 +39,7 @@ export function CompendiumRuleTerm({
     <RuleTerm
       title={article.name}
       summary={summary}
-      onOpen={tooltipOnly ? undefined : () => navigateToRuleArticle(sourceArticle.slug)}
+      onOpen={tooltipOnly || (persistenceService.isPlayerWorkspace && sourceArticle.hidden) ? undefined : () => navigateToRuleArticle(sourceArticle.slug)}
     >
       {children}
     </RuleTerm>

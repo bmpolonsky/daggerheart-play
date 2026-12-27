@@ -1,3 +1,5 @@
+import { createGameState } from '../../src/domain/rules/factories';
+import { parseRoutedPlayerViewState, resolvePlayerLibraryTarget } from '../../src/ui/vtt/playerView/routedUiState';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { mapRawAdversary, mapRawRuleItem } from '../../src/domain/content/mappers';
@@ -58,4 +60,23 @@ test('quick navigation respects the role, selected character, drafts and source 
   const expanded = tableLinks({ ...input, access: 'all', role: 'gm' });
   assert.equal(expanded.some((link) => link.title === 'Скрытая статья'), false);
   assert.ok(expanded.some((link) => link.title === 'Тестовое правило'));
+});
+
+test('player library filters hidden and disabled articles, preserves valid deep links on reconnect and finds an offstage hero', () => {
+  const content = createContentState();
+  content.lastLoadedAt = 'ready';
+  content.rules = [
+    mapRawRuleItem({ name: 'Открытая', slug: 'visible', source_slugs: ['core'] }),
+    mapRawRuleItem({ name: 'Скрытая', slug: 'hidden', hidden: true }),
+    mapRawRuleItem({ name: 'Дополнение', slug: 'expansion', source_slugs: ['hope-and-fear'] })
+  ];
+  const game = { ...createGameState(), contentAccess: 'core' as const };
+  for (const slug of ['visible', 'hidden', 'expansion']) {
+    const route = parseRoutedPlayerViewState('/library/compendium/rules/' + slug, 'player');
+    assert.equal(resolvePlayerLibraryTarget(route, content, game, false).libraryEntrySlug, slug);
+    assert.equal(resolvePlayerLibraryTarget(route, content, game, true).libraryEntrySlug, slug === 'visible' ? slug : null);
+  }
+  const links = tableLinks({ role: 'player', table: createSceneTableState(), content, access: 'core',
+    tokens: [], characterId: 'mine', characterName: 'Аврора', handouts: [] });
+  assert.equal(searchTableLinks(links, 'Аврора')[0]?.target.kind, 'actor');
 });

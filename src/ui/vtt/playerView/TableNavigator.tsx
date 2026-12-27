@@ -23,9 +23,9 @@ export function TableNavigator({ model, role, onChoose, onClose }: {
   const [index, setIndex] = useState(0);
   const host = useRef<HTMLDivElement>(null);
   const links = useMemo(() => tableLinks({
-    role, table, tokens: model.tokens, characterId: model.character?.id,
+    role, table, tokens: model.tokens, characterId: model.character?.id, characterName: model.character?.name,
     handouts: game.handouts, content, access: contentAccessForGame(game)
-  }), [role, table, model.tokens, model.character?.id, game.handouts, game.contentAccess, game.includeVoidContent, content]);
+  }), [role, table, model.tokens, model.character?.id, model.character?.name, game.handouts, game.contentAccess, game.includeVoidContent, content]);
   const results = useMemo(() => searchTableLinks(links, query), [links, query]);
   const selected = Math.min(index, results.length - 1);
 

@@ -42,6 +42,7 @@ export function tableLinks(input: {
   table: SceneTableState;
   tokens: PlayerViewToken[];
   characterId?: string;
+  characterName?: string;
   handouts: GameHandout[];
   content: ContentState;
   access: ContentAccess;
@@ -63,6 +64,10 @@ export function tableLinks(input: {
       title: token.name, section: 'На сцене', image: token.imageUrl,
       target: { kind: 'actor', actor: { kind: token.kind, actorId: token.actorId } }
     });
+  }
+  if (role === 'player' && input.characterId && input.characterName && !links.some(link => link.target.kind === 'actor')) {
+    links.push({ title: input.characterName, section: 'Мой персонаж',
+      target: { kind: 'actor', actor: { kind: 'character', actorId: input.characterId } } });
   }
   for (const handout of input.handouts) {
     if (role === 'player' && !handout.visibleToPlayers) continue;

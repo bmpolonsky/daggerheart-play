@@ -9,7 +9,7 @@ import { Dialog } from '../../components/common/Dialog';
 import { IconButton } from '../../components/common/IconButton';
 import { TabButton, Tabs } from '../../components/common/Tabs';
 import { openWorkspaceInNewTab, toolTabLabel } from './helpers';
-import { compendiumCollectionsForRole } from './library/compendiumCollections';
+import { compendiumCollectionsForRole, playerCompendium } from './library/compendiumCollections';
 import { SharedToolsLibraryTab } from './library/SharedToolsLibraryTab';
 import {
   normalizeSettingsSection,
@@ -67,8 +67,9 @@ export function SharedToolsModal({
   onTabChange: (tab: SharedToolsTab) => void;
 }) {
   const tabs: SharedToolsTab[] = sharedToolsTabsForRole(role).filter((item) => item !== 'npc' && item !== 'names');
-  const content = useStream(contentService.content$);
+  const catalog = useStream(contentService.content$);
   const game = useStream(gameService.game$);
+  const content = role === 'player' ? playerCompendium(catalog, contentAccessForGame(game)) : catalog;
   const libraryView = contentService.buildLibraryView(content);
   const compendiumCollections = compendiumCollectionsForRole(role);
   const activeTab = tabs.includes(tab) ? tab : tabs[0];
@@ -78,7 +79,7 @@ export function SharedToolsModal({
   const [libraryEditorDirty, setLibraryEditorDirty] = useState(false);
   const settingsSections = settingsSectionsForRole(role);
   const normalizedSettingsSection = normalizeSettingsSection(activeSettingsSection, role);
-  const targetedRule = routedLibraryEntrySlug
+  const targetedRule = libraryView.selectedCollection === 'rules' && routedLibraryEntrySlug
     ? content.rules.find((rule) => rule.slug === routedLibraryEntrySlug) ?? null
     : null;
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -217,7 +218,7 @@ export function SharedToolsModal({
           )}
           {activeTab === 'library' && (
             <SharedToolsLibraryTab
-              copyEntrySlug={routedLibraryCopySlug}
+              copyEntrySlug={role === 'gm' ? routedLibraryCopySlug : null}
               editable={role === 'gm'}
               libraryView={libraryView}
               onEditorDirtyChange={updateLibraryEditorDirty}

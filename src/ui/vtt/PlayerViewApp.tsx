@@ -45,6 +45,7 @@ import {
   playerCharacterIdFromParticipants
 } from './playerView/helpers';
 import {
+  resolvePlayerLibraryTarget,
   buildRoutedPlayerViewLocation,
   parseRoutedPlayerViewState
 } from './playerView/routedUiState';
@@ -177,10 +178,12 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
     if (character) return buildCharacterSummary(character);
     return null;
   }, [characters.entities, model.character, role, viewedCharacterId]);
-  const macroCharacters = useMemo(() => Object.fromEntries(
+  const macroCharacters = useMemo(() => role === 'player'
+    ? model.character ? { [model.character.id]: model.character } : {}
+    : Object.fromEntries(
     Object.values(characters.entities)
       .map((character) => [character.id, buildCharacterSummary(character)])
-  ), [characters.entities]);
+  ), [characters.entities, role, model.character]);
   const displayedAdversary = role === 'gm' && viewedAdversaryId ? model.adversaries[viewedAdversaryId] ?? null : null;
   const displayedEnvironment = role === 'gm' && viewedEnvironmentId
     ? resolveEnvironmentDisplay(encounter.environments[viewedEnvironmentId] ?? null, content.environments)
@@ -229,6 +232,16 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
       window.removeEventListener('hashchange', syncRouteState);
     };
   }, [desktopLayout, role, sharedToolsEditorDirty]);
+
+  useEffect(() => {
+    if (role !== 'player' || !currentRoutePathname().startsWith('/library') || locationSignature() !== acceptedRouteUrlRef.current) return;
+    const next = resolvePlayerLibraryTarget(routedUi, content, game, Boolean(p2pSession.lastSnapshotAt));
+    const destination = buildRoutedPlayerViewLocation(role, next);
+    if (destination.routePath === currentRoutePathname() && !new URLSearchParams(window.location.search).has('copy')) return;
+    window.history.replaceState({}, '', destination.url);
+    acceptedRouteUrlRef.current = locationSignature();
+    setRoutedUi(next);
+  }, [role, routedUi, content, game, p2pSession.lastSnapshotAt]);
 
   useEffect(() => {
     if (!routedUi.libraryCollection || content.selectedCollection === routedUi.libraryCollection) return;

@@ -78,7 +78,7 @@ export function LibraryResults({
   }, [editorTarget, entries, libraryView.levelFilter, libraryView.searchTerm, libraryView.sourceFilter, libraryView.tierFilter, savedEntrySlug, selectedEntrySlug]);
 
   useEffect(() => {
-    if (!copyEntrySlug || copyEntrySlug !== selectedEntrySlug) return;
+    if (!editable || !copyEntrySlug || copyEntrySlug !== selectedEntrySlug) return;
     const entry = entries.find((candidate) => candidate.routeSlug === copyEntrySlug);
     const copyKey = `${entry?.editable?.collection ?? ''}:${copyEntrySlug}`;
     if (!entry?.editable || copiedRouteRef.current === copyKey) return;
@@ -89,7 +89,7 @@ export function LibraryResults({
       persisted: false
     });
     onCopyEntryConsumed?.();
-  }, [copyEntrySlug, entries, onCopyEntryConsumed, onEditorTargetChange, selectedEntrySlug]);
+  }, [copyEntrySlug, editable, entries, onCopyEntryConsumed, onEditorTargetChange, selectedEntrySlug]);
 
   useEffect(() => {
     const searchTerm = libraryView.searchTerm.trim();

@@ -1,4 +1,8 @@
 import type { SharedToolsTab, TableViewRole } from './types';
+import { contentAccessForGame } from '../../../domain/content/access';
+import type { GameState } from '../../../domain/rules/types';
+import type { ContentState } from '../../../domain/content/types';
+import { playerCollection, playerCompendium } from './library/compendiumCollections';
 import { hashRouteLocation } from '../../../app/routing';
 import type { ContentCollectionKey } from '../../../domain/content/types';
 
@@ -78,14 +82,23 @@ export function parseRoutedPlayerViewState(pathname: string, role: TableViewRole
     .slice(LIBRARY_PATH_PREFIX.length)
     .split('/')
     .filter(Boolean)
-    .map((segment) => decodeURIComponent(segment));
+    .map((segment) => {
+      try { return decodeURIComponent(segment); } catch { return ''; }
+    });
 
+  if (role === 'player' && section === 'custom') return { ...emptyRoutedPlayerViewState(role),
+    toolsOpen: true, toolsTab: 'library', libraryCollection: 'rules' };
+  if (role === 'player' && section && section !== 'compendium' && !sharedToolsTabsForRole(role).includes(section as SharedToolsTab)) {
+    return emptyRoutedPlayerViewState(role);
+  }
   if (!section || section === 'compendium') {
+    const requested = collectionFromSlug(subsection);
+    const collection = role === 'player' ? playerCollection(requested) : requested;
     return {
       toolsOpen: true,
       toolsTab: 'library',
-      libraryCollection: collectionFromSlug(subsection),
-      libraryEntrySlug: entrySlug ?? null,
+      libraryCollection: collection,
+      libraryEntrySlug: collection === requested ? entrySlug ?? null : null,
       settingsSection: null,
       handoutId: null
     };
@@ -119,6 +132,20 @@ export function parseRoutedPlayerViewState(pathname: string, role: TableViewRole
     settingsSection: null,
     handoutId: section === 'handouts' ? subsection ?? null : null
   };
+}
+
+// Wait for the appropriate source before rejecting deep links on reconnect.
+export function resolvePlayerLibraryTarget(route: RoutedPlayerViewState, content: ContentState, game: GameState, hasSnapshot: boolean) {
+  const next = { ...route };
+  if (next.libraryEntrySlug && next.libraryCollection && content.lastLoadedAt && hasSnapshot) {
+    const view = playerCompendium(content, contentAccessForGame(game));
+    const key = next.libraryCollection;
+    const items = key === 'ancestries' || key === 'communities' || key === 'subclasses' || key === 'domainCards'
+      ? view.generic[key] : view[key];
+    if (!items.some(item => item.slug === next.libraryEntrySlug)) next.libraryEntrySlug = null;
+  }
+  if (next.handoutId && hasSnapshot && !game.handouts.some(h => h.id === next.handoutId && h.visibleToPlayers)) next.handoutId = null;
+  return next;
 }
 
 export function buildRoutedPlayerViewLocation(
@@ -173,5 +200,5 @@ export function navigateToRuleArticle(ruleSlug: string): void {
 
 function collectionFromSlug(value: string | null | undefined): ContentCollectionKey | null {
   if (!value) return null;
-  return COLLECTION_BY_SLUG[value] ?? null;
+  return Object.hasOwn(COLLECTION_BY_SLUG, value) ? COLLECTION_BY_SLUG[value] ?? null : null;
 }

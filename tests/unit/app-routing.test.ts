@@ -240,3 +240,16 @@ test('the standalone and current game generators have distinct reloadable URLs',
     assert.equal(routePathFromLocation({pathname:'/play/',hash:'#' + path,search:''}, '/play'), path);
   }
 });
+
+test('direct player library links use the same collections as quick search', () => {
+  for (const path of ['/library/custom', '/library/compendium/adversaries/red-ooze', '/library/compendium/environments/raging-river']) {
+    const route = parseRoutedPlayerViewState(path, 'player');
+    assert.equal(route.libraryCollection, 'rules');
+    assert.equal(route.libraryEntrySlug, null);
+    assert.equal(buildRoutedPlayerViewLocation('player', route).hash, '#/library/compendium/rules');
+    assert.notEqual(parseRoutedPlayerViewState(path, 'gm').libraryCollection, 'rules');
+  }
+  for (const tab of ['scenes', 'combat', 'notes', 'npc']) {
+    assert.equal(parseRoutedPlayerViewState('/library/' + tab, 'player').toolsOpen, false);
+  }
+});
