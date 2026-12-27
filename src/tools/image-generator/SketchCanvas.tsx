@@ -226,6 +226,20 @@ export function SketchCanvas({ children, onChange, onSettings, initial, frames, 
     context()?.putImageData(current.snapshot, 0, 0);
     setBlank(!colored(current.snapshot));
   };
+  // Capture can be lost before pointerup. A brush already painted its path,
+  // but a shape is still a preview. Never draw at lostpointercapture's (0, 0).
+  const finishInterruptedStroke = () => {
+    const current = stroke.current;
+    if (!current) return;
+    if (!isBrush(current.tool)) { cancel(); return; }
+    stroke.current = null;
+    commit();
+  };
+  const lostCapture = (event: PointerEvent) => {
+    if (canvasRef.current?.hasPointerCapture(event.pointerId)) return;
+    navigation.up(event.pointerId);
+    if (stroke.current?.id === event.pointerId) finishInterruptedStroke();
+  };
   const start = (event: PointerEvent) => {
     const ctx = context();
     if (!ctx || event.button > 1) return;
@@ -369,7 +383,7 @@ export function SketchCanvas({ children, onChange, onSettings, initial, frames, 
     const dialog = canvasRef.current?.closest<HTMLElement>('[role="dialog"]');
     if (!dialog || !active) return;
     const key = (e: KeyboardEvent) => handleKey.current(e);
-    const interrupt = () => { cancel(); releaseKeys(); navigation.stop(); };
+    const interrupt = () => { finishInterruptedStroke(); releaseKeys(); navigation.stop(); };
     dialog.addEventListener('keydown', key, true);
     window.addEventListener('keyup', key);
     window.addEventListener('blur', interrupt);
@@ -377,7 +391,7 @@ export function SketchCanvas({ children, onChange, onSettings, initial, frames, 
       dialog.removeEventListener('keydown', key, true);
       window.removeEventListener('keyup', key);
       window.removeEventListener('blur', interrupt);
-      interrupt();
+      cancel(); releaseKeys(); navigation.stop();
     };
   }, [active]);
 
@@ -425,7 +439,7 @@ export function SketchCanvas({ children, onChange, onSettings, initial, frames, 
             <canvas ref={canvasRef} tabIndex={0} aria-label="Полотно эскиза" width={frameWidth} height={frameHeight}
               style={{ cursor: navigation.panning ? 'grabbing' : moving ? 'grab' : ring ? 'none' : 'crosshair' }}
               onPointerDown={start} onPointerMove={move} onPointerUp={e => end(e)} onPointerCancel={e => end(e, true)}
-              onLostPointerCapture={e => end(e, true)} onPointerLeave={() => { if (cursor.current) cursor.current.hidden = true; }} />
+              onLostPointerCapture={lostCapture} onPointerLeave={() => { if (cursor.current) cursor.current.hidden = true; }} />
             {grid && <div aria-hidden="true" className={styles.grid} style={{ ['--grid-line']: 1 / view.zoom + 'px', backgroundSize: (100 * gridStep / frameWidth) + '% ' + (100 * gridStep / frameHeight) + '%' }} />}
           </div>
           <span ref={cursor} className={styles.brushCursor} hidden aria-hidden="true"

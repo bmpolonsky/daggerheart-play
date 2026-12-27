@@ -924,3 +924,57 @@ for (const width of [1280, 390]) {
     await expect.poll(pixels).toBe(loaded);
   });
 }
+
+test('fast brush dots and strokes survive early capture loss, blur, undo and reload', async ({ page }) => {
+  const dialog = await openGenerator(page);
+  const canvas = dialog.getByLabel('Полотно эскиза');
+  const pixels = () => canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  const box = (await canvas.boundingBox())!;
+  const initial = await pixels();
+  const stroke = async (x: number, length: number) => {
+    await page.mouse.move(box.x + x, box.y + 56);
+    await page.mouse.down();
+    if (length) await page.mouse.move(box.x + x + length, box.y + 57);
+  };
+  const undo = dialog.getByRole('button', { name: 'Отменить', exact: true });
+  const redo = dialog.getByRole('button', { name: 'Повторить', exact: true });
+  for (let i = 0; i < 12; i++) {
+    await stroke(24 + i * 20, i % 3);
+    await page.mouse.up();
+  }
+  await stroke(280, 155);
+  await page.mouse.up();
+  const paths = await pixels();
+  expect(paths).not.toBe(initial);
+  const marks = await canvas.evaluate((c: HTMLCanvasElement) => {
+    const rect = c.getBoundingClientRect();
+    const ink = (x: number) => c.getContext('2d')!.getImageData(x * c.width / rect.width, 56 * c.height / rect.height, 1, 1).data[0] > 0;
+    return [...Array.from({length:12}, (_, i) => ink(24 + i * 20)), ink(355)];
+  });
+  expect(marks.every(Boolean)).toBe(true);
+  await canvas.evaluate(el => el.addEventListener('gotpointercapture', event => {
+    el.releasePointerCapture((event as PointerEvent).pointerId);
+  }, { once: true }));
+  await stroke(465, 2);
+  const visible = await pixels();
+  expect(visible).not.toBe(paths);
+  await page.mouse.up();
+  expect(await pixels()).toBe(visible);
+  await undo.click();
+  expect(await pixels()).toBe(paths);
+  await redo.click();
+  expect(await pixels()).toBe(visible);
+  await stroke(508, 1);
+  const last = await pixels();
+  expect(last).not.toBe(visible);
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await page.mouse.up();
+  expect(await pixels()).toBe(last);
+  await page.reload();
+  await reopenGenerator(page);
+  expect(await pixels()).toBe(last);
+  await undo.click();
+  expect(await pixels()).toBe(visible);
+  await redo.click();
+  expect(await pixels()).toBe(last);
+});
