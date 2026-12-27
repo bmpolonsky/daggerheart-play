@@ -1,7 +1,8 @@
 /** @jsxImportSource preact */
 import { useEffect, useState } from 'preact/hooks';
 import { Copy, Eye, LocateFixed, RotateCcw, RotateCw, Trash2 } from 'lucide-react';
-import { audioAccept, normalizeLocalAudio } from '../../../../core/audio/localAudio';
+import { useFileImport } from '../../../components/common/useFileImport';
+import { audioAccept } from '../../../../core/audio/localAudio';
 import { useStream } from '../../../../core/hooks/useStream';
 import type { SceneTableState } from '../../../../domain/rules/types';
 import type { MapAsset } from '../../../../domain/tabletop/types';
@@ -93,10 +94,10 @@ export function SceneEditorRow({
   const selectMusicAsset = (asset: MapAsset) => {
     sceneTableService.setSceneMusicTrack(scene.id, { assetId: asset.id, sourceUrl: '', title: asset.name });
   };
+  const batch = useFileImport();
   const selectMusicFile = async (input: File) => {
-    const file = await normalizeLocalAudio(input);
-    if (!file.type.startsWith('audio/')) throw Error('Нужен аудиофайл');
-    return selectMusicAsset(await assetService.saveFile(file));
+    const result = await batch.run([input], 'audio', selectMusicAsset);
+    if (result?.failed.length) throw Error('Не удалось загрузить аудиофайл');
   };
   const clearBackgroundImage = () => {
     sceneTableService.updateScene(scene.id, { backgroundAssetId: undefined, backgroundUrl: '' });
@@ -307,6 +308,7 @@ export function SceneEditorRow({
               selectedAssetId={scene.music.assetId}
               onClear={clearMusicFile}
             />
+            {batch.indicator}
           </section>
         </div>
       </div>

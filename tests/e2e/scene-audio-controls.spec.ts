@@ -217,6 +217,9 @@ test('Bard imports eligible PCM as seekable WebM and keeps the final partial Opu
   file.buffer.writeUInt32LE(48000, 28);
   await library.getByLabel('Загрузить файлы мира').setInputFiles(file);
   await expect(library.getByRole('checkbox', { name: 'Импорт.webm' })).toBeChecked();
+  await library.getByLabel('Загрузить файлы мира').setInputFiles(file);
+  await expect(library.getByRole('button', { name: 'Загрузить', exact: true })).toBeEnabled();
+  await expect(library.getByRole('checkbox', { name: 'Импорт.webm' })).toHaveCount(1);
   await library.getByRole('button', { name: 'Прослушать Импорт.webm' }).click();
   const seek = library.getByLabel('Перемотка прослушивания');
   await expect(seek).toBeEnabled();
@@ -228,4 +231,31 @@ test('Bard imports eligible PCM as seekable WebM and keeps the final partial Opu
     const source: AudioBufferSourceNode | undefined = (window as any).loopNodes()[0];
     return source?.buffer && Math.round(source.buffer.duration * 48000);
   })).toBe(file.buffer.length - 44);
+});
+
+test('cancelling a Bard import keeps only finished files', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Requires WebCodecs');
+  await listen(page);
+  await page.goto('/#/game');
+  await page.getByLabel('Контекст мастера').getByRole('button', { name: 'Музыка' }).click();
+  await page.getByRole('group', { name: 'Бард' }).getByRole('button', { name: 'Настроить' }).click();
+  const library = page.getByRole('dialog', { name: 'Фонотека Барда' });
+  const long = silentFile('Второй', 720);
+  long.buffer.writeUInt32LE(48000, 24);
+  long.buffer.writeUInt32LE(48000, 28);
+  // Cancel on the first progress update, independent of encoder speed.
+  await library.evaluate(dialog => {
+    const observer = new MutationObserver(() => {
+      const progress = dialog.querySelector('progress');
+      if (!progress?.value || !dialog.textContent?.includes('Второй.wav')) return;
+      observer.disconnect();
+      dialog.querySelector<HTMLButtonElement>('[aria-label="Отменить импорт"]')?.click();
+    });
+    observer.observe(dialog, { attributes: true, childList: true, subtree: true });
+  });
+  await library.getByLabel('Загрузить файлы мира').setInputFiles([silentFile('Первый', 1), long, silentFile('Третий', 2)]);
+  await expect(library.getByRole('checkbox', { name: 'Первый.wav' })).toBeChecked();
+  await expect(library.getByRole('button', { name: 'Загрузить', exact: true })).toBeEnabled();
+  await expect(library.getByRole('progressbar')).toHaveCount(0);
+  await expect(library.getByRole('checkbox', { name: /Второй|Третий/ })).toHaveCount(0);
 });

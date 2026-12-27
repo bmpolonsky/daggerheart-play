@@ -1,0 +1,6 @@
+.row, .caption { display: flex; align-items: center; min-width: 0; gap: 8px; }
+.row { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; }
+.info, .name { flex: 1; min-width: 0; }
+.caption { white-space: nowrap; color: var(--dh-paper-muted); }
+.name { overflow: hidden; text-overflow: ellipsis; color: var(--dh-paper-100); }
+.info progress { display: block; width: 100%; height: 6px; margin-top: 5px; accent-color: var(--dh-gold-400); }

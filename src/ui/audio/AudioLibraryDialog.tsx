@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Headphones, Pause, Play, Upload, X } from 'lucide-react';
-import { audioAccept, normalizeLocalAudio } from '../../core/audio/localAudio';
+import { useFileImport } from '../components/common/useFileImport';
+import { audioAccept } from '../../core/audio/localAudio';
 import { useStream } from '../../core/hooks/useStream';
 import { bardTracks, timeLabel } from '../../domain/audio/bard';
 import { inLibrary, readBardLibrary } from '../../domain/audio/bardLibrary';
 import { standardTrack } from '../../domain/audio/standardTracks';
 import { builtinAssets } from '../../domain/tabletop/builtinAssets';
-import { acceptsWorldAsset } from '../../domain/tabletop/worldAssets';
 import type { MapAsset } from '../../domain/tabletop/types';
 import { assetService, gameService, p2pSessionService, sceneTableService } from '../../services/serviceRegistry';
 import { Button, Checkbox, Dialog, IconButton, Notice, RangeField, SearchField } from '../components/common';
@@ -111,6 +111,7 @@ function Library({ onSelect, selectedId, onClose }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const preview = usePreview();
+  const batch = useFileImport();
   const game = gameService.game$.get().id;
   const isCurrent = () => game === gameService.game$.get().id && p2pSessionService.session$.get().role !== 'player';
   const library = table.bardLibrary ?? readBardLibrary(undefined, table.assets);
@@ -125,13 +126,10 @@ function Library({ onSelect, selectedId, onClose }: Props) {
     setError('');
     setQuery('');
     try {
-      for (const inputFile of files) {
-        const file = await normalizeLocalAudio(inputFile);
-        if (!acceptsWorldAsset(file, 'audio')) { setError('Нужен непустой аудиофайл'); continue; }
-        const asset = await assetService.saveFile(file, { isCurrent });
-        if (!isCurrent()) return;
+      const result = await batch.run(files, 'audio', asset => {
         if (!onSelect) sceneTableService.setBardTrackEnabled(asset.id, true);
-      }
+      });
+      if (result?.failed.length) setError('Не удалось загрузить аудио — ' + result.failed.join(' — '));
     } catch { setError('Не удалось загрузить файл'); }
     finally { setBusy(false); }
   }
@@ -160,6 +158,7 @@ function Library({ onSelect, selectedId, onClose }: Props) {
           onChange={e => { void upload(Array.from(e.currentTarget.files ?? [])); e.currentTarget.value = ''; }} />
         <Button size="sm" iconBefore={<Upload size={15} />} disabled={busy} onClick={() => input.current?.click()}>Загрузить</Button>
       </div>
+      {batch.indicator}
       {error && <Notice tone="error" role="alert">{error}</Notice>}
       <div className={styles.list}>
         {!tracks.length && <p>Треки не найдены</p>}

@@ -22,13 +22,17 @@ function join(...items: Bytes[]): Bytes {
   return out;
 }
 
+function prefix(id: number, size: number) {
+  let mark = 128;
+  while (size >= mark - 1) mark *= 128;
+  return join(integer(id), integer(mark + size));
+}
+
 function element(id: number, ...parts: (string | number | Bytes)[]): Bytes {
   const bytes = parts.map(p => typeof p === 'number' ? integer(p)
     : typeof p === 'string' ? new TextEncoder().encode(p) : p);
   const size = bytes.reduce((n, b) => n + b.length, 0);
-  let mark = 128;
-  while (size >= mark - 1) mark *= 128;
-  return join(integer(id), integer(mark + size), ...bytes);
+  return join(prefix(id, size), ...bytes);
 }
 
 function float(n: number): Bytes {
@@ -37,7 +41,7 @@ function float(n: number): Bytes {
   return b;
 }
 
-export function webmOpus(head: Bytes, packets: Bytes[], frames: number, channels: number): Bytes {
+export function webmOpus(head: Bytes, packets: Bytes[], frames: number, channels: number): Blob {
   if (new TextDecoder().decode(head.subarray(0, 8)) !== 'OpusHead' || head[9] !== channels || head[18] !== 0)
     throw Error('Unsupported Opus header');
   const delay = head[10] + 256 * head[11];
@@ -72,5 +76,7 @@ export function webmOpus(head: Bytes, packets: Bytes[], frames: number, channels
     clusters.push(cluster);
     offset += cluster.length;
   }
-  return join(header, element(0x18538067, seek(offset), info, tracks, ...clusters, element(cuesId, ...cues)));
+  const index = element(cuesId, ...cues);
+  return new Blob([header, prefix(0x18538067, offset + index.length), seek(offset), info, tracks, ...clusters, index],
+    { type: 'audio/webm' });
 }

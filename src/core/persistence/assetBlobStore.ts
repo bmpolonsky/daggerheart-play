@@ -26,10 +26,18 @@ export function createAssetBlobStore(indexedDb: IDBFactory | undefined = globalT
     // WebKit can fail structured cloning Blob/File values into IndexedDB with
     // "Error preparing Blob/File data". ArrayBuffer is reliably cloneable in
     // all supported engines; the MIME type is restored when reading.
-    put: async (id, blob) => store.put<StoredAssetBlob>(id, {
-      bytes: await blob.arrayBuffer(),
-      type: blob.type || 'application/octet-stream'
-    }),
+    put: async (id, blob) => {
+      if (blob.type.startsWith('audio/') && blob.size >= 1024 * 1024) {
+        try { await store.put(id, blob); return; }
+        catch (error) {
+          if (!['DataCloneError', 'UnknownError'].includes((error as Error).name)) throw error;
+        }
+      }
+      await store.put<StoredAssetBlob>(id, {
+        bytes: await blob.arrayBuffer(),
+        type: blob.type || 'application/octet-stream'
+      });
+    },
     delete: (id) => store.delete(id)
   };
 }

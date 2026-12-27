@@ -2,9 +2,10 @@ import { AudioLibraryDialog } from '../../audio/AudioLibraryDialog';
 import { Download, FileAudio, FileImage, FolderOpen, HardDrive, Trash2, Upload, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { MapAsset } from '../../../domain/tabletop/types';
-import { acceptsWorldAsset, assetKind, filterWorldAssets, formatAssetSize, WORLD_ASSET_LABELS, type WorldAssetFilter } from '../../../domain/tabletop/worldAssets';
+import { assetKind, filterWorldAssets, formatAssetSize, WORLD_ASSET_LABELS, type WorldAssetFilter } from '../../../domain/tabletop/worldAssets';
 import { assetService, persistenceService, p2pSessionService, sceneTableService } from '../../../services/serviceRegistry';
-import { audioAccept, normalizeLocalAudio } from '../../../core/audio/localAudio';
+import { useFileImport } from './useFileImport';
+import { audioAccept } from '../../../core/audio/localAudio';
 import { useStream } from '../../../core/hooks/useStream';
 import { builtinAssets } from '../../../domain/tabletop/builtinAssets';
 import { publicAssetUrl } from '../../../domain/content/publicAssets';
@@ -50,6 +51,7 @@ export function WorldAssetBrowser({ assets, kind = 'all', onSelect, selectedId }
   const visible = useMemo(() => filterWorldAssets(catalog, kind === 'all' ? filter : kind, query), [catalog, kind, filter, query]);
   const selectableCount = useMemo(() => filterWorldAssets(catalog, kind === 'all' ? filter : kind, '').length, [catalog, kind, filter]);
   const management = !onSelect;
+  const batch = useFileImport();
 
   useEffect(() => {
     if (!management) return;
@@ -66,21 +68,12 @@ export function WorldAssetBrowser({ assets, kind = 'all', onSelect, selectedId }
     if (!files.length || busy) return;
     setBusy(true);
     setNotice(null);
-    let imported = 0;
-    const failed: string[] = [];
-    // Sequential processing limits parallel decoding and IndexedDB memory pressure.
-    for (const inputFile of files) {
-      const file = await normalizeLocalAudio(inputFile);
-      if (!acceptsWorldAsset(file, kind)) {
-        failed.push(file.name);
-        continue;
-      }
-      try {
-        await assetService.saveFile(file);
-        imported++;
-      } catch {
-        failed.push(file.name);
-      }
+    const result = await batch.run(files, kind).finally(() => setBusy(false));
+    if (!result) return;
+    const { imported, failed, cancelled } = result;
+    if (cancelled) {
+      setNotice({ tone: 'warning', message: 'Импорт отменён. Сохранено файлов: ' + imported });
+      return;
     }
     setNotice(failed.length
       ? { tone: imported ? 'warning' : 'error', message: `Загружено: ${imported}. Не удалось загрузить: ${failed.join(', ')}.` }
@@ -89,7 +82,6 @@ export function WorldAssetBrowser({ assets, kind = 'all', onSelect, selectedId }
       setQuery('');
       setFilter(kind);
     }
-    setBusy(false);
   };
 
   const remove = async () => {
@@ -172,7 +164,7 @@ export function WorldAssetBrowser({ assets, kind = 'all', onSelect, selectedId }
           }} />
         <SearchField aria-label="Поиск файлов" placeholder="Поиск" value={query} onInput={(event) => setQuery(event.currentTarget.value)} />
       </Toolbar>
-      {busy && <span role="status" className={styles.status}>Обработка файлов…</span>}
+      {batch.indicator ?? (busy && <span role="status" className={styles.status}>Обработка файлов…</span>)}
       {notice && <Notice role={notice.tone === 'error' ? 'alert' : 'status'} tone={notice.tone}>{notice.message}</Notice>}
       {usageError && <Notice tone="warning">Не удалось проверить использования. Удаление файлов недоступно.</Notice>}
       {visible.length > 0 ? (

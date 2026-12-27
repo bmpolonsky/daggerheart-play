@@ -12,6 +12,7 @@ interface PutAssetBlobOptions {
 interface SaveFileOptions extends PutAssetBlobOptions {
   reuseIdentical?: boolean;
   optimizationSignal?: AbortSignal;
+  onProgress?: (fraction: number) => void;
   isCurrent?: () => boolean;
 }
 
@@ -22,12 +23,12 @@ export class AssetService {
     let isCurrent = options.isCurrent;
     // Only fresh local imports reach this path. Restores and transfers use putBlob directly.
     if (/^audio\/(?:x-)?(?:wav|wave|flac)$/i.test(file.type) && file.size >= 256 * 1024 &&
-        file.size <= 64 * 1024 * 1024 && typeof AudioEncoder !== 'undefined') {
+        file.size <= 768 * 1024 * 1024 && typeof AudioEncoder !== 'undefined') {
       const gameId = gameStore.get().id;
       isCurrent = () => gameId === gameStore.get().id && (options.isCurrent?.() ?? true);
       const original = file;
       file = await import('../core/audio/optimizeAudio')
-        .then(module => module.optimizeAudio(original, options.optimizationSignal))
+        .then(module => module.optimizeAudio(original, options.optimizationSignal, options.onProgress))
         .catch(() => original);
       if (!isCurrent()) throw new Error('Мир изменился.');
     }
@@ -38,10 +39,13 @@ export class AssetService {
     const storedBlob = optimized.blob instanceof File
       ? optimized.blob.slice(0, optimized.blob.size, optimized.blob.type || file.type)
       : optimized.blob;
+    if (isCurrent && !isCurrent()) throw Error('Импорт отменён');
+    options.onProgress?.(.97);
     if (options.reuseIdentical) {
-      const existing = await this.findIdenticalFile(storedBlob);
+      const existing = await this.findIdenticalFile(storedBlob, isCurrent, storedBlob.type.startsWith('audio/') ? optimized.name : undefined);
       if (existing) return existing;
     }
+    if (isCurrent && !isCurrent()) throw Error('Импорт отменён');
     const asset = createMapAsset({
       name: optimized.name || 'Ассет сцены',
       mimeType: storedBlob.type || file.type || 'application/octet-stream',
@@ -72,15 +76,20 @@ export class AssetService {
   }
 
   // Compare the actual encoded bytes in this world's catalog, including after reload.
-  private async findIdenticalFile(blob: Blob): Promise<MapAsset | undefined> {
-    let bytes: Uint8Array | undefined;
+  private async findIdenticalFile(blob: Blob, current?: () => boolean, name?: string): Promise<MapAsset | undefined> {
     for (const asset of Object.values(sceneTableStore.get().assets)) {
       if (asset.storage !== 'indexeddb' || asset.mimeType !== blob.type || asset.byteSize !== blob.size) continue;
+      if (name && asset.name !== name) continue;
       const saved = await this.getBlob(asset.id);
       if (!saved || saved.type !== blob.type || saved.size !== blob.size) continue;
-      bytes ??= new Uint8Array(await blob.arrayBuffer());
-      const other = new Uint8Array(await saved.arrayBuffer());
-      if (bytes.every((byte, i) => byte === other[i]) && sceneTableStore.get().assets[asset.id]) return asset;
+      const step = 1024 * 1024;
+      let same = true;
+      for (let at = 0; at < blob.size; at += step) {
+        if (current && !current()) throw Error('Импорт отменён');
+        const [a, b] = await Promise.all([blob, saved].map(async f => new Uint8Array(await f.slice(at, at + step).arrayBuffer())));
+        if (!a.every((byte, i) => byte === b[i])) { same = false; break; }
+      }
+      if (same && sceneTableStore.get().assets[asset.id]) return asset;
     }
   }
 
