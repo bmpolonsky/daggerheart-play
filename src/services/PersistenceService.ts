@@ -10,7 +10,7 @@ import {
   worldAssetUsageCounts
 } from '../core/persistence/gameDocumentStore';
 import { applyBrowserCustomContent, loadBrowserCustomContent, readBrowserCustomContent, subscribeCustomContentChanges } from '../core/persistence/browserProjectContent';
-import { inferBasePathFromWorkspacePath, parsePlayerSessionLocation } from '../domain/p2p/sessionLinks';
+import { routeFromLocation } from '../app/routing';
 import { forkGameDocument, createGameDocument, emptyCustomContent, isGameDocument, gameDocumentCustomContent, gameDocumentToPersistedState } from '../domain/game/gameDocument';
 import type { GameDocument } from '../domain/game/gameDocument';
 import { createGameState, createEncounterState, createSceneTableState, createUiState } from '../domain/rules/factories';
@@ -40,6 +40,8 @@ export class PersistenceService {
   private recoveryErrorToastId: string | null = null;
   private recoveryOperations = new Map<string, Promise<boolean>>();
   private started = false;
+  private remotePlayer = false;
+
   private unsubscribeCallbacks: Array<() => void> = [];
   private unsubscribeDocumentChanges: (() => void) | null = null;
   private documentStore: GameDocumentStore | null;
@@ -71,30 +73,48 @@ export class PersistenceService {
     this.documentStore = documentStore;
   }
 
+  get isPlayerWorkspace(): boolean { return this.remotePlayer; }
+
+  /** Complete pending GM edits before any player stores are reset or hydrated.
+   * Only a fresh local boot can own the document again, even after disconnect. */
+  async enterPlayerWorkspace(): Promise<void> {
+    if (this.remotePlayer) return;
+    await this.whenReady();
+    await this.flushPersistNow();
+    this.stop();
+    this.detachLocalWorld();
+  }
+
+  private detachLocalWorld(): void {
+    this.remotePlayer = true;
+    this.documentStore = null;
+    this.recoveryDraftsStore.set([]);
+    this.storedGamesStore.set([]);
+    this.storedWorldsStore.set([]);
+  }
+
   start(): void {
     if (this.started || typeof window === 'undefined') {
       return;
     }
     this.started = true;
-    const remotePlayerJoin = isRemotePlayerJoin();
-    if (!remotePlayerJoin) {
-      this.clearLocalStorageSnapshots();
-      this.recovery?.start();
-      this.readyPromise = this.hydrateFromIndexedDb().then(() => {
-        this.subscribeDocumentChanges();
-        void this.refreshStoredWorlds();
-        this.unsubscribeCallbacks = [
-          ...subscribeToSyncedGameStores(key => this.schedulePersist(key)),
-          subscribeCustomContentChanges('all', () => this.schedulePersist())
-        ];
-        window.addEventListener('pagehide', this.flushScheduledPersistOnHide);
-        window.addEventListener('beforeunload', this.guardPendingPersist);
-        void this.refreshRecoveryDrafts();
-      });
-    }
-    if (remotePlayerJoin) {
+    if (this.remotePlayer || bootsIntoPlayerWorkspace()) {
+      this.detachLocalWorld();
       return;
     }
+    this.clearLocalStorageSnapshots();
+    this.recovery?.start();
+    this.readyPromise = this.hydrateFromIndexedDb().then(() => {
+      this.subscribeDocumentChanges();
+      void this.refreshStoredWorlds();
+      this.unsubscribeCallbacks = [
+        ...subscribeToSyncedGameStores(key => this.schedulePersist(key)),
+        subscribeCustomContentChanges('all', () => this.schedulePersist())
+      ];
+      window.addEventListener('pagehide', this.flushScheduledPersistOnHide);
+      window.addEventListener('beforeunload', this.guardPendingPersist);
+      void this.refreshRecoveryDrafts();
+    });
   }
 
   stop(): void {
@@ -118,7 +138,7 @@ export class PersistenceService {
   }
 
   hasUnsavedChanges(): boolean {
-    if (isRemotePlayerJoin() || this.changeRevision <= this.persistedRevision) return false;
+    if (this.remotePlayer || this.changeRevision <= this.persistedRevision) return false;
     // A no-op store emission is not an unsaved edit. Do this comparison only
     // at the navigation boundary, rather than serializing on every drag frame.
     const customContent = readBrowserCustomContent();
@@ -138,7 +158,7 @@ export class PersistenceService {
     if (typeof window === 'undefined') {
       return;
     }
-    if (isRemotePlayerJoin()) {
+    if (this.remotePlayer) {
       return;
     }
     const snapshot = snapshotPersistedState();
@@ -150,6 +170,7 @@ export class PersistenceService {
   }
 
   resetEverything(): void {
+    if (this.remotePlayer) return;
     this.isApplyingStoredDocument = true;
     try { resetAllStores(); } finally { this.isApplyingStoredDocument = false; }
     if (typeof window !== 'undefined') window.clearTimeout(this.persistTimer);
@@ -170,7 +191,7 @@ export class PersistenceService {
 
   async refreshStoredGames(): Promise<StoredGameSummary[]> {
     const games = await this.listStoredGames();
-    this.storedGamesStore.set(games);
+    if (!this.remotePlayer) this.storedGamesStore.set(games);
     return games;
   }
 
@@ -194,7 +215,7 @@ export class PersistenceService {
 
   async refreshStoredWorlds(): Promise<StoredWorldSummary[]> {
     const worlds = await this.listStoredWorlds();
-    this.storedWorldsStore.set(worlds);
+    if (!this.remotePlayer) this.storedWorldsStore.set(worlds);
     return worlds;
   }
 
@@ -256,7 +277,7 @@ export class PersistenceService {
 
   async renameStoredGame(target: StoredGameSummary, name: string): Promise<boolean> {
     const next = name.trim();
-    if (!this.documentStore || !next || isRemotePlayerJoin()) return false;
+    if (!this.documentStore || !next || this.remotePlayer) return false;
     await this.whenReady();
     if (!target.active) {
       return this.documentStore.renameInactiveGame(target.worldId, target.id, next);
@@ -276,7 +297,7 @@ export class PersistenceService {
 
   async importGameDocument(document: GameDocument, options: { asNewGame?: boolean } = {}): Promise<void> {
     await this.flushPersistNow();
-    if (!this.documentStore || typeof window === 'undefined' || isRemotePlayerJoin()) {
+    if (!this.documentStore || typeof window === 'undefined' || this.remotePlayer) {
       applyBrowserCustomContent(gameDocumentCustomContent(document));
       this.applyStoredDocument(document);
       return;
@@ -298,7 +319,7 @@ export class PersistenceService {
 
   async importGameAsWorldDocument(document: GameDocument): Promise<void> {
     await this.flushPersistNow();
-    if (!this.documentStore || typeof window === 'undefined' || isRemotePlayerJoin()) {
+    if (!this.documentStore || typeof window === 'undefined' || this.remotePlayer) {
       await this.importGameDocument(document);
       return;
     }
@@ -327,7 +348,7 @@ export class PersistenceService {
     const activeId = () => this.storedWorldsStore.get().find(world => world.active)?.id;
     const worldId = activeId();
     const isCurrent = () => !!worldId && activeId() === worldId && gameStore.get().id === gameId;
-    if (!this.assetService || isRemotePlayerJoin() || !isCurrent()) throw new Error('Текущий мир недоступен.');
+    if (!this.assetService || this.remotePlayer || !isCurrent()) throw new Error('Текущий мир недоступен.');
     const asset = await this.assetService.saveSketch(png, isCurrent);
     // Wait for the shared catalog as well as the bytes before reporting success.
     await this.flushPersistNow();
@@ -367,7 +388,7 @@ export class PersistenceService {
 
   async importWorldDocument(document: WorldArchiveDocument): Promise<void> {
     await this.flushPersistNow();
-    if (!this.documentStore || typeof window === 'undefined' || isRemotePlayerJoin()) {
+    if (!this.documentStore || typeof window === 'undefined' || this.remotePlayer) {
       const activeGameId = document.world.activeGameId;
       const game = activeGameId ? document.world.games[activeGameId] : null;
       if (game) {
@@ -469,13 +490,14 @@ export class PersistenceService {
   }
 
   async refreshRecoveryDrafts(): Promise<void> {
-    if (isRemotePlayerJoin()) { this.recoveryDraftsStore.set([]); return; }
+    if (this.remotePlayer) { this.recoveryDraftsStore.set([]); return; }
     try {
       const drafts = await this.recovery?.pending() ?? [];
       if (!drafts.length) { this.recoveryDraftsStore.set([]); return; }
       const recovered = await this.recoveredWorlds();
       const stored = storedDocumentToGameDocument(await this.documentStore?.load());
       const signature = stored ? unsavedGameContentSignature(stored) : null;
+      if (this.remotePlayer) return;
       const pending = drafts.filter(draft => {
         if (!recovered.has(recoveryGameId(draft)) && signature !== unsavedGameContentSignature(draft.document)) return true;
         // A crash can occur after the transaction commits but before cleanup.
@@ -507,7 +529,7 @@ export class PersistenceService {
   }
 
   private async performRecovery(id: string): Promise<boolean> {
-    if (!this.documentStore || isRemotePlayerJoin()) return false;
+    if (!this.documentStore || this.remotePlayer) return false;
     await this.flushPersistNow();
     // The same existing origin-wide lock as normal saves serializes recovery
     // requests from independent tabs. Recheck after waiting, never before it.
@@ -568,7 +590,7 @@ export class PersistenceService {
     if (typeof window === 'undefined') {
       return;
     }
-    if (isRemotePlayerJoin()) {
+    if (this.remotePlayer) {
       return;
     }
     this.changeRevision += 1;
@@ -732,6 +754,7 @@ export class PersistenceService {
     }
 
     this.unsubscribeDocumentChanges = this.documentStore.subscribe((stored) => {
+      if (this.remotePlayer) return;
       const document = stored ? storedDocumentToGameDocument(stored) : null;
       const signature = stableJsonSignature(document);
       if (this.ownPersistSignatures.delete(signature)) {
@@ -889,19 +912,12 @@ function storedDocumentToGameDocument(value: unknown) {
   return null;
 }
 
-export function isRemotePlayerJoin(): boolean {
-  if (typeof window === 'undefined') return false;
-  const location = (window as Window & { location?: Location }).location;
-  const pathname = location?.pathname ?? '';
-  if (parsePlayerSessionLocation(pathname, inferBasePathFromWorkspacePath(pathname), location?.hash ?? '')) {
-    return true;
-  }
-  const hashPath = location?.hash?.replace(/^#/, '') ?? '';
-  const normalizedPath = (hashPath.startsWith('/') ? hashPath : pathname).replace(/\/+$/, '') || '/';
-  const activeSession = readActiveSession();
-  // A remembered player room must not disable the explicit GM workspace in
-  // this tab. readWorkspaceRole validates that choice against the saved session.
-  return (normalizedPath.endsWith('/game') || normalizedPath.endsWith('/game/image-generator'))
-    && activeSession?.role === 'player'
-    && readWorkspaceRole() !== 'gm';
+// Route classification is only a boot hint. Live store ownership is latched
+// before the first player reset and cannot be changed by navigation or storage.
+function bootsIntoPlayerWorkspace(): boolean {
+  if (typeof window === 'undefined' || !window.location) return false;
+  const route = routeFromLocation();
+  if (route === 'join') return true;
+  if (route !== 'game' && route !== 'game-images') return false;
+  return (readWorkspaceRole() ?? readActiveSession()?.role) === 'player';
 }

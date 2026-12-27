@@ -1,4 +1,6 @@
 /** @jsxImportSource preact */
+import { useEffect } from 'preact/hooks';
+import { persistenceService } from '../services/serviceRegistry';
 import { Suspense } from 'preact/compat';
 import { appBasePath, routeNavigation, type NavigableRouteId, type RouteId } from './routing';
 import { lazyRoute } from './lazyRoute';
@@ -32,6 +34,13 @@ interface AppRouteRendererProps {
 }
 
 export function AppRouteRenderer({ activeLocation, activeRoute, onNavigateRoute }: AppRouteRendererProps) {
+  // Player stores can outlive a transport. Never mount the local lobby over
+  // them, including on browser Back. A fresh entry boot reads the local world.
+  const returningToLobby = activeRoute === 'entry' && persistenceService.isPlayerWorkspace;
+  useEffect(() => {
+    if (returningToLobby) window.location.reload();
+  }, [returningToLobby]);
+  if (returningToLobby) return <RouteFallback />;
   const basePath = appBasePath();
   const closeGenerator = () => {
     if (activeRoute === 'game-images' && window.history.state?.imageGeneratorFromGame) {

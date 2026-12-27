@@ -39,10 +39,10 @@ export function routeFromLocation(): RouteId {
 }
 
 export function routePathFromLocation(location: LocationLike, basePath = appBasePath()): string {
-  const hashPath = routePathFromHash(location.hash);
+  const hashPath = routePathFromHash(location.hash ?? '');
   if (hashPath) return hashPath;
 
-  const path = normalizeRoutePath(stripBasePath(location.pathname, basePath));
+  const path = normalizeRoutePath(stripBasePath(location.pathname ?? '/', basePath));
   return legacyRouteTarget(path) ?? path;
 }
 

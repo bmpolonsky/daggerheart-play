@@ -18,7 +18,7 @@ import { RoomstepTransport } from './roomstep/RoomstepTransport';
 import { roomApi } from './roomstep/api';
 import { readSupabaseSessionConfig } from '../domain/p2p/supabaseSession';
 import { LocalWorldBackupService } from './LocalWorldBackupService';
-import { isRemotePlayerJoin, PersistenceService } from './PersistenceService';
+import { PersistenceService } from './PersistenceService';
 import { PlayerActionRequestService } from './PlayerActionRequestService';
 import { PlayerActivationQueueService } from './PlayerActivationQueueService';
 import { PlayerPresenceService } from './PlayerPresenceService';
@@ -67,9 +67,9 @@ const sessionTransportFactory = (
 };
 const supabaseSessionConfig = readSupabaseSessionConfig();
 export const worldBackupService = supabaseSessionConfig ? new WorldBackupService(supabaseSessionConfig, importExportService) : null;
-export const p2pSessionService = new P2PSessionService(syncService, playerActionRequestService, playerActivationQueueService, playerPresenceService, feedService, sceneTableService, diceService, assetService, sessionTransportFactory, undefined, characterService);
+export const p2pSessionService = new P2PSessionService(syncService, playerActionRequestService, playerActivationQueueService, playerPresenceService, feedService, sceneTableService, diceService, assetService, sessionTransportFactory, undefined, characterService, undefined, () => persistenceService.enterPlayerWorkspace());
 export const localWorldBackupService = new LocalWorldBackupService(
-  persistenceService, importExportService, () => !isRemotePlayerJoin() && !p2pSessionService.isConnectedPlayerSession()
+  persistenceService, importExportService, () => !persistenceService.isPlayerWorkspace && !p2pSessionService.isConnectedPlayerSession()
 );
 export const gmLobbyService = new GmLobbyService(p2pSessionService);
 characterService.setDeathMoveRequestHandler((character, transition) => {

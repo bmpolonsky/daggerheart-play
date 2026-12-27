@@ -16,12 +16,14 @@ function fakeStorage() {
     removeItem: (key: string) => { items.delete(key); } } as Storage;
 }
 
-for (const scenario of ['gm', 'player', 'stale-gm', 'unsigned-gm', 'join', 'pathname-gm'] as const) {
+for (const scenario of ['gm', 'player', 'stale-gm', 'unsigned-gm', 'join', 'pathname-gm', 'druid', 'handout', 'generator', 'library-gm'] as const) {
   test(`local persistence respects the workspace role at reload: ${scenario}`, async () => {
     const originalWindow = globalThis.window;
     const windowValue = { localStorage: fakeStorage(), sessionStorage: fakeStorage(),
       location: { pathname: scenario === 'pathname-gm' ? '/daggerheart-play/game' : '/',
-        hash: scenario === 'join' ? '#/join/SYNTHETIC-ROOM' : scenario === 'pathname-gm' ? '' : '#/game' },
+        hash: scenario === 'druid' || scenario === 'library-gm' ? '#/library/compendium/classes/druid'
+          : scenario === 'handout' ? '#/library/handouts/demo' : scenario === 'generator' ? '#/game/image-generator'
+          : scenario === 'join' ? '#/join/SYNTHETIC-ROOM' : scenario === 'pathname-gm' ? '' : '#/game' },
       setTimeout, clearTimeout, addEventListener() {}, removeEventListener() {} } as unknown as Window;
     Object.defineProperty(globalThis, 'window', { value: windowValue, configurable: true });
     resetAllStores();
@@ -36,7 +38,7 @@ for (const scenario of ['gm', 'player', 'stale-gm', 'unsigned-gm', 'join', 'path
       participantId: 'seat', updatedAt: '2026-10-27T06:00:00Z'
     } } });
     sessionAppStorageStore.setState({ version: 1 });
-    persistWorkspaceRole(scenario === 'player' ? 'player' : 'gm');
+    persistWorkspaceRole(['player', 'druid', 'handout', 'generator'].includes(scenario) ? 'player' : 'gm');
     if (scenario === 'stale-gm') localAppStorageStore.update((state) => ({ p2p: {
       ...state.p2p, activeSession: { ...state.p2p!.activeSession!, roomId: 'DIFFERENT-ROOM' }
     } }));
@@ -45,8 +47,16 @@ for (const scenario of ['gm', 'player', 'stale-gm', 'unsigned-gm', 'join', 'path
     try {
       service.start();
       await service.whenReady();
-      const isGm = scenario === 'gm' || scenario === 'pathname-gm';
+      const isGm = scenario === 'gm' || scenario === 'pathname-gm' || scenario === 'library-gm';
       assert.equal(Boolean(charactersStore.get().entities[hero.id]), isGm);
+      if (!isGm) {
+        // A disconnect, a different hash, or another tab clearing identity
+        // must not turn the still-mounted player data into a writable world.
+        windowValue.location.hash = '';
+        localAppStorageStore.setState({ version: 1 });
+        sessionAppStorageStore.setState({ version: 1 });
+        assert.equal(service.isPlayerWorkspace, true);
+      }
       gameStore.update((state) => ({ ...state, name: 'Edited in workspace' }));
       service.persistNow();
       if (isGm) {

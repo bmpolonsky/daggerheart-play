@@ -260,7 +260,8 @@ export class P2PSessionService {
     private transportFactory: (options: object, context?: P2PTransportFactoryContext) => P2PTransportAdapter = () => { throw new Error('Roomstep не настроен.'); },
     private roomConnectionConfig: P2PRoomConnectionConfig = {},
     private characterService?: CharacterService,
-    private supabaseAssetService?: SupabaseAssetService
+    private supabaseAssetService?: SupabaseAssetService,
+    private beforePlayerReset?: () => Promise<void>
   ) {
     this.assetTransferService = new P2PAssetTransferService(
       syncService,
@@ -608,18 +609,19 @@ export class P2PSessionService {
   async leavePlayerRoom(message?: string): Promise<void> {
     const session = this.sessionStore.get();
     const roomId = session.role === 'player' ? session.roomId : '';
+    if (message) toastService.show(message, 'warning');
+    await this.stop().catch(() => undefined);
     if (roomId && typeof window.dispatchEvent === 'function') {
       const search = new URLSearchParams({ room: roomId }).toString();
       window.dispatchEvent(new CustomEvent('daggerheart-play:navigate-route', {
         detail: { route: 'entry', search }
       }));
     }
-    if (message) toastService.show(message, 'warning');
-    await this.stop().catch(() => undefined);
   }
 
   private async openPlayerRoom(input: P2PSessionStartInput & { transportPeerId?: string }): Promise<void> {
     await this.stop({ forgetSession: false });
+    await this.beforePlayerReset?.();
     this.hasDirectGmSnapshot = false;
     resetAllStores();
     const participant = this.createParticipant('player', input.participantName, {

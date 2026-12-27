@@ -144,3 +144,30 @@ test('a newer external write neither erases a dirty local edit nor gets overwrit
     assert.equal(gameStore.get().fear, 2, 'old local baseline is still an unsaved conflicting draft');
   });
 });
+
+test('joining in the same tab flushes GM edits then isolates player state through reconnect and exit', async () => {
+  await fixture(async (service, store, leave) => {
+    gameStore.update(game => ({ ...game, tableNotes: 'local-before-invite' }));
+    store.failure = true;
+    await assert.rejects(service.enterPlayerWorkspace(), /Не удалось записать изменения/);
+    assert.equal(service.isPlayerWorkspace, false);
+    assert.equal(leave().defaultPrevented, true);
+    store.failure = false;
+    await service.enterPlayerWorkspace();
+    assert.equal(store.state?.files['data/game.json'].tableNotes, 'local-before-invite');
+    const baseline = structuredClone(store.state);
+    const writes = store.writes;
+    for (const hash of ['#/game', '#/library/compendium/classes/druid', '#/library/handouts/demo', '']) {
+      window.location.hash = hash;
+      await service.enterPlayerWorkspace();
+      resetAllStores();
+      gameStore.update(game => ({ ...game, tableNotes: 'remote-table' }));
+      service.persistNow();
+      assert.equal(leave().defaultPrevented, false);
+      assert.equal(await service.exportWorldDocument(), null);
+      assert.equal(await service.createStoredGame(), null);
+      assert.equal(store.writes, writes);
+      assert.deepEqual(store.state, baseline);
+    }
+  });
+});
