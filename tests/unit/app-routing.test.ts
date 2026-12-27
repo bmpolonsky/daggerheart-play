@@ -233,3 +233,10 @@ test('card editor state fits into slash-based hash routes', () => {
   assert.deepEqual(parseCardEditorHash('#/tools/cards/custom/custom%2Fid'), { type: 'custom', value: 'custom/id' });
   assert.deepEqual(parseCardEditorHash('#card/domain-card%3Alegacy'), { type: 'card', value: 'domain-card:legacy' });
 });
+
+test('the standalone and current game generators have distinct reloadable URLs', () => {
+  for (const [id, path] of [['images', '/tools/image-generator'], ['game-images', '/game/image-generator']] as const) {
+    assert.equal(routeNavigation(id).hash, '#' + path);
+    assert.equal(routePathFromLocation({pathname:'/play/',hash:'#' + path,search:''}, '/play'), path);
+  }
+});

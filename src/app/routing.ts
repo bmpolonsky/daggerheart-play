@@ -1,7 +1,7 @@
 import type { SessionConnectionMode } from '../domain/p2p/serverSession';
 
 export type WorkspaceId = 'play' | 'combat' | 'cards';
-export type RouteId = 'entry' | 'game' | 'join' | 'combat' | 'cards';
+export type RouteId = 'entry' | 'game' | 'join' | 'combat' | 'cards' | 'images' | 'game-images';
 export type LegacyRouteId = 'gm' | 'player';
 export type NavigableRouteId = RouteId | LegacyRouteId;
 
@@ -10,7 +10,9 @@ const ROUTE_PATHS: Record<RouteId, string> = {
   game: '/game',
   join: '/join',
   combat: '/tools/combat',
-  cards: '/tools/cards'
+  cards: '/tools/cards',
+  images: '/tools/image-generator',
+  'game-images': '/game/image-generator'
 };
 
 const WORKSPACE_ROUTES: Record<WorkspaceId, RouteId> = {
@@ -123,9 +125,7 @@ function routeFromPath(pathname: string): RouteId {
 
 function isKnownRoutePath(pathname: string): boolean {
   const normalized = normalizeRoutePath(pathname);
-  return normalized === '/'
-    || normalized === '/game'
-    || normalized === '/tools/combat'
+  return Object.values(ROUTE_PATHS).includes(normalized)
     || /^\/tools\/cards(?:\/.*)?$/.test(normalized)
     || /^\/join\/[^/]+$/.test(normalized)
     || /^\/library(?:\/.*)?$/.test(normalized);

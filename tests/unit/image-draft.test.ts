@@ -17,7 +17,9 @@ describe('local image drafts', () => {
       new DraftSession(store, draftKey('one', 'alice')),
       new DraftSession(store, draftKey('one', 'bob')),
       new DraftSession(store, draftKey('one', null)),
-      new DraftSession(store, draftKey('two', 'alice'))
+      new DraftSession(store, draftKey('two', 'alice')),
+      new DraftSession(store, draftKey(null, 'alice')),
+      new DraftSession(store, draftKey(null, null))
     ];
     for (const [i, session] of sessions.entries()) {
       expect((await session.load()).draft).toEqual(emptyDraft);

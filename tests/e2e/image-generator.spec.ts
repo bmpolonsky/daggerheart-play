@@ -624,7 +624,6 @@ test('failed draft save keeps edits open, retry succeeds and autosave survives a
   await expect(description).toHaveValue('Не потерять рисунок');
   await description.fill('Последняя версия');
   await page.reload();
-  await reopenGenerator(page);
   await expect(description).toHaveValue('Последняя версия');
 });
 
@@ -971,10 +970,103 @@ test('fast brush dots and strokes survive early capture loss, blur, undo and rel
   await page.mouse.up();
   expect(await pixels()).toBe(last);
   await page.reload();
-  await reopenGenerator(page);
+  await expect(dialog).toBeVisible();
   expect(await pixels()).toBe(last);
   await undo.click();
   expect(await pixels()).toBe(visible);
   await redo.click();
   expect(await pixels()).toBe(last);
+});
+
+test('world editor follows menu, reload, history and direct links without changing the experiment flag', async ({ page }) => {
+  const d = await openGenerator(page);
+  await expect(page).toHaveURL(/#\/game\/image-generator$/);
+  const description = d.getByLabel('Описание', {exact:true});
+  await description.fill('Мост у крепости');
+  const canvas = d.getByLabel('Полотно эскиза');
+  await canvas.click();
+  const pixels = () => canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL());
+  const original = await pixels();
+  await page.reload();
+  await expect(description).toHaveValue('Мост у крепости');
+  expect((await pixels()) === original).toBe(true);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/game$/);
+  await expect(d).toHaveCount(0);
+  await page.goForward();
+  await expect(description).toHaveValue('Мост у крепости');
+  await d.getByRole('button',{name:'Закрыть генератор'}).click();
+  await expect(page).toHaveURL(/#\/game$/);
+  const library = await openGeneratorSettings(page);
+  await library.getByRole('checkbox',{name:'Генератор изображений',exact:true}).uncheck();
+  await library.getByRole('button',{name:'Закрыть библиотеку'}).click();
+  await page.goto('/#/game/image-generator');
+  await expect(description).toHaveValue('Мост у крепости');
+  await d.getByRole('button',{name:'Закрыть генератор'}).click();
+  await expect(page).toHaveURL(/#\/game$/);
+  await page.getByLabel('Чат игры').getByRole('button',{name:'Ещё',exact:true}).click();
+  await expect(page.getByRole('menuitem',{name:'Генератор изображений',exact:true})).toHaveCount(0);
+});
+
+test('standalone link keeps its own draft, works without login, and never offers world actions', async ({ page }) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/#/tools/image-generator');
+  const d = page.getByRole('dialog',{name:'Генератор изображений'});
+  await expect(d).toBeVisible();
+  await expect(d.getByRole('button',{name:/файл.*мира|Загрузить результат|Сгенерировать/})).toHaveCount(0);
+  await expect(page.locator('[data-vtt-root]')).toHaveCount(0);
+  await expect(d.getByRole('button',{name:'Загрузить на холст с устройства'})).toBeVisible();
+  const description = d.getByLabel('Описание', {exact:true});
+  await description.fill('Без мира');
+  const canvas = d.getByLabel('Полотно эскиза');
+  await canvas.click();
+  const pixels = () => canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  const original = await pixels();
+  await page.reload();
+  await expect(description).toHaveValue('Без мира');
+  expect((await pixels()) === original).toBe(true);
+  expect(await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>(resolve => {
+      const request = indexedDB.open('daggerheart-play-game');
+      request.onsuccess = () => resolve(request.result);
+    });
+    const read = db.transaction('documents').objectStore('documents').get('current-game');
+    const exists = await new Promise<boolean>(resolve => { read.onsuccess = () => resolve(!!read.result); });
+    db.close();
+    return exists;
+  })).toBe(false);
+  await expect(d.getByRole('button',{name:'Копировать скетч'})).toBeEnabled();
+  await expect(d.getByRole('button',{name:'Копировать промпт'})).toBeEnabled();
+  const download = page.waitForEvent('download');
+  await d.getByRole('button',{name:'Скачать скетч на устройство (PNG)'}).click();
+  expect((await download).suggestedFilename()).toBe('sketch.png');
+  await page.goto('/#/game/image-generator');
+  await expect(d.getByRole('button',{name:'Сохранить скетч в файлы мира'})).toBeVisible();
+  await expect(description).toHaveValue('');
+  await description.fill('В мире');
+  await page.goBack();
+  await expect(description).toHaveValue('Без мира');
+  await page.goForward();
+  await expect(description).toHaveValue('В мире');
+  await page.goBack();
+  await expect(description).toHaveValue('Без мира');
+  await d.getByRole('button',{name:'Закрыть генератор'}).click();
+  await expect(d).toHaveCount(0);
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test('Back asks before dropping unsaved gallery images and returns to the game on confirmation', async ({page}) => {
+  const d = await openGenerator(page);
+  const png = await d.getByLabel('Полотно эскиза').evaluate((c:HTMLCanvasElement)=>c.toDataURL().split(',')[1]);
+  await d.locator('input[type=file][multiple]').setInputFiles({name:'test.png', mimeType:'image/png', buffer:Buffer.from(png,'base64')});
+  await expect(d.getByLabel('Название файла')).toHaveValue('test');
+  await page.goBack();
+  const confirm = page.getByRole('dialog',{name:'Закрыть генератор?'});
+  await confirm.getByRole('button',{name:'Отмена'}).click();
+  await expect(page).toHaveURL(/#\/game\/image-generator$/);
+  await expect(d.getByLabel('Название файла')).toHaveValue('test');
+  await page.goBack();
+  await confirm.getByRole('button',{name:'Закрыть',exact:true}).click();
+  await expect(page).toHaveURL(/#\/game$/);
+  await expect(d).toHaveCount(0);
 });
