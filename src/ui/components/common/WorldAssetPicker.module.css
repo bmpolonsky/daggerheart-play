@@ -10,6 +10,7 @@
 }
 .dragging { outline: 2px dashed var(--dh-gold-500); outline-offset: -3px; background: var(--dh-gold-soft); }
 .toolbar { justify-content: space-between; flex-wrap: wrap; }
+.toolbar :global(.dh-checkbox) { width: auto; }
 .toolbar :global(.dh-search-field) { flex: 1 1 155px; min-width: min(155px, 100%); max-width: 100%; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(235px, 100%), 1fr)); gap: 10px; }
 .card { min-width: 0; align-content: start; }

@@ -73,6 +73,7 @@ test('cloud account is scoped to backups, including PKCE return and logout', asy
   const user = { id: 'demo-owner', email: 'master@example.test', is_anonymous: false, aud: 'authenticated' };
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const calls: string[] = [];
+  let uploaded: Buffer | undefined;
   await page.route('**/*', async route => {
     const req = route.request();
     const url = new URL(req.url());
@@ -89,12 +90,25 @@ test('cloud account is scoped to backups, including PKCE return and logout', asy
     if (url.pathname.endsWith('/user')) return reply(user);
     if (url.pathname.endsWith('/logout')) return route.fulfill({ status: 204, headers });
     if (url.pathname.endsWith('/list/world-backups')) return reply([{ name: 'demo.dhworld' }]);
+    if (req.method() === 'POST' && url.pathname.endsWith('.dhworld')) {
+      const data = req.postDataBuffer()!;
+      const form = await new Response(data, { headers: { 'Content-Type': req.headers()['content-type'] } }).formData();
+      const archive = [...form.values()].find(value => typeof value !== 'string');
+      if (!(archive instanceof Blob)) throw new Error('Missing .dhworld upload');
+      uploaded = Buffer.from(await archive.arrayBuffer());
+      return reply({ Key: 'demo-owner/demo.dhworld' });
+    }
+    if (uploaded && url.pathname.endsWith('/demo-owner/demo.dhworld') && !url.pathname.includes('/info/')) {
+      return route.fulfill({ headers, contentType: 'application/zip', body: uploaded });
+    }
     if (url.pathname.endsWith('/demo-owner/demo.dhworld')) return reply({ metadata: { worldName: 'Долина туманов', gameCount: 2 } });
     return route.abort();
   });
   await page.goto('/');
   await button('Мои миры').click();
   await expect(button('Войти')).toHaveCount(0);
+  await button('Новый мир').click();
+  await expect(page.getByText('Новый мир создан.')).toBeVisible();
   expect(calls).toEqual([]);
   await button('Резервные копии').click();
   await button('Войти').click();
@@ -105,6 +119,12 @@ test('cloud account is scoped to backups, including PKCE return and logout', asy
   await expect(button(user.email)).toBeVisible();
   await expect(page.getByText('Долина туманов')).toBeVisible();
   await page.screenshot({ path: info.outputPath('account.png') });
+  await button('В облако').click();
+  await expect(page.getByText(/сохранён на сервере/)).toBeVisible();
+  expect(uploaded?.subarray(0, 2).toString()).toBe('PK');
+  await button('Восстановить').click();
+  await expect(page.getByText(/скачан на устройство/)).toBeVisible();
+  await expect(page.getByLabel('Мир для копирования').locator('option')).toHaveCount(2);
   await button('Миры').click();
   await expect(button(user.email)).toHaveCount(0);
   await expect(page.getByText('Долина туманов')).toHaveCount(0);

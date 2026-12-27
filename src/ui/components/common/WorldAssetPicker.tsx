@@ -46,7 +46,7 @@ export function WorldAssetBrowser({ assets, kind = 'all', onSelect, selectedId }
   const builtins = useBuiltinAssets();
   const catalog = useMemo(() => builtins.visible ? { ...assets, ...builtinAssets } : assets, [assets, builtins.visible]);
   const visible = useMemo(() => filterWorldAssets(catalog, kind === 'all' ? filter : kind, query), [catalog, kind, filter, query]);
-  const selectableCount = useMemo(() => filterWorldAssets(catalog, kind, '').length, [catalog, kind]);
+  const selectableCount = useMemo(() => filterWorldAssets(catalog, kind === 'all' ? filter : kind, '').length, [catalog, kind, filter]);
   const management = !onSelect;
 
   useEffect(() => {

@@ -603,6 +603,55 @@ test.describe('critical persisted journeys', () => {
     }
   });
 
+  test('scene references survive hidden built-ins, reload and switching worlds without copying media', async ({ page }) => {
+    await page.route(/\/(mystery|combat|dark-fantasy|lost-autumn|old-tower-inn)-[^/]+\.(ogg|mp3|wav)$/, route =>
+      route.fulfill({ contentType: 'audio/wav', body: silentFile('standard', 23).buffer }));
+    await openGmGame(page);
+    const library = await openWorkspace(page);
+    await selectWorkspaceTab(library, 'Сцены');
+    const choose = library.getByRole('button', { name: 'Из хранилища' });
+    const picker = page.getByRole('dialog', { name: 'Выбор файла мира' });
+    const checkbox = page.getByRole('checkbox', { name: 'Показывать встроенные ресурсы' });
+    await choose.first().click();
+    await expect(picker.getByRole('button', { name: /^Выбрать / })).toHaveCount(23);
+    await picker.getByLabel('Поиск файлов').fill('Снежный перевал');
+    await expect.poll(() => picker.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    await picker.getByRole('button', { name: 'Выбрать Снежный перевал' }).click();
+    await choose.last().click();
+    await picker.getByRole('button', { name: 'Выбрать Таверна' }).click();
+    await waitForStoredMarker(page, 'bard:v1:01');
+    await selectSettingsSection(library, 'Файлы');
+    await checkbox.uncheck();
+    await expect(library.getByText('Файлов пока нет')).toBeVisible();
+    await page.reload();
+    await expect(checkbox).not.toBeChecked();
+    await selectWorkspaceTab(library, 'Сцены');
+    await expect(library.getByLabel(/^Редактор сцены /).getByText('Таверна', { exact: true })).toBeVisible();
+    await choose.first().click();
+    await expect(picker.getByText('Файлов пока нет')).toBeVisible();
+    await picker.getByRole('button', { name: 'Закрыть выбор файла' }).click();
+    await library.getByRole('button', { name: 'Закрыть библиотеку' }).click();
+    await expect(page.locator('.player-view__scene-image')).toHaveCSS('background-image', /ridgeborne\.webp/);
+    await openWorkspace(page);
+    await selectSettingsSection(library, 'Миры');
+    const download = page.waitForEvent('download');
+    await library.getByRole('button', { name: /Действия с миром/ }).click();
+    await page.getByRole('menuitem', { name: 'Экспортировать' }).click();
+    const entries = unzipSync(await readFile(await (await download).path()));
+    expect(Object.keys(entries).join(' ')).not.toMatch(/\.(ogg|wav|mp3|webp)|bard:v1:/);
+    expect(new TextDecoder().decode(entries['data/world.json'])).toContain('bard:v1:01');
+    await library.getByRole('button', { name: 'Новый мир' }).click();
+    await expect(library.getByText('Новый мир создан.')).toBeVisible();
+    await selectSettingsSection(library, 'Файлы');
+    await expect(checkbox).toBeChecked();
+    await expect(library.getByRole('heading', { name: 'Таверна', exact: true })).toBeVisible();
+    await selectSettingsSection(library, 'Миры');
+    await library.getByRole('button', { name: 'Открыть', exact: true }).first().click();
+    await expect(library.getByText('Мир открыт.')).toBeVisible();
+    await selectSettingsSection(library, 'Файлы');
+    await expect(checkbox).not.toBeChecked();
+  });
+
   test('reuses a world image in a scene and protects it while referenced', async ({ page }) => {
     await openGmGame(page);
     const workspace = await openWorkspace(page);
