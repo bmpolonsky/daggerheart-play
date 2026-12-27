@@ -71,6 +71,18 @@ test('game bundles are real zip folders and legacy JSON remains importable', asy
   applyBrowserCustomContent(emptyCustomContent());
 });
 
+test('game bundles preserve old scene weather and distinguish fireflies from ash', async () => {
+  resetAllStores();
+  const service = createMemoryImportExportService(new AssetService(null));
+  const effects = ['none', 'rain', 'snow', 'sparks', 'fog', 'ash'] as const;
+  const ids = effects.map(weather => sceneTableService.createScene({ weather }).id);
+  const archive = await service.exportGameBundle();
+  resetAllStores();
+  assert.deepEqual(await service.importFile(archive), { ok: true });
+  const { scenes } = sceneTableStore.get();
+  assert.deepEqual(ids.map(id => scenes[id].weather), effects);
+});
+
 test('game bundle export extracts embedded scene data URLs into resource files', async () => {
   resetAllStores();
   const assetBlobs = new Map<string, Blob>();

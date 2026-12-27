@@ -110,6 +110,20 @@ test('GM previews privately, including weather on a custom map, until the scene 
     await expect(stage(player).locator('canvas[data-weather=snow]')).toBeVisible();
     await live.getByRole('button', { name: 'Отмена', exact: true }).click();
     await expect(live.getByLabel('Эффект сцены')).toHaveValue('snow');
+    for (const effect of ['fog', 'ash']) {
+      await live.getByLabel('Эффект сцены').selectOption(effect);
+      await expect(live.locator(`canvas[data-weather=${effect}]`)).toBeVisible();
+      await expect(stage(player).locator(`canvas[data-weather=${effect}]`)).toHaveCount(0);
+      await live.getByRole('button', { name: 'Применить для всех' }).click();
+      const layer = stage(player).locator(`canvas[data-weather=${effect}]`);
+      await expect(layer).toBeVisible();
+      await expect(layer).toHaveCSS('pointer-events', 'none');
+      await expect.poll(() => layer.evaluate((node: HTMLCanvasElement) => {
+        const pixels = node.getContext('2d')!.getImageData(0, 0, node.width, node.height);
+        return pixels.data.some((channel, i) => i % 4 === 3 && channel > 0);
+      })).toBe(true);
+      await druid(player).click({ trial: true });
+    }
     await live.getByLabel('Эффект сцены').selectOption('none');
     await live.getByRole('button', { name: 'Применить для всех' }).click();
     await expect(stage(player).locator('canvas[data-weather]')).toHaveCount(0);

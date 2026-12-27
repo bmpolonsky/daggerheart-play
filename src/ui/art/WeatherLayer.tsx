@@ -1,6 +1,7 @@
 /** @jsxImportSource preact */
 import { useEffect, useRef } from 'preact/hooks';
 import { sceneWeather, type SceneWeather } from '../../domain/tabletop/sceneWeather';
+import { createAsh, drawFog } from './sceneAtmosphere';
 import styles from './WeatherLayer.module.css';
 
 export function WeatherLayer({ weather: input }: { weather?: SceneWeather }) {
@@ -13,22 +14,29 @@ export function WeatherLayer({ weather: input }: { weather?: SceneWeather }) {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     const rain = weather === 'rain';
     const sparks = weather === 'sparks';
-    const particles = Array.from({ length: rain ? 300 : 125 }, () => ({
+    const fog = weather === 'fog';
+    const drawAsh = weather === 'ash' ? createAsh() : null;
+    const particles = fog || drawAsh ? [] : Array.from({ length: rain ? 300 : 125 }, () => ({
       x: Math.random(), y: Math.random(), depth: 0.3 + Math.random() * 0.7, phase: Math.random() * Math.PI * 2
     }));
     let scale = 1;
-    let count = 0;
+    let density = 0;
     let frame = 0;
     let last = 0;
+    let time = 0;
     const draw = (now: number) => {
       frame = requestAnimationFrame(draw);
-      if (now - last < 32) return;
+      if (now - last < (fog ? 48 : 32)) return;
       const seconds = Math.min(64, now - last) / 1000;
       last = now;
       const { width, height } = canvas;
       context.clearRect(0, 0, width, height);
+      time += seconds;
+      if (fog) return drawFog(context, time);
+      if (drawAsh) return drawAsh(context, time, seconds, scale, density);
       context.fillStyle = sparks ? '#ffdb84' : '#f6f7ff';
       context.strokeStyle = '#d7e8f4';
+      const count = Math.round(particles.length * density);
       for (let i = 0; i < count; i++) {
         const p = particles[i];
         const wind = Math.sin(now / 1250 + p.phase);
@@ -52,14 +60,18 @@ export function WeatherLayer({ weather: input }: { weather?: SceneWeather }) {
     };
     const reset = () => {
       cancelAnimationFrame(frame);
-      canvas.width = Math.max(1, canvas.clientWidth);
-      canvas.height = Math.max(1, canvas.clientHeight);
-      scale = Math.max(.52, Math.min(1.4, Math.sqrt(canvas.width * canvas.height / 950000)));
-      count = Math.round(particles.length * Math.min(1, scale * .8));
+      const { clientWidth: width, clientHeight: height } = canvas;
+      if (document.hidden || !width || !height || reduced.matches) return;
+      // Mist needs little detail. Bound the backing store even on a Retina display.
+      const ratio = fog ? Math.min(.5, 800 / Math.max(width, height))
+        : drawAsh ? Math.min(window.devicePixelRatio, 1.5, Math.sqrt(2_000_000 / (width * height))) : 1;
+      canvas.width = Math.max(1, Math.floor(width * ratio));
+      canvas.height = Math.max(1, Math.floor(height * ratio));
+      const sceneScale = Math.max(.52, Math.min(1.4, Math.sqrt(width * height / 950000)));
+      scale = sceneScale * ratio;
+      density = Math.min(1, sceneScale * .8);
       last = 0;
-      if (!document.hidden && canvas.clientWidth && canvas.clientHeight && !reduced.matches) {
-        frame = requestAnimationFrame(draw);
-      }
+      frame = requestAnimationFrame(draw);
     };
     reset();
     const observer = new ResizeObserver(reset);

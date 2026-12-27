@@ -6,6 +6,9 @@
   width: 100%;
   z-index: 1;
 }
+.weather[data-weather="fog"] {
+  mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
+}
 @media (prefers-reduced-motion: reduce) {
   .weather { display: none; }
 }
