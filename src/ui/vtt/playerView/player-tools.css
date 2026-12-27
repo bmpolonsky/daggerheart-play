@@ -1,22 +1,22 @@
 /* Full-screen library plus compact tools built for the left rail. */
-.player-tools-modal__panel {
+.dh-dialog.player-tools-modal__panel {
   position: absolute;
-  top: 20px;
-  bottom: 20px;
-  left: 50%;
-  width: min(1440px, calc(100vw - 40px));
+  inset: 0;
+  width: auto;
   max-height: none;
   isolation: isolate;
   display: flex;
   flex-direction: column;
   border: 0;
-  border-radius: 22px;
-  padding: 0;
+  border-radius: 0;
+  /* Keep the original content measure on wide displays and clear device cutouts. */
+  padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+  padding-left: max(env(safe-area-inset-left), (100% - 1440px) / 2);
+  padding-right: max(env(safe-area-inset-right), (100% - 1440px) / 2);
   background: rgba(12, 14, 18, 0.82);
   box-shadow: 0 32px 100px rgba(0, 0, 0, 0.5);
   backdrop-filter: blur(28px) saturate(1.18);
   overflow: hidden;
-  transform: translateX(-50%);
   color: var(--dh-paper-100, #f3ead8);
 }
 
@@ -2192,12 +2192,6 @@
 }
 
 @media (max-width: 680px) {
-  .player-tools-modal__panel {
-    inset: 10px;
-    width: auto;
-    transform: none;
-  }
-
   .player-tools-modal__header {
     gap: 8px;
     padding: 10px 16px;
