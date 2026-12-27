@@ -1,4 +1,4 @@
-import { shapeEnds, snapPoint, type Point, type Shape } from './sketchGeometry';
+import { gridStep, shapeEnds, snapPoint, type Point, type Shape } from './sketchGeometry';
 
 export type Tool = 'pen' | 'eraser' | 'bucket' | Shape;
 export type Stroke = {
@@ -12,6 +12,7 @@ export type Stroke = {
   width: number;
   fill: boolean;
   snap: boolean;
+  painted?: boolean;
 };
 export type Modifiers = { shift: boolean; alt: boolean; space: boolean };
 export const isBrush = (tool: Tool) => tool === 'pen' || tool === 'eraser';
@@ -19,23 +20,37 @@ export const isBrush = (tool: Tool) => tool === 'pen' || tool === 'eraser';
 export function drawStroke(ctx: CanvasRenderingContext2D, stroke: Stroke, pointer: Point, keys: Modifiers) {
   const { tool, last, width } = stroke;
   if (tool === 'bucket') return false; // Applied once on release, after pinch detection.
+  const next = snapPoint(pointer, stroke.snap);
   ctx.lineWidth = width;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.strokeStyle = ctx.fillStyle = stroke.color;
   ctx.beginPath();
   if (tool === 'pen' || tool === 'eraser') {
+    if (stroke.snap && stroke.painted && last.x === next.x && last.y === next.y) return true;
     ctx.moveTo(last.x, last.y);
-    ctx.lineTo(pointer.x, pointer.y);
+    if (stroke.snap) {
+      // Fast pointer events may skip several cells. Interpolate between the
+      // same nodes in either direction so the eraser can retrace a wall.
+      const steps = Math.max(Math.abs(next.x - last.x), Math.abs(next.y - last.y)) / gridStep;
+      for (let i = 1; i < steps; i++) {
+        const node = snapPoint({
+          x: (last.x * (steps - i) + next.x * i) / steps,
+          y: (last.y * (steps - i) + next.y * i) / steps
+        }, true);
+        ctx.lineTo(node.x, node.y);
+      }
+    }
+    ctx.lineTo(next.x, next.y);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(pointer.x, pointer.y, width / 2, 0, Math.PI * 2);
+    ctx.arc(next.x, next.y, width / 2, 0, Math.PI * 2);
     ctx.fill();
-    stroke.last = pointer;
+    stroke.painted = true;
+    stroke.last = next;
     return true;
   }
 
-  const next = snapPoint(pointer, stroke.snap);
   if (keys.space) {
     stroke.start.x += next.x - last.x;
     stroke.start.y += next.y - last.y;

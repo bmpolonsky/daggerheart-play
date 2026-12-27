@@ -104,6 +104,9 @@
 .range { width: 126px; }
 .sketch .utilities { justify-content: space-between; }
 .canvasStage {
+  /* WebKit otherwise uses the aspect ratio as a minimum, scrolling the
+     canvas away from the pointer when the lower toolbar receives focus. */
+  min-height: 0;
   container-type: size;
   flex: 1;
   display: grid;
@@ -198,6 +201,21 @@
 
 .paper { position: absolute; inset: 0; transform-origin: 0 0; }
 .brushCursor[data-snap=true] { background: var(--dh-chrome-accent); }
+.brushCursor[data-snap=true][data-ring=true] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--dh-chrome-accent), 0 0 0 1px black;
+}
+.brushCursor[data-snap=true][data-ring=true]::after {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--dh-chrome-accent);
+  box-shadow: 0 0 0 1px black;
+}
 .brushCursor {
   position: absolute;
   pointer-events: none;

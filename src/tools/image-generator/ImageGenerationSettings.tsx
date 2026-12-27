@@ -2,14 +2,14 @@
 import { useState } from 'preact/hooks';
 import { useStream } from '../../core/hooks/useStream';
 import { Badge, Button, Checkbox, Notice, SectionHeader, Surface } from '../../ui/components/common';
-import { experimentalImageGenerator$, setExperimentalImageGenerator } from './experimentalFlag';
+import { experimentalServerImages$, setExperimentalServerImages } from './experimentalFlag';
 import { configureImageGateway } from './imageGateway';
 import { checkServerImageAccess, createServerImageGateway } from './serverGateway';
 import { configuredServerImageGateway } from './supabaseImageGateway';
 import styles from './ImageGenerator.module.css';
 
 export function ImageGenerationSettings() {
-  const enabled = useStream(experimentalImageGenerator$);
+  const enabled = useStream(experimentalServerImages$);
   const [checking, setChecking] = useState(false);
   const [access, setAccess] = useState('');
   const [error, setError] = useState(false);
@@ -34,12 +34,12 @@ export function ImageGenerationSettings() {
   return (
     <Surface className={styles.connection} tone="subtle" padding="md">
       <SectionHeader title="В этом браузере" subtitle="Эти функции ещё тестируются." actions={<Badge tone={enabled ? 'gold' : 'neutral'}>{enabled ? 'Включено' : 'Выключено'}</Badge>} />
-      <Checkbox layout="row" boxPosition="end" wrapLabel label="Генератор изображений" checked={enabled} onChange={e => {
+      <Checkbox layout="row" boxPosition="end" wrapLabel label="Серверная генерация изображений" checked={enabled} onChange={e => {
         const value = e.currentTarget.checked;
-        setExperimentalImageGenerator(value);
+        setExperimentalServerImages(value);
         if (!value) { configureImageGateway(null); setAccess(''); }
       }} />
-      <p className={styles.muted}>{enabled ? 'Откройте «Ещё» в чате игры → «Генератор изображений».' : 'Подготовка промпта и эскиза для ChatGPT без API-ключа.'}</p>
+      <p className={styles.muted}>Для работы с эскизами и внешними генераторами эта функция не нужна.</p>
       {config && <Button size="sm" variant="secondary" disabled={checking} onClick={() => void checkAccess()}>{checking ? 'Проверяем…' : 'Проверить доступ к серверной генерации'}</Button>}
       {enabled && access && <Notice tone={error ? 'warning' : 'success'}>{access}</Notice>}
     </Surface>

@@ -263,7 +263,7 @@ export function SketchCanvas({ children, onChange, onSettings, initial, frames, 
       return;
     }
     if (hold.current) hold.current.used = true;
-    const start = snapPoint(point, snap && !isBrush(tool) && tool !== 'bucket');
+    const start = snapPoint(point, snap && tool !== 'bucket');
     setBlank(false);
     stroke.current = {
       id: event.pointerId, touch: event.pointerType === 'touch', start: { ...start }, last: start,
@@ -414,7 +414,7 @@ export function SketchCanvas({ children, onChange, onSettings, initial, frames, 
   const shape = tool === 'ellipse' || tool === 'rect';
   const moving = hand || space || navigation.panning;
   const ring = isBrush(tool) && !picking && !moving;
-  const snapCursor = snap && (shape || tool === 'line') && !picking && !moving;
+  const snapCursor = snap && tool !== 'bucket' && !picking && !moving;
   return (
     <section className={styles.sketch} aria-label="Эскиз">
       <Toolbar className={styles.sketchTools} aria-label="Инструменты эскиза">
@@ -457,13 +457,13 @@ export function SketchCanvas({ children, onChange, onSettings, initial, frames, 
         <div ref={navigation.frame} className={styles.canvasFrame} style={{ aspectRatio, width: 'min(100%, ' + (100 * frameWidth / frameHeight) + 'cqh)' }}>
           <div className={styles.paper} style={{ transform: 'translate(' + (100 * view.x) + '%, ' + (100 * view.y) + '%) scale(' + view.zoom + ')' }}>
             <canvas ref={canvasRef} tabIndex={0} aria-label="Полотно эскиза" width={frameWidth} height={frameHeight}
-              style={{ cursor: navigation.panning ? 'grabbing' : moving ? 'grab' : ring ? 'none' : 'crosshair' }}
+              style={{ cursor: navigation.panning ? 'grabbing' : moving ? 'grab' : ring && !snapCursor ? 'none' : 'crosshair' }}
               onPointerDown={start} onPointerMove={move} onPointerUp={e => end(e)} onPointerCancel={e => end(e, true)}
               onLostPointerCapture={lostCapture} onPointerLeave={() => { if (cursor.current) cursor.current.hidden = true; }} />
             {grid && <div aria-hidden="true" className={styles.grid} style={{ ['--grid-line']: 1 / view.zoom + 'px', backgroundSize: (100 * gridStep / frameWidth) + '% ' + (100 * gridStep / frameHeight) + '%' }} />}
           </div>
           <span key={snapCursor ? 'snap' : 'brush'} ref={cursor} className={styles.brushCursor} hidden aria-hidden="true"
-            data-snap={snapCursor} style={{ width: snapCursor ? '10px' : (100 * width * view.zoom / frameWidth) + '%',
+            data-snap={snapCursor} data-ring={ring} style={{ width: ring ? (100 * width * view.zoom / frameWidth) + '%' : '10px',
               visibility: ring || snapCursor ? 'visible' : 'hidden' }} />
           {(blank || dragging) && <div className={styles.blank} aria-hidden="true"><Pencil size={24} />
             {dragging ? 'Открыть на холсте' : 'Нарисуйте скетч'}<small>{dragging ? 'Замену можно отменить' : 'или перетащите сюда изображение'}</small>
@@ -480,7 +480,7 @@ export function SketchCanvas({ children, onChange, onSettings, initial, frames, 
         </div>
         <div className={styles.toolGroup}>
           <IconButton variant={grid ? 'primary' : 'ghost'} aria-pressed={grid} aria-label="Сетка эскиза (G)" title="Сетка только в редакторе (G)" onClick={() => setGrid(v => !v)}><Grid3X3 size={17} /></IconButton>
-          <IconButton variant={snap ? 'primary' : 'ghost'} aria-label="Привязка к сетке" title="Привязка фигур и отрезков даже при скрытой сетке (S)" aria-pressed={snap} onClick={() => setSnap(v => !v)}><Magnet size={17} /></IconButton>
+          <IconButton variant={snap ? 'primary' : 'ghost'} aria-label="Привязка к сетке" title="Привязка карандаша, ластика и фигур к узлам даже при скрытой сетке (S)" aria-pressed={snap} onClick={() => setSnap(v => !v)}><Magnet size={17} /></IconButton>
           <IconButton variant="ghost" disabled={position.index === 0} aria-label="Отменить" title="Отменить (Ctrl/⌘+Z)" onClick={() => travel(-1)}><Undo2 size={18} /></IconButton>
           <IconButton variant="ghost" disabled={position.index >= position.count - 1} aria-label="Повторить" title="Повторить (Ctrl/⌘+Shift+Z)" onClick={() => travel(1)}><Redo2 size={18} /></IconButton>
           <IconButton variant="ghost" disabled={blank} aria-label="Очистить эскиз" title="Очистить эскиз" onClick={() => setConfirmClear(true)}><Trash2 size={17} /></IconButton>
