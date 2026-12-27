@@ -775,6 +775,12 @@ export class PersistenceService {
         this.setPersistError(new Error('Мир изменён в другой вкладке. Ваши изменения ещё не сохранены; оставьте эту вкладку открытой.'));
         return;
       }
+      // A custom-content change is observed in every tab. The first tab to
+      // persist it can satisfy the other tabs' identical pending snapshots.
+      if (document && this.lastObservedContentSignature && this.changeRevision > this.persistedRevision) {
+        try { this.recovery?.clearThrough(this.changeRevision, this.lastObservedContentSignature); }
+        catch { /* A redundant backup is safe if storage is unavailable. */ }
+      }
       this.queuedPersistSnapshot = null;
       this.lastDocumentSignature = signature;
 
