@@ -30,7 +30,7 @@ export function GmLobbyCard({ onEnterGm }: GmLobbyCardProps) {
     <Surface className="role-entry__card role-entry__gm-card" aria-label="Рабочее пространство мастера">
       <div className="role-entry__players">
         <SectionHeader
-          title={<><Users size={15} aria-hidden="true" /> {playerSeats.length ? `Игроки · ${playerSeats.length}` : 'Добавьте игроков'}</>}
+          title={<><Users size={15} aria-hidden="true" /> {playerSeats.length ? `Игроки: ${playerSeats.length}` : 'Добавьте игроков'}</>}
           actions={
           <Button variant="ghost" iconBefore={<Plus size={14} />} size="sm" type="button" onClick={() => sceneTableService.createPlayerSeat({ name: `Игрок ${playerSeats.length + 1}`, characterId: characterOptions[playerSeats.length]?.id })}>
             Добавить

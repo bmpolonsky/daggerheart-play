@@ -10,9 +10,9 @@ function Credit({ name, title, source, author, authorUrl, license, licenseUrl }:
 }) {
   return (
     <li>
-      <strong>{name}</strong> · <a href={source} target="_blank" rel="noopener noreferrer">{title}</a><br />
+      <strong>{name}</strong> — <a href={source} target="_blank" rel="noopener noreferrer">{title}</a><br />
       <a href={authorUrl} target="_blank" rel="noopener noreferrer">{author}</a>
-      {' · '}<a href={licenseUrl} target="_blank" rel="noopener noreferrer">{license}</a>
+      {' — '}<a href={licenseUrl} target="_blank" rel="noopener noreferrer">{license}</a>
     </li>
   );
 }

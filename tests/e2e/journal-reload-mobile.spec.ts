@@ -9,7 +9,7 @@ async function openJournal(page: import('@playwright/test').Page) {
   const modal = page.getByRole('dialog', { name: 'Библиотека игры' });
   await modal.getByRole('button', { name: 'Настройки' }).click();
   await modal.getByLabel('Разделы настроек').getByRole('button', { name: 'Диагностика' }).click();
-  await modal.getByText(/^Журнал событий ·/).click();
+  await modal.getByText(/^Журнал событий:/).click();
   return modal;
 }
 for (const width of [1440, 390]) {

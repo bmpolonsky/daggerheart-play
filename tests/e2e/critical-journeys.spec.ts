@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { unzipSync } from 'fflate';
 import { silentFile } from './silent-file';
 import { openGmGame } from './game-route-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, currentGameRow, renameGameRow } from './tools-helpers';
 
 async function openWorkspace(page: Page): Promise<Locator> {
   const workspace = page.getByRole('dialog', { name: 'Библиотека игры' });
@@ -535,10 +535,11 @@ test.describe('critical persisted journeys', () => {
   test('exports a campaign and imports the archive back as a real round trip', async ({ page }) => {
     await openGmGame(page);
     let workspace = await openWorkspace(page);
-    await selectSettingsSection(workspace, 'Игра');
-    await workspace.getByLabel('Название игры').fill('Кампания для round-trip');
     await selectWorkspaceTab(workspace, 'Заметки');
     await workspace.getByLabel('Заметки кампании').fill('Контрольная строка из архива.');
+    await waitForStoredMarker(page, 'Контрольная строка из архива.');
+    await selectSettingsSection(workspace, 'Миры');
+    await renameGameRow(page, currentGameRow(workspace), 'Кампания для round-trip');
     await selectSettingsSection(workspace, 'Миры');
 
     const downloadPromise = page.waitForEvent('download');
@@ -549,16 +550,16 @@ test.describe('critical persisted journeys', () => {
     const archivePath = await download.path();
     expect(archivePath).toBeTruthy();
 
-    await selectSettingsSection(workspace, 'Игра');
-    await workspace.getByLabel('Название игры').fill('Испорченная после экспорта');
+    await selectSettingsSection(workspace, 'Миры');
+    await renameGameRow(page, currentGameRow(workspace), 'Испорченная после экспорта');
     await selectWorkspaceTab(workspace, 'Заметки');
     await workspace.getByLabel('Заметки кампании').fill('Эта строка должна исчезнуть.');
     await selectSettingsSection(workspace, 'Миры');
     await workspace.locator('input[type="file"][accept*=".dhworld"]').setInputFiles(archivePath!);
     await expect(workspace.getByText(/Мир импортирован:/)).toBeVisible();
 
-    await selectSettingsSection(workspace, 'Игра');
-    await expect(workspace.getByLabel('Название игры')).toHaveValue('Кампания для round-trip');
+    await selectSettingsSection(workspace, 'Миры');
+    await expect(currentGameRow(workspace)).toContainText('Кампания для round-trip');
     await selectWorkspaceTab(workspace, 'Заметки');
     await expect(workspace.getByLabel('Заметки кампании')).toHaveValue('Контрольная строка из архива.');
   });
@@ -679,18 +680,18 @@ test.describe('critical persisted journeys', () => {
   test('switches between independent project games without mixing their data', async ({ page }) => {
     await openGmGame(page);
     const workspace = await openWorkspace(page);
-    await selectSettingsSection(workspace, 'Игра');
-    await workspace.getByLabel('Название игры').fill('Первая кампания');
     await selectWorkspaceTab(workspace, 'Заметки');
     await workspace.getByLabel('Заметки кампании').fill('Секрет первой кампании');
     await waitForStoredMarker(page, 'Секрет первой кампании');
+    await selectSettingsSection(workspace, 'Миры');
+    await renameGameRow(page, currentGameRow(workspace), 'Первая кампания');
 
     await selectSettingsSection(workspace, 'Миры');
     await workspace.getByRole('button', { name: /Действия с миром/ }).click();
     await page.getByRole('menuitem', { name: 'Новая игра' }).click();
     await expect(workspace.getByText('Новая игра создана.')).toBeVisible();
-    await selectSettingsSection(workspace, 'Игра');
-    await workspace.getByLabel('Название игры').fill('Вторая кампания');
+    await selectSettingsSection(workspace, 'Миры');
+    await renameGameRow(page, currentGameRow(workspace), 'Вторая кампания');
     await selectWorkspaceTab(workspace, 'Заметки');
     await workspace.getByLabel('Заметки кампании').fill('Секрет второй кампании');
     await waitForStoredMarker(page, 'Секрет второй кампании');
@@ -704,8 +705,8 @@ test.describe('critical persisted journeys', () => {
     await firstGame.getByRole('button', { name: 'Открыть' }).click();
     await expect(workspace.getByText('Игра открыта.')).toBeVisible();
 
-    await selectSettingsSection(workspace, 'Игра');
-    await expect(workspace.getByLabel('Название игры')).toHaveValue('Первая кампания');
+    await selectSettingsSection(workspace, 'Миры');
+    await expect(currentGameRow(workspace)).toContainText('Первая кампания');
     await selectWorkspaceTab(workspace, 'Заметки');
     await expect(workspace.getByLabel('Заметки кампании')).toHaveValue('Секрет первой кампании');
 

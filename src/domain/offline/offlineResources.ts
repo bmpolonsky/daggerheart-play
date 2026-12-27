@@ -2,6 +2,7 @@ import type { PersistedState } from '../rules/types';
 import type { GameCustomContent } from '../game/gameDocument';
 import { defaultCharacterPortraitUrl, LOBBY_LANDSCAPES, DEFAULT_SCENE_IMAGE } from '../tabletop/defaultArt';
 import { publicAssetUrl } from '../content/publicAssets';
+import { standardTrack } from '../audio/standardTracks';
 import { assetReferenceIds } from '../game/assetReferences';
 
 // Media fields only: prose, invite URLs and external links are not downloads.
@@ -33,6 +34,8 @@ export function offlineResourceUrls(state: PersistedState, basePath?: string, cu
     if (asset.storage === 'remote' && asset.url) add(asset.url);
   }
   for (const scene of Object.values(state.sceneTable.scenes)) {
+    const track = standardTrack(scene.music.assetId);
+    if (track) add(track.url, true);
     for (const layer of scene.layers) if (layer.url) add(layer.url);
   }
   for (const character of Object.values(state.characters.entities)) add(defaultCharacterPortraitUrl(character));
@@ -45,7 +48,7 @@ export function offlineAssetIds(state: PersistedState, customContent?: GameCusto
   const ids = new Set([...assetReferenceIds(state), ...assetReferenceIds(customContent)]);
   for (const scene of Object.values(state.sceneTable.scenes)) {
     for (const id of [scene.backgroundAssetId, scene.music.assetId, ...scene.layers.map((layer) => layer.assetId)]) {
-      if (id) ids.add(id);
+      if (id && !standardTrack(id)) ids.add(id);
     }
   }
   return [...ids];

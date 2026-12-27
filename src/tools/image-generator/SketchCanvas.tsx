@@ -415,7 +415,7 @@ export function SketchCanvas({ onChange, onSettings, initial, frames, reference,
         <div className={styles.toolGroup}>
           <IconButton variant={hand ? 'primary' : 'ghost'} aria-label="Перемещать холст" aria-pressed={hand} title="Перемещать холст (Пробел)" onClick={() => { setHand(v => !v); setPicking(false); }}><Hand size={17} /></IconButton>
           <IconButton variant="ghost" aria-label="Уменьшить" disabled={view.zoom <= 1} onClick={() => navigation.zoom(1 / 1.25)}><Minus size={17} /></IconButton>
-          <Button size="sm" variant="ghost" aria-label="Показать холст целиком" title={'Показать целиком (0) · ' + frameWidth + ' × ' + frameHeight + ' px'} onClick={navigation.reset}>{Math.round(view.zoom * 100)}%</Button>
+          <Button size="sm" variant="ghost" aria-label="Показать холст целиком" title={'Показать целиком (0) — ' + frameWidth + ' × ' + frameHeight + ' px'} onClick={navigation.reset}>{Math.round(view.zoom * 100)}%</Button>
           <IconButton variant="ghost" aria-label="Увеличить" disabled={view.zoom >= maxZoom} onClick={() => navigation.zoom(1.25)}><Plus size={17} /></IconButton>
         </div>
         <div className={styles.toolGroup}>

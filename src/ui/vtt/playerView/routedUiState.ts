@@ -34,6 +34,8 @@ const COLLECTION_BY_SLUG = Object.fromEntries(
 ) as Record<string, ContentCollectionKey | undefined>;
 
 const SETTINGS_SLUGS: Record<string, string> = {
+  backups: 'backups',
+  experiments: 'experiments',
   connection: 'connection',
   diagnostics: 'diagnostics',
   about: 'about',

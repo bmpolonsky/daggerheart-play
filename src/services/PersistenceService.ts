@@ -14,7 +14,7 @@ import { inferBasePathFromWorkspacePath, parsePlayerSessionLocation } from '../d
 import { forkGameDocument, createGameDocument, emptyCustomContent, isGameDocument, gameDocumentCustomContent, gameDocumentToPersistedState } from '../domain/game/gameDocument';
 import type { GameDocument } from '../domain/game/gameDocument';
 import { createGameState, createEncounterState, createSceneTableState, createUiState } from '../domain/rules/factories';
-import { resetAllStores, subscribeToSyncedGameStores } from '../stores/gameStores';
+import { gameStore, resetAllStores, subscribeToSyncedGameStores } from '../stores/gameStores';
 import { CURRENT_PERSISTED_STATE_VERSION, migratePersistedState } from '../domain/migrations/persistedState';
 import { hydratePersistedState, isPersistedState, snapshotPersistedState } from '../stores/persistedState';
 import type { PersistedState } from '../domain/rules/types';
@@ -82,6 +82,7 @@ export class PersistenceService {
       this.recovery?.start();
       this.readyPromise = this.hydrateFromIndexedDb().then(() => {
         this.subscribeDocumentChanges();
+        void this.refreshStoredWorlds();
         this.unsubscribeCallbacks = [
           ...subscribeToSyncedGameStores(key => this.schedulePersist(key)),
           subscribeCustomContentChanges('all', () => this.schedulePersist())
@@ -250,6 +251,20 @@ export class PersistenceService {
     applyBrowserCustomContent(gameDocumentCustomContent(gameDocument));
     await this.refreshStoredWorlds();
     await this.refreshStoredGames();
+    return true;
+  }
+
+  async renameStoredGame(target: StoredGameSummary, name: string): Promise<boolean> {
+    const next = name.trim();
+    if (!this.documentStore || !next || isRemotePlayerJoin()) return false;
+    await this.whenReady();
+    if (!target.active) {
+      return this.documentStore.renameInactiveGame(target.worldId, target.id, next);
+    }
+    const current = (await this.documentStore.list()).find(game => game.active);
+    if (current?.id !== target.id || current.worldId !== target.worldId) return false;
+    gameStore.update(game => ({ ...game, name: next, updatedAt: new Date().toISOString() }));
+    await this.flushPersistNow();
     return true;
   }
 

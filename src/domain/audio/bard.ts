@@ -39,9 +39,9 @@ export function positionAt(state: Pick<BardSnapshot, 'position' | 'startedAtMs' 
   return state.repeat && state.startedAtMs !== null ? value % duration : Math.min(value, duration);
 }
 
-export function bardTracks(assets: Record<string, MapAsset>, query = '') {
+export function bardTracks(assets: Record<string, MapAsset>, query = '', showBuiltins = true) {
   const needle = query.trim().toLocaleLowerCase();
-  const included = standardTracks.filter(track =>
+  const included = standardTracks.filter(track => showBuiltins &&
     [track.name, track.title, track.author].some(text => text.toLocaleLowerCase().includes(needle)));
   const local = filterWorldAssets(assets, 'audio', query)
     .filter(asset => asset.storage === 'indexeddb' && !asset.id.startsWith('bard:'));

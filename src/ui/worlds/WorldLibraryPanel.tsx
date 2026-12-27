@@ -4,14 +4,13 @@ import { CloudDownload, Download, Ellipsis, FolderOpen, Globe2, Pencil, Plus, Tr
 import type { StoredGameSummary, StoredWorldSummary } from '../../core/persistence/gameDocumentStore';
 import { useStream } from '../../core/hooks/useStream';
 import { formatDateTime } from '../../core/utils/date';
-import { isBackupSignInReturn, readSupabaseSessionConfig } from '../../domain/p2p/supabaseSession';
+import { readSupabaseSessionConfig } from '../../domain/p2p/supabaseSession';
 import { importExportService, localWorldBackupService, persistenceService, worldBackupService } from '../../services/serviceRegistry';
 import { supabaseMasterAuth$ } from '../../services/supabaseClient';
 import type { ServerWorldSummary } from '../../services/WorldBackupService';
-import { ActionMenu, Badge, Button, ConfirmDialog, EmptyState, IconButton, ListItem, Notice, SectionHeader, SelectField, Surface, TabButton, Tabs, Toolbar } from '../components/common';
-import { MasterAccountControl } from '../auth/MasterSignInDialog';
-import { FolderBackup } from './FolderBackup';
-import { RenameWorldDialog } from './RenameWorldDialog';
+import { ActionMenu, Badge, Button, ConfirmDialog, EmptyState, IconButton, ListItem, Notice, SectionHeader, Surface, Toolbar } from '../components/common';
+import { BackupOptions } from './BackupOptions';
+import { RenameDialog } from './RenameDialog';
 import styles from './WorldLibraryPanel.module.css';
 
 type PendingDelete =
@@ -19,41 +18,40 @@ type PendingDelete =
   | { kind: 'game'; item: StoredGameSummary }
   | { kind: 'server'; item: ServerWorldSummary };
 
-export function WorldLibraryPanel({ onOpen }: { onOpen?: () => void }) {
+export function WorldLibraryPanel({ onOpen, backups = false }: { onOpen?: () => void; backups?: boolean }) {
   const worlds = useStream(persistenceService.storedWorlds$);
-  const [backupId, setBackupId] = useState<string | null>(() => isBackupSignInReturn() ? '' : null);
-  const backupsOpen = backupId !== null;
-  const targetWorld = worlds.find(world => world.id === backupId) ?? worlds.find(world => world.active) ?? worlds[0];
-  const openBackups = (id: string | null) => {
-    setMessage(null);
-    setBackupId(id);
-  };
   const auth = useStream(supabaseMasterAuth$);
   const config = readSupabaseSessionConfig();
   const worldImportRef = useRef<HTMLInputElement | null>(null);
   const gameImportRef = useRef<HTMLInputElement | null>(null);
-  const [serverWorlds, setServerWorlds] = useState<ServerWorldSummary[]>([]);
+  const [serverWorlds, setServerWorlds] = useState<ServerWorldSummary[] | null>(null);
+  const [serverError, setServerError] = useState('');
+  const listRequest = useRef(0);
   const [gameImportWorldId, setGameImportWorldId] = useState('');
   const [busyId, setBusyId] = useState('');
   const [message, setMessage] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
-  const [pendingRename, setPendingRename] = useState<StoredWorldSummary | null>(null);
+  const [pendingRename, setPendingRename] = useState<StoredWorldSummary | StoredGameSummary | null>(null);
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
 
   useEffect(() => { void refreshLocal(); }, []);
   useEffect(() => {
-    if (backupsOpen && auth.status === 'signedIn') void refreshServer();
-    else setServerWorlds([]);
-  }, [backupsOpen, auth.status, auth.userId]);
+    if (backups && auth.status === 'signedIn') void refreshServer();
+    return () => { listRequest.current += 1; };
+  }, [backups, auth.status, auth.userId]);
 
   const refreshLocal = async () => {
     await Promise.all([persistenceService.refreshStoredWorlds(), persistenceService.refreshStoredGames()]);
   };
   const refreshServer = async () => {
     if (!worldBackupService) return;
+    const request = ++listRequest.current;
+    setServerError('');
+    setServerWorlds(null);
     try {
-      setServerWorlds(await worldBackupService.list());
+      const items = await worldBackupService.list();
+      if (request === listRequest.current) setServerWorlds(items);
     } catch (error) {
-      setMessage({ tone: 'error', text: errorMessage(error) });
+      if (request === listRequest.current) setServerError(errorMessage(error));
     }
   };
   const run = async (id: string, action: () => Promise<void>) => {
@@ -91,25 +89,32 @@ export function WorldLibraryPanel({ onOpen }: { onOpen?: () => void }) {
     setMessage({ tone: 'success', text: 'Игра открыта.' });
     onOpen?.();
   });
-  const renameWorld = async (world: StoredWorldSummary, name: string) => {
-    await run(`rename:${world.id}`, async () => {
-      if (!await persistenceService.renameStoredWorld(world.id, name)) throw new Error('Не удалось переименовать мир.');
+  const rename = async (target: StoredWorldSummary | StoredGameSummary, name: string) => {
+    await run(`rename:${target.id}`, async () => {
+      if ('worldId' in target) {
+        if (!await persistenceService.renameStoredGame(target, name)) throw new Error('Не удалось переименовать игру.');
+      } else if (!await persistenceService.renameStoredWorld(target.id, name)) {
+        throw new Error('Не удалось переименовать мир.');
+      }
       await refreshLocal();
       setPendingRename(null);
     });
   };
+  const download = (world: StoredWorldSummary) => run('download', async () => {
+    await importExportService.downloadWorldArchive(world.id);
+    setMessage({ tone: 'success', text: 'Архив готов к скачиванию.' });
+  });
   const saveToServer = (world: StoredWorldSummary) => run(`backup:${world.id}`, async () => {
     if (!worldBackupService) throw new Error('Серверные копии недоступны.');
     await worldBackupService.save(world);
-    await refreshServer();
     setMessage({ tone: 'success', text: `Мир «${world.name}» сохранён на сервере.` });
+    await refreshServer();
   });
-  const restoreVersion = (world: StoredWorldSummary, name: string) => run('restore-version', async () => {
-    const file = await localWorldBackupService.readVersion(world.id, name);
+  const restoreVersion = (id: string, name: string) => run('restore-version', async () => {
+    const file = await localWorldBackupService.readVersion(id, name);
     const result = await importExportService.importFile(file, { expectedKind: 'world' });
     if (!result.ok) throw new Error(result.message);
     await refreshLocal();
-    setBackupId('');
     setMessage({ tone: 'success', text: 'Копия восстановлена как отдельный мир.' });
   });
   const restoreFromServer = (world: ServerWorldSummary) => run(`restore:${world.id}`, async () => {
@@ -150,7 +155,6 @@ export function WorldLibraryPanel({ onOpen }: { onOpen?: () => void }) {
         setMessage({ tone: 'success', text: 'Серверная копия удалена.' });
       } else if (target.kind === 'world') {
         if (!await persistenceService.removeStoredWorld(target.item.id)) throw new Error('Не удалось удалить мир.');
-        await localWorldBackupService.disconnect(target.item.id);
         await refreshLocal();
         setMessage({ tone: 'success', text: 'Мир удалён.' });
       } else {
@@ -160,151 +164,129 @@ export function WorldLibraryPanel({ onOpen }: { onOpen?: () => void }) {
       }
     });
   };
-  const serverEnabled = backupsOpen && auth.status === 'signedIn' && Boolean(worldBackupService);
+  const serverEnabled = auth.status === 'signedIn' && Boolean(worldBackupService);
 
   return (
-    <section className={styles.root} aria-label="Миры">
-      <Tabs label="Управление мирами" variant="underline" align="start">
-        <TabButton active={backupId === null} onClick={() => openBackups(null)}>Библиотека</TabButton>
-        <TabButton active={backupId !== null} onClick={() => openBackups('')}>Резервные копии</TabButton>
-      </Tabs>
-      {backupId !== null ? (
-        <section className={styles.backups} aria-label="Резервные копии">
-          {targetWorld && (
-            <SelectField label="Мир для копирования" value={targetWorld.id} onChange={event => openBackups(event.currentTarget.value)}>
-              {worlds.map(world => <option key={world.id} value={world.id}>{world.name || 'Без названия'}</option>)}
-            </SelectField>
-          )}
-          {targetWorld && <FolderBackup key={targetWorld.id} id={targetWorld.id} restoring={busyId === 'restore-version'}
-            onRestore={name => void restoreVersion(targetWorld, name)} />}
-          <section className={styles.section}>
-            <SectionHeader title="Файл мира" subtitle="При восстановлении появится отдельный мир. Текущий сохранится." />
-            <Toolbar className={styles.backupActions}>
-              {targetWorld && <Button size="sm" disabled={busyId === 'export-world'} iconBefore={<Download size={15} />}
-                onClick={() => void run('export-world', () => importExportService.downloadWorldArchive(targetWorld.id))}>Скачать .dhworld</Button>}
-              <Button size="sm" variant="ghost" disabled={busyId === 'import-world'} iconBefore={<Upload size={15} />}
-                onClick={() => worldImportRef.current?.click()}>Восстановить из файла</Button>
-            </Toolbar>
-          </section>
-          {config && <SectionHeader title="Облако" subtitle={serverEnabled ? 'Новая копия заменит предыдущую для этого мира.' : 'Вход нужен только для облачных копий.'} actions={(
-            <Toolbar>
-              {targetWorld && serverEnabled && <Button size="sm" disabled={busyId === `backup:${targetWorld.id}`} onClick={() => void saveToServer(targetWorld)}>На сервер</Button>}
-              <MasterAccountControl config={config} />
-            </Toolbar>
-          )} />}
-        </section>
-      ) : (
-      <section className={styles.section} aria-labelledby="local-worlds-title">
-        <SectionHeader
-          title={<span id="local-worlds-title">Миры на устройстве</span>}
-          subtitle="Игры одного мира используют общие материалы и файлы"
-          actions={(
-            <Toolbar className={styles.actions} aria-label="Действия с мирами">
-              <Button size="sm" disabled={busyId === 'new-world'} iconBefore={<Plus size={15} aria-hidden="true" />} onClick={() => void createWorld()}>Новый мир</Button>
-              <Button size="sm" disabled={busyId === 'import-world'} iconBefore={<Upload size={15} aria-hidden="true" />} onClick={() => worldImportRef.current?.click()}>Импорт</Button>
-            </Toolbar>
-          )}
-        />
-        <div className={styles.worlds}>
-          {worlds.map((world) => (
-            <Surface className={styles.world} key={world.id} tone="subtle" padding="sm">
-              <ListItem
-                density="compact"
-                lines={2}
-                tone={world.active ? 'featured' : 'default'}
-                title={<span className={`${styles.title} ${styles.worldTitle}`}>{world.name || 'Без названия'}{world.active && <Badge size="xs" tone="gold">Текущий</Badge>}</span>}
-                subtitle={`Игр: ${world.gameCount}${world.updatedAt ? `, обновлено: ${formatDateTime(world.updatedAt)}` : ''}`}
-                leftAccessory={<Globe2 size={17} aria-hidden="true" />}
-                rightAccessory={(
-                  <Toolbar className={styles.rowActions}>
-                    {!world.active && <Button size="xs" disabled={busyId === world.id} onClick={() => void openWorld(world)}>Открыть</Button>}
-                    <ActionMenu
-                      ariaLabel={`Действия с миром ${world.name || 'Без названия'}`}
-                      items={[
-                        { id: 'new-game', label: 'Новая игра', icon: <Plus size={14} />, onSelect: () => void createGame(world) },
-                        { id: 'import-game', label: 'Импорт игры', icon: <Upload size={14} />, onSelect: () => { setGameImportWorldId(world.id); gameImportRef.current?.click(); } },
-                        { id: 'rename', label: 'Переименовать', icon: <Pencil size={14} />, onSelect: () => { setMessage(null); setPendingRename(world); } },
-                        { id: 'backups', label: 'Резервные копии', icon: <FolderOpen size={14} />, onSelect: () => openBackups(world.id) },
-                        { id: 'export', label: 'Экспортировать', icon: <Download size={14} />, onSelect: () => void run('export-world', () => importExportService.downloadWorldArchive(world.id)) },
-                        { id: 'delete', label: 'Удалить с устройства', icon: <Trash2 size={14} />, onSelect: () => setPendingDelete({ kind: 'world', item: world }) }
-                      ]}
-                      renderTrigger={(props) => <IconButton {...props} variant="ghost" size="sm" title="Ещё" aria-label={`Действия с миром ${world.name || 'Без названия'}`}><Ellipsis size={15} aria-hidden="true" /></IconButton>}
-                    />
-                  </Toolbar>
-                )}
-              />
-              <div className={styles.games} aria-label={`Игры мира ${world.name || 'Без названия'}`}>
-                {world.games.map((game) => (
-                  <ListItem
-                    className={styles.game}
-                    density="compact"
-                    key={game.id}
-                    tone={game.active ? 'featured' : 'default'}
-                    title={<span className={`${styles.title} ${styles.gameTitle}`}>{game.name || 'Без названия'}{game.active && <Badge size="xs" tone="gold">Текущая</Badge>}</span>}
-                    subtitle={game.updatedAt ? formatDateTime(game.updatedAt) : 'Без сохранения'}
-                    leftAccessory={<FolderOpen size={15} aria-hidden="true" />}
-                    rightAccessory={(
-                      <Toolbar className={styles.rowActions}>
-                        {!game.active && <Button size="xs" disabled={busyId === game.id} onClick={() => void openGame(world, game)}>Открыть</Button>}
-                        {world.active && (
+    <section className={styles.root} aria-label={backups ? 'Резервные копии' : 'Миры'}>
+      {!backups && (
+        <section className={styles.section} aria-labelledby="local-worlds-title">
+          <SectionHeader
+            title={<span id="local-worlds-title">Миры на устройстве</span>}
+            subtitle="Игры одного мира используют общие материалы и файлы"
+            actions={(
+              <Toolbar className={styles.actions} aria-label="Действия с мирами">
+                <Button size="sm" disabled={busyId === 'new-world'} iconBefore={<Plus size={15} aria-hidden="true" />} onClick={() => void createWorld()}>Новый мир</Button>
+                <Button size="sm" disabled={busyId === 'import-world'} iconBefore={<Upload size={15} aria-hidden="true" />} onClick={() => worldImportRef.current?.click()}>Импорт</Button>
+              </Toolbar>
+            )}
+          />
+          <div className={styles.worlds}>
+            {worlds.map((world) => (
+              <Surface className={styles.world} key={world.id} tone="subtle" padding="sm">
+                <ListItem
+                  density="compact"
+                  lines={2}
+                  tone={world.active ? 'featured' : 'default'}
+                  title={<span className={`${styles.title} ${styles.worldTitle}`}>{world.name || 'Без названия'}{world.active && <Badge size="xs" tone="gold">Текущий</Badge>}</span>}
+                  subtitle={`Игр: ${world.gameCount}${world.updatedAt ? `, обновлено: ${formatDateTime(world.updatedAt)}` : ''}`}
+                  leftAccessory={<Globe2 size={17} aria-hidden="true" />}
+                  rightAccessory={(
+                    <Toolbar className={styles.rowActions}>
+                      {!world.active && <Button size="xs" disabled={busyId === world.id} onClick={() => void openWorld(world)}>Открыть</Button>}
+                      <ActionMenu
+                        ariaLabel={`Действия с миром ${world.name || 'Без названия'}`}
+                        items={[
+                          { id: 'new-game', label: 'Новая игра', icon: <Plus size={14} />, onSelect: () => void createGame(world) },
+                          { id: 'import-game', label: 'Импорт игры', icon: <Upload size={14} />, onSelect: () => { setGameImportWorldId(world.id); gameImportRef.current?.click(); } },
+                          { id: 'rename', label: 'Переименовать', icon: <Pencil size={14} />, onSelect: () => { setMessage(null); setPendingRename(world); } },
+                          { id: 'export', label: 'Экспортировать', icon: <Download size={14} />, onSelect: () => void download(world) },
+                          { id: 'delete', label: 'Удалить с устройства', icon: <Trash2 size={14} />, onSelect: () => setPendingDelete({ kind: 'world', item: world }) }
+                        ]}
+                        renderTrigger={(props) => <IconButton {...props} variant="ghost" size="sm" title="Ещё" aria-label={`Действия с миром ${world.name || 'Без названия'}`}><Ellipsis size={15} aria-hidden="true" /></IconButton>}
+                      />
+                    </Toolbar>
+                  )}
+                />
+                <div className={styles.games} aria-label={`Игры мира ${world.name || 'Без названия'}`}>
+                  {world.games.map((game) => (
+                    <ListItem
+                      className={styles.game}
+                      density="compact"
+                      key={game.id}
+                      tone={game.active ? 'featured' : 'default'}
+                      title={<span className={`${styles.title} ${styles.gameTitle}`}>{game.name || 'Без названия'}{game.active && <Badge size="xs" tone="gold">Текущая</Badge>}</span>}
+                      subtitle={game.updatedAt ? formatDateTime(game.updatedAt) : 'Без сохранения'}
+                      leftAccessory={<FolderOpen size={15} aria-hidden="true" />}
+                      rightAccessory={(
+                        <Toolbar className={styles.rowActions}>
+                          {!game.active && <Button size="xs" disabled={busyId === game.id} onClick={() => void openGame(world, game)}>Открыть</Button>}
                           <ActionMenu
                             ariaLabel={`Действия с игрой ${game.name || 'Без названия'}`}
-                            items={[{ id: 'delete', label: 'Удалить', icon: <Trash2 size={14} />, onSelect: () => setPendingDelete({ kind: 'game', item: game }) }]}
+                            items={[
+                              { id: 'rename', label: 'Переименовать', icon: <Pencil size={14} />, onSelect: () => { setMessage(null); setPendingRename(game); } },
+                              ...(world.active ? [{ id: 'delete', label: 'Удалить', icon: <Trash2 size={14} />, onSelect: () => setPendingDelete({ kind: 'game', item: game }) }] : [])
+                            ]}
                             renderTrigger={(props) => <IconButton {...props} variant="ghost" size="sm" title="Ещё" aria-label={`Действия с игрой ${game.name || 'Без названия'}`}><Ellipsis size={15} aria-hidden="true" /></IconButton>}
                           />
-                        )}
+                        </Toolbar>
+                      )}
+                    />
+                  ))}
+                </div>
+              </Surface>
+            ))}
+            {worlds.length === 0 && <EmptyState className={styles.empty} size="sm" title="Миров пока нет" body="Создайте новый мир или импортируйте архив." />}
+          </div>
+        </section>
+      )}
+      {backups && (
+        <BackupOptions worlds={worlds} config={config} signedIn={serverEnabled} busyId={busyId}
+          onRestoreVersion={restoreVersion} onDownload={download} onImport={() => worldImportRef.current?.click()} onSave={saveToServer}>
+          {serverEnabled && (
+            <section className={styles.section} aria-labelledby="server-worlds-title">
+              <SectionHeader title={<span id="server-worlds-title">Копии в облаке</span>} />
+              <div className={styles.serverWorlds}>
+                {serverError && <Notice tone="error" role="alert">{serverError} <Button size="xs" onClick={() => void refreshServer()}>Повторить</Button></Notice>}
+                {!serverError && !serverWorlds && <Notice role="status">Загружаем копии…</Notice>}
+                {serverWorlds?.map((world) => (
+                  <ListItem
+                    density="compact"
+                    lines={2}
+                    key={world.id}
+                    title={world.name}
+                    subtitle={`Игр: ${world.gameCount}${world.updatedAt ? `, обновлено: ${formatDateTime(world.updatedAt)}` : ''}${world.byteSize ? `, размер: ${formatBytes(world.byteSize)}` : ''}`}
+                    leftAccessory={<CloudDownload size={17} aria-hidden="true" />}
+                    rightAccessory={(
+                      <Toolbar className={styles.rowActions}>
+                        <Button size="xs" disabled={!!busyId} iconBefore={<CloudDownload size={14} aria-hidden="true" />} onClick={() => void restoreFromServer(world)}>Восстановить</Button>
+                        <ActionMenu
+                          ariaLabel={`Действия с серверной копией ${world.name}`}
+                          items={[{ id: 'delete', label: 'Удалить с сервера', icon: <Trash2 size={14} />, onSelect: () => setPendingDelete({ kind: 'server', item: world }) }]}
+                          renderTrigger={(props) => <IconButton {...props} variant="ghost" size="sm" title="Ещё" aria-label={`Действия с серверной копией ${world.name}`}><Ellipsis size={15} aria-hidden="true" /></IconButton>}
+                        />
                       </Toolbar>
                     )}
                   />
                 ))}
+                {serverWorlds?.length === 0 && <EmptyState className={styles.empty} size="sm" title="Копий пока нет" body="Сохраните локальный мир на сервере." />}
               </div>
-            </Surface>
-          ))}
-          {worlds.length === 0 && <EmptyState className={styles.empty} size="sm" title="Миров пока нет" body="Создайте новый мир или импортируйте архив." />}
-        </div>
-      </section>
-      )}
-
-      {serverEnabled && (
-        <section className={styles.section} aria-labelledby="server-worlds-title">
-          <SectionHeader title={<span id="server-worlds-title">Миры на сервере</span>} subtitle="Резервные копии без автоматической синхронизации" />
-          <div className={styles.serverWorlds}>
-            {serverWorlds.map((world) => (
-              <ListItem
-                density="compact"
-                lines={2}
-                key={world.id}
-                title={world.name}
-                subtitle={`Игр: ${world.gameCount}${world.updatedAt ? `, обновлено: ${formatDateTime(world.updatedAt)}` : ''}${world.byteSize ? `, размер: ${formatBytes(world.byteSize)}` : ''}`}
-                leftAccessory={<CloudDownload size={17} aria-hidden="true" />}
-                rightAccessory={(
-                  <Toolbar className={styles.rowActions}>
-                    <Button size="xs" disabled={busyId === `restore:${world.id}`} iconBefore={<CloudDownload size={14} aria-hidden="true" />} onClick={() => void restoreFromServer(world)}>Скачать</Button>
-                    <ActionMenu
-                      ariaLabel={`Действия с серверной копией ${world.name}`}
-                      items={[{ id: 'delete', label: 'Удалить с сервера', icon: <Trash2 size={14} />, onSelect: () => setPendingDelete({ kind: 'server', item: world }) }]}
-                      renderTrigger={(props) => <IconButton {...props} variant="ghost" size="sm" title="Ещё" aria-label={`Действия с серверной копией ${world.name}`}><Ellipsis size={15} aria-hidden="true" /></IconButton>}
-                    />
-                  </Toolbar>
-                )}
-              />
-            ))}
-            {serverWorlds.length === 0 && <EmptyState className={styles.empty} size="sm" title="Копий пока нет" body="Сохраните локальный мир на сервере." />}
-          </div>
-        </section>
+            </section>
+          )}
+        </BackupOptions>
       )}
 
       <input ref={worldImportRef} hidden type="file" accept="application/json,application/zip,.json,.zip,.dhworld,.dhgame" onChange={(event) => void importFile(event, 'world')} />
       <input ref={gameImportRef} hidden type="file" accept="application/json,application/zip,.json,.zip,.dhgame" onChange={(event) => void importFile(event, 'game')} />
-      {message && <Notice tone={message.tone}>{message.text}</Notice>}
+      {message && <Notice role="status" tone={message.tone}>{message.text}</Notice>}
       {pendingRename && (
-        <RenameWorldDialog
+        <RenameDialog
           key={pendingRename.id}
+          kind={'worldId' in pendingRename ? 'game' : 'world'}
           name={pendingRename.name}
           busy={busyId === `rename:${pendingRename.id}`}
           error={message?.tone === 'error' ? message.text : undefined}
           onCancel={() => setPendingRename(null)}
-          onRename={(name) => void renameWorld(pendingRename, name)}
+          onRename={(name) => void rename(pendingRename, name)}
         />
       )}
       {pendingDelete && (

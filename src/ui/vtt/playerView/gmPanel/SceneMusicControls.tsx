@@ -3,6 +3,7 @@ import { useMemo, useState } from 'preact/hooks';
 import { AudioLines, CloudRain, Flame, Music2, Pause, Play, Plus, Repeat1, SkipBack, SkipForward, Square, Volume2, VolumeX, Wind } from 'lucide-react';
 import { useStream } from '../../../../core/hooks/useStream';
 import { layerTitles } from '../../../../domain/audio/ambience';
+import { useBuiltinAssets } from '../../../components/common/useBuiltinAssets';
 import { standardTrack } from '../../../../domain/audio/standardTracks';
 import { bardTracks, layers, timeLabel, trackName } from '../../../../domain/audio/bard';
 import type { SceneTableState } from '../../../../domain/rules/types';
@@ -17,7 +18,7 @@ function Volume({ label, value, onChange, showValue }: {
 }) {
   const percent = Math.round(value * 100);
   return <RangeField size="inline" label={label} min={0} max={100} step={1} value={percent}
-    title={label + ' · ' + percent + '%'} aria-valuetext={percent + '%'} valueLabel={showValue ? percent + '%' : undefined}
+    title={label + ': ' + percent + '%'} aria-valuetext={percent + '%'} valueLabel={showValue ? percent + '%' : undefined}
     onInput={event => onChange(Number(event.currentTarget.value) / 100)} />;
 }
 
@@ -33,7 +34,7 @@ function NowPlaying({ title, count }: { title: string; count: number }) {
       <strong className={styles.title} title={title}>{title || 'Выберите трек'}</strong>
       <div className={styles.controls}>
         <IconButton size="sm" variant="ghost" aria-label="Предыдущий трек" title="Предыдущий трек" disabled={!count} onClick={() => bard.skip(-1)}><SkipBack size={16} fill="currentColor" /></IconButton>
-        <IconButton className={styles.play} variant="primary" aria-label={action} title={action} disabled={!count} onClick={() => bard.toggleMusic()}>
+        <IconButton className={styles.play} variant="primary" aria-label={action} title={action} disabled={!count && !state.assetId} onClick={() => bard.toggleMusic()}>
           {playing ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
         </IconButton>
         <IconButton size="sm" variant="ghost" aria-label="Следующий трек" title="Следующий трек" disabled={!count} onClick={() => bard.skip(1)}><SkipForward size={16} fill="currentColor" /></IconButton>
@@ -57,8 +58,9 @@ export function SceneMusicControls({ sceneTable }: { sceneTable: SceneTableState
   const session = useStream(p2pSessionService.session$);
   const [query, setQuery] = useState('');
   const [picker, setPicker] = useState(false);
-  const tracks = useMemo(() => bardTracks(sceneTable.assets, query), [sceneTable.assets, query]);
-  const total = useMemo(() => bardTracks(sceneTable.assets).length, [sceneTable.assets]);
+  const { visible: showBuiltins } = useBuiltinAssets();
+  const tracks = useMemo(() => bardTracks(sceneTable.assets, query, showBuiltins), [sceneTable.assets, query, showBuiltins]);
+  const total = useMemo(() => bardTracks(sceneTable.assets, '', showBuiltins).length, [sceneTable.assets, showBuiltins]);
   const selected = state.assetId ? standardTrack(state.assetId) ?? sceneTable.assets[state.assetId] : undefined;
   const mute = output.muted ? 'Включить звук у себя' : 'Выключить звук у себя';
   return (
@@ -67,7 +69,7 @@ export function SceneMusicControls({ sceneTable }: { sceneTable: SceneTableState
         <SectionHeader className={styles.heading} title={<><Music2 size={19} />Бард</>} actions={<span className={styles.local}>{session.connected && session.transportMode === 'roomstep' ? 'За столом' : 'Локально'}</span>} />
         <NowPlaying title={selected ? trackName(selected.name) : ''} count={total} />
         {(['music', ...layers] as const).map(key => output.errors[key] && (
-          <Notice key={key} tone="error" role="alert">{key === 'music' ? 'Музыка' : layerTitles[key]} · {output.errors[key]}
+          <Notice key={key} tone="error" role="alert">{key === 'music' ? 'Музыка' : layerTitles[key]}: {output.errors[key]}
             <Button size="xs" onClick={() => bard.retry(key)}>Повторить</Button>
           </Notice>
         ))}
@@ -103,7 +105,7 @@ export function SceneMusicControls({ sceneTable }: { sceneTable: SceneTableState
               onClick={() => current ? bard.toggleMusic() : bard.select(asset.id)}>
               {playing ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}
               <span>{trackName(asset.name)}</span>
-              {playing ? <AudioLines size={16} /> : included && <small className={styles.local}>В игре</small>}
+              {playing && <AudioLines size={16} />}
             </ChoiceCard>;
           })}
         </section>
@@ -117,7 +119,7 @@ export function SceneMusicControls({ sceneTable }: { sceneTable: SceneTableState
       </footer>
       {picker && <WorldAssetPickerDialog kind="audio" selectedId={selected?.id} onClose={() => setPicker(false)}
         onSelect={asset => {
-          if (asset.storage !== 'indexeddb') throw new Error('Выберите локальный аудиофайл.');
+          if (asset.storage !== 'indexeddb' && !standardTrack(asset.id)) throw new Error('Выберите локальный аудиофайл.');
           setQuery('');
           bard.select(asset.id);
         }} />}

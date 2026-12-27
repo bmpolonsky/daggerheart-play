@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TECHNICAL_JOURNAL_STORAGE_KEY } from '../../src/core/observability/technicalJournal';
 import { openGmGame } from './game-route-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, currentGameRow, renameGameRow } from './tools-helpers';
 import { createPopulatedGameDocument, importGameDocument } from './filled-game-helpers';
 
 async function openJournal(page: Page) {
@@ -9,7 +9,7 @@ async function openJournal(page: Page) {
   const dialog = page.getByRole('dialog', { name: 'Библиотека игры' });
   await dialog.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Настройки', exact: true }).click();
   await dialog.getByLabel('Разделы настроек').getByRole('button', { name: 'Диагностика', exact: true }).click();
-  const journal = dialog.locator('details').filter({ has: page.locator('summary').filter({ hasText: /^Журнал событий ·/ }) });
+  const journal = dialog.locator('details').filter({ has: page.locator('summary').filter({ hasText: /^Журнал событий:/ }) });
   await journal.locator('summary').click();
   return { dialog, journal };
 }
@@ -25,8 +25,8 @@ test('general journal records startup, import and save, survives reload and can 
   // Import saves directly; exercise the separate autosave path with a real edit.
   const settings = await openGameLibrary(page);
   await settings.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Настройки', exact: true }).click();
-  await settings.getByLabel('Разделы настроек').getByRole('button', { name: 'Игра', exact: true }).click();
-  await settings.getByLabel('Название игры').fill('Проверка сохранения журнала');
+  await settings.getByLabel('Разделы настроек').getByRole('button', { name: 'Миры', exact: true }).click();
+  await renameGameRow(page, currentGameRow(settings), 'Проверка сохранения журнала');
   await expect.poll(async () => (await storedJournal(page)).some(event => event.area === 'persistence' && event.operation === 'write' && event.phase === 'succeeded')).toBe(true);
   const before = await storedJournal(page);
   const startups = before.filter(event => event.area === 'startup' && event.phase === 'succeeded').length;
@@ -37,8 +37,8 @@ test('general journal records startup, import and save, survives reload and can 
   const reloadedSettings = page.getByRole('dialog', { name: 'Библиотека игры' });
   await expect(reloadedSettings).toBeVisible();
   await reloadedSettings.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Настройки', exact: true }).click();
-  await reloadedSettings.getByLabel('Разделы настроек').getByRole('button', { name: 'Игра', exact: true }).click();
-  await expect(reloadedSettings.getByLabel('Название игры')).toHaveValue('Проверка сохранения журнала');
+  await reloadedSettings.getByLabel('Разделы настроек').getByRole('button', { name: 'Миры', exact: true }).click();
+  await expect(currentGameRow(reloadedSettings)).toContainText('Проверка сохранения журнала');
   const { dialog, journal } = await openJournal(page);
   await expect(journal).toContainText('Запуск приложения');
   await expect(journal).toContainText('Применение импорта');

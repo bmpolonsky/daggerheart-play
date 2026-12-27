@@ -35,12 +35,12 @@ export class BardService {
     if (saved) this.patch(saved);
   }
 
-  setLibrary(assets: Record<string, MapAsset>, preferred?: string) {
+  setLibrary(assets: Record<string, MapAsset>, preferred?: string, showBuiltins = true) {
     if (this.follower) return;
-    this.queue = bardTracks(assets).map(track => track.id);
+    this.queue = bardTracks(assets, '', showBuiltins).map(track => track.id);
     const current = this.state.get().assetId;
-    if (current && !this.queue.includes(current)) this.change({ assetId: null, position: 0, startedAtMs: null });
-    if (preferred && this.queue.includes(preferred) && this.state.get().startedAtMs === null
+    if (current && !standardTrack(current) && !this.queue.includes(current)) this.change({ assetId: null, position: 0, startedAtMs: null });
+    if (preferred && (standardTrack(preferred) || this.queue.includes(preferred)) && this.state.get().startedAtMs === null
       && (preferred !== this.preferredId || !this.state.get().assetId)) {
       this.change({ assetId: preferred, position: 0, startedAtMs: null }, true);
     }

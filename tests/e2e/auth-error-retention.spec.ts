@@ -105,7 +105,7 @@ test('cloud account is scoped to backups, including PKCE return and logout', asy
   await expect(button(user.email)).toBeVisible();
   await expect(page.getByText('Долина туманов')).toBeVisible();
   await page.screenshot({ path: info.outputPath('account.png') });
-  await button('Библиотека').click();
+  await button('Миры').click();
   await expect(button(user.email)).toHaveCount(0);
   await expect(page.getByText('Долина туманов')).toHaveCount(0);
   await button('Закрыть миры').click();

@@ -1,7 +1,7 @@
 /** @jsxImportSource preact */
 import { useState } from 'preact/hooks';
 import { useStream } from '../../core/hooks/useStream';
-import { Button, Checkbox, Notice, SectionHeader, Surface } from '../../ui/components/common';
+import { Badge, Button, Checkbox, Notice, SectionHeader, Surface } from '../../ui/components/common';
 import { experimentalImageGenerator$, setExperimentalImageGenerator } from './experimentalFlag';
 import { configureImageGateway } from './imageGateway';
 import { checkServerImageAccess, createServerImageGateway } from './serverGateway';
@@ -33,13 +33,13 @@ export function ImageGenerationSettings() {
   };
   return (
     <Surface className={styles.connection} tone="subtle" padding="md">
-      <SectionHeader title="Экспериментальные возможности" />
-      <Checkbox layout="row" wrapLabel label="Генератор изображений" checked={enabled} onChange={e => {
+      <SectionHeader title="В этом браузере" subtitle="Эти функции ещё тестируются." actions={<Badge tone={enabled ? 'gold' : 'neutral'}>{enabled ? 'Включено' : 'Выключено'}</Badge>} />
+      <Checkbox layout="row" boxPosition="end" wrapLabel label="Генератор изображений" checked={enabled} onChange={e => {
         const value = e.currentTarget.checked;
         setExperimentalImageGenerator(value);
         if (!value) { configureImageGateway(null); setAccess(''); }
       }} />
-      <p className={styles.muted}>Добавляет инструмент мастера «Генератор изображений» в меню «Ещё». Работает с ChatGPT без API-ключа: копируйте промпт и эскиз, возвращайте готовое изображение в файлы мира. Настройка действует только в этом браузере.</p>
+      <p className={styles.muted}>{enabled ? 'Откройте «Ещё» в чате игры → «Генератор изображений».' : 'Подготовка промпта и эскиза для ChatGPT без API-ключа.'}</p>
       {config && <Button size="sm" variant="secondary" disabled={checking} onClick={() => void checkAccess()}>{checking ? 'Проверяем…' : 'Проверить доступ к серверной генерации'}</Button>}
       {enabled && access && <Notice tone={error ? 'warning' : 'success'}>{access}</Notice>}
     </Surface>

@@ -230,10 +230,6 @@
   gap: 18px;
 }
 
-.player-tools-game-name {
-  max-width: 520px;
-}
-
 .player-tools-setting-choices {
   max-width: 680px;
   display: grid;
@@ -3520,4 +3516,86 @@ textarea.player-compendium-statblock__weapon {
   .p2p-health-dialog .player-tools-sync__summary > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 4px 0; background: transparent; }
   .p2p-health-dialog .player-tools-sync__summary strong { font-size: .8rem; white-space: normal; text-align: right; }
   .p2p-health-dialog .player-tools-actions { justify-content: flex-start; gap: 6px; }
+}
+
+/* Settings share the library shell and keep its primary navigation. */
+.play-settings {
+  --dh-glass-subtle: var(--dh-chrome-card, var(--dh-control));
+}
+
+.play-settings .play-settings-nav {
+  padding: 12px;
+  border-radius: 0;
+  background: var(--dh-glass-subtle);
+  gap: 4px;
+  flex: none;
+}
+
+.play-settings .play-settings-nav .dh-tab {
+  flex: none;
+  justify-content: flex-start;
+  gap: 11px;
+  min-height: 42px;
+  text-transform: none;
+  font-size: .88rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.play-settings .play-settings-nav .dh-is-active {
+  background: var(--dh-control-active);
+  color: var(--dh-chrome-accent, var(--dh-gold-400));
+}
+
+.play-settings .player-tools-settings-body {
+  width: min(100%, 840px);
+  margin-inline: auto;
+  gap: 22px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.play-settings .player-tools-settings-body > h1 {
+  margin: 0;
+  font-size: clamp(1.35rem, 2vw, 1.8rem);
+  line-height: 1.15;
+  color: var(--dh-paper-100);
+}
+
+.play-settings .player-tools-settings-panel > .player-tools-setting-choices {
+  max-width: none;
+}
+
+.play-settings .player-tools-settings-panel > [aria-label="Офлайн"] {
+  max-width: none;
+  padding-top: 22px;
+  border-top: 1px solid var(--dh-border);
+}
+
+@media (min-width: 901px) {
+  .player-tools-modal__panel.play-settings {
+    display: grid;
+    grid-template-columns: 232px minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .play-settings .player-tools-modal__header { grid-column: 1 / -1; }
+
+  .play-settings .play-settings-nav {
+    flex-direction: column;
+    align-items: stretch;
+    min-height: 0;
+    overflow: auto;
+    padding-block: 24px;
+  }
+
+  .play-settings .play-settings-nav .dh-tab:nth-child(3),
+  .play-settings .play-settings-nav .dh-tab:nth-child(7) { margin-top: 16px; }
+
+  .play-settings .player-tools-settings-section { padding: 36px; }
+}
+
+@media (max-width: 900px) {
+  .play-settings .play-settings-nav { padding: 6px 12px; }
+  .play-settings .play-settings-nav .dh-tab { gap: 6px; }
+  .play-settings .player-tools-settings-section { padding: 20px 14px; }
 }

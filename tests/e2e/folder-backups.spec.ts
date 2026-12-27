@@ -93,7 +93,7 @@ test('15 minute clock checks persisted changes only, including a world rename', 
   await page.clock.fastForward(901_000);
   await expect(control(page, 'Создать копию сейчас')).toBeEnabled();
   expect(await files(page)).toEqual(initial);
-  await control(page, 'Библиотека').click();
+  await control(page, 'Миры').click();
   await page.getByRole('button', { name: /^Действия с миром / }).first().click();
   await page.getByRole('menuitem', { name: 'Переименовать' }).click();
   await page.getByRole('textbox', { name: 'Название мира' }).fill('После сессии');
@@ -110,7 +110,7 @@ test('15 minute clock checks persisted changes only, including a world rename', 
     return Array.from(new Uint8Array(await (await (await folder.getFileHandle(name)).getFile()).arrayBuffer()));
   }, updated);
   const event = page.waitForEvent('filechooser');
-  await control(page, 'Восстановить из файла').click();
+  await control(page, 'Из файла').click();
   await (await event).setFiles({ name: updated, mimeType: 'application/zip', buffer: Buffer.from(archive) });
   await expect(page.getByText(/Мир импортирован/)).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Мир для копирования' }).locator('option')).toHaveCount(2);
@@ -173,7 +173,7 @@ test('two tabs make only one scheduled copy of the same edit', async ({ page, co
   await control(other, 'Мои миры').click();
   await control(other, 'Резервные копии').click();
   await expect(versions(other)).toHaveCount(1);
-  await control(page, 'Библиотека').click();
+  await control(page, 'Миры').click();
   await page.getByRole('button', { name: /^Действия с миром / }).first().click();
   await page.getByRole('menuitem', { name: 'Переименовать' }).click();
   await page.getByRole('textbox', { name: 'Название мира' }).fill('Один мир');

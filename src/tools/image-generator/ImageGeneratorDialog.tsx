@@ -378,7 +378,7 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
               <option value="gpt-image-2.6-sunburst">GPT Image 2.6 Sunburst</option>
             </SelectField>
             <SelectField label="Качество" value={quality} onChange={e => update({ quality: e.currentTarget.value as ImageQuality })}>
-              <option value="low">Низкое · быстрый черновик</option>
+              <option value="low">Низкое — быстрый черновик</option>
               <option value="medium">Среднее</option>
               <option value="high">Высокое</option>
             </SelectField>

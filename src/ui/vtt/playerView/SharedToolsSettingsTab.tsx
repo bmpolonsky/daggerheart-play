@@ -1,4 +1,6 @@
 /** @jsxImportSource preact */
+import { Archive, Info, Dices, FlaskConical, FolderOpen, Globe2, Radio, Stethoscope, Users } from 'lucide-react';
+import { WorldLibraryPanel } from '../../worlds/WorldLibraryPanel';
 import type { GameState, Character } from '../../../domain/rules/types';
 import type { MapAsset, TableParticipant } from '../../../domain/tabletop/types';
 import { ImageGenerationSettings } from '../../../tools/image-generator/ImageGenerationSettings';
@@ -13,9 +15,9 @@ import {
 } from './SharedToolsSettingsPanels';
 import type { TableViewRole } from './types';
 
-export type SettingsSectionId = 'game' | 'projectGames' | 'players' | 'connection' | 'diagnostics' | 'files' | 'about';
+export type SettingsSectionId = 'game' | 'projectGames' | 'players' | 'connection' | 'diagnostics' | 'files' | 'backups' | 'experiments' | 'about';
 
-export const GM_SETTINGS_SECTIONS: SettingsSectionId[] = ['game', 'projectGames', 'players', 'connection', 'diagnostics', 'files', 'about'];
+export const GM_SETTINGS_SECTIONS: SettingsSectionId[] = ['game', 'players', 'projectGames', 'files', 'backups', 'experiments', 'connection', 'diagnostics', 'about'];
 export const PLAYER_SETTINGS_SECTIONS: SettingsSectionId[] = ['connection', 'diagnostics', 'about'];
 
 export function settingsSectionsForRole(role: TableViewRole): SettingsSectionId[] {
@@ -27,15 +29,22 @@ export function normalizeSettingsSection(section: SettingsSectionId, role: Table
   return sections.includes(section) ? section : sections[0];
 }
 
+export const settingsIcons = {
+  game: Dices, players: Users, projectGames: Globe2, files: FolderOpen,
+  backups: Archive, experiments: FlaskConical, connection: Radio, diagnostics: Stethoscope, about: Info
+} satisfies Record<SettingsSectionId, typeof Archive>;
+
 export function settingsSectionLabel(section: SettingsSectionId): string {
   const labels: Record<SettingsSectionId, string> = {
+    backups: 'Резервные копии',
+    experiments: 'Эксперименты',
     game: 'Игра',
     projectGames: 'Миры',
     players: 'Игроки',
     connection: 'Подключение',
     diagnostics: 'Диагностика',
-    files: 'Файлы',
-    about: 'О приложении'
+    about: 'О приложении',
+    files: 'Файлы'
   };
   return labels[section];
 }
@@ -60,11 +69,11 @@ export function SharedToolsSettingsTab({
   return (
     <section className="player-tools-section player-tools-settings-section">
       <div className="player-tools-settings-body">
+        <h1>{settingsSectionLabel(section)}</h1>
+        {section === 'backups' && role === 'gm' && <WorldLibraryPanel backups />}
+        {section === 'experiments' && role === 'gm' && <ImageGenerationSettings />}
         {section === 'game' && role === 'gm' && (
-          <>
-            <SharedToolsGameSettingsPanel game={game} />
-            <ImageGenerationSettings />
-          </>
+          <SharedToolsGameSettingsPanel game={game} />
         )}
         {section === 'projectGames' && role === 'gm' && (
           <SharedToolsGamesTab />

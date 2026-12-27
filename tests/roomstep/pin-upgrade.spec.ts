@@ -10,7 +10,7 @@ import { openGameLibrary } from '../e2e/tools-helpers';
 const base = '/daggerheart-play/';
 const url = 'http://127.0.0.1:54589' + base;
 const oldRoot = resolve(process.env.PIN_BASELINE ?? '../play-pin-baseline', 'dist');
-const newRoot = resolve('dist');
+const newRoot = resolve(process.env.PIN_CANDIDATE_DIST ?? 'dist');
 const rc = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim();
 const mime: Record<string,string> = {
   '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.json':'application/json',

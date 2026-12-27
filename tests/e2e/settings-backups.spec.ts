@@ -1,0 +1,62 @@
+import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { unzipSync } from 'fflate';
+import { installDeterministicP2PTransport } from './game-route-helpers';
+
+test('world archives work without sign-in from the lobby and the table', async ({ page, baseURL }) => {
+  await page.route('**/*', route => new URL(route.request().url()).origin === new URL(baseURL!).origin
+    ? route.continue() : route.abort());
+  await installDeterministicP2PTransport(page);
+  await page.goto('/');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Мои миры').click();
+  await button('Новый мир').click();
+  await expect(page.getByText('Новый мир создан.')).toBeVisible();
+  await button('Резервные копии').click();
+  await expect(page.getByText(/Автокопии в папку/).first()).toBeVisible();
+  const downloaded = page.waitForEvent('download');
+  await button('Скачать архив').click();
+  const archive = await downloaded;
+  expect(archive.suggestedFilename()).toMatch(/\.dhworld$/);
+  const buffer = await readFile(await archive.path());
+  expect(unzipSync(buffer)['data/world.json']).toBeDefined();
+  await button('Закрыть миры').click();
+  await button('Открыть игру').click();
+  await page.getByLabel('Чат игры').getByRole('button', { name: 'Ещё', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Настройки' }).click();
+  await button('Резервные копии').click();
+  await expect(page).toHaveURL(/settings\/backups$/);
+  await page.reload();
+  const chooser = page.waitForEvent('filechooser');
+  await button('Из файла').click();
+  await (await chooser).setFiles({ name: 'test.dhworld', mimeType: 'application/zip', buffer });
+  await expect(page.getByText('Мир импортирован: test.dhworld')).toBeVisible();
+});
+
+test('rename a world and a game without switching to the inactive world', async ({ page }) => {
+  await installDeterministicP2PTransport(page);
+  await page.goto('/');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Мои миры').click();
+  await button('Новый мир').click();
+  await page.getByRole('button', { name: /^Действия с миром/ }).click();
+  await page.getByRole('menuitem', { name: 'Переименовать' }).click();
+  await page.getByLabel('Название мира').fill('Туманная гавань');
+  await button('Сохранить').click();
+  const harbor = page.getByLabel('Игры мира Туманная гавань');
+  await expect(harbor).toContainText('Текущая');
+  await button('Новый мир').click();
+  await expect(harbor).not.toContainText('Текущая');
+  await harbor.getByRole('button', { name: /^Действия с игрой/ }).click();
+  await page.getByRole('menuitem', { name: 'Переименовать' }).click();
+  await page.getByLabel('Название игры').fill('  ');
+  await expect(button('Сохранить')).toBeDisabled();
+  await page.getByLabel('Название игры').fill('  Последний маяк  ');
+  await button('Сохранить').click();
+  await expect(harbor).toContainText('Последний маяк');
+  await page.reload();
+  await button('Мои миры').click();
+  await expect(harbor.getByRole('button', { name: 'Действия с игрой Последний маяк', exact: true })).toBeVisible();
+  await expect(harbor).not.toContainText('Текущая');
+  await expect(page.getByLabel(/^Игры мира /)).toHaveCount(2);
+});

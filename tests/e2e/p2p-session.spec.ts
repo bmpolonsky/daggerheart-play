@@ -160,7 +160,7 @@ test.describe('P2P session workflow', () => {
         if (scenario === 'optional-direct-failed' || scenario === 'p2p-fallback') {
           await expect(dialog.getByLabel('Ошибки подключения')).toBeVisible();
         }
-        const disclosure = dialog.locator('summary').filter({ hasText: /^Этапы подключения ·/ });
+        const disclosure = dialog.locator('summary').filter({ hasText: /^Этапы подключения:/ });
         await disclosure.focus();
         await page.keyboard.press('Enter');
         await expect(stages).toBeVisible();

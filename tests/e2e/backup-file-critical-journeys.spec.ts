@@ -18,13 +18,13 @@ test('unsupported browser keeps file export and safe import on mobile', async ({
   await expect(control(page, 'Выбрать папку')).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('backup-fallback.png') });
   const download = page.waitForEvent('download');
-  await control(page, 'Скачать .dhworld').click();
+  await control(page, 'Скачать архив').click();
   const data = await readFile(await (await download).path());
   const damaged = Buffer.from(data);
   damaged[50] ^= 1;
   const restore = async (buffer: Buffer) => {
     const event = page.waitForEvent('filechooser');
-    await control(page, 'Восстановить из файла').click();
+    await control(page, 'Из файла').click();
     await (await event).setFiles({ name: 'backup.dhworld', mimeType: 'application/zip', buffer });
   };
   const options = page.locator('select option');

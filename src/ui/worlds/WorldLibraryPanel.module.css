@@ -106,15 +106,50 @@
   gap: 16px;
 }
 
-.backups {
+.options {
   display: grid;
-  gap: 20px;
+  gap: 12px;
   min-width: 0;
-  overflow-wrap: anywhere;
+  container-type: inline-size;
 }
 
-.backups .backupActions {
+.options > label { margin-bottom: 10px; }
+
+.method {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  min-width: 0;
+}
+
+.method > svg {
+  box-sizing: content-box;
+  padding: 9px;
+  background: var(--dh-control-active);
+  border-radius: var(--dh-radius-lg);
+  color: var(--dh-chrome-accent, var(--dh-gold-400));
+  justify-self: center;
+  stroke-width: 1.6;
+}
+
+.method > .section { grid-column: 1 / -1; }
+
+.method .commands {
+  flex-wrap: wrap;
   justify-content: flex-start;
+}
+
+@container (max-width: 620px) {
+  .method {
+    grid-template-columns: 26px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .method > svg { padding: 0; background: none; }
+  .method > :nth-child(3) {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
 }
 
 .privacy {
@@ -144,3 +179,5 @@
 .versions li:first-child {
   color: var(--dh-paper-100);
 }
+
+.method > .folderStatus { grid-column: 1 / -1; min-width: 0; overflow-wrap: anywhere; }

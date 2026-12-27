@@ -5,7 +5,7 @@ import { openGameLibrary } from './tools-helpers';
 async function openGeneratorSettings(page: Page) {
   const library = await openGameLibrary(page);
   await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Настройки', exact: true }).click();
-  await library.getByLabel('Разделы настроек').getByRole('button', { name: 'Игра', exact: true }).click();
+  await library.getByLabel('Разделы настроек').getByRole('button', { name: 'Эксперименты', exact: true }).click();
   return library;
 }
 async function openGenerator(page: Page) {

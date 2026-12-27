@@ -48,6 +48,7 @@ import {
   parseRoutedPlayerViewState
 } from './playerView/routedUiState';
 import { playerViewUiActions } from './playerView/playerViewUiState';
+import { useBuiltinAssets } from '../components/common/useBuiltinAssets';
 import { standardTrack } from '../../domain/audio/standardTracks';
 import { incomingBard, shareBard } from '../../stores/roomBard';
 import type { Character, DaggerheartClass, DomainCardRecord, DomainName, EncounterEnvironment } from '../../domain/rules/types';
@@ -103,6 +104,7 @@ export function PlayerViewApp({ role: roleProp }: { role?: TableViewRole }) {
   const [editingCharacterId, setEditingCharacterId] = useState<string | null>(null);
   const [contentPreviewItem, setContentPreviewItem] = useState<TableFeedItem | null>(null);
   const frame = useStream(incomingBard.toStream());
+  const { visible: showBuiltins } = useBuiltinAssets();
   const activeTrack = role === 'player' ? frame?.snapshot.assetId : null;
   const trackId = standardTrack(activeTrack) ? null : activeTrack;
   const assetUrls = useLiveSceneAssetUrls(viewedScene, sceneTable.assets, role, trackId ?? undefined);
@@ -112,8 +114,8 @@ export function PlayerViewApp({ role: roleProp }: { role?: TableViewRole }) {
     return () => { detach(); bardService.reset(); };
   }, [role, game.id]);
   useEffect(() => {
-    if (role === 'gm') bardService.setLibrary(sceneTable.assets, liveScene?.music.assetId);
-  }, [role, game.id, sceneTable.assets, liveScene?.music.assetId]);
+    if (role === 'gm') bardService.setLibrary(sceneTable.assets, liveScene?.music.assetId, showBuiltins);
+  }, [role, game.id, sceneTable.assets, liveScene?.music.assetId, showBuiltins]);
   const viewedCharacterId = viewedActor?.kind === 'character' ? viewedActor.actorId : null;
   const viewedAdversaryId = viewedActor?.kind === 'adversary' ? viewedActor.actorId : null;
   const viewedEnvironmentId = viewedActor?.kind === 'environment' ? viewedActor.actorId : null;

@@ -4,6 +4,10 @@ import type { MapAsset } from '../../../domain/tabletop/types';
 import { acceptsWorldAsset, assetKind, filterWorldAssets, formatAssetSize, WORLD_ASSET_LABELS, type WorldAssetFilter } from '../../../domain/tabletop/worldAssets';
 import { assetService, persistenceService, p2pSessionService, sceneTableService } from '../../../services/serviceRegistry';
 import { useStream } from '../../../core/hooks/useStream';
+import { builtinAssets } from '../../../domain/tabletop/builtinAssets';
+import { publicAssetUrl } from '../../../domain/content/publicAssets';
+import { Checkbox } from './Checkbox';
+import { useBuiltinAssets } from './useBuiltinAssets';
 import { Button } from './Button';
 import { Badge } from './Badge';
 import { Card } from './Card';
@@ -39,8 +43,10 @@ export function WorldAssetBrowser({ assets, kind = 'all', onSelect, selectedId }
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'success' | 'error' | 'warning'; message: string } | null>(null);
-  const visible = useMemo(() => filterWorldAssets(assets, kind === 'all' ? filter : kind, query), [assets, kind, filter, query]);
-  const selectableCount = useMemo(() => filterWorldAssets(assets, kind, '').length, [assets, kind]);
+  const builtins = useBuiltinAssets();
+  const catalog = useMemo(() => builtins.visible ? { ...assets, ...builtinAssets } : assets, [assets, builtins.visible]);
+  const visible = useMemo(() => filterWorldAssets(catalog, kind === 'all' ? filter : kind, query), [catalog, kind, filter, query]);
+  const selectableCount = useMemo(() => filterWorldAssets(catalog, kind, '').length, [catalog, kind]);
   const management = !onSelect;
 
   useEffect(() => {
@@ -149,13 +155,18 @@ export function WorldAssetBrowser({ assets, kind = 'all', onSelect, selectedId }
       }}
     >
       <SectionHeader title={management ? 'Файлы мира' : 'Хранилище мира'}
-        subtitle={`Файлы общие для всех игр мира · ${selectableCount}`}
+        subtitle={`Доступно файлов для всех игр мира: ${selectableCount}`}
         actions={<Button disabled={busy} size="sm" iconBefore={<Upload size={15} aria-hidden="true" />} onClick={() => input.current?.click()}>Загрузить файлы</Button>}
       />
       <Toolbar className={styles.toolbar} aria-label="Фильтры хранилища">
         {kind === 'all' && <SegmentedControl label="Тип файла" value={filter}
           options={(['all', 'image', 'audio', 'other'] as const).map((value) => ({ value, label: WORLD_ASSET_LABELS[value] }))}
           onChange={setFilter} />}
+        <Checkbox label="Показывать встроенные ресурсы" size="sm" boxPosition="start" wrapLabel
+          checked={builtins.visible} onChange={event => {
+            void builtins.setVisible(event.currentTarget.checked).catch(() =>
+              setNotice({ tone: 'error', message: 'Не удалось сохранить выбор для этого мира.' }));
+          }} />
         <SearchField aria-label="Поиск файлов" placeholder="Поиск" value={query} onInput={(event) => setQuery(event.currentTarget.value)} />
       </Toolbar>
       {busy && <span role="status" className={styles.status}>Обработка файлов…</span>}
@@ -165,19 +176,20 @@ export function WorldAssetBrowser({ assets, kind = 'all', onSelect, selectedId }
         <div className={styles.grid}>
           {visible.map((asset) => {
             const type = assetKind(asset);
+            const builtin = builtinAssets[asset.id] === asset;
             const usages = usageCounts?.[asset.id] ?? 0;
             const protectedAsset = usageCounts === null || usages > 0;
             return (
               <Card key={asset.id} className={`${styles.card} ${selectedId === asset.id ? styles.selected : ''}`}
                 title={asset.name}
-                subtitle={[
+                subtitle={builtin ? 'Встроенный ресурс' : [
                   formatAssetSize(asset.byteSize), management && usageCounts !== null ? usages ? `использований: ${usages}` : 'не используется' : ''
                 ].filter(Boolean).join(', ')}
               >
                 <WorldAssetPreview asset={asset} />
                 <div className={styles.cardFooter}>
-                  <Badge size="xs" tone="neutral">{asset.storage === 'remote' ? 'По ссылке' : type === 'audio' ? 'Аудио' : type === 'image' ? 'Изображение' : 'Файл'}</Badge>
-                  {management && <Toolbar className={styles.cardActions} aria-label={`Действия файла ${asset.name}`}>
+                  <Badge size="xs" tone="neutral">{!builtin && asset.storage === 'remote' ? 'По ссылке' : type === 'audio' ? 'Аудио' : type === 'image' ? 'Изображение' : 'Файл'}</Badge>
+                  {management && !builtin && <Toolbar className={styles.cardActions} aria-label={`Действия файла ${asset.name}`}>
                     {asset.storage === 'indexeddb' && <IconButton size="sm" variant="ghost" aria-label={`Скачать ${asset.name}`} title="Скачать файл" onClick={() => void download(asset)}><Download size={14} /></IconButton>}
                     <IconButton variant="danger" size="sm" disabled={busy || protectedAsset}
                       title={usageCounts === null ? 'Проверяются использования' : usages ? 'Файл используется в играх мира' : 'Удалить файл'}
@@ -226,7 +238,7 @@ function WorldAssetPreview({ asset }: { asset: MapAsset }) {
   }, [kind, requested]);
   useEffect(() => {
     if (!requested) return;
-    if (asset.storage === 'remote') { setUrl(asset.url ?? ''); return; }
+    if (asset.storage === 'remote') { setUrl(kind === 'image' && asset.url ? publicAssetUrl(asset.url) : asset.url ?? ''); return; }
     let cancelled = false;
     let objectUrl = '';
     void assetService.getObjectUrl(asset.id).then((nextUrl) => {
@@ -240,7 +252,7 @@ function WorldAssetPreview({ asset }: { asset: MapAsset }) {
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [asset.id, asset.storage, asset.url, requested]);
+  }, [asset.id, asset.storage, asset.url, kind, requested]);
   return (
     <div ref={root} className={styles.preview}>
       {unavailable ? <span className={styles.status}>Файл недоступен</span> : (

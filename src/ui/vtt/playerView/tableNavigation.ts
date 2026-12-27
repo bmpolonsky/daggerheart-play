@@ -51,7 +51,7 @@ export function tableLinks(input: {
   if (role === 'gm') {
     for (const scene of sceneChoices(input.table)) {
       links.push({
-        title: scene.title, image: scene.image, section: scene.live ? 'Сцена у игроков' : 'Сцена · предпросмотр',
+        title: scene.title, image: scene.image, section: scene.live ? 'Сцена у игроков' : 'Сцена — предпросмотр',
         target: { kind: 'scene', id: scene.id }
       });
     }
@@ -67,7 +67,7 @@ export function tableLinks(input: {
   for (const handout of input.handouts) {
     if (role === 'player' && !handout.visibleToPlayers) continue;
     links.push({
-      title: handout.title || 'Без названия', section: handout.visibleToPlayers ? 'Раздатка' : 'Раздатка · черновик',
+      title: handout.title || 'Без названия', section: handout.visibleToPlayers ? 'Раздатка' : 'Раздатка — черновик',
       image: handout.imageUrl, target: { kind: 'handout', handout }
     });
   }

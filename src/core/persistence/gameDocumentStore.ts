@@ -55,6 +55,7 @@ export interface GameDocumentStore {
   listWorlds(): Promise<StoredWorldSummary[]>;
   createWorld(document: GameDocument, name?: string): Promise<string>;
   renameWorld(id: string, name: string): Promise<boolean>;
+  renameInactiveGame(worldId: string, id: string, name: string): Promise<boolean>;
   removeWorld(id: string, replacement?: GameDocument): Promise<GameDocument | PersistedState | null>;
   setActiveWorld(id: string): Promise<GameDocument | PersistedState | null>;
   exportWorld(id?: string): Promise<WorldArchiveDocument | null>;
@@ -294,6 +295,24 @@ export class BrowserGameDocumentStore implements GameDocumentStore {
       return !world || !nextName
         ? { library: null, result: false }
         : { library: updateWorld(library, { ...world, name: nextName, updatedAt: new Date().toISOString() }), result: true };
+    });
+  }
+
+  async renameInactiveGame(worldId: string, id: string, name: string): Promise<boolean> {
+    return this.mutateLibrary(library => {
+      const world = library.worlds[worldId];
+      const record = world?.games[id];
+      const next = name.trim();
+      // A tab may have switched games since the menu was opened. Active games
+      // must go through autosave and its conflict/recovery checks.
+      if (!record || !next || (library.activeWorldId === worldId && world.activeGameId === id)) {
+        return { library: null, result: false };
+      }
+      const updatedAt = new Date().toISOString();
+      const game = { ...record.state.game, name: next, updatedAt };
+      const updated = { ...record, updatedAt, state: { ...record.state, game } };
+      const games = { ...world.games, [id]: updated };
+      return { library: updateWorld(library, { ...world, games, updatedAt }), result: true };
     });
   }
 

@@ -82,8 +82,8 @@ export function SceneEditorRow({
 
   const selectBackgroundAsset = (asset: MapAsset) => {
     sceneTableService.updateScene(scene.id, {
-      backgroundAssetId: asset.id,
-      backgroundUrl: '',
+      backgroundAssetId: asset.storage === 'remote' ? undefined : asset.id,
+      backgroundUrl: asset.storage === 'remote' ? asset.url ?? '' : '',
       backgroundFraming: { ...DEFAULT_SCENE_BACKGROUND_FRAMING }
     });
   };
@@ -99,7 +99,7 @@ export function SceneEditorRow({
   const clearMusicFile = () => {
     sceneTableService.setSceneMusicTrack(scene.id, { sourceUrl: '', title: '' });
   };
-  const previewUrl = backgroundObjectUrl || scene.backgroundUrl;
+  const previewUrl = backgroundObjectUrl || publicAssetUrl(scene.backgroundUrl);
   const previewImage = previewUrl || publicAssetUrl(defaultSceneImageUrl(scene));
   const previewTokens = buildPlayerTokens(scene.tokens, characters.entities, encounter, 'gm');
   const backgroundFraming = normalizeSceneBackgroundFraming(scene.backgroundFraming);

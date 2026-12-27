@@ -62,6 +62,8 @@ function parseLocalStorageState(value: unknown): AppLocalStorageState | null {
       connectionMode: p2p.connectionMode === 'p2p' || p2p.connectionMode === 'server' ? p2p.connectionMode : undefined
     } : undefined,
     preferences: preferences ? {
+      hiddenBuiltinWorlds: Array.isArray(preferences.hiddenBuiltinWorlds)
+        ? preferences.hiddenBuiltinWorlds.filter((id): id is string => typeof id === 'string') : undefined,
       bardOutput: isRecord(preferences.bardOutput)
         && typeof preferences.bardOutput.volume === 'number'
         && preferences.bardOutput.volume >= 0 && preferences.bardOutput.volume <= 1

@@ -60,6 +60,11 @@ const ANCESTRY_PORTRAITS: Record<string, string> = {
   эльф: './image/ancestry/card/elf.jpg'
 };
 
+// The localized aliases identify the same portraits as the English keys.
+export const builtinPortraits = Object.entries(ANCESTRY_PORTRAITS)
+  .filter(([name]) => /^[а-яё]/i.test(name))
+  .map(([name, image]) => ({ title: name[0].toUpperCase() + name.slice(1), image }));
+
 export function defaultSceneImageUrl(_scene: Pick<TableScene, 'id' | 'name' | 'subtitle' | 'mode'>): string {
   return DEFAULT_SCENE_IMAGE;
 }

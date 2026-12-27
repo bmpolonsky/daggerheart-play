@@ -494,6 +494,15 @@ export class MemoryGameDocumentStore implements GameDocumentStore {
     return this.worldId;
   }
 
+  async renameInactiveGame(worldId: string, id: string, name: string): Promise<boolean> {
+    const document = this.games.get(id);
+    if (worldId !== this.worldId || !document || id === this.activeId || !name.trim()) return false;
+    const state = gameDocumentToPersistedState(document);
+    state.game = { ...state.game, name: name.trim(), updatedAt: new Date().toISOString() };
+    this.games.set(id, createGameDocument(state, gameDocumentCustomContent(document)));
+    return true;
+  }
+
   async renameWorld(id: string, name: string): Promise<boolean> {
     if (id !== this.worldId || !name.trim()) return false;
     this.worldName = name.trim();

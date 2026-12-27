@@ -13,6 +13,7 @@ import { compendiumCollectionsForRole } from './library/compendiumCollections';
 import { SharedToolsLibraryTab } from './library/SharedToolsLibraryTab';
 import {
   normalizeSettingsSection,
+  settingsIcons,
   settingsSectionLabel,
   settingsSectionsForRole,
   SharedToolsSettingsTab,
@@ -84,7 +85,7 @@ export function SharedToolsModal({
 
   useEffect(() => {
     bodyRef.current?.scrollTo({ top: 0 });
-  }, [activeTab]);
+  }, [activeTab, normalizedSettingsSection]);
   useEffect(() => () => onEditorDirtyChange?.(false), [onEditorDirtyChange]);
 
   const updateLibraryEditorDirty = useCallback((dirty: boolean) => {
@@ -148,7 +149,7 @@ export function SharedToolsModal({
   };
 
   return (
-    <Dialog aria-label="Библиотека игры" className="player-tools-modal__panel" onClose={close}>
+    <Dialog aria-label="Библиотека игры" className={`player-tools-modal__panel ${activeTab === 'settings' ? 'play-settings' : ''}`} onClose={close}>
         <header className="player-tools-modal__header">
           <Tabs variant="underline" align="start" className="player-tools-modal__primary-nav" label="Разделы библиотеки">
             {tabs.map((item) => (
@@ -183,12 +184,16 @@ export function SharedToolsModal({
         )}
 
         {activeTab === 'settings' && (
-          <Tabs variant="underline" align="start" className="player-tools-modal__context-nav" label="Разделы настроек">
-            {settingsSections.map((section) => (
-              <TabButton active={normalizedSettingsSection === section} key={section} onClick={() => changeSettingsSection(section)}>
-                {settingsSectionLabel(section)}
-              </TabButton>
-            ))}
+          <Tabs align="start" className="play-settings-nav" label="Разделы настроек">
+            {settingsSections.map((section) => {
+              const Icon = settingsIcons[section];
+              return (
+                <TabButton active={normalizedSettingsSection === section} key={section} onClick={() => changeSettingsSection(section)}>
+                  <Icon size={17} aria-hidden="true" />
+                  {settingsSectionLabel(section)}
+                </TabButton>
+              );
+            })}
           </Tabs>
         )}
 

@@ -462,6 +462,17 @@
   padding: 8px;
 }
 
+.role-entry__games-card .role-entry__world-nav {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.role-entry__world-nav .dh-tab {
+  text-transform: none;
+  white-space: nowrap;
+  padding-inline: 7px;
+}
+
 .role-entry__games-dialog .role-entry__games-card {
   min-height: 0;
   grid-template-rows: auto minmax(0, 1fr);

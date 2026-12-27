@@ -33,13 +33,6 @@ import { OfflineSettings } from './sharedTools/OfflineSettings';
 export function SharedToolsGameSettingsPanel({ game }: { game: GameState }) {
   return (
     <section className="player-tools-settings-panel">
-      <TextField
-        className="player-tools-field player-tools-game-name"
-        label="Название игры"
-        value={game.name}
-        onInput={(event) => gameService.updateGame({ name: event.currentTarget.value })}
-        placeholder="Без названия"
-      />
       <div className="player-tools-setting-choices">
         <Checkbox
           layout="row"
@@ -301,25 +294,25 @@ export function SharedToolsDiagnosticsSettingsPanel({ compact = false, role }: {
       </section>
       {attentionStages.length > 0 && (
         <details className="player-tools-scene-framing__advanced" aria-label="Ошибки подключения">
-          <summary>{session.connected && session.status === 'connected' ? 'Прошлые неудачные этапы' : 'Неудачные этапы'} · {attentionStages.length}</summary>
+          <summary>{session.connected && session.status === 'connected' ? 'Прошлые неудачные этапы' : 'Неудачные этапы'}: {attentionStages.length}</summary>
           <p className="player-tools-diagnostics__route-note">Это результаты попыток, а не проверка текущей работоспособности. После восстановления старые ошибки могут оставаться в истории.</p>
           <ConnectionStageList stages={attentionStages} now={diagnosticNow} />
         </details>
       )}
       <details className="player-tools-scene-framing__advanced">
-        <summary>Этапы подключения · {stages.length}</summary>
+        <summary>Этапы подключения: {stages.length}</summary>
         <p className="player-tools-diagnostics__route-note">Последний результат каждого этапа. Успешное завершение не означает, что соединение работает сейчас.</p>
         <section aria-label="Этапы подключения"><ConnectionStageList stages={stages} now={diagnosticNow} /></section>
       </details>
       <details className="player-tools-scene-framing__advanced">
-        <summary>Журнал событий · {journal.length}</summary>
+        <summary>Журнал событий: {journal.length}</summary>
         <p className="player-tools-diagnostics__route-note">Запуск, локальное сохранение, импорт, сеть и передача музыки, новые сверху. До 500 записей и 256 КиБ за 24 часа. {technicalJournalSurvivesReload() ? 'Сохраняются при перезагрузке этой вкладки.' : 'Хранилище вкладки недоступно: при перезагрузке записи потеряются.'} Сохранение после закрытия вкладки не гарантируется. Это не резервная копия игры. Без содержимого игры и личных данных. </p>
         <Button size="sm" variant="ghost" disabled={journal.length === 0} onClick={() => { clearTechnicalJournal(); setDiagnosticNow(Date.now()); }}>Очистить журнал</Button>
         <ol className="player-tools-event-journal" aria-label="Технические события">
           {[...journal].reverse().map((event, index) => <li key={`${event.at}:${index}`}>
             <time dateTime={new Date(event.at).toISOString()}>{new Date(event.at).toLocaleTimeString('ru-RU')}</time>
             <div><strong>{technicalJournalOperationLabel(event)}</strong>
-              <small>{JOURNAL_EVENT_LABELS[event.phase]}{event.attempt ? ` · попытка ${event.attempt}` : ''}{event.durationMs !== undefined ? ` · ${(event.durationMs / 1000).toFixed(1)} с` : ''}{event.httpStatus ? ` · HTTP ${event.httpStatus}` : ''}{event.errorCode ? ` · ${technicalJournalErrorLabel(event.errorCode)}` : ''}</small>
+              <small>{JOURNAL_EVENT_LABELS[event.phase]}{event.attempt ? ` — попытка ${event.attempt}` : ''}{event.durationMs !== undefined ? ` — ${(event.durationMs / 1000).toFixed(1)} с` : ''}{event.httpStatus ? ` — HTTP ${event.httpStatus}` : ''}{event.errorCode ? ` — ${technicalJournalErrorLabel(event.errorCode)}` : ''}</small>
             </div>
           </li>)}
         </ol>
@@ -365,9 +358,9 @@ function ConnectionStageList({ stages, now }: { stages: ConnectionStageDiagnosti
             <Badge tone={stage.status === 'failed' || stage.status === 'timed-out' ? 'danger' : stage.status === 'succeeded' ? 'success' : stage.status === 'running' ? 'blue' : 'neutral'}>
               {CONNECTION_STAGE_STATUS_LABELS[stage.status]}
             </Badge>
-            {stage.startedAt !== null && ` · ${((stageElapsedMs(stage, now) ?? 0) / 1000).toFixed(1)} с`}
+            {stage.startedAt !== null && ` — ${((stageElapsedMs(stage, now) ?? 0) / 1000).toFixed(1)} с`}
             {stage.status === 'running' && ` из ${Math.round(stage.timeoutMs / 1000)} с`}
-            {stage.httpStatus !== undefined && ` · HTTP ${stage.httpStatus}`}
+            {stage.httpStatus !== undefined && ` — HTTP ${stage.httpStatus}`}
             {connectionStageErrorLabel(stage.errorCode) && <small>{connectionStageErrorLabel(stage.errorCode)}</small>}
           </dd>
         </div>

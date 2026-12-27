@@ -23,3 +23,17 @@ export async function openGameLibrary(page: Page): Promise<Locator> {
   await libraryButton.click();
   return dialog;
 }
+
+export function currentGameRow(library: Locator) {
+  return library.getByLabel(/^Игры мира /).locator('.dh-list-item').filter({ hasText: 'Текущая' });
+}
+
+export async function renameGameRow(page: Page, row: Locator, name: string) {
+  await row.getByRole('button', { name: /^Действия с игрой / }).click();
+  await page.getByRole('menuitem', { name: 'Переименовать', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Переименовать игру' });
+  await dialog.getByLabel('Название игры').fill(name);
+  await dialog.getByRole('button', { name: 'Сохранить' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Действия с игрой ' + name, exact: true })).toBeVisible();
+}

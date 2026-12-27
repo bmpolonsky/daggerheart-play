@@ -3,7 +3,8 @@ import { useState } from 'preact/hooks';
 import { Button, Dialog, Notice, TextField, Toolbar } from '../components/common';
 import styles from './WorldLibraryPanel.module.css';
 
-export function RenameWorldDialog({ name, busy, error, onCancel, onRename }: {
+export function RenameDialog({ kind, name, busy, error, onCancel, onRename }: {
+  kind: 'world' | 'game';
   name: string;
   busy: boolean;
   error?: string;
@@ -11,16 +12,17 @@ export function RenameWorldDialog({ name, busy, error, onCancel, onRename }: {
   onRename: (name: string) => void;
 }) {
   const [draft, setDraft] = useState(name);
+  const title = kind === 'game' ? 'Переименовать игру' : 'Переименовать мир';
   const trimmedName = draft.trim();
 
   return (
-    <Dialog aria-label="Переименовать мир" title={<strong>Переименовать мир</strong>} onClose={busy ? undefined : onCancel}>
+    <Dialog aria-label={title} title={<strong>{title}</strong>} onClose={busy ? undefined : onCancel}>
       <form className={styles.renameForm} onSubmit={(event) => {
         event.preventDefault();
         if (!busy && trimmedName) onRename(trimmedName);
       }}>
         <TextField
-          label="Название мира"
+          label={kind === 'game' ? 'Название игры' : 'Название мира'}
           data-dialog-autofocus
           value={draft}
           disabled={busy}
