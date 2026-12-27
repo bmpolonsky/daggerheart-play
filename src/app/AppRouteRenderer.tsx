@@ -59,7 +59,7 @@ export function AppRouteRenderer({ activeLocation, activeRoute, onNavigateRoute 
         <RoleEntry key={activeLocation} basePath={basePath} onSelectRole={onNavigateRoute} />
       )}
       {(activeRoute === 'game' || activeRoute === 'game-images') &&
-        <PlayerViewApp onCloseGenerator={activeRoute === 'game-images' ? closeGenerator : undefined} />}
+        <PlayerViewApp role={persistenceService.isPlayerWorkspace ? 'player' : undefined} onCloseGenerator={activeRoute === 'game-images' ? closeGenerator : undefined} />}
       {activeRoute === 'images' && <ImageGeneratorDialog standalone onClose={closeGenerator} />}
       {activeRoute === 'combat' && <CombatBuilderTool />}
       {activeRoute === 'cards' && <CardCreatorTool />}
