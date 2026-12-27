@@ -1,3 +1,4 @@
+import { BufferedMusic, decodeMusic } from './BufferedMusic';
 import { AmbienceLoops } from './AmbienceLoops';
 import { audioNow } from './roomstep/audioClock';
 import { localAppStorageStore } from '../core/persistence/appBrowserStorage';
@@ -25,6 +26,10 @@ export class BardService {
   // Keep the media-element fallback for browsers without Web Audio.
   private readonly loops = typeof AudioContext === 'undefined' ? null : new AmbienceLoops(
     () => this.now() + this.offsetMs, (key, message) => this.error(key, message));
+  private music?: BufferedMusic;
+  private ready?: BufferedMusic;
+  private context?: AudioContext;
+  private decoding?: AbortController;
   private queue: string[] = [];
   private preferredId?: string;
   private follower = false;
@@ -88,7 +93,7 @@ export class BardService {
     if (!state.assetId) return this.skip(1);
     const { position, duration } = this.playback.get();
     if (state.startedAtMs !== null) {
-      this.change({ position: this.voices.get('music')?.audio.currentTime ?? position, startedAtMs: null });
+      this.change({ position: this.music?.position ?? this.voices.get('music')?.audio.currentTime ?? position, startedAtMs: null });
     } else {
       this.change({ position: duration && position >= duration ? 0 : position, startedAtMs: this.now() }, true);
     }
@@ -104,7 +109,7 @@ export class BardService {
   toggleRepeat() {
     const state = this.state.get();
     const playing = state.startedAtMs !== null;
-    const position = this.voices.get('music')?.audio.currentTime ?? this.playback.get().position;
+    const position = this.music?.position ?? this.voices.get('music')?.audio.currentTime ?? this.playback.get().position;
     this.change({ repeat: !state.repeat, position,
       startedAtMs: playing ? this.now() : null });
   }
@@ -139,7 +144,9 @@ export class BardService {
     const state = this.state.get();
     const voice = this.voices.get(channel);
     this.error(channel);
-    if (voice && !voice.audio.error) {
+    if (channel === 'music' && (this.ready || this.music)) {
+      this.useBuffer();
+    } else if (voice && !voice.audio.error) {
       if (channel === 'music') voice.audio.loop = state.repeat;
       this.align(channel, voice);
       this.play(channel, voice);
@@ -154,6 +161,9 @@ export class BardService {
 
   reset() {
     this.loops?.close();
+    this.clearMusic();
+    if (this.context) void this.context.close();
+    this.context = undefined;
     ++this.generation;
     for (const key of this.voices.keys()) this.release(key);
     this.queue = [];
@@ -191,21 +201,28 @@ export class BardService {
   private render(next: BardSnapshot, align = false, reload = false) {
     const prev = this.state.get();
     this.state.set(next);
-    if (reload || next.assetId !== prev.assetId) {
+    const timelineChanged = align || prev.startedAtMs !== next.startedAtMs || prev.repeat !== next.repeat;
+    const stream = this.voices.get('music')?.audio;
+    const completing = reload && next.assetId === prev.assetId && this.roomSource?.startsWith('blob:')
+      && stream?.src.includes('/roomstep-audio/') && !stream.error;
+    if (completing) void this.prepareMusic(this.roomSource!, this.generation);
+    if ((reload && !completing) || next.assetId !== prev.assetId) {
       if (next.assetId) void this.loadMusic(next.assetId);
       else {
         ++this.generation;
-        this.release('music');
+        this.clearMusic();
         this.patch({ duration: 0, position: 0, loading: false, decodeFailed: false });
         this.error('music');
       }
+    } else if (this.music || (this.ready && timelineChanged)) {
+      if (timelineChanged) this.useBuffer();
     } else {
       const voice = this.voices.get('music');
       const unavailable = (!voice && !this.playback.get().loading) || voice?.audio.error || this.playback.get().errors.music;
       if (next.assetId && next.startedAtMs !== null && unavailable && !this.follower && align) {
         this.retry('music');
       } else if (voice) {
-        voice.audio.loop = next.repeat;
+        voice.audio.loop = next.repeat && !this.ready;
         if (align) {
           // A seek outside the prefix fires waiting while seeking. Arm one
           // correction for the new timeline, never for the correction itself.
@@ -236,30 +253,84 @@ export class BardService {
 
   private async loadMusic(id: string) {
     const token = ++this.generation;
-    this.release('music');
+    this.clearMusic();
     this.error('music');
     this.patch({ position: 0, duration: 0, loading: true, decodeFailed: false });
     // Each client resolves the stable ID against its own build. A room can
     // neither override the URL nor turn a built-in track into a world blob.
     const included = standardTrack(id);
     if (included) {
-      this.attach('music', included.url);
+      await this.prepareMusic(included.url, token);
       return;
     }
     if (this.roomSource !== undefined) {
-      if (this.roomSource) this.attach('music', this.roomSource);
+      if (this.roomSource?.includes('/roomstep-audio/')) this.attach('music', this.roomSource);
+      else if (this.roomSource) await this.prepareMusic(this.roomSource, token);
       return;
     }
     try {
       const blob = await this.assets.getBlob(id);
       if (token !== this.generation) return;
       if (!blob) throw new Error();
-      this.attach('music', blob);
+      await this.prepareMusic(blob, token);
     } catch {
       if (token !== this.generation) return;
       this.patch({ loading: false });
       this.error('music', 'Файл недоступен на этом устройстве.');
     }
+  }
+
+  private clearMusic() {
+    this.decoding?.abort();
+    this.music?.dispose();
+    this.ready?.dispose();
+    this.music = this.ready = undefined;
+    this.release('music');
+  }
+
+  private async prepareMusic(source: Blob | string, token: number) {
+    if (typeof AudioContext !== 'undefined') {
+      this.decoding?.abort();
+      const request = this.decoding = new AbortController();
+      try {
+        const context = this.context ??= new AudioContext();
+        const track = await decodeMusic(context, source, request.signal);
+        if (token !== this.generation || request.signal.aborted) return;
+        this.ready = new BufferedMusic(context, track, () => this.now() + this.offsetMs,
+          position => this.patch({ position }),
+          blocked => this.error('music', blocked ? 'Нажмите, чтобы включить звук.' : undefined),
+          () => this.musicEnded());
+        const audio = this.voices.get('music')?.audio;
+        // Do not jump from a running, partially downloaded element to a
+        // different decoder mid-phrase. Hand off at seek, pause or first end.
+        if (audio && !audio.paused && !audio.error && !audio.ended) audio.loop = false;
+        else this.useBuffer();
+        return;
+      } catch {
+        if (token !== this.generation || request.signal.aborted) return;
+        // Some media types are playable by the browser but not decodeAudioData.
+      }
+    }
+    if (!this.voices.has('music')) this.attach('music', source);
+  }
+
+  private useBuffer() {
+    if (this.ready) {
+      this.release('music');
+      this.music = this.ready;
+      this.ready = undefined;
+      this.patch({ duration: this.music.duration, loading: false, decodeFailed: false });
+    }
+    this.mix();
+    void this.music?.sync(this.state.get());
+  }
+
+  private musicEnded() {
+    const state = this.state.get();
+    if (this.follower || state.repeat || state.startedAtMs === null) return;
+    const index = this.queue.indexOf(state.assetId ?? '');
+    if (index >= 0 && index + 1 < this.queue.length) this.skip(1);
+    else this.change({ position: 0, startedAtMs: null }, true);
   }
 
   private attach(channel: Channel, blob: Blob | string) {
@@ -281,6 +352,7 @@ export class BardService {
       this.align(channel, voice, 0.045);
     };
     audio.onerror = () => {
+      if (channel === 'music' && this.ready) return this.useBuffer();
       if (channel === 'music') this.patch({ loading: false, decodeFailed: true });
       this.error(channel, 'Не удалось прочитать звук. Проверьте формат файла.');
     };
@@ -290,10 +362,9 @@ export class BardService {
         if (Number.isFinite(audio.duration)) this.patch({ duration: audio.duration });
       };
       audio.onended = () => {
-        if (this.follower || audio.loop || !audio.ended) return;
-        const index = this.queue.indexOf(this.state.get().assetId ?? '');
-        if (index >= 0 && index + 1 < this.queue.length) this.skip(1);
-        else this.change({ position: 0, startedAtMs: null }, true);
+        if (audio.loop || !audio.ended) return;
+        if (this.ready && this.state.get().repeat) this.useBuffer();
+        else this.musicEnded();
       };
     }
     audio.preload = 'metadata';
@@ -325,6 +396,7 @@ export class BardService {
   private mix() {
     const state = this.state.get();
     const output = this.playback.get();
+    this.music?.mix(level(output.volume * state.volume), output.muted);
     this.loops?.mix(state, output.volume, output.muted);
     for (const [channel, { audio }] of this.voices) {
       audio.volume = level(output.volume * (channel === 'music' ? state.volume : state.ambience[channel].volume));

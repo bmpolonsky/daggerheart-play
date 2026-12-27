@@ -98,5 +98,5 @@ export function useLiveSceneAssetUrls(
     };
   }, [requiredFiles, p2pSession.connected, role, musicAssetId]);
 
-  return stream && stream.id === musicAssetId ? { ...assetUrls, [stream.id]: stream.url } : assetUrls;
+  return stream && stream.id === musicAssetId && !assetUrls[stream.id] ? { ...assetUrls, [stream.id]: stream.url } : assetUrls;
 }

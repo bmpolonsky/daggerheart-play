@@ -27,6 +27,7 @@
     "html-to-image": "1.11.11",
     "lucide-react": "latest",
     "preact": "10.29.2",
+    "stb-vorbis": "0.0.8",
     "three": "0.184.0",
     "typescript": "latest",
     "vite": "7.3.3"

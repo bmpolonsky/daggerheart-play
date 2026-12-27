@@ -1,3 +1,4 @@
+import { listen } from './bard-helpers';
 import { expect, test } from '@playwright/test';
 import { openGameLibrary, waitForStoredMarker } from './tools-helpers';
 import { installDeterministicP2PTransport } from './game-route-helpers';
@@ -164,4 +165,28 @@ test('hiding bundled resources keeps playback and custom music across picker cha
   await toggle.check();
   await expect(dialog.getByRole('button', { name: /^Выбрать / })).toHaveCount(6);
   await page.screenshot({ path: info.outputPath('audio.png') });
+});
+
+test('Bard repeats a complete import on one audio node, then stops at the end with repeat off', async ({ page }) => {
+  await listen(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Мастер').click();
+  await button('Открыть игру').click();
+  await page.getByLabel('Контекст мастера').getByRole('button', { name: 'Музыка' }).click();
+  const panel = page.getByRole('group', { name: 'Бард' });
+  await panel.getByRole('button', { name: 'Добавить', exact: true }).click();
+  const picker = page.getByRole('dialog', { name: 'Выбор файла мира' });
+  await picker.getByLabel('Загрузить файлы мира').setInputFiles(silentFile('Цикл', 1));
+  await picker.getByRole('button', { name: 'Выбрать Цикл.wav' }).click();
+  const source = await page.waitForFunction(() => (window as any).loopNodes().find(
+    (node: AudioBufferSourceNode) => node.loop && node.buffer?.duration === 1 && node.context.state === 'running'
+  ) as AudioBufferSourceNode);
+  const start = await source.evaluate(node => node.context.currentTime);
+  await expect.poll(() => source.evaluate(node => node.context.currentTime)).toBeGreaterThan(start + 2);
+  expect(await source.evaluate(node => (window as any).loopNodes().length === 1 && (window as any).loopNodes()[0] === node)).toBe(true);
+  await button('Повтор трека').click();
+  await expect(panel.getByRole('button', { name: 'Играть', exact: true })).toBeVisible();
+  await expect(panel.getByLabel('Перемотка')).toHaveValue('0');
 });

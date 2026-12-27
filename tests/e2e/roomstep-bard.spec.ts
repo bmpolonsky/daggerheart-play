@@ -161,7 +161,7 @@ test('Roomstep plays a quarter-file, pauses, seeks, switches, joins late and res
     await button('Играть: Исследование').click();
     for (const guest of [gm, player, late]) {
       await expect.poll(() => status(guest)).toMatchObject([{ duration: 23, paused: false }]);
-      expect(await guest.evaluate(() => (window as any).voices.at(-1).src)).toMatch(/\/mystery-.*\.ogg$/);
+      expect(await guest.evaluate(() => (window as any).musicFetches.at(-1))).toMatch(/\/mystery-.*\.ogg$/);
     }
     await button('Пауза').click();
     await panel.getByLabel('Перемотка').fill('9');
@@ -170,7 +170,7 @@ test('Roomstep plays a quarter-file, pauses, seeks, switches, joins late and res
     }
     await button('Следующий трек').click();
     for (const guest of [player, late]) {
-      await expect.poll(() => guest.evaluate(() => (window as any).voices.at(-1).src)).toMatch(/\/combat-.*\.ogg$/);
+      await expect.poll(() => guest.evaluate(() => (window as any).musicFetches.at(-1))).toMatch(/\/combat-.*\.ogg$/);
       await expect.poll(() => status(guest)).toMatchObject([{ duration: 23, paused: false }]);
     }
     expect((await status(player))[0].muted).toBe(true);
