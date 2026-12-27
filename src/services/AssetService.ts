@@ -36,6 +36,35 @@ export class AssetService {
     return asset;
   }
 
+  /** Save a new immutable snapshot, or reuse the same PNG from this world. */
+  async saveSketchPng(png: Blob, isCurrent: () => boolean): Promise<MapAsset> {
+    if (png.type !== 'image/png' || !png.size || !isCurrent()) throw new Error('Скетч недоступен.');
+    const assets = Object.values(sceneTableStore.get().assets);
+    let bytes: Uint8Array | undefined;
+    for (const asset of assets) {
+      if (!asset.sketchPng || asset.byteSize !== png.size || asset.storage !== 'indexeddb') continue;
+      const saved = await this.getBlob(asset.id);
+      if (!saved || saved.type !== png.type || saved.size !== png.size) continue;
+      bytes ??= new Uint8Array(await png.arrayBuffer());
+      const other = new Uint8Array(await saved.arrayBuffer());
+      if (bytes.every((byte, i) => byte === other[i]) && sceneTableStore.get().assets[asset.id]) return asset;
+    }
+
+    const names = new Set(assets.map(asset => asset.name));
+    let index = 1;
+    while (names.has(`Скетч ${index}.png`)) index++;
+    const asset = createMapAsset({
+      name: `Скетч ${index}.png`, mimeType: png.type, byteSize: png.size, storage: 'indexeddb', sketchPng: true
+    });
+    await this.putBlob(asset.id, png);
+    if (!isCurrent()) {
+      await this.deleteBlob(asset.id);
+      throw new Error('Мир изменился.');
+    }
+    sceneTableStore.update(state => ({ ...state, assets: { ...state.assets, [asset.id]: asset } }));
+    return asset;
+  }
+
   async getObjectUrl(assetId: string): Promise<string | null> {
     const blob = await this.getBlob(assetId);
     if (!blob) return null;
@@ -192,7 +221,9 @@ export class AssetService {
     const source = isOptimizableImageType(effectiveMimeType) && blob.type !== effectiveMimeType
       ? blob.slice(0, blob.size, effectiveMimeType)
       : blob;
-    const optimized = await optimizeImageForStorage(source, asset.name);
+    const optimized = asset.sketchPng && effectiveMimeType === 'image/png'
+      ? { blob: source, name: asset.name, optimized: false }
+      : await optimizeImageForStorage(source, asset.name);
     const normalized: MapAsset = {
       ...asset,
       name: optimized.name || asset.name,

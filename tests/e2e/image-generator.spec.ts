@@ -646,3 +646,94 @@ test('a failed draft read cannot overwrite existing edits and can be retried', a
   await loader.getByRole('button', { name: 'Повторить' }).click();
   await expect(description).toHaveValue('Долина туманов');
 });
+
+test('sketch PNG survives picker, reload and edits without rewriting the assigned map', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.addInitScript(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function(value, key) {
+      if (this.transaction.db.name === 'daggerheart-play-assets') {
+        if (sessionStorage.getItem('failBlob')) throw new DOMException('Full', 'QuotaExceededError');
+        sessionStorage.setItem('blobWrites', String(Number(sessionStorage.getItem('blobWrites')) + 1));
+      }
+      return put.call(this, value, key);
+    };
+  });
+  const d = await openGenerator(page);
+  const canvas = d.getByLabel('Полотно эскиза');
+  const pixels = () => canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL('image/png'));
+  const save = d.getByRole('button', { name: 'Сохранить скетч в файлы мира' });
+  const close = async () => {
+    await d.getByRole('button', { name: 'Закрыть генератор' }).click();
+    await expect(d).toHaveCount(0);
+  };
+  await expect(save).toBeDisabled();
+  await d.getByRole('button', { name: 'Вода', exact: true }).click();
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.move(box.x + box.width * .4, box.y + 1);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * .6, box.y + box.height * .6, { steps: 8 });
+  await page.mouse.move(box.x + box.width * .5, box.y + box.height - 1, { steps: 8 });
+  await page.mouse.up();
+  const original = await pixels();
+  await page.evaluate(() => sessionStorage.setItem('failBlob', '1'));
+  await save.click();
+  await expect(d.getByRole('alert')).toContainText('Не удалось сохранить скетч');
+  expect(await pixels()).toBe(original);
+  await page.evaluate(() => sessionStorage.removeItem('failBlob'));
+  await save.click();
+  await expect(d.getByText('Скетч 1.png в файлах мира')).toBeVisible();
+  await expect(d.getByRole('alert')).toHaveCount(0);
+  if (process.env.GENERATOR_SCREENSHOT_DIR) await page.screenshot({ path: process.env.GENERATOR_SCREENSHOT_DIR + '/saved.png' });
+  await close();
+
+  const readMap = () => page.evaluate(async () => {
+    function read<T>(request: IDBRequest<T>): Promise<T> {
+      return new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    }
+    const db = await read(indexedDB.open('daggerheart-play-game'));
+    const library = await read(db.transaction('documents').objectStore('documents').get('current-game'));
+    db.close();
+    const world = library.worlds[library.activeWorldId];
+    const sketches = Object.values(world.shared.assets).filter((a: any) => a.sketchPng) as Array<{ id: string; name: string }>;
+    const first = sketches.find(a => a.name === 'Скетч 1.png')!;
+    const scenes = Object.values(world.games[world.activeGameId].state.sceneTable.scenes) as Array<{ backgroundAssetId?: string }>;
+    const files = await read(indexedDB.open('daggerheart-play-assets'));
+    const blob = await read(files.transaction('assets').objectStore('assets').get(first.id));
+    files.close();
+    const data = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(new Blob([blob.bytes], { type: blob.type }));
+    });
+    return { data, id: first.id, assigned: scenes.some(s => s.backgroundAssetId === first.id),
+      count: sketches.length, writes: Number(sessionStorage.getItem('blobWrites')) };
+  });
+  const snapshot = await readMap();
+  expect(snapshot).toMatchObject({ data: original, assigned: false, count: 1, writes: 1 });
+  const library = await openGameLibrary(page);
+  await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Сцены' }).click();
+  await library.locator('.player-tools-scene-preview').getByRole('button', { name: 'Из хранилища' }).click();
+  const picker = page.getByRole('dialog', { name: 'Выбор файла мира' });
+  await expect.poll(() => picker.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(960);
+  if (process.env.GENERATOR_SCREENSHOT_DIR) await page.screenshot({ path: process.env.GENERATOR_SCREENSHOT_DIR + '/picker.png' });
+  await picker.getByRole('button', { name: 'Выбрать Скетч 1.png' }).click();
+  await expect(picker).toHaveCount(0);
+  await library.getByRole('button', { name: 'Закрыть библиотеку' }).click();
+  await expect.poll(async () => (await readMap()).assigned).toBe(true);
+  await page.reload();
+  await reopenGenerator(page);
+  expect(await pixels()).toBe(original);
+  await save.click();
+  await expect(d.getByText('Скетч 1.png в файлах мира')).toBeVisible();
+  expect(await readMap()).toEqual({ ...snapshot, assigned: true });
+  await canvas.click({ position: { x: 60, y: 60 } });
+  expect(await pixels()).not.toBe(original);
+  await save.click();
+  await expect(d.getByText('Скетч 2.png в файлах мира')).toBeVisible();
+  expect(await readMap()).toEqual({ ...snapshot, assigned: true, count: 2, writes: 2 });
+});

@@ -1,14 +1,14 @@
 /** @jsxImportSource preact */
-import { Check, Copy, Download, DraftingCompass, ExternalLink, Images, ImageUp, Layers2, Map, Maximize2, Mountain, Pencil, RectangleHorizontal, RectangleVertical, RotateCcw, Sparkles, Square, UserRound, X } from 'lucide-react';
+import { Check, Copy, Download, DraftingCompass, ExternalLink, Images, ImageUp, Layers2, Map, Maximize2, Mountain, Pencil, RectangleHorizontal, RectangleVertical, RotateCcw, Save, Sparkles, Square, UserRound, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useStream } from '../../core/hooks/useStream';
 import { gameStore, sceneTableStore } from '../../stores/gameStores';
 import { DEFAULT_SCENE_BACKGROUND_FRAMING } from '../../domain/tabletop/sceneBackground';
-import { assetService, sceneTableService } from '../../services/serviceRegistry';
+import { assetService, persistenceService, sceneTableService } from '../../services/serviceRegistry';
 import { Badge, Button, ChoiceCard, ConfirmDialog, Dialog, IconButton, Notice, SectionHeader, SegmentedControl, SelectField, Surface, TabButton, Tabs, TextAreaField, TextField, Toolbar } from '../../ui/components/common';
 import { generateRpgImage, imageGatewayConfigured, type ImageGateway } from './imageGateway';
 import { imageStyles, type ImageMode, type ImageModel, type ImageQuality, type ImageSize, type ImageStyle } from './prompt';
-import { compileManualPrompt, copySketchPng, pastedImageFiles, validateImportedImage } from './manualHandoff';
+import { compileManualPrompt, copySketchPng, pastedImageFiles, pngSketchBlob, validateImportedImage } from './manualHandoff';
 import { DraftLoader } from './DraftLoader';
 import { emptyDraft, type DraftSession, type ImageDraft } from './imageDraft';
 import { SketchCanvas } from './SketchCanvas';
@@ -70,6 +70,9 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
   const [targetScene, setTargetScene] = useState(initialSceneId ?? '');
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [savedSketch, setSavedSketch] = useState<{ png: string; id: string }>();
+  const [sketchError, setSketchError] = useState('');
+  const sketchAsset = savedSketch && savedSketch.png === sketch && sceneTable.assets[savedSketch.id];
   const [confirmClose, setConfirmClose] = useState(false);
   const [confirmReplace, setConfirmReplace] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -141,6 +144,8 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
     try {
       await session.clear();
       setDraft(emptyDraft);
+      setSavedSketch(undefined);
+      setSketchError('');
       setReference(undefined);
       setResetCount(v => v + 1);
       setPromptFallback(false);
@@ -274,6 +279,17 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
       setCopyStatus('Копирование недоступно. Выделите промпт вручную.');
     }
   };
+  const saveSketch = async () => {
+    if (locked || !sketch || sketchAsset) return;
+    setSaving(true);
+    setSketchError('');
+    try {
+      const asset = await persistenceService.saveSketchPng(pngSketchBlob(sketch), initialGameId.current);
+      if (mounted.current) setSavedSketch({ png: sketch, id: asset.id });
+    } catch {
+      setSketchError('Не удалось сохранить скетч в файлы мира. Попробуйте ещё раз.');
+    } finally { if (mounted.current) setSaving(false); }
+  };
   const copySketch = async () => {
     if (!sketch) return;
     try {
@@ -311,11 +327,18 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
           <TabButton active={!viewingResult} onClick={() => showGallery(false)}><Pencil size={15} />Эскиз</TabButton>
           <TabButton active={viewingResult} onClick={() => showGallery(true)}><Images size={16} />Галерея <Badge>{results.length}</Badge></TabButton>
         </Tabs>}
+        {!viewingResult && <div className={styles.sketchSave}>
+          {sketchAsset
+            ? <span role="status" className={styles.muted}><Check size={14} /> {sketchAsset.name} в файлах мира</span>
+            : <Button variant="secondary" size="sm" iconBefore={<Save size={15} />} disabled={!sketch || locked}
+                title="Сохранить PNG в файлы мира" aria-label="Сохранить скетч в файлы мира"
+                onClick={() => void saveSketch()}>Сохранить скетч</Button>}
+        </div>}
         <IconButton variant="ghost" title="Сбросить черновик" aria-label="Сбросить черновик" onClick={() => setConfirmReset(true)} disabled={locked}><RotateCcw size={17} /></IconButton>
         <IconButton variant="ghost" title="Закрыть" aria-label="Закрыть генератор" onClick={close} disabled={saving || importing || draftBusy}><X size={21} /></IconButton>
       </header>
       <div className={styles.workspace} ref={workspace} inert={draftBusy}>
-        {draftError && <Notice role="alert" tone="error" className={styles.draftError}>{draftError}</Notice>}
+        {(draftError || sketchError) && <Notice role="alert" tone="error" className={styles.draftError}>{[draftError, sketchError].filter(Boolean).join(' ')}</Notice>}
         <Surface elementRef={settings} className={styles.settings} tone="subtle" padding="none">
           <div className={styles.fields} hidden={viewingResult}>
             <SegmentedControl<ImageMode> label="Тип изображения" layout="equal" tone="gold" value={mode} onChange={changeMode}

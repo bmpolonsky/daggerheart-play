@@ -22,6 +22,12 @@
 .title { display: flex; align-items: center; gap: 10px; }
 .title svg, .importZone > svg { color: var(--dh-chrome-accent); }
 .views > button { gap: 8px; }
+.sketchSave > span { display: flex; min-height: 32px; align-items: center; gap: 6px; }
+@media (max-width: 900px) {
+  .header { flex-wrap: wrap; }
+  .sketchSave { order: 2; width: 100%; }
+  .sketchSave > * { width: 100%; justify-content: center; }
+}
 .workspace { min-height: 0; display: grid; grid-template-columns: clamp(316px, 25vw, 368px) minmax(0, 1fr); }
 .workspace .settings {
   min-height: 0;

@@ -323,6 +323,18 @@ export class PersistenceService {
     return this.documentStore?.exportWorld(id) ?? null;
   }
 
+  async saveSketchPng(png: Blob, gameId: string) {
+    const activeId = () => this.storedWorldsStore.get().find(world => world.active)?.id;
+    const worldId = activeId();
+    const isCurrent = () => !!worldId && activeId() === worldId && gameStore.get().id === gameId;
+    if (!this.assetService || isRemotePlayerJoin() || !isCurrent()) throw new Error('Текущий мир недоступен.');
+    const asset = await this.assetService.saveSketchPng(png, isCurrent);
+    // Wait for the shared catalog as well as the bytes before reporting success.
+    await this.flushPersistNow();
+    if (!isCurrent()) throw new Error('Мир изменился.');
+    return asset;
+  }
+
   async getWorldAssetUsageCounts(): Promise<Record<string, number>> {
     await this.flushPersistNow();
     const worlds = await this.listStoredWorlds();

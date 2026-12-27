@@ -164,6 +164,7 @@ export function createMapAsset(input: Omit<MapAsset, 'id' | 'createdAt'> & Parti
     height: input.height,
     byteSize: input.byteSize,
     storage: input.storage,
+    ...(input.sketchPng && { sketchPng: true }),
     url: input.url,
     createdAt: input.createdAt ?? nowIso()
   };
