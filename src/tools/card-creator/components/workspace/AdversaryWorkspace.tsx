@@ -89,7 +89,7 @@ export default function AdversaryWorkspace({ onClose }: { onClose: () => void })
     const node = paper.current!;
     await Promise.all(Array.from(node.querySelectorAll('img'), img => img.decode()));
     if (print) window.print();
-    else await exportCardAsPng(node, card.name);
+    else await exportCardAsPng(node, card.name, { primeImages: true });
   }
 
   return (
