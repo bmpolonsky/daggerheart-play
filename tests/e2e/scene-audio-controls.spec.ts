@@ -179,10 +179,13 @@ test('Bard repeats a complete import on one audio node, then stops at the end wi
   await button('Открыть игру').click();
   await page.getByLabel('Контекст мастера').getByRole('button', { name: 'Музыка' }).click();
   const panel = page.getByRole('group', { name: 'Бард' });
-  await panel.getByRole('button', { name: 'Добавить', exact: true }).click();
-  const picker = page.getByRole('dialog', { name: 'Выбор файла мира' });
+  await panel.getByRole('button', { name: 'Настроить', exact: true }).click();
+  const picker = page.getByRole('dialog', { name: 'Фонотека Барда' });
   await picker.getByLabel('Загрузить файлы мира').setInputFiles(silentFile('Цикл', 1));
-  await picker.getByRole('button', { name: 'Выбрать Цикл.wav' }).click();
+  await expect(picker.getByRole('checkbox', { name: 'Цикл.wav' })).toBeChecked();
+  await picker.getByRole('button', { name: 'Готово' }).click();
+  expect(await page.evaluate(() => (window as any).loopNodes().length)).toBe(0);
+  await panel.getByRole('button', { name: 'Играть: Цикл.wav' }).click();
   const source = await page.waitForFunction(() => (window as any).loopNodes().find(
     (node: AudioBufferSourceNode) => node.loop && node.buffer?.duration === 1 && node.context.state === 'running'
   ) as AudioBufferSourceNode);
