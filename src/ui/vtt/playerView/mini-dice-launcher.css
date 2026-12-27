@@ -7,7 +7,8 @@
   bottom: 18px;
   z-index: calc(var(--dh-z-floating, 220) + 80);
   display: grid;
-  grid-template-columns: 40px auto max-content;
+  width: max-content;
+  grid-template-columns: 1fr 58px 1fr;
   align-items: center;
   gap: 7px;
   padding: 8px;
@@ -362,8 +363,6 @@
     left: 50%;
     bottom: calc(76px + env(safe-area-inset-bottom));
     z-index: calc(var(--dh-z-floating, 220) + 120);
-    width: auto;
-    grid-template-columns: 40px 58px max-content;
     max-width: calc(100vw - 20px);
     transform: translateX(-50%);
   }

@@ -146,6 +146,8 @@ test.describe('filled VTT layout regressions', () => {
     const mobileHealth = page.getByLabel('Чат игры').getByRole('button', { name: /Сетевая игра:/ });
     await page.getByLabel('Слой интерфейса').getByRole('button', { name: 'Сцена' }).click();
     await expect(mobileDice).toBeVisible();
+    const mobileQuick = await rect(quickDice);
+    expect(Math.abs(mobileQuick.x + mobileQuick.width / 2 - 195)).toBeLessThanOrEqual(1);
     await expect(mobileHealth).toBeHidden();
     await page.getByLabel('Слой интерфейса').getByRole('button', { name: 'Лист' }).click();
     const mobileRosterItem = page.getByLabel('Участники сцены').locator('.player-roster__item').filter({ hasText: filledCharacterName }).first();

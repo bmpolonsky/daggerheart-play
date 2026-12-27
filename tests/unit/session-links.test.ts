@@ -1,6 +1,14 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { buildPlayerInviteUrl, createShortRoomCode, inferBasePathFromWorkspacePath, parsePlayerInviteRoomCode, parsePlayerSessionLocation, rebasePlayerInviteRoomCode } from "../../src/domain/p2p/sessionLinks";
+import { buildPlayerInviteUrl, createShortRoomCode, inferBasePathFromWorkspacePath, parsePlayerInviteRoomCode, parsePlayerSessionLocation, parseShortRoomCode, rebasePlayerInviteRoomCode } from "../../src/domain/p2p/sessionLinks";
+
+test('manual room entry accepts exactly six ASCII letters or digits', () => {
+  assert.equal(parseShortRoomCode(' 7k2qab '), '7K2QAB');
+  assert.equal(parseShortRoomCode('012345'), '012345');
+  for (const invalid of ['', '7K2Q', '7K2QABC', '7К2QAB', 'AB-CD1', 'ABCDß']) {
+    assert.equal(parseShortRoomCode(invalid), null);
+  }
+});
 
 test('P2P invite links use reload-safe hash paths and unprefixed room codes', () => {
   const invite = buildPlayerInviteUrl({

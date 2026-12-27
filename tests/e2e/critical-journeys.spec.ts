@@ -6,6 +6,15 @@ import { silentFile } from './silent-file';
 import { openGmGame } from './game-route-helpers';
 import { openGameLibrary, currentGameRow, renameGameRow, waitForStoredMarker } from './tools-helpers';
 
+// A direct /game load has no GM tab intent. Reloading a reference link
+// from there intentionally opens the standalone, read-only compendium.
+async function openGmFromLobby(page: Page): Promise<void> {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Мастер', exact: true }).click();
+  await page.getByRole('button', { name: 'Открыть игру', exact: true }).click();
+  await expect(page.locator('[data-vtt-root]')).toBeVisible();
+}
+
 async function openWorkspace(page: Page): Promise<Locator> {
   const workspace = page.getByRole('dialog', { name: 'Библиотека игры' });
   await openGameLibrary(page);
@@ -209,7 +218,7 @@ test.describe('critical persisted journeys', () => {
   });
 
   test('persists a subclass and retains it after reload', async ({ page }) => {
-    await openGmGame(page);
+    await openGmFromLobby(page);
     const workspace = await openWorkspace(page);
     await selectWorkspaceTab(workspace, 'Справочник');
     await workspace.getByLabel('Коллекции справочника').getByRole('button', { name: 'Подклассы', exact: true }).click();
@@ -558,6 +567,7 @@ test.describe('critical persisted journeys', () => {
     await dialog.getByRole('button', { name: 'Готово' }).click();
     await panel.getByRole('button', { name: 'Играть: Тишина.wav' }).click();
     await expect(panel.getByText('00:16')).toBeVisible();
+    await expect.poll(async () => Number(await panel.getByLabel('Перемотка').getAttribute('max'))).toBeCloseTo(16, 3);
     const workspace = await openWorkspace(page);
     await selectSettingsSection(workspace, 'Миры');
     const downloading = page.waitForEvent('download');
@@ -584,6 +594,7 @@ test.describe('critical persisted journeys', () => {
       await expect(restored.getByRole('button', { name: 'Играть: Штурм' })).toHaveCount(0);
       await restored.getByRole('button', { name: 'Играть: Тишина.wav' }).click();
       await expect(restored.getByText('00:16')).toBeVisible();
+      await expect.poll(async () => Number(await restored.getByLabel('Перемотка').getAttribute('max'))).toBeCloseTo(16, 3);
     } finally {
       await clean.close();
     }
@@ -755,7 +766,7 @@ test.describe('critical persisted journeys', () => {
   });
 
   test('creates, restores, uses and deletes a homebrew adversary', async ({ page }) => {
-    await openGmGame(page);
+    await openGmFromLobby(page);
     const workspace = await openWorkspace(page);
     await selectWorkspaceTab(workspace, 'Справочник');
     const collections = workspace.getByLabel('Коллекции справочника');

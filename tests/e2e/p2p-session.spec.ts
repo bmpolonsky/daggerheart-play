@@ -364,20 +364,24 @@ test.describe('P2P session workflow', () => {
     await gm.getByRole('button', { name: /Сетевая игра:/ }).click();
     const networkDialog = gm.getByRole('dialog', { name: 'Сетевая игра' });
     await networkDialog.getByRole('button', { name: 'Запустить сетевую игру' }).click();
-    await expect(networkDialog.getByRole('textbox', { name: 'Ссылка приглашения' })).toBeVisible();
+    const invite = networkDialog.getByRole('textbox', { name: 'Ссылка приглашения' });
+    await expect(invite).toBeVisible();
+    await expect(invite).toHaveValue(/\/join\/[A-Z0-9]{6}$/);
+    const roomId = (await invite.inputValue()).split('/').at(-1)!;
     await networkDialog.getByRole('button', { name: 'Закрыть', exact: true }).click();
     await openCurrentSettings(gm, 'Диагностика');
     await expect(sessionMeta(gm, 'Роль')).toHaveText('gm');
     await expect(sessionMeta(gm, 'Статус')).toHaveText('Ожидает игроков');
     await expect(sessionMeta(gm, 'ID подключения')).toHaveText('local-gm');
-    await expect.poll(() => gm.evaluate(() => window.sessionStorage.getItem('e2e-p2p-connected-room'))).toMatch(/^[A-Z0-9]{6}$/);
+    await expect.poll(() => gm.evaluate(() => window.sessionStorage.getItem('e2e-p2p-connected-room'))).toBe(roomId);
     await gm.context().close();
 
     const player = await newSharedPage(browser);
-    await openSharedSettings(player, 'player', 'Диагностика');
+    await openPlayerGame(player, roomId);
+    await openCurrentSettings(player, 'Диагностика');
     await expect(sessionMeta(player, 'Роль')).toHaveText('player');
     await expect(sessionMeta(player, 'ID подключения')).not.toHaveText('нет');
-    await expect.poll(() => player.evaluate(() => window.sessionStorage.getItem('e2e-p2p-connected-room'))).toContain('TEST-ROOM');
+    await expect.poll(() => player.evaluate(() => window.sessionStorage.getItem('e2e-p2p-connected-room'))).toBe(roomId);
     await player.context().close();
   });
 

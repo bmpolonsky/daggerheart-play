@@ -58,6 +58,7 @@ export function trackName(name: string) {
 }
 
 export function timeLabel(seconds: number) {
-  const n = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0;
+  // Resampling can leave a whole-second track a few samples short in WebKit.
+  const n = Number.isFinite(seconds) && seconds > 0 ? Math.floor(Math.round(seconds * 1000) / 1000) : 0;
   return [Math.floor(n / 60), n % 60].map(v => String(v).padStart(2, '0')).join(':');
 }

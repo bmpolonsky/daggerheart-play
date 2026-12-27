@@ -249,7 +249,7 @@ export async function openGmGame(page: Page): Promise<void> {
   await expect(page.locator('[data-vtt-root]')).toBeVisible({ timeout: 15_000 });
 }
 
-export async function openPlayerGame(page: Page, roomId = 'TEST-ROOM'): Promise<void> {
+export async function openPlayerGame(page: Page, roomId = 'TEST01'): Promise<void> {
   await installDeterministicP2PTransport(page);
   await page.addInitScript((activeRoomId) => {
     window.localStorage.setItem('daggerheart-play', JSON.stringify({

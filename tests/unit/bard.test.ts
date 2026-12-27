@@ -24,6 +24,12 @@ test('only built-ins and local audio enter the queue and filtering is case insen
   const tracks = bardTracks({ ...library, c: { ...track('c'), storage: 'remote' }, d: { ...track('d'), mimeType: 'image/jpeg' } });
   expect(tracks.map(item => item.id)).toEqual([...catalogIds.map(id => 'bard:v1:' + id), 'a', 'b']);
   expect(bardTracks(library, ' B. ')).toEqual([library.b]);
+});
+
+test('clock labels tolerate sub-millisecond decode drift but truncate fractional seconds', () => {
+  expect(timeLabel(15.999886621315193)).toBe('00:16');
+  expect(timeLabel(15.999)).toBe('00:15');
+  expect(timeLabel(59.9999)).toBe('01:00');
   expect(timeLabel(3601)).toBe('60:01');
 });
 

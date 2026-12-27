@@ -8,8 +8,9 @@ for (const width of [1440, 390]) {
     const relay = await createIsolatedDeterministicP2PRelay(browser, ['empty-roster-gm', 'empty-roster-player'], { viewport: { width, height: 844 } });
     const [gm, player] = relay.clients.map(client => client.page);
     try {
-      await openSharedGmGame(gm, 'EMPTY-ROSTER');
-      await player.goto('/#/join/EMPTY-ROSTER');
+      const roomId = 'ROSTER';
+      await openSharedGmGame(gm, roomId);
+      await player.goto(`/#/join/${roomId}`);
       const lobby = player.getByLabel('Лобби игрока');
       await expect(lobby.getByText('Данные игры получены.', { exact: true })).toBeVisible({ timeout: 20_000 });
       await expect(lobby.getByText('Места игроков пока не созданы', { exact: true })).toBeVisible();
@@ -30,10 +31,25 @@ for (const width of [1440, 390]) {
   });
 }
 
+test('manual join rejects invalid codes and normalizes a valid code', async ({ page }) => {
+  await installDeterministicP2PTransport(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Игрок', exact: true }).click();
+  const field = page.getByLabel('Код комнаты');
+  const join = page.getByRole('button', { name: 'В игру', exact: true });
+  await field.fill('7K2Q');
+  await join.click();
+  await expect(page.getByText('Введите 6 символов — латинские буквы или цифры.')).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('e2e-p2p-connected-room'))).toBeNull();
+  await field.fill(' 7k2qab ');
+  await join.click();
+  await expect(page).toHaveURL(/#\/join\/7K2QAB$/);
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('e2e-p2p-connected-room'))).toBe('7K2QAB');
+});
 
 test('before a snapshot the player lobby remains waiting rather than claiming an empty roster', async ({ page }) => {
   await installDeterministicP2PTransport(page);
-  await page.goto('/#/join/WAITING-SNAPSHOT');
+  await page.goto('/#/join/WAIT01');
   const lobby = page.getByLabel('Лобби игрока');
   await expect(lobby.getByText('Получаем список игроков', { exact: true })).toBeVisible();
   await expect(lobby.getByText('Места игроков пока не созданы', { exact: true })).toHaveCount(0);

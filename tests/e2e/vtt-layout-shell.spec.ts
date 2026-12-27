@@ -175,5 +175,7 @@ test.describe('VTT layout shell contract', () => {
     await sceneTab.click();
     await expect(root).toHaveClass(/player-view--mobile-scene/);
     await expect(page.locator('body')).toHaveJSProperty('scrollWidth', 390);
+    const quickDice = await rect(page.locator('.mini-dice-launcher__quick'));
+    expect(Math.abs(quickDice.x + quickDice.width / 2 - 195)).toBeLessThanOrEqual(1);
   });
 });

@@ -15,6 +15,11 @@ export interface PlayerSessionParams {
   connectionMode?: SessionConnectionMode;
 }
 
+export function parseShortRoomCode(value: string): string | null {
+  const code = value.trim();
+  return /^[a-zA-Z0-9]{6}$/.test(code) ? code.toUpperCase() : null;
+}
+
 export function createShortRoomCode(): string {
   const bytes = new Uint8Array(6);
   crypto.getRandomValues(bytes);
