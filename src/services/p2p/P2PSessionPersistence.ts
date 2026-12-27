@@ -33,7 +33,8 @@ export function initialInviteDraftState(): P2PInviteDraftState {
 }
 
 export function readActiveSession(): PersistedP2PSession | null {
-  const session = localAppStorageStore.getState().p2p?.activeSession;
+  const tab = sessionAppStorageStore.getState().p2p?.activeSession;
+  const session = tab === undefined ? localAppStorageStore.getState().p2p?.activeSession : tab;
   if (!session || session.version !== 1 || !session.role || !session.roomId) {
     return null;
   }
@@ -47,15 +48,16 @@ export function shouldResumeActiveSession(role: P2PSessionRole): boolean {
 }
 
 export function forgetActiveSession(): void {
-  localAppStorageStore.update((state) => ({
-    p2p: {
-      ...state.p2p,
-      activeSession: null
-    }
-  }));
+  const active = readActiveSession();
+  // A different tab may have saved a newer identity since this tab opened.
+  const shared = localAppStorageStore.reload().p2p?.activeSession;
+  if (active && shared && workspaceSessionKey(active) === workspaceSessionKey(shared)) {
+    localAppStorageStore.update((state) => ({ p2p: { ...state.p2p, activeSession: null } }));
+  }
   sessionAppStorageStore.update((state) => ({
     p2p: {
       ...state.p2p,
+      activeSession: null,
       // Only explicit disconnect forgets the player intent. Reconnect keeps
       // it, so links in this tab remain scoped while the transport is down.
       workspaceRole: state.p2p?.workspaceRole === 'player' ? undefined : state.p2p?.workspaceRole,
@@ -73,26 +75,25 @@ export function persistActiveSession(input: {
   actorIds?: string[];
   connectionMode?: 'p2p' | 'server';
 }): void {
-  localAppStorageStore.update((state) => ({
-    p2p: {
-      ...state.p2p,
-      activeSession: {
-        version: 1,
-        protocol: 'roomstep',
-        role: input.role,
-        roomId: input.roomId,
-        participantName: input.participantName?.trim() || (input.role === 'gm' ? 'Мастер' : 'Игрок'),
-        ...(input.participantId?.trim() ? { participantId: input.participantId.trim() } : {}),
-        ...(input.transportPeerId?.trim() ? { transportPeerId: input.transportPeerId.trim() } : {}),
-        ...(input.actorIds ? { actorIds: input.actorIds.filter(Boolean) } : {}),
-        ...(input.connectionMode ? { connectionMode: input.connectionMode } : {}),
-        updatedAt: nowIso()
-      } satisfies PersistedP2PSession
-    }
-  }));
+  const activeSession: PersistedP2PSession = {
+    version: 1,
+    protocol: 'roomstep',
+    role: input.role,
+    roomId: input.roomId,
+    participantName: input.participantName?.trim() || (input.role === 'gm' ? 'Мастер' : 'Игрок'),
+    ...(input.participantId?.trim() ? { participantId: input.participantId.trim() } : {}),
+    ...(input.transportPeerId?.trim() ? { transportPeerId: input.transportPeerId.trim() } : {}),
+    ...(input.actorIds ? { actorIds: input.actorIds.filter(Boolean) } : {}),
+    ...(input.connectionMode ? { connectionMode: input.connectionMode } : {}),
+    updatedAt: nowIso()
+  };
+  localAppStorageStore.reload();
+  localAppStorageStore.update((state) => ({ p2p: { ...state.p2p, activeSession } }));
   sessionAppStorageStore.update((state) => ({
     p2p: {
       ...state.p2p,
+      activeSession,
+      workspaceSessionKey: input.role === 'gm' ? workspaceSessionKey(activeSession) : undefined,
       resumeRoomId: input.roomId
     }
   }));
@@ -134,12 +135,12 @@ export function readWorkspaceRole(): P2PSessionRole | undefined {
 export function persistWorkspaceRole(role: P2PSessionRole): void {
   sessionAppStorageStore.update((state) => ({ p2p: {
     ...state.p2p,
+    activeSession: readActiveSession(),
     workspaceRole: role,
     workspaceSessionKey: role === 'gm' ? workspaceSessionKey() : undefined
   } }));
 }
 
-function workspaceSessionKey(): string {
-  const session = readActiveSession();
+function workspaceSessionKey(session = readActiveSession()): string {
   return JSON.stringify(session ? [session.role, session.roomId, session.participantId, session.transportPeerId, session.updatedAt] : null);
 }

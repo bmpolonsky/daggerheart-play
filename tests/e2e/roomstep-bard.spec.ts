@@ -440,3 +440,83 @@ test('Bard library keeps scene first and GM preview private across 25 tracks', a
     }).toBeLessThan(0.15);
   } finally { await Promise.all(contexts.map(context => context.close())); }
 });
+
+test('Roomstep keeps GM, guest and standalone Compendium independent across same-origin reloads', async ({ browser }) => {
+  test.skip(process.env.RUN_ROOMSTEP_E2E !== '1', 'Local relay only');
+  test.setTimeout(85000);
+  const profile = await browser.newContext({ viewport: { width: 1536, height: 930 } });
+  const host = await browser.newContext({ viewport: { width: 1536, height: 930 } });
+  try {
+    const gm = await profile.newPage();
+    const remote = await host.newPage();
+    const [own, other] = await Promise.all([openBardRoom(gm), openBardRoom(remote)]);
+    expect(own).not.toBe(other);
+    const guest = await profile.newPage();
+    const readWorld = () => gm.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const req = indexedDB.open('daggerheart-play-game');
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      try {
+        return await new Promise((resolve, reject) => {
+          const req = db.transaction('documents').objectStore('documents').get('current-game');
+          req.onerror = () => reject(req.error);
+          req.onsuccess = () => {
+            const data = JSON.stringify(req.result);
+            resolve({ world: req.result.activeWorldId, count: req.result.order.length,
+              mine: data.includes('GM-CROSS-4501'), foreign: data.includes('REMOTE-4502') });
+          };
+        });
+      } finally { db.close(); }
+    });
+    const notes = async (page: Page, value: string) => {
+      const library = await openGameLibrary(page);
+      await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Заметки' }).click();
+      await library.getByLabel('Заметки кампании').fill(value);
+    };
+    const original = await readWorld() as { world: string; count: number };
+    expect(original.count).toBe(1);
+    const checkGm = async () => {
+      await expect(gm.locator('.player-view--gm')).toBeVisible();
+      const library = gm.getByRole('dialog', { name: 'Библиотека игры' });
+      if (await library.isVisible()) await library.getByRole('button', { name: 'Закрыть библиотеку' }).click();
+      await gm.getByRole('button', { name: /Сетевая игра:/ }).click();
+      const network = gm.getByRole('dialog', { name: 'Сетевая игра' });
+      await expect(network.getByRole('textbox', { name: 'Ссылка приглашения' })).toHaveValue(own);
+      await network.getByRole('button', { name: 'Закрыть', exact: true }).click();
+    };
+    const saved = { ...original, mine: true, foreign: false };
+    await notes(remote, 'REMOTE-4502');
+    await notes(gm, 'GM-CROSS-4501');
+    await join(guest, other);
+    await guest.goto('/#/library/compendium/classes/druid');
+    await guest.reload();
+    await expect(guest.locator('.player-library-detail')).toContainText('Друид');
+    const standalone = await profile.newPage();
+    await standalone.goto('/#/library/compendium/adversaries/red-ooze');
+    await standalone.reload();
+    await expect(standalone.locator('.player-library-detail')).toContainText(/Алая слизь/i);
+    await expect(standalone.locator('[data-vtt-root]')).toHaveCount(0);
+    expect(await readWorld()).toEqual(saved);
+    await gm.reload();
+    await expect(gm.getByLabel('Заметки кампании')).toHaveValue('GM-CROSS-4501');
+    await checkGm();
+    await guest.reload();
+    await expect(guest.locator('.player-view--player')).toBeVisible();
+    await expect.poll(() => guest.evaluate(() => JSON.parse(sessionStorage.getItem('daggerheart-play')!).p2p.resumeRoomId))
+      .toBe(other.split('/').pop());
+    await guest.goto('/#/library/settings/connection');
+    await guest.getByRole('button', { name: 'Отключиться', exact: true }).click();
+    await expect(guest.getByLabel('Выбор роли')).toBeVisible();
+    await gm.reload();
+    await checkGm();
+    await guest.getByRole('button', { name: 'Мастер', exact: true }).click();
+    await guest.getByRole('button', { name: 'Открыть игру', exact: true }).click();
+    await expect(guest.locator('.player-view--gm')).toBeVisible();
+    expect(await readWorld()).toEqual(saved);
+  } finally {
+    await profile.close();
+    await host.close();
+  }
+});

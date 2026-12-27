@@ -344,7 +344,7 @@ test('explicit local GM entry leaves a stale player transport and preserves its 
   }
 });
 
-test('stale GM tab intent cannot override a later player session from another context', () => {
+test('GM tab pins its own identity while legacy intent without a matching key stays restricted', () => {
   const restore = installPersistentStorageWindow();
   try {
     const player = { version: 1 as const, role: 'player' as const, roomId: 'FIRST-ROOM', participantName: 'Player', participantId: 'seat-1', updatedAt: '2026-10-25T00:00:00Z' };
@@ -353,6 +353,10 @@ test('stale GM tab intent cannot override a later player session from another co
     assert.equal(readWorkspaceRole(), 'gm');
     // A new join in another tab changes shared localStorage but not this tab's sessionStorage.
     localAppStorageStore.update((state) => ({ p2p: { ...state.p2p, activeSession: { ...player, updatedAt: '2026-10-25T00:01:00Z' } } }));
+    sessionAppStorageStore.reload();
+    assert.equal(readWorkspaceRole(), 'gm');
+    assert.deepEqual(readActiveSession(), player);
+    sessionAppStorageStore.update((state) => ({ p2p: { ...state.p2p, activeSession: undefined } }));
     assert.equal(readWorkspaceRole(), undefined);
     sessionAppStorageStore.update((state) => ({ p2p: { ...state.p2p, workspaceRole: 'gm', workspaceSessionKey: undefined } }));
     assert.equal(readWorkspaceRole(), undefined);

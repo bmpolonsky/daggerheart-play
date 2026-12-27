@@ -84,6 +84,7 @@ function parseSessionStorageState(value: unknown): AppSessionStorageState | null
     p2p: p2p ? {
       workspaceRole: p2p.workspaceRole === 'gm' || p2p.workspaceRole === 'player' ? p2p.workspaceRole : undefined,
       workspaceSessionKey: typeof p2p.workspaceSessionKey === 'string' ? p2p.workspaceSessionKey : undefined,
+      activeSession: toStoredP2PSession(p2p.activeSession) ?? (p2p.activeSession === null ? null : undefined),
       resumeRoomId: typeof p2p.resumeRoomId === 'string' ? p2p.resumeRoomId : undefined,
       roomCodeRefreshBlockedUntil: typeof p2p.roomCodeRefreshBlockedUntil === 'number' ? p2p.roomCodeRefreshBlockedUntil : undefined,
       seats: isStringRecord(p2p.seats) ? p2p.seats : undefined

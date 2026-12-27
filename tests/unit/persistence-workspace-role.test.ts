@@ -16,7 +16,7 @@ function fakeStorage() {
     removeItem: (key: string) => { items.delete(key); } } as Storage;
 }
 
-for (const scenario of ['gm', 'player', 'stale-gm', 'unsigned-gm', 'join', 'pathname-gm', 'druid', 'handout', 'generator', 'library-gm'] as const) {
+for (const scenario of ['gm', 'player', 'stale-gm', 'neighbor-player', 'unsigned-gm', 'join', 'pathname-gm', 'druid', 'handout', 'generator', 'library-gm'] as const) {
   test(`local persistence respects the workspace role at reload: ${scenario}`, async () => {
     const originalWindow = globalThis.window;
     const windowValue = { localStorage: fakeStorage(), sessionStorage: fakeStorage(),
@@ -39,7 +39,9 @@ for (const scenario of ['gm', 'player', 'stale-gm', 'unsigned-gm', 'join', 'path
     } } });
     sessionAppStorageStore.setState({ version: 1 });
     persistWorkspaceRole(['player', 'druid', 'handout', 'generator'].includes(scenario) ? 'player' : 'gm');
-    if (scenario === 'stale-gm') localAppStorageStore.update((state) => ({ p2p: {
+    // Legacy tabs have only the session key. New tabs also own their resume identity.
+    if (scenario === 'stale-gm') sessionAppStorageStore.update(state => ({ p2p: { ...state.p2p, activeSession: undefined } }));
+    if (scenario === 'stale-gm' || scenario === 'neighbor-player') localAppStorageStore.update((state) => ({ p2p: {
       ...state.p2p, activeSession: { ...state.p2p!.activeSession!, roomId: 'DIFFERENT-ROOM' }
     } }));
     if (scenario === 'unsigned-gm') sessionAppStorageStore.setState({ version: 1, p2p: { workspaceRole: 'gm' } });
@@ -47,7 +49,7 @@ for (const scenario of ['gm', 'player', 'stale-gm', 'unsigned-gm', 'join', 'path
     try {
       service.start();
       await service.whenReady();
-      const isGm = scenario === 'gm' || scenario === 'pathname-gm' || scenario === 'library-gm';
+      const isGm = scenario === 'neighbor-player' || scenario === 'gm' || scenario === 'pathname-gm' || scenario === 'library-gm';
       assert.equal(Boolean(charactersStore.get().entities[hero.id]), isGm);
       if (!isGm) {
         // A disconnect, a different hash, or another tab clearing identity

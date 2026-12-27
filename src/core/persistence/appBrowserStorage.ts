@@ -47,6 +47,8 @@ export interface AppSessionStorageState {
     workspaceRole?: 'gm' | 'player';
     /** Saved session incarnation at the explicit GM entry; stale choices cannot override a new player session. */
     workspaceSessionKey?: string;
+    /** Tab-local identity wins on reload. Null means explicitly disconnected. */
+    activeSession?: StoredP2PSession | null;
     resumeRoomId?: string;
     roomCodeRefreshBlockedUntil?: number;
     seats?: Record<string, string>;
