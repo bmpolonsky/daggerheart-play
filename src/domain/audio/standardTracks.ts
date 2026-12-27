@@ -34,7 +34,7 @@ const randomMind = {
 // Worlds store the recording ID. Titles, file formats and order may change independently.
 // URL imports let the browser fetch only the tracks in use until explicit offline preparation.
 export const standardTracks = [
-  { id: 'bard:v1:M17', name: 'Морок', url: trackM17, ...torone,
+  { id: 'bard:v1:M17', name: 'Магия', url: trackM17, ...torone,
     title: 'Dark Fantasy Exploration 1', source: 'https://torone.itch.io/music-loops-pack-1-dark-fantasy' },
   { id: 'bard:v1:J2', name: 'Путешествие', url: trackJ2, author: 'Sound', title: 'J2-Far-Hills' },
   { id: 'bard:v1:M18', name: 'Бой', url: trackM18, ...torone,

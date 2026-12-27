@@ -26,6 +26,12 @@ test('only built-ins and local audio enter the queue and filtering is case insen
   expect(bardTracks(library, ' B. ')).toEqual([library.b]);
 });
 
+test('M17 keeps its asset ID and is searchable by Магия and its original title', () => {
+  for (const query of ['Магия', 'Dark Fantasy Exploration 1']) {
+    expect(bardTracks({}, query)).toMatchObject([{ id: 'bard:v1:M17', name: 'Магия' }]);
+  }
+});
+
 test('clock labels tolerate sub-millisecond decode drift but truncate fractional seconds', () => {
   expect(timeLabel(15.999886621315193)).toBe('00:16');
   expect(timeLabel(15.999)).toBe('00:15');
