@@ -1,6 +1,6 @@
 /** @jsxImportSource preact */
 import { Circle, Crosshair, Eraser, Hand, Keyboard, Magnet, Plus, Grid3X3, Minus, PaintBucket, Pencil, Pipette, Redo2, Square, Trash2, Undo2 } from 'lucide-react';
-import type { RefObject } from 'preact';
+import type { ComponentChildren, RefObject } from 'preact';
 import { useLayoutEffect, useEffect, useRef, useState } from 'preact/hooks';
 import { Button, ConfirmDialog, IconButton, Notice, RangeField, Toolbar } from '../../ui/components/common';
 import type { ImageSize } from './prompt';
@@ -30,6 +30,7 @@ const colored = (image: ImageData) => {
 };
 
 interface SketchCanvasProps {
+  children: ComponentChildren;
   active: boolean;
   size: ImageSize;
   initial: ImageDraft;
@@ -40,7 +41,7 @@ interface SketchCanvasProps {
   reference?: { source: Blob | string };
 }
 
-export function SketchCanvas({ onChange, onSettings, initial, frames, reference, referenceInput, size, active }: SketchCanvasProps) {
+export function SketchCanvas({ children, onChange, onSettings, initial, frames, reference, referenceInput, size, active }: SketchCanvasProps) {
   const { width: frameWidth, height: frameHeight } = sketchFrames[size];
   const aspectRatio = frameWidth + ' / ' + frameHeight;
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -450,6 +451,7 @@ export function SketchCanvas({ onChange, onSettings, initial, frames, reference,
           <IconButton variant="ghost" disabled={blank} aria-label="Очистить эскиз" title="Очистить эскиз" onClick={() => setConfirmClear(true)}><Trash2 size={17} /></IconButton>
           <IconButton variant="ghost" aria-label="Управление эскизом" title="Управление и горячие клавиши" onClick={() => setHelp(true)}><Keyboard size={18} /></IconButton>
         </div>
+        {children}
       </Toolbar>
       {!isBrush(tool) && <Toolbar className={styles.shapeOptions} aria-label="Параметры фигуры">
         {shape && <Button size="sm" variant={center ? 'primary' : 'secondary'} aria-pressed={center} iconBefore={<Crosshair size={14} />} onClick={() => setCenter(v => !v)}>Из центра</Button>}

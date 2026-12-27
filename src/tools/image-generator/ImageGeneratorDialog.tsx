@@ -277,7 +277,7 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
   const copyPrompt = async () => {
     try {
       await navigator.clipboard.writeText(compileManualPrompt({ mode, style, description, hasSketch: !!sketch }, size));
-      setCopyStatus('Промпт в буфере обмена. Вставьте его в генератор.');
+      setCopyStatus('Промпт скопирован.');
       setPromptFallback(false);
     } catch {
       setPromptFallback(true);
@@ -300,7 +300,7 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
     try {
       await copySketchPng(sketch);
       setSketchFallback(false);
-      setCopyStatus('Скетч в буфере обмена. Вставьте его в генератор.');
+      setCopyStatus('Скетч скопирован.');
     } catch {
       setSketchFallback(true);
       setCopyStatus('Не удалось скопировать PNG. Скачайте эскиз файлом.');
@@ -353,7 +353,7 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
             </SelectField>
             <div className={styles.format}>
               <span>Формат</span>
-              <SegmentedControl<ImageSize> label="Ориентация" layout="equal" tone="gold" value={size} onChange={size => update({ size })} options={[
+              <SegmentedControl<ImageSize> label="Ориентация" size="md" layout="equal" tone="gold" value={size} onChange={size => update({ size })} options={[
                 { value: '1536x1024', label: <span title="Горизонтальный"><RectangleHorizontal size={18} />3:2</span> },
                 { value: '1024x1024', label: <span title="Квадрат"><Square size={15} />1:1</span> },
                 { value: '1024x1536', label: <span title="Вертикальный"><RectangleVertical size={18} />2:3</span> }
@@ -361,21 +361,12 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
             </div>
           </div>
           {!viewingResult && <div className={styles.sketchFiles}>
-            <SectionHeader title="Рисовать поверх изображения" />
+            <SectionHeader title="Добавить фон" actions={sketch && <small className={styles.muted}>Заменит рисунок</small>} />
             <div className={styles.copyActions}>
               <Button size="sm" disabled={locked} iconBefore={<ImagePlus size={15} />} aria-label="Загрузить на холст с устройства"
-                title="Открыть изображение на холсте. Замену можно отменить." onClick={() => referenceInput.current?.click()}>С устройства</Button>
+                title="Заменить рисунок на холсте. Это можно отменить." onClick={() => referenceInput.current?.click()}>С устройства</Button>
               <Button size="sm" disabled={locked} iconBefore={<FolderOpen size={15} />} aria-label="Загрузить на холст из файлов мира"
-                title="Открыть копию на холсте. Исходный файл останется в мире." onClick={() => setPickingImage(true)}>Из файлов мира</Button>
-            </div>
-            <div className={styles.sketchOutput}>
-              {sketchAsset
-                ? <span role="status" className={styles.saved} title={sketchAsset.name + ' в файлах мира'}><Check size={14} /> {sketchAsset.name} в мире</span>
-                : <Button size="sm" iconBefore={<Save size={15} />} disabled={!sketch || locked}
-                    title="Сохранить скетч в файлы мира" aria-label="Сохранить скетч в файлы мира"
-                    onClick={() => void saveSketch()}>Сохранить скетч в мир</Button>}
-              <Button variant="ghost" size="sm" disabled={!sketch} title="Скачать скетч на устройство" aria-label="Скачать скетч на устройство (PNG)"
-                iconBefore={<Download size={14} />} onClick={downloadSketch}>Скачать PNG</Button>
+                title="Открыть копию на холсте. Оригинал останется в файлах мира." onClick={() => setPickingImage(true)}>Из файлов мира</Button>
             </div>
           </div>}
           {viewingResult && <div className={styles.saveFields}>
@@ -390,8 +381,8 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
             {status && <Notice tone="success" role="status">{status}</Notice>}
           </div>}
           <div className={styles.handoff}>
-            <SectionHeader title="Внешняя генерация" />
-            <p className={styles.muted}>Здесь вы только готовите материалы. Откройте генератор и вставьте туда {sketch ? 'сначала промпт, затем скетч' : 'скопированный промпт'}.</p>
+            <SectionHeader title="Внешний генератор" />
+            <p className={styles.muted}>Сервис откроется в новой вкладке. Вставьте туда {sketch ? 'промпт, а затем скетч' : 'скопированный промпт'}.</p>
             <ActionMenu ariaLabel="Генераторы изображений" items={generators.map(([label, url]) => ({
               id: url, label, icon: <ExternalLink size={14} />,
               onSelect: () => window.open(url, '_blank', 'noopener,noreferrer')
@@ -430,7 +421,7 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
             onDrop={e => { setDragging(false); const files = Array.from(e.dataTransfer?.files ?? []); if (files.length) { e.preventDefault(); void importResults(files); } }}>
             <Button variant="ghost" fullWidth disabled={locked} iconBefore={<ImageUp size={18} />}
               onClick={() => importInput.current?.click()}>{importing ? 'Открываем…' : viewingResult ? 'Загрузить ещё' : 'Загрузить результат'}</Button>
-            <small>Перетащите картинку или вставьте её сюда ({pasteShortcut}), затем сохраните в файлы мира.</small>
+            <small>Перетащите или вставьте картинку ({pasteShortcut}), чтобы сохранить её в файлах мира.</small>
           </div>
           <input ref={importInput} hidden type="file" multiple accept="image/png,image/jpeg,image/webp" onChange={e => { const files = Array.from(e.currentTarget.files ?? []); e.currentTarget.value = ''; void importResults(files); }} />
           {error && <Notice tone="error" role="alert">{error}</Notice>}
@@ -438,7 +429,17 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
         <div className={styles.stage}>
           <div className={styles.canvasPanel} hidden={viewingResult}>
             <SketchCanvas referenceInput={referenceInput} key={resetCount} active={!viewingResult && !draftBusy && !pickingImage} onChange={update} onSettings={tools => update({ tools })}
-              initial={resetCount ? emptyDraft : initial} frames={resetCount ? [] : frames} reference={reference} size={size} />
+              initial={resetCount ? emptyDraft : initial} frames={resetCount ? [] : frames} reference={reference} size={size}>
+              <div className={styles.sketchOutput} role="group" aria-label="Сохранение скетча">
+                {sketchAsset
+                  ? <span role="status" className={styles.saved} title={sketchAsset.name + ' в файлах мира'}><Check size={14} /> {sketchAsset.name} в мире</span>
+                  : <Button size="sm" iconBefore={<Save size={15} />} disabled={!sketch || locked}
+                      title="Сохранить скетч в файлы мира" aria-label="Сохранить скетч в файлы мира"
+                      onClick={() => void saveSketch()}>Сохранить в файлы мира</Button>}
+                <Button variant="ghost" size="sm" disabled={!sketch} title="Скачать скетч на устройство" aria-label="Скачать скетч на устройство (PNG)"
+                  iconBefore={<Download size={14} />} onClick={downloadSketch}>Скачать PNG</Button>
+              </div>
+            </SketchCanvas>
           </div>
           {viewingResult && <section className={styles.resultPanel} aria-label="Галерея">
             <Toolbar className={styles.resultActions}>

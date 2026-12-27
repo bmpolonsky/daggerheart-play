@@ -236,9 +236,9 @@ test('manual handoff copies separate MIME types, opens four plain generator URLs
   };
   await openExternal('ChatGPT');
   await dialog.getByRole('button',{name:'Копировать скетч',exact:true}).click();
-  await expect(dialog.getByText('Скетч в буфере обмена. Вставьте его в генератор.')).toBeVisible();
+  await expect(dialog.getByText('Скетч скопирован.')).toBeVisible();
   await dialog.getByRole('button',{name:'Копировать промпт',exact:true}).click();
-  await expect(dialog.getByText('Промпт в буфере обмена. Вставьте его в генератор.')).toBeVisible();
+  await expect(dialog.getByText('Промпт скопирован.')).toBeVisible();
   const calls = await page.evaluate(()=>(window as any).__MANUAL_CALLS__);
   expect(calls).toEqual([
     {type:'open',url:'https://chatgpt.com/',target:'_blank',features:'noopener,noreferrer'},
@@ -862,6 +862,11 @@ for (const width of [1280, 390]) {
     const pixels = () => canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL());
     await canvas.click();
     const original = await pixels();
+    const output = dialog.getByRole('region', { name: 'Эскиз', exact: true }).getByRole('group', { name: 'Сохранение скетча' });
+    await expect(output.getByRole('button', { name: 'Сохранить скетч в файлы мира' })).toBeEnabled();
+    await expect(output.getByRole('button', { name: 'Скачать скетч на устройство (PNG)' })).toBeEnabled();
+    await expect(dialog.getByText('Добавить фон', { exact: true })).toBeVisible();
+    await expect(dialog.getByText('Заменит рисунок', { exact: true })).toBeVisible();
     const sample = await page.evaluate(() => {
       const c = document.createElement('canvas');
       c.width = 600;
