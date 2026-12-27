@@ -18,13 +18,14 @@ export interface BardSnapshot {
   position: number;
   startedAtMs: number | null;
   repeat: boolean;
+  globalVolume: number;
   volume: number;
   ambience: Record<Layer, Ambience>;
 }
 
 export function initialBard(): BardSnapshot {
   return {
-    revision: 0, assetId: null, position: 0, startedAtMs: null, repeat: true, volume: 0.7,
+    revision: 0, assetId: null, position: 0, startedAtMs: null, repeat: true, globalVolume: 1, volume: 0.7,
     ambience: {
       wind: { volume: 0.38, startedAtMs: null },
       rain: { volume: 0.32, startedAtMs: null },

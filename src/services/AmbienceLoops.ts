@@ -1,3 +1,4 @@
+import { playbackIssue, resumeAudio, type AudioIssue } from './audioPlayback';
 import { ambience } from '../domain/audio/ambience';
 import { layers, positionAt, type BardSnapshot, type Layer } from '../domain/audio/bard';
 
@@ -15,7 +16,7 @@ export class AmbienceLoops {
   private bus?: { context: AudioContext; output: GainNode };
 
   constructor(private readonly clock: () => number,
-    private readonly report: (key: Layer, message?: string) => void) {}
+    private readonly report: (key: Layer, issue?: AudioIssue | 'loading') => void) {}
 
   sync(state: BardSnapshot) {
     for (const key of layers) {
@@ -34,6 +35,7 @@ export class AmbienceLoops {
   }
 
   private async start(key: Layer, start: number) {
+    this.report(key, 'loading');
     const request = new AbortController();
     try {
       if (!this.bus) {
@@ -50,10 +52,11 @@ export class AmbienceLoops {
       // Request playback during the gesture. Browsers may keep resume()
       // pending until the listener explicitly enables audio.
       if (context.state !== 'running') {
-        this.report(key, 'Нажмите, чтобы включить звук.');
-        await context.resume();
+        await resumeAudio(context, () => {
+          if (!request.signal.aborted) this.report(key, 'blocked');
+        });
         if (request.signal.aborted) return;
-        this.report(key);
+        this.report(key, 'loading');
       }
       const response = await fetch(ambience[key].url, { signal: request.signal });
       if (!response.ok) throw new Error('Missing ambience');
@@ -63,8 +66,9 @@ export class AmbienceLoops {
       source.loop = true;
       const offset = positionAt({ startedAtMs: start, position: 0, repeat: true }, this.clock(), buffer.duration);
       source.start(0, offset);
-    } catch {
-      if (!request.signal.aborted) this.report(key, 'Не удалось воспроизвести звук.');
+      this.report(key);
+    } catch (error) {
+      if (!request.signal.aborted) this.report(key, playbackIssue(error));
     }
   }
 

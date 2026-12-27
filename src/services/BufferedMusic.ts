@@ -1,3 +1,4 @@
+import { playbackIssue, resumeAudio, type AudioIssue } from './audioPlayback';
 import type { DecodedAudio } from 'stb-vorbis';
 import { positionAt, type BardSnapshot } from '../domain/audio/bard';
 import { mp3Timing, musicBounds } from '../domain/audio/mp3Gapless';
@@ -77,7 +78,7 @@ export class BufferedMusic {
 
   constructor(private context: AudioContext, private track: AudioBuffer,
     private now: () => number, private progress: (time: number) => void,
-    private blocked: (value: boolean) => void, private ended: () => void) {
+    private report: (issue?: AudioIssue) => void, private ended: () => void) {
     this.duration = track.duration;
     this.volume = context.createGain();
     this.output = context.createGain();
@@ -101,17 +102,18 @@ export class BufferedMusic {
     const paused = state.startedAtMs === null;
     this.pausedAt = Math.min(state.position, this.duration);
     this.progress(this.pausedAt);
-    this.blocked(false);
+    this.report();
     try {
       if (paused) {
         if (this.context.state === 'running') await this.context.suspend();
       } else {
         // A resume can remain pending until the listener explicitly opts in.
-        if (this.context.state !== 'running') this.blocked(true);
-        await this.context.resume();
+        await resumeAudio(this.context, () => {
+          if (revision === this.revision) this.report('blocked');
+        });
       }
       if (revision !== this.revision) return;
-      this.blocked(false);
+      this.report();
       const offset = paused ? this.pausedAt : positionAt(state, this.now(), this.duration);
       const node = this.context.createBufferSource();
       node.buffer = this.track;
@@ -132,8 +134,8 @@ export class BufferedMusic {
         this.progress(offset);
         this.timer = setInterval(() => this.progress(this.position), 200);
       }
-    } catch {
-      if (revision === this.revision && !paused) this.blocked(true);
+    } catch (error) {
+      if (revision === this.revision && !paused) this.report(playbackIssue(error));
     }
   }
 

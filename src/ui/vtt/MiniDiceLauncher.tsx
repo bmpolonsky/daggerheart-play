@@ -14,6 +14,7 @@ import { Badge } from '../components/common/Badge';
 import { Checkbox } from '../components/common/Checkbox';
 import { IconButton } from '../components/common/IconButton';
 import { SegmentedControl } from '../components/common/SegmentedControl';
+import { PersonalAudio } from './playerView/PersonalAudio';
 import { DiceIcon } from './playerView/playerChrome/feedCards/DiceIcon';
 import { usePrivateRollPreference } from './playerView/rollPrivacyPreference';
 import type { PlayerRollType } from './playerView/types';
@@ -219,6 +220,7 @@ export function MiniDiceLauncher({ composer, openRequest = 0, onOpenTray, actorN
             {activationRequestCount > 0 && <Badge size="xs" tone="gold">{activationRequestCount}</Badge>}
           </IconButton>
         )}
+        <PersonalAudio />
       </div>
       {open && (
       <DiceTraySurface title={composer ? 'Бросок' : `${actorName}: ${isDualityRoll ? 'Дуальность' : 'Кости'}`} onClose={closeTray}

@@ -112,7 +112,7 @@
 .tracks .track:global(.dh-is-selected) { background: var(--dh-control); color: var(--dh-primary-bg); }
 .output { border-top: 1px solid var(--dh-border-strong); padding-top: 10px; gap: 6px; }
 .output button:last-child { margin-left: 4px; }
-.output button[aria-pressed=true] { color: var(--dh-primary-bg); background: var(--dh-control); }
+.output > span { font-size: 12px; font-weight: 750; color: var(--dh-paper-muted); }
 
 @container player-sheet (max-width: 275px) {
   .root .player { padding-inline: 8px; }

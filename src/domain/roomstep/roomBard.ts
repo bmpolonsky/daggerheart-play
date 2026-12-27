@@ -25,11 +25,14 @@ export function readRoomBard(raw: unknown, state: PersistedState): RoomBard | nu
       !Number.isFinite(s.position) || s.position < 0 || !timestamp(s.startedAtMs) || !level(s.volume) ||
       typeof s.repeat !== 'boolean' || !layers.every(k => s.ambience?.[k] &&
         level(s.ambience[k].volume) && timestamp(s.ambience[k].startedAtMs))) return null;
+  // Older hosts have no master bus, so their mix is already at unity.
+  if (s.globalVolume !== undefined && !level(s.globalVolume)) return null;
+  const normalized = s.globalVolume === undefined ? { ...frame, snapshot: { ...s, globalVolume: 1 } } : frame;
   if (s.assetId !== null) {
     if (typeof s.assetId !== 'string') return null;
-    if (s.assetId.startsWith('bard:')) return standardTrack(s.assetId) ? frame : null;
+    if (s.assetId.startsWith('bard:')) return standardTrack(s.assetId) ? normalized : null;
     const asset = state.sceneTable.assets[s.assetId];
     if (!asset || asset.id !== s.assetId || asset.storage !== 'indexeddb' || !asset.mimeType.startsWith('audio/')) return null;
   } else if (s.startedAtMs !== null) return null;
-  return frame;
+  return normalized;
 }

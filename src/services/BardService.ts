@@ -1,3 +1,4 @@
+import { playbackIssue, type AudioIssue } from './audioPlayback';
 import { BufferedMusic, decodeMusic } from './BufferedMusic';
 import { AmbienceLoops } from './AmbienceLoops';
 import { audioNow } from './roomstep/audioClock';
@@ -13,9 +14,9 @@ import type { AssetService } from './AssetService';
 type Channel = 'music' | Layer;
 type Voice = { audio: HTMLAudioElement; url: string; owned: boolean; attempt: number; catchUp: boolean };
 type Output = { volume: number; muted: boolean };
-type Playback = Output & { duration: number; position: number; loading: boolean; decodeFailed: boolean; errors: Partial<Record<Channel, string>> };
+type Playback = Output & { duration: number; position: number; loading: boolean; decodeFailed: boolean; errors: Partial<Record<Channel, { message: string; blocked: boolean }>>; loadingLayers: Layer[] };
 const level = (n: number) => Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0;
-const initialPlayback = (): Playback => ({ volume: 0.8, muted: false, duration: 0, position: 0, loading: false, decodeFailed: false, errors: {} });
+const initialPlayback = (): Playback => ({ volume: 0.8, muted: false, duration: 0, position: 0, loading: false, decodeFailed: false, errors: {}, loadingLayers: [] });
 
 /** Lives for the table, independently of the GM tab. No transport dependencies. */
 export class BardService {
@@ -26,7 +27,12 @@ export class BardService {
   private readonly voices = new Map<Channel, Voice>();
   // Keep the media-element fallback for browsers without Web Audio.
   private readonly loops = typeof AudioContext === 'undefined' ? null : new AmbienceLoops(
-    () => this.now() + this.offsetMs, (key, message) => this.error(key, message));
+    () => this.now() + this.offsetMs, (key, issue) => {
+      const loadingLayers = this.playback.get().loadingLayers.filter(layer => layer !== key);
+      if (issue === 'loading') loadingLayers.push(key);
+      this.patch({ loadingLayers });
+      this.report(key, issue === 'loading' ? undefined : issue);
+    });
   private music?: BufferedMusic;
   private ready?: BufferedMusic;
   private context?: AudioContext;
@@ -115,7 +121,8 @@ export class BardService {
       startedAtMs: playing ? this.now() : null });
   }
 
-  setVolume(channel: Channel, volume: number) {
+  setVolume(channel: Channel | 'global', volume: number) {
+    if (channel === 'global') return this.change({ globalVolume: level(volume) });
     if (channel === 'music') this.change({ volume: level(volume) });
     else this.layerChange(channel, { volume: level(volume) });
   }
@@ -181,9 +188,14 @@ export class BardService {
     this.playback.update(current => ({ ...current, ...update }));
   }
 
-  private error(channel: Channel, message?: string) {
+  private report(channel: Channel, issue?: AudioIssue) {
+    if (issue === 'blocked') this.error(channel, 'Браузер приостановил звук.', true);
+    else this.error(channel, issue ? 'Не удалось воспроизвести звук.' : undefined);
+  }
+
+  private error(channel: Channel, message?: string, blocked = false) {
     const errors = { ...this.playback.get().errors };
-    if (message) errors[channel] = message;
+    if (message) errors[channel] = { message, blocked };
     else delete errors[channel];
     this.patch({ errors });
   }
@@ -299,7 +311,7 @@ export class BardService {
         if (token !== this.generation || request.signal.aborted) return;
         this.ready = new BufferedMusic(context, track, () => this.now() + this.offsetMs,
           position => this.patch({ position }),
-          blocked => this.error('music', blocked ? 'Нажмите, чтобы включить звук.' : undefined),
+          issue => this.report('music', issue),
           () => this.musicEnded());
         const audio = this.voices.get('music')?.audio;
         // Do not jump from a running, partially downloaded element to a
@@ -346,8 +358,12 @@ export class BardService {
     };
     // Metadata can arrive well before playback, especially after a seek beyond
     // the downloaded prefix. Correct once on actual startup or after rebuffering.
-    audio.onwaiting = () => { if (!audio.seeking) voice.catchUp = true; };
+    audio.onwaiting = () => {
+      if (!audio.seeking) voice.catchUp = true;
+      if (channel === 'music' && !audio.paused) this.patch({ loading: true });
+    };
     audio.onplaying = () => {
+      if (channel === 'music') this.patch({ loading: false });
       if (!voice.catchUp || audio.paused) return;
       voice.catchUp = false;
       this.align(channel, voice, 0.045);
@@ -388,19 +404,20 @@ export class BardService {
   private play(channel: Channel, voice: Voice) {
     if (channel === 'music' && this.state.get().startedAtMs === null) return;
     const attempt = ++voice.attempt;
-    void voice.audio.play().catch(() => {
+    void voice.audio.play().catch(error => {
       if (voice.attempt !== attempt || voice.audio.error) return;
-      this.error(channel, 'Браузер заблокировал звук.');
+      this.report(channel, playbackIssue(error));
     });
   }
 
   private mix() {
     const state = this.state.get();
     const output = this.playback.get();
-    this.music?.mix(level(output.volume * state.volume), output.muted);
-    this.loops?.mix(state, output.volume, output.muted);
+    const gain = output.volume * state.globalVolume;
+    this.music?.mix(level(gain * state.volume), output.muted);
+    this.loops?.mix(state, gain, output.muted);
     for (const [channel, { audio }] of this.voices) {
-      audio.volume = level(output.volume * (channel === 'music' ? state.volume : state.ambience[channel].volume));
+      audio.volume = level(gain * (channel === 'music' ? state.volume : state.ambience[channel].volume));
       audio.muted = output.muted;
     }
   }

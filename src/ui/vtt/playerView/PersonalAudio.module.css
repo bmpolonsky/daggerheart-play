@@ -1,0 +1,23 @@
+.root { display: flex; }
+.root .trigger { position: relative; overflow: visible; }
+.trigger[aria-expanded=true] { color: var(--dh-gold-400); background: var(--dh-gold-soft); }
+.dot, .warning { position: absolute; right: 0; top: 0; border-radius: 50%; }
+.dot { width: 8px; height: 8px; background: #89d3af; }
+.warning { background: var(--dh-gold-400); color: var(--dh-ink-950); width: 14px; line-height: 14px; font-size: 11px; font-weight: 950; }
+.root .popover {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: 0;
+  width: min(224px, calc(100vw - 24px));
+  display: grid;
+  gap: 7px;
+  padding: 13px 15px;
+  font-size: 14px;
+  text-align: left;
+  cursor: auto;
+}
+.status { font-size: 13px; color: var(--dh-paper-muted); }
+.popover strong { display: flex; justify-content: space-between; }
+.popover strong span { color: var(--dh-gold-400); }
+.row { display: flex; align-items: center; gap: 6px; margin-left: -8px; }
+.row label { flex: 1; }

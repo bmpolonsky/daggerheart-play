@@ -1,6 +1,6 @@
 /** @jsxImportSource preact */
 import { useMemo, useState } from 'preact/hooks';
-import { AudioLines, CloudRain, Flame, Music2, Pause, Play, SlidersHorizontal, Repeat1, SkipBack, SkipForward, Square, Volume2, VolumeX, Wind } from 'lucide-react';
+import { AudioLines, CloudRain, Flame, Music2, Pause, Play, SlidersHorizontal, Repeat1, SkipBack, SkipForward, Square, Volume2, Wind } from 'lucide-react';
 import { useStream } from '../../../../core/hooks/useStream';
 import { layerTitles } from '../../../../domain/audio/ambience';
 import { AudioLibraryDialog } from '../../../audio/AudioLibraryDialog';
@@ -27,7 +27,7 @@ function NowPlaying({ title, count }: { title: string; count: number }) {
   const audio = useStream(bard.playback$);
   const playing = state.startedAtMs !== null;
   const action = playing ? 'Пауза' : 'Играть';
-  const status = audio.errors.music ? 'Ошибка' : audio.loading ? 'Загрузка' : !state.assetId ? 'Музыка' : playing ? 'Сейчас играет' : audio.position ? 'На паузе' : 'Выбрано';
+  const status = audio.errors.music?.blocked ? 'Звук приостановлен' : audio.errors.music ? 'Ошибка' : audio.loading ? 'Загрузка' : !state.assetId ? 'Музыка' : playing ? 'Сейчас играет' : audio.position ? 'На паузе' : 'Выбрано';
   return (
     <Surface className={styles.player} aria-label="Музыка сцены" tone="subtle" padding="none">
       <div className={styles.status}><AudioLines size={15} />{status}</div>
@@ -63,14 +63,13 @@ export function SceneMusicControls({ sceneTable }: { sceneTable: SceneTableState
   const tracks = useMemo(() => bardTracks(sceneTable.assets, query, sceneTable.bardLibrary, preferred), [sceneTable.assets, query, sceneTable.bardLibrary, preferred]);
   const total = useMemo(() => bardTracks(sceneTable.assets, '', sceneTable.bardLibrary, preferred).length, [sceneTable.assets, sceneTable.bardLibrary, preferred]);
   const selected = state.assetId ? standardTrack(state.assetId) ?? sceneTable.assets[state.assetId] : undefined;
-  const mute = output.muted ? 'Включить звук у себя' : 'Выключить звук у себя';
   return (
     <div className={styles.root} role="group" aria-label="Бард">
       <div className={styles.scroll}>
         <SectionHeader className={styles.heading} title={<><Music2 size={19} />Бард</>} actions={<span className={styles.local}>{session.connected && session.transportMode === 'roomstep' ? 'За столом' : 'Локально'}</span>} />
         <NowPlaying title={selected ? trackName(selected.name) : ''} count={total} />
-        {(['music', ...layers] as const).map(key => output.errors[key] && (
-          <Notice key={key} tone="error" role="alert">{key === 'music' ? 'Музыка' : layerTitles[key]}: {output.errors[key]}
+        {(['music', ...layers] as const).map(key => output.errors[key] && !output.errors[key]?.blocked && (
+          <Notice key={key} tone="error" role="alert">{key === 'music' ? 'Музыка' : layerTitles[key]}: {output.errors[key]?.message}
             <Button size="xs" onClick={() => bard.retry(key)}>Повторить</Button>
           </Notice>
         ))}
@@ -112,10 +111,8 @@ export function SceneMusicControls({ sceneTable }: { sceneTable: SceneTableState
         </section>
       </div>
       <footer className={styles.output}>
-        <IconButton size="sm" variant="ghost" aria-label={mute} title={mute} aria-pressed={output.muted} onClick={() => bard.setOutput({ muted: !output.muted })}>
-          {output.muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
-        </IconButton>
-        <Volume label="Громкость у меня" value={output.volume} showValue onChange={volume => bard.setOutput({ volume })} />
+        <span title="Общая громкость музыки и окружения">Всем</span>
+        <Volume label="Громкость для всех" value={state.globalVolume} showValue onChange={volume => bard.setVolume('global', volume)} />
         <Button size="xs" noWrap iconBefore={<Square size={12} fill="currentColor" />} onClick={() => bard.stopAll()}>Остановить всё</Button>
       </footer>
       {picker && <AudioLibraryDialog onClose={() => { setPicker(false); setQuery(''); }} />}

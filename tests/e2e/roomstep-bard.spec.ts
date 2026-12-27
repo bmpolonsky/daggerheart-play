@@ -119,6 +119,8 @@ test('Roomstep plays a quarter-file, pauses, seeks, switches, joins late and res
     await expect.poll(async () => (await status(player))[0]?.time).toBeCloseTo(120, 1);
     await button('Играть').click();
     await expect.poll(async () => (await status(player))[0]?.paused).toBe(false);
+    const sound = (page: Page) => page.getByRole('button', { name: 'Звук стола', exact: true });
+    await sound(player).click();
     await player.getByLabel('Громкость у меня').fill('40');
     await player.getByRole('button', { name: 'Выключить звук у себя' }).click();
     await button('Играть: Второй.wav').click();
@@ -126,6 +128,12 @@ test('Roomstep plays a quarter-file, pauses, seeks, switches, joins late and res
     expect(completed).toBe(false);
     release();
     await expect.poll(() => completed).toBe(true);
+    await panel.getByLabel('Громкость для всех').fill('50');
+    await panel.getByLabel('Громкость музыки').fill('60');
+    await sound(gm).click();
+    await gm.getByLabel('Громкость у меня').fill('25');
+    await expect.poll(async () => (await status(player))[0]?.volume).toBeCloseTo(0.12);
+    await expect(sound(player)).toHaveAttribute('title', /звучит.*выключено/);
     await join(late, url);
     await late.getByRole('button', { name: 'Включить звук', exact: true }).click();
     await expect.poll(async () => (await status(late))[0]?.time).toBeGreaterThan(0.2);
@@ -134,7 +142,9 @@ test('Roomstep plays a quarter-file, pauses, seeks, switches, joins late and res
       return Math.abs(a[0].time - b[0].time);
     }).toBeLessThan(0.12);
     expect(await status(player)).toMatchObject([{ duration: 39, paused: false, muted: true }]);
-    expect((await status(player))[0].volume).toBeCloseTo(0.28);
+    expect((await status(player))[0].volume).toBeCloseTo(0.12);
+    expect((await status(gm))[0].volume).toBeCloseTo(0.075);
+    expect((await status(late))[0].volume).toBeCloseTo(0.24);
     expect(await status(gm)).toMatchObject([{ duration: 39, muted: false }]);
     expect(await status(late)).toMatchObject([{ duration: 39, muted: false }]);
     await button('Пауза').click();
@@ -145,6 +155,7 @@ test('Roomstep plays a quarter-file, pauses, seeks, switches, joins late and res
     await expect.poll(() => status(player), { timeout: 15000 })
       .toMatchObject([{ paused: true, muted: true, duration: 39, time: 13 }]);
     expect(parts).toBe(downloaded);
+    expect((await status(player))[0].volume).toBeCloseTo(0.12);
     await button('Играть').click();
     await expect.poll(async () => (await status(player))[0]?.time).toBeGreaterThan(13);
     await button('Ветер').click();
@@ -156,10 +167,17 @@ test('Roomstep plays a quarter-file, pauses, seeks, switches, joins late and res
       expect((await status(guest))[1].duration).toBeCloseTo(20, 0);
       expect((await status(guest))[0].time).toBeGreaterThan(13);
     }
+    await panel.getByLabel('Громкость слоя: Ветер').fill('30');
+    for (const [guest, personal] of [[gm, 0.25], [player, 0.4], [late, 0.8]] as const) {
+      await expect.poll(async () => (await status(guest))[1]?.volume).toBeCloseTo(0.5 * 0.3 * personal);
+    }
+    await sound(player).click();
+    await expect(player.getByLabel('Личный звук')).not.toContainText('Второй');
     await gm.screenshot({ path: info.outputPath('gm.png') });
     await player.screenshot({ path: info.outputPath('guest.png') });
     await button('Остановить всё').click();
     for (const guest of [player, late]) await expect.poll(() => status(guest)).toHaveLength(0);
+    await expect(sound(player)).toHaveAttribute('title', /тихо/);
     const transfers = { uploads, parts };
     await button('Играть: Исследование').click();
     for (const guest of [gm, player, late]) {
@@ -268,6 +286,7 @@ test('Nature loops play through their own boundaries without music, with a synch
     console.log('LOOP_EVENTS', JSON.stringify(await Promise.all([gm,late].map(page => page.evaluate(() => (window as any).audioEvents)))));
     expect(Math.max(...drift)).toBeLessThan(0.35);
     expect(b[1].volume).toBeCloseTo(0.8 * 0.44);
+    await late.getByRole('button', { name: 'Звук стола' }).click();
     await late.getByLabel('Громкость у меня').fill('40');
     await late.getByRole('button', { name: 'Выключить звук у себя' }).click();
     expect((await status(late)).every(v => v.muted)).toBe(true);
@@ -279,7 +298,8 @@ test('Nature loops play through their own boundaries without music, with a synch
     expect((await status(late))[2].volume).toBeCloseTo(0.4 * 0.44);
     expect((await status(late))[2].muted).toBe(true);
     await late.getByRole('button', { name: 'Включить звук у себя' }).click();
-    await button('Выключить звук у себя').click();
+    await gm.getByRole('button', { name: 'Звук стола' }).click();
+    await gm.getByRole('button', { name: 'Выключить звук у себя' }).click();
     expect((await status(late)).every(v => !v.muted)).toBe(true);
     expect((await status(gm)).every(v => v.muted)).toBe(true);
     expect(received).toEqual([]);

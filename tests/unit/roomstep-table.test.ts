@@ -85,6 +85,10 @@ test('only the active room track is authorized, without paths, library, or devic
   const view = publicTable(world, frame);
   const late = materialize(fields(view));
   assert.deepEqual(readRoomBard(late, late), frame);
+  const withGain = (globalVolume: unknown) => readRoomBard({ bard: { ...frame, snapshot: { ...frame.snapshot, globalVolume } } }, late);
+  assert.equal(withGain(undefined)?.snapshot.globalVolume, 1);
+  assert.equal(withGain(0)?.snapshot.globalVolume, 0);
+  for (const invalid of [null, -1, 2, '0.3', NaN]) assert.equal(withGain(invalid), null);
   assert.deepEqual(Object.keys(late.sceneTable.assets), ['current']);
   assert.ok(!JSON.stringify(late).includes('SECRET'));
   assert.equal(late.sceneTable.scenes[table.liveSceneId].music.assetId, undefined);

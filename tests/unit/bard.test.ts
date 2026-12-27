@@ -93,6 +93,10 @@ test('local output affects every voice, pause affects only music and stop preser
   service.setOutput({ muted: true, volume: 0.4 });
   expect(voices.map(v => v.muted)).toEqual([true, true, true]);
   expect(voices[1].volume).toBeCloseTo(0.08);
+  service.setVolume('global', 0.5);
+  expect(voices[0].volume).toBeCloseTo(0.14);
+  expect(voices[1].volume).toBeCloseTo(0.04);
+  expect(service.playback$.get().volume).toBe(0.4);
   voices[0].currentTime = 5;
   service.toggleMusic();
   expect(service.snapshot$.get().position).toBe(5);
@@ -114,7 +118,7 @@ test('blocked playback is retried with a user gesture without loading another re
   service.select('a');
   await Promise.resolve();
   await Promise.resolve();
-  expect(service.playback$.get().errors.music).toBeTruthy();
+  expect(service.playback$.get().errors.music?.blocked).toBe(true);
   service.retry('music');
   expect(service.playback$.get().errors.music).toBeUndefined();
   expect(voices[0].paused).toBe(false);
@@ -128,7 +132,7 @@ test('missing file can arrive after a newer paused snapshot without starting pla
   const source = { ...initialBard(), assetId: 'a', revision: 1, startedAtMs: 5000 };
   service.applySnapshot(source);
   await Promise.resolve();
-  expect(service.playback$.get().errors.music).toBeTruthy();
+  expect(service.playback$.get().errors.music?.blocked).toBe(false);
   service.applySnapshot({ ...source, revision: 2, position: 3, startedAtMs: null });
   ready = true;
   service.retry('music');
