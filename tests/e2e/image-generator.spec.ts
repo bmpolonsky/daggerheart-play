@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openGmGame } from './game-route-helpers';
+import { openGmGame, installDeterministicP2PTransport } from './game-route-helpers';
 import { openGameLibrary } from './tools-helpers';
 
 async function openGeneratorSettings(page: Page) {
@@ -647,7 +647,8 @@ test('a failed draft read cannot overwrite existing edits and can be retried', a
   await expect(description).toHaveValue('Долина туманов');
 });
 
-test('sketch PNG survives picker, reload and edits without rewriting the assigned map', async ({ page }) => {
+test('sketch PNG survives picker, reload and edits without rewriting the assigned map', async ({ page, browser }, info) => {
+  test.setTimeout(60000);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.addInitScript(() => {
     const put = IDBObjectStore.prototype.put;
@@ -659,7 +660,23 @@ test('sketch PNG survives picker, reload and edits without rewriting the assigne
       return put.call(this, value, key);
     };
   });
-  const d = await openGenerator(page);
+  await installDeterministicP2PTransport(page);
+  await page.goto('/');
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  await click('Мои миры');
+  await click('Новый мир');
+  await expect(page.getByText('Новый мир создан.')).toBeVisible();
+  await click('Закрыть миры');
+  await click('Открыть игру');
+  const settings = await openGeneratorSettings(page);
+  await settings.getByRole('checkbox', { name: 'Генератор изображений', exact: true }).check();
+  const section = (name: string) => settings.getByLabel('Разделы настроек').getByRole('button', { name, exact: true }).click();
+  await section('Файлы');
+  const label = 'Показывать встроенные ресурсы';
+  await settings.getByRole('checkbox', { name: label }).uncheck();
+  await expect(settings.getByText('Файлов пока нет')).toBeVisible();
+  await click('Закрыть библиотеку');
+  const d = await reopenGenerator(page);
   const canvas = d.getByLabel('Полотно эскиза');
   const pixels = () => canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL('image/png'));
   const save = d.getByRole('button', { name: 'Сохранить скетч в файлы мира' });
@@ -719,13 +736,28 @@ test('sketch PNG survives picker, reload and edits without rewriting the assigne
   await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Сцены' }).click();
   await library.locator('.player-tools-scene-preview').getByRole('button', { name: 'Из хранилища' }).click();
   const picker = page.getByRole('dialog', { name: 'Выбор файла мира' });
+  await expect(picker.getByRole('checkbox', { name: label })).not.toBeChecked();
+  await expect(picker.getByRole('button', { name: /^Выбрать / })).toHaveCount(1);
   await expect.poll(() => picker.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(960);
   if (process.env.GENERATOR_SCREENSHOT_DIR) await page.screenshot({ path: process.env.GENERATOR_SCREENSHOT_DIR + '/picker.png' });
   await picker.getByRole('button', { name: 'Выбрать Скетч 1.png' }).click();
   await expect(picker).toHaveCount(0);
   await library.getByRole('button', { name: 'Закрыть библиотеку' }).click();
   await expect.poll(async () => (await readMap()).assigned).toBe(true);
+  // Read the actual rendered background, including after import into a fresh profile.
+  const background = (target: Page) => target.locator('.player-view__scene-image').evaluate(async el => {
+    const url = getComputedStyle(el).backgroundImage.match(/blob:[^"')]+/)?.[0];
+    if (!url) return '';
+    const blob = await (await fetch(url)).blob();
+    return new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+  });
   await page.reload();
+  await expect.poll(async () => (await background(page)) === original).toBe(true);
   await reopenGenerator(page);
   expect(await pixels()).toBe(original);
   await save.click();
@@ -736,4 +768,35 @@ test('sketch PNG survives picker, reload and edits without rewriting the assigne
   await save.click();
   await expect(d.getByText('Скетч 2.png в файлах мира')).toBeVisible();
   expect(await readMap()).toEqual({ ...snapshot, assigned: true, count: 2, writes: 2 });
+  await close();
+  expect((await background(page)) === original).toBe(true);
+  await openGeneratorSettings(page);
+  await section('Файлы');
+  await expect(settings.getByRole('checkbox', { name: label })).not.toBeChecked();
+  await expect(settings.getByRole('heading', { name: /^Скетч [12]\.png$/ })).toHaveCount(2);
+  await expect(settings.locator('.dh-card img')).toHaveCount(2);
+  await page.screenshot({ path: info.outputPath('versions.png') });
+  await section('Резервные копии');
+  const download = page.waitForEvent('download');
+  await click('Скачать архив');
+  const archive = await download;
+  expect(archive.suggestedFilename()).toMatch(/\.dhworld$/);
+  const fresh = await browser.newPage();
+  try {
+    await installDeterministicP2PTransport(fresh);
+    await fresh.goto('/');
+    await fresh.getByRole('button', { name: 'Мои миры' }).click();
+    await fresh.locator('input[type="file"][accept*=".dhworld"]').first().setInputFiles(await archive.path());
+    await expect(fresh.getByText(/Мир импортирован/)).toBeVisible();
+    await fresh.getByRole('button', { name: 'Закрыть миры' }).click();
+    await fresh.getByRole('button', { name: 'Открыть игру' }).click();
+    await expect.poll(async () => (await background(fresh)) === original).toBe(true);
+    await fresh.screenshot({ path: info.outputPath('restored.png') });
+    const restored = await openGeneratorSettings(fresh);
+    await restored.getByLabel('Разделы настроек').getByRole('button', { name: 'Файлы', exact: true }).click();
+    await expect(restored.getByRole('heading', { name: /^Скетч [12]\.png$/ })).toHaveCount(2);
+    await archive.saveAs(info.outputPath('sketch.dhworld'));
+  } finally {
+    await fresh.close();
+  }
 });
