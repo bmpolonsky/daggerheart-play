@@ -552,7 +552,7 @@ test.describe('critical persisted journeys', () => {
     const panel = page.getByRole('group', { name: 'Бард' });
     await panel.getByRole('button', { name: 'Настроить' }).click();
     const dialog = page.getByRole('dialog', { name: 'Фонотека Барда' });
-    await dialog.getByRole('checkbox', { name: 'Обычный бой' }).uncheck();
+    await dialog.getByRole('checkbox', { name: 'Штурм' }).uncheck();
     await dialog.getByLabel('Загрузить файлы мира').setInputFiles(silentFile('Тишина', 16));
     await expect(dialog.getByRole('checkbox', { name: 'Тишина.wav' })).toBeChecked();
     await dialog.getByRole('button', { name: 'Готово' }).click();
@@ -581,7 +581,7 @@ test.describe('critical persisted journeys', () => {
       await clean.getByLabel('Контекст мастера').getByRole('button', { name: 'Музыка' }).click();
       const restored = clean.getByRole('group', { name: 'Бард' });
       await expect(restored.getByRole('button', { name: /^Играть: .*\.wav$/ })).toHaveCount(1);
-      await expect(restored.getByRole('button', { name: 'Играть: Обычный бой' })).toHaveCount(0);
+      await expect(restored.getByRole('button', { name: 'Играть: Штурм' })).toHaveCount(0);
       await restored.getByRole('button', { name: 'Играть: Тишина.wav' }).click();
       await expect(restored.getByText('00:16')).toBeVisible();
     } finally {
@@ -590,7 +590,7 @@ test.describe('critical persisted journeys', () => {
   });
 
   test('scene references survive hidden built-ins, reload and switching worlds without copying media', async ({ page }) => {
-    await page.route(/\/(mystery|combat|dark-fantasy|lost-autumn|old-tower-inn)-[^/]+\.(ogg|mp3|wav)$/, route =>
+    await page.route(/\/bard-[A-Za-z0-9]+-[^/]+\.mp3$/, route =>
       route.fulfill({ contentType: 'audio/wav', body: silentFile('standard', 23).buffer }));
     await openGmGame(page);
     const library = await openWorkspace(page);

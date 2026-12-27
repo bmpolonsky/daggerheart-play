@@ -90,7 +90,7 @@ test('Roomstep plays a quarter-file, pauses, seeks, switches, joins late and res
     await expect(panel.getByText('За столом')).toBeVisible();
     await expect(panel.locator('details, a')).toHaveCount(0);
     await panel.getByLabel('Поиск треков').fill('torone');
-    await expect(panel.getByRole('button', { name: /^Играть: / })).toHaveCount(3);
+    await expect(panel.getByRole('button', { name: /^Играть: / })).toHaveCount(4);
     await panel.getByLabel('Поиск треков').fill('');
     await button('Настроить').click();
     const dialog = gm.getByRole('dialog', { name: 'Фонотека Барда' });
@@ -179,10 +179,10 @@ test('Roomstep plays a quarter-file, pauses, seeks, switches, joins late and res
     for (const guest of [player, late]) await expect.poll(() => status(guest)).toHaveLength(0);
     await expect(sound(player)).toHaveAttribute('title', /тихо/);
     const transfers = { uploads, parts };
-    await button('Играть: Исследование').click();
+    await button('Играть: Путешествие').click();
     for (const guest of [gm, player, late]) {
       await expect.poll(() => status(guest)).toMatchObject([{ duration: 23, paused: false }]);
-      expect(await guest.evaluate(() => (window as any).musicFetches.at(-1))).toMatch(/\/mystery-.*\.ogg$/);
+      expect(await guest.evaluate(() => (window as any).musicFetches.at(-1))).toMatch(/\/bard-J2-.*\.mp3$/);
     }
     await button('Пауза').click();
     await panel.getByLabel('Перемотка').fill('9');
@@ -191,7 +191,7 @@ test('Roomstep plays a quarter-file, pauses, seeks, switches, joins late and res
     }
     await button('Следующий трек').click();
     for (const guest of [player, late]) {
-      await expect.poll(() => guest.evaluate(() => (window as any).musicFetches.at(-1))).toMatch(/\/combat-.*\.ogg$/);
+      await expect.poll(() => guest.evaluate(() => (window as any).musicFetches.at(-1))).toMatch(/\/bard-M18-.*\.mp3$/);
       await expect.poll(() => status(guest)).toMatchObject([{ duration: 23, paused: false }]);
     }
     expect((await status(player))[0].muted).toBe(true);
@@ -363,7 +363,7 @@ test('Roomstep resumes after seek beyond a stalled prefix', async ({ browser }) 
   }
 });
 
-test('Bard library keeps scene first and GM preview private across 25 tracks', async ({ browser }, info) => {
+test('Bard library keeps scene first and GM preview private across 40 tracks', async ({ browser }, info) => {
   test.skip(!process.env.ROOMSTEP_QA_PORT, 'Disposable local relay only');
   test.setTimeout(90000);
   const contexts = await Promise.all([0, 1].map(() => browser.newContext({ viewport: { width: 1440, height: 900 } })));
@@ -389,10 +389,10 @@ test('Bard library keeps scene first and GM preview private across 25 tracks', a
       ...Array.from({ length: 17 }, (_, i) => silentFile('Путешествие ' + (i + 1), 20 + i)),
       silentFile('Рынок', 75), silentFile('Вечер в порту', 101), silentFile('Дорога в горы', 65)
     ]);
-    await expect(dialog.getByRole('checkbox', { checked: true })).toHaveCount(25);
+    await expect(dialog.getByRole('checkbox', { checked: true })).toHaveCount(40);
     await box('Рынок.wav').uncheck();
     await done();
-    await expect(tracks).toHaveCount(24);
+    await expect(tracks).toHaveCount(39);
     expect(await status(player)).toEqual([]);
     const library = await openGameLibrary(gm);
     await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Сцены' }).click();
@@ -403,7 +403,7 @@ test('Bard library keeps scene first and GM preview private across 25 tracks', a
     await chooser.getByLabel('Найти трек').fill('Рынок');
     await chooser.getByRole('button', { name: 'Выбрать Рынок.wav' }).click();
     await library.getByRole('button', { name: 'Закрыть библиотеку' }).click();
-    await expect(tracks).toHaveCount(25);
+    await expect(tracks).toHaveCount(40);
     await expect(tracks.first()).toHaveAccessibleName('Играть: Рынок.wav');
     await expect(button('Играть: Рынок.wav')).toHaveCount(1);
     await button('Играть: Вечер в порту.wav').click();
@@ -423,7 +423,7 @@ test('Bard library keeps scene first and GM preview private across 25 tracks', a
     await expect(dialog.locator('audio')).toHaveCount(1);
     await gm.screenshot({ path: info.outputPath('Bard-Desktop.png') });
     await done();
-    await expect(tracks).toHaveCount(24);
+    await expect(tracks).toHaveCount(39);
     await expect(tracks.first()).toHaveAccessibleName('Играть: Рынок.wav');
     await expect(button('Играть: Рынок.wav')).toHaveCount(1);
     await expect.poll(async () => (await status(player))[0].time).toBeGreaterThan(before + 0.7);
@@ -490,7 +490,10 @@ test('Roomstep keeps GM, guest and standalone Compendium independent across same
     await notes(remote, 'REMOTE-4502');
     await notes(gm, 'GM-CROSS-4501');
     await join(guest, other);
+    await expect(guest).toHaveURL(/#\/game$/);
+    await expect(guest.getByRole('button', { name: /Соединение: Подключено/ })).toBeVisible();
     await guest.goto('/#/library/compendium/classes/druid');
+    await expect(guest.locator('.player-library-detail')).toContainText('Друид');
     await guest.reload();
     await expect(guest.locator('.player-library-detail')).toContainText('Друид');
     const standalone = await profile.newPage();

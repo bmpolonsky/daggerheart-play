@@ -4,6 +4,7 @@ import { createMapAsset } from '../../src/domain/tabletop/factories';
 import { initialBard, positionAt, bardTracks, timeLabel } from '../../src/domain/audio/bard';
 import { BardService } from '../../src/services/BardService';
 
+const catalogIds = 'M17 J2 M18 M13 I1 E1 04 3A 3B B1 B2 01 I3 01b 1A J1 E2 2B 1B 2A'.split(' ');
 const track = (id: string) => createMapAsset({ id, name: id + '.wav', mimeType: 'audio/wav', storage: 'indexeddb', createdAt: '2026-01-01' });
 const library = { a: track('a'), b: track('b') };
 function setup(getBlob: (id: string) => Promise<Blob | null> = async () => new Blob(['test']), blocked = false) {
@@ -21,7 +22,7 @@ function setup(getBlob: (id: string) => Promise<Blob | null> = async () => new B
 
 test('only built-ins and local audio enter the queue and filtering is case insensitive', () => {
   const tracks = bardTracks({ ...library, c: { ...track('c'), storage: 'remote' }, d: { ...track('d'), mimeType: 'image/jpeg' } });
-  expect(tracks.map(item => item.id)).toEqual(['bard:v1:I1', 'bard:v1:I3', 'bard:v1:M17', 'bard:v1:M13', 'bard:v1:01', 'a', 'b']);
+  expect(tracks.map(item => item.id)).toEqual([...catalogIds.map(id => 'bard:v1:' + id), 'a', 'b']);
   expect(bardTracks(library, ' B. ')).toEqual([library.b]);
   expect(timeLabel(3601)).toBe('60:01');
 });
@@ -212,7 +213,7 @@ test('the built-in queue uses local static URLs on both sides and never reads wo
   const { service: gm, voices } = setup(getBlob);
   const { service: guest, voices: followers } = setup(getBlob);
   gm.setLibrary({});
-  for (const id of ['I1','I3','M17','M13','01']) {
+  for (const id of catalogIds) {
     gm.skip(1);
     const state = gm.snapshot$.get();
     expect(state.assetId).toBe('bard:v1:' + id);

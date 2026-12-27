@@ -30,8 +30,10 @@ export function AudioLicenses() {
             {ambience[key].edit}
           </li>)}
         </ul>
-        <SectionHeader title="Музыка" subtitle="Все пять треков включены без изменений." />
-        <ul>{standardTracks.map(track => <Credit key={track.id} {...track} />)}</ul>
+        <SectionHeader title="Музыка" subtitle="MP3 включены без изменений. Для изданий Creative Commons при подготовке фонотеки выровняли громкость и выполнили кодирование в MP3." />
+        <ul>{standardTracks.map(track => 'source' in track
+          ? <Credit key={track.id} {...track} />
+          : <li key={track.id}><strong>{track.name}</strong> — {track.title}<br />Оригинал создан в Sound</li>)}</ul>
       </details>
     </section>
   );

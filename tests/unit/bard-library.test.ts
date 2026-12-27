@@ -26,10 +26,10 @@ test('pin only the live track, even when hidden, without duplicates or missing I
       const queue = bardTracks(assets, '', library, id);
       expect(queue[0].id).toBe(id);
       expect(queue.filter(item => item.id === id)).toHaveLength(1);
-      expect(queue).toHaveLength(5);
+      expect(queue).toHaveLength(20);
     }
   }
-  expect(bardTracks(assets, '', hidden, 'missing')).toHaveLength(4);
+  expect(bardTracks(assets, '', hidden, 'missing')).toHaveLength(19);
 });
 
 test('library edits do not change the transport revision, manual music survives a scene change', () => {

@@ -7,7 +7,7 @@ import type { MapAsset } from './types';
 const art = [...LOBBY_LANDSCAPES, { title: 'Храм', image: DEFAULT_SCENE_IMAGE }, ...builtinPortraits];
 export const builtinAssets: Record<string, MapAsset> = Object.fromEntries([
   ...standardTracks.map(({ id, name, url }) => ({
-    id, name, url, mimeType: url.endsWith('.ogg') ? 'audio/ogg' : url.endsWith('.wav') ? 'audio/wav' : 'audio/mpeg'
+    id, name, url, mimeType: 'audio/mpeg'
   })),
   ...art.map(({ title, image }) => ({
     id: 'art:' + image, name: title, url: image.replace(/\.jpg$/, '.webp'), mimeType: 'image/webp'

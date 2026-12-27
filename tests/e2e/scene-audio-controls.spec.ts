@@ -7,7 +7,7 @@ import { importPopulatedGame, openFilledGmGame } from './filled-game-helpers';
 import { silentFile } from './silent-file';
 
 test.beforeEach(async ({ page }) => {
-  await page.route(/\/(mystery|combat|dark-fantasy|lost-autumn|old-tower-inn)-[^/]+\.(ogg|mp3|wav)$/, route =>
+  await page.route(/\/bard-[A-Za-z0-9]+-[^/]+\.mp3$/, route =>
     route.fulfill({ contentType: 'audio/wav', body: silentFile('standard', 23).buffer }));
 });
 
@@ -96,7 +96,7 @@ test('Bard fits mobile and supports ambience without any files', async ({ page }
   await panel.getByRole('button', { name: 'Настроить' }).click();
   const library = page.getByRole('dialog', { name: 'Фонотека Барда' });
   await library.getByLabel('Загрузить файлы мира').setInputFiles([silentFile('Горная тропа', 90), silentFile('На причале', 62)]);
-  await library.getByRole('checkbox', { name: 'Обычный бой' }).uncheck();
+  await library.getByRole('checkbox', { name: 'Штурм' }).uncheck();
   await library.getByRole('button', { name: 'Прослушать На причале.wav' }).click();
   await expect(library.getByText('01:02')).toBeVisible();
   await library.getByLabel('Перемотка прослушивания').fill('24');
@@ -117,7 +117,7 @@ test('audio credits open on demand under About, outside the Bard', async ({ page
   await button('Открыть игру').click();
   await page.getByLabel('Контекст мастера').getByRole('button', { name: 'Музыка' }).click();
   const panel = page.getByRole('group', { name: 'Бард' });
-  await expect(panel.getByRole('button', { name: /^Играть: / })).toHaveCount(5);
+  await expect(panel.getByRole('button', { name: /^Играть: / })).toHaveCount(20);
   await expect(panel.locator('details, a')).toHaveCount(0);
   await expect(panel.getByText('В игре', { exact: true })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('bard.png') });
@@ -127,7 +127,9 @@ test('audio credits open on demand under About, outside the Bard', async ({ page
   const credits = library.locator('details').filter({ hasText: 'Лицензии звуков и музыки' });
   await expect(credits.locator('a').first()).toBeHidden();
   await credits.locator('summary').click();
-  await expect(credits.locator('a')).toHaveCount(15);
+  await expect(credits.locator('a')).toHaveCount(24);
+  await expect(credits.locator('a[href*="/poema2/"]')).toBeVisible();
+  await expect(credits.getByText('Оригинал создан в Sound', { exact: false })).toHaveCount(12);
   await expect(credits.locator('a[href*="/sounds/"]')).toHaveCount(0);
   await expect(credits.getByText('CC0 1.0', { exact: true })).toHaveCount(1);
   await expect(credits.getByText(/Composed by Jonathan Shaw/)).toBeVisible();
@@ -153,7 +155,7 @@ test('hiding bundled resources keeps playback and custom music across picker cha
   const player = bard.getByRole('region', { name: 'Музыка сцены' });
   await click('Играть: Таверна');
   await add();
-  await expect(dialog.getByRole('checkbox', { checked: true })).toHaveCount(5);
+  await expect(dialog.getByRole('checkbox', { checked: true })).toHaveCount(20);
   for (const box of await dialog.getByRole('checkbox').all()) await box.uncheck();
   await dialog.getByRole('button', { name: 'Готово' }).click();
   await expect(player).toContainText('Таверна');

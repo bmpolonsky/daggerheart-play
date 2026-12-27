@@ -133,13 +133,13 @@ test('built-ins replay by known ID without granting access to a colliding world 
   const late = materialize(fields(publicTable(world, frame)));
   expectNoPrivateMusic(late);
   assert.deepEqual(readRoomBard(late, late), frame);
-  for (const assetId of ['bard:v1:M18', 'bard:unknown', 'https://example.invalid/track', '../private.wav']) {
+  for (const assetId of ['bard:v1:missing', 'bard:unknown', 'https://example.invalid/track', '../private.wav']) {
     assert.equal(readRoomBard({ bard: { ...frame, snapshot: { ...frame.snapshot, assetId } } }, world), null);
   }
 
   function expectNoPrivateMusic(view: typeof world) {
     assert.deepEqual(view.sceneTable.assets, {});
     assert.ok(!JSON.stringify(view).includes('SECRET.wav'));
-    assert.ok(!JSON.stringify(view).includes('combat.ogg'));
+    assert.ok(!JSON.stringify(view).includes('bard-I3.mp3'));
   }
 });
