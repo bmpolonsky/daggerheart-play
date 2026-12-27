@@ -1,3 +1,4 @@
+import { unsavedGameContentSignature } from '../../domain/game/unsavedGameContent';
 import { canMigratePersistedState, migratePersistedState } from '../../domain/migrations/persistedState';
 import type { PersistedState } from '../../domain/rules/types';
 import { createId } from '../utils/id';
@@ -66,9 +67,11 @@ export class RecoveryJournal {
       + ',"revision":' + revision + ',"updatedAt":' + JSON.stringify(new Date().toISOString())
       + ',"state":' + stateText + ',"customContent":' + customText + '}');
   }
-  clearThrough(revision: number): void {
+  clearThrough(revision: number, matchingContent?: string): void {
     const draft = this.read(this.id);
-    if (draft && draft.revision <= revision) this.storage.removeItem(RECOVERY_PREFIX + this.id);
+    if (!draft || draft.revision > revision) return;
+    if (matchingContent !== undefined && unsavedGameContentSignature(draft.document) !== matchingContent) return;
+    this.storage.removeItem(RECOVERY_PREFIX + this.id);
   }
   clearOwn(): void { this.storage.removeItem(RECOVERY_PREFIX + this.id); }
 

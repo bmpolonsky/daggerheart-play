@@ -1,3 +1,4 @@
+import { unsavedGameContentSignature } from '../../src/domain/game/unsavedGameContent';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { PersistenceService } from '../../src/services/PersistenceService';
@@ -177,5 +178,22 @@ test('concurrent/repeated restore and interrupted journal cleanup create just on
       assert.equal((await store.listWorlds()).length, 2);
       assert.equal(gameStore.get().fear, 7);
     } finally { service.stop(); }
+  });
+});
+
+
+test('a sibling tab commit clears only an identical local recovery revision', async () => {
+  await fixture(async (_store, journal, local) => {
+    const snapshot = createGameDocument(snapshotPersistedState());
+    const other = structuredClone(snapshot);
+    other.files['content/custom-adversaries.json'].push({ id: -1, name: 'Другой' });
+    const key = RECOVERY_PREFIX + journal.id;
+    journal.write(snapshot, 3);
+    journal.clearThrough(3, unsavedGameContentSignature(other));
+    assert.ok(local.getItem(key));
+    journal.clearThrough(2, unsavedGameContentSignature(snapshot));
+    assert.ok(local.getItem(key));
+    journal.clearThrough(3, unsavedGameContentSignature(snapshot));
+    assert.equal(local.getItem(key), null);
   });
 });
