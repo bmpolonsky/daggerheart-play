@@ -3,7 +3,7 @@ import { localAppStorageStore } from '../../../core/persistence/appBrowserStorag
 import { Store } from '../../../core/store/Store';
 import { persistenceService } from '../../../services/serviceRegistry';
 
-// Device-local visibility, shared between the picker and Bard. Never part of a
+// Device-local visibility, for the general file browser and image picker. Never part of a
 // scene, a world export or the room snapshot.
 const hidden = new Store(localAppStorageStore.getState().preferences?.hiddenBuiltinWorlds ?? []);
 

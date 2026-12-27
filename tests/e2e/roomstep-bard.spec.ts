@@ -1,3 +1,4 @@
+import { openGameLibrary } from './tools-helpers';
 import { probeRoomstep } from './roomstep-probe';
 import { test, expect, type Page } from '@playwright/test';
 import { importPopulatedGame, filledCharacterName } from './filled-game-helpers';
@@ -91,10 +92,12 @@ test('Roomstep plays a quarter-file, pauses, seeks, switches, joins late and res
     await panel.getByLabel('Поиск треков').fill('torone');
     await expect(panel.getByRole('button', { name: /^Играть: / })).toHaveCount(3);
     await panel.getByLabel('Поиск треков').fill('');
-    await button('Добавить').click();
-    const dialog = gm.getByRole('dialog', { name: 'Выбор файла мира' });
+    await button('Настроить').click();
+    const dialog = gm.getByRole('dialog', { name: 'Фонотека Барда' });
     await dialog.getByLabel('Загрузить файлы мира').setInputFiles([silentFile('Первый', 196), silentFile('Второй', 39)]);
-    await dialog.getByRole('button', { name: 'Выбрать Первый.wav' }).click();
+    await expect(dialog.getByRole('checkbox', { name: 'Первый.wav' })).toBeChecked();
+    await dialog.getByRole('button', { name: 'Готово' }).click();
+    await panel.getByRole('button', { name: 'Играть: Первый.wav' }).click();
     await expect.poll(() => held, { timeout: 12000 }).toBe(true);
     await expect.poll(async () => (await status(player))[0]?.time, { timeout: 8000 }).toBeGreaterThan(0.2);
     await expect.poll(async () => {
@@ -310,10 +313,12 @@ test('Roomstep resumes after seek beyond a stalled prefix', async ({ browser }) 
     await join(p, await openBardRoom(gm));
     await gm.getByLabel('Контекст мастера').getByRole('button', { name: 'Музыка' }).click();
     const panel = gm.getByRole('group', { name: 'Бард' });
-    await panel.getByRole('button', { name:'Добавить', exact:true }).click();
-    const dialog = gm.getByRole('dialog', { name: 'Выбор файла мира' });
+    await panel.getByRole('button', { name:'Настроить', exact:true }).click();
+    const dialog = gm.getByRole('dialog', { name: 'Фонотека Барда' });
     await dialog.getByLabel('Загрузить файлы мира').setInputFiles(silentFile('Stall',196));
-    await dialog.getByRole('button', { name:'Выбрать Stall.wav' }).click();
+    await expect(dialog.getByRole('checkbox', { name: 'Stall.wav' })).toBeChecked();
+    await dialog.getByRole('button', { name: 'Готово' }).click();
+    await panel.getByRole('button', { name: 'Играть: Stall.wav' }).click();
     await expect.poll(() => held, {timeout:10000}).toBe(true);
     await expect.poll(() => downloads, {timeout:10000}).toBe(1);
     await panel.getByLabel('Перемотка').fill('120');
@@ -336,4 +341,82 @@ test('Roomstep resumes after seek beyond a stalled prefix', async ({ browser }) 
     release();
     await Promise.all(contexts.map(c => c.close()));
   }
+});
+
+test('Bard library keeps scene first and GM preview private across 25 tracks', async ({ browser }, info) => {
+  test.skip(!process.env.ROOMSTEP_QA_PORT, 'Disposable local relay only');
+  test.setTimeout(90000);
+  const contexts = await Promise.all([0, 1].map(() => browser.newContext({ viewport: { width: 1440, height: 900 } })));
+  let uploads = 0;
+  try {
+    for (const context of contexts) {
+      await context.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+      await probeRoomstep(context, body => { if (body.action === 'upload') uploads++; });
+    }
+    const [gm, player] = await Promise.all(contexts.map(context => context.newPage()));
+    await Promise.all([listen(gm), listen(player)]);
+    const url = await openBardRoom(gm);
+    await join(player, url);
+    await gm.getByLabel('Контекст мастера').getByRole('button', { name: 'Музыка' }).click();
+    const panel = gm.getByRole('group', { name: 'Бард' });
+    const button = (name: string) => panel.getByRole('button', { name, exact: true });
+    const dialog = gm.getByRole('dialog', { name: 'Фонотека Барда' });
+    const box = (name: string) => dialog.getByRole('checkbox', { name, exact: true });
+    const done = () => dialog.getByRole('button', { name: 'Готово' }).click();
+    const tracks = panel.getByRole('button', { name: /^(Играть|Пауза): / });
+    await button('Настроить').click();
+    await dialog.getByLabel('Загрузить файлы мира').setInputFiles([
+      ...Array.from({ length: 17 }, (_, i) => silentFile('Путешествие ' + (i + 1), 20 + i)),
+      silentFile('Рынок', 75), silentFile('Вечер в порту', 101), silentFile('Дорога в горы', 65)
+    ]);
+    await expect(dialog.getByRole('checkbox', { checked: true })).toHaveCount(25);
+    await box('Рынок.wav').uncheck();
+    await done();
+    await expect(tracks).toHaveCount(24);
+    expect(await status(player)).toEqual([]);
+    const library = await openGameLibrary(gm);
+    await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Сцены' }).click();
+    await library.getByRole('button', { name: 'Из хранилища' }).last().click();
+    const chooser = gm.getByRole('dialog', { name: 'Выбор файла мира' });
+    await expect(chooser.getByRole('checkbox')).toHaveCount(0);
+    await gm.screenshot({ path: info.outputPath('Bard-Single.png') });
+    await chooser.getByLabel('Найти трек').fill('Рынок');
+    await chooser.getByRole('button', { name: 'Выбрать Рынок.wav' }).click();
+    await library.getByRole('button', { name: 'Закрыть библиотеку' }).click();
+    await expect(tracks).toHaveCount(25);
+    await expect(tracks.first()).toHaveAccessibleName('Играть: Рынок.wav');
+    await expect(button('Играть: Рынок.wav')).toHaveCount(1);
+    await button('Играть: Вечер в порту.wav').click();
+    await expect.poll(async () => (await status(player))[0]?.time, { timeout: 10000 }).toBeGreaterThan(0.2);
+    expect(await status(player)).toMatchObject([{ paused: false, duration: 101 }]);
+    const sent = uploads;
+    const before = (await status(player))[0].time;
+    await button('Настроить').click();
+    await box('Рынок.wav').check();
+    await box('Вечер в порту.wav').uncheck();
+    await dialog.getByRole('button', { name: 'Прослушать Рынок.wav' }).click();
+    await expect(dialog.getByText('01:15')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Прослушать Дорога в горы.wav' }).click();
+    await expect(dialog.getByText('01:05')).toBeVisible();
+    await dialog.getByLabel('Перемотка прослушивания').fill('42');
+    await expect.poll(() => dialog.locator('audio').evaluate((node: HTMLAudioElement) => node.currentTime)).toBeGreaterThan(41);
+    await expect(dialog.locator('audio')).toHaveCount(1);
+    await gm.screenshot({ path: info.outputPath('Bard-Desktop.png') });
+    await done();
+    await expect(tracks).toHaveCount(24);
+    await expect(tracks.first()).toHaveAccessibleName('Играть: Рынок.wav');
+    await expect(button('Играть: Рынок.wav')).toHaveCount(1);
+    await expect.poll(async () => (await status(player))[0].time).toBeGreaterThan(before + 0.7);
+    const after = await status(player);
+    expect(after).toMatchObject([{ paused: false, duration: 101 }]);
+    expect(after[0].time).toBeLessThan(30);
+    expect(uploads).toBe(sent);
+    await gm.screenshot({ path: info.outputPath('Bard-Queue.png') });
+    await button('Играть: Дорога в горы.wav').click();
+    await expect.poll(async () => (await status(player))[0]?.duration, { timeout: 10000 }).toBe(65);
+    await expect.poll(async () => {
+      const [a, b] = await Promise.all([status(gm), status(player)]);
+      return b[0].paused ? Infinity : Math.abs(a[0].time - b[0].time);
+    }).toBeLessThan(0.15);
+  } finally { await Promise.all(contexts.map(context => context.close())); }
 });

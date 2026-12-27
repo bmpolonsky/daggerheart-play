@@ -70,13 +70,15 @@ for (const scenario of ['normal','skew','jump']) test('Roomstep network recovery
     await gm.getByLabel('Контекст мастера').getByRole('button',{name:'Музыка'}).click();
     const panel = gm.getByRole('group',{name:'Бард'});
     const button = (name:string) => panel.getByRole('button',{name,exact:true});
-    await button('Добавить').click();
-    const dialog = gm.getByRole('dialog',{name:'Выбор файла мира'});
+    await button('Настроить').click();
+    const dialog = gm.getByRole('dialog',{name:'Фонотека Барда'});
     const file = silentFile('Long',skew ? 180 : 1200);
     metrics.audioBytes = file.buffer.length;
     await dialog.getByLabel('Загрузить файлы мира').setInputFiles(file);
     const started = Date.now();
-    await dialog.getByRole('button',{name:'Выбрать Long.wav'}).click();
+    await expect(dialog.getByRole('checkbox', { name: 'Long.wav' })).toBeChecked();
+    await dialog.getByRole('button', { name: 'Готово' }).click();
+    await gm.getByRole('group', { name: 'Бард' }).getByRole('button', { name: 'Играть: Long.wav' }).click();
     await expect.poll(async () => (await status(p))[0]?.time,{timeout:30000}).toBeGreaterThan(0.15);
     metrics.startMs = Date.now()-started;
     lossy = true;

@@ -550,10 +550,13 @@ test.describe('critical persisted journeys', () => {
     await openGmGame(page);
     await page.getByLabel('Контекст мастера').getByRole('button', { name: 'Музыка' }).click();
     const panel = page.getByRole('group', { name: 'Бард' });
-    await panel.getByRole('button', { name: 'Добавить' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Выбор файла мира' });
+    await panel.getByRole('button', { name: 'Настроить' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Фонотека Барда' });
+    await dialog.getByRole('checkbox', { name: 'Обычный бой' }).uncheck();
     await dialog.getByLabel('Загрузить файлы мира').setInputFiles(silentFile('Тишина', 16));
-    await dialog.getByRole('button', { name: 'Выбрать Тишина.wav' }).click();
+    await expect(dialog.getByRole('checkbox', { name: 'Тишина.wav' })).toBeChecked();
+    await dialog.getByRole('button', { name: 'Готово' }).click();
+    await panel.getByRole('button', { name: 'Играть: Тишина.wav' }).click();
     await expect(panel.getByText('00:16')).toBeVisible();
     const workspace = await openWorkspace(page);
     await selectSettingsSection(workspace, 'Миры');
@@ -578,6 +581,7 @@ test.describe('critical persisted journeys', () => {
       await clean.getByLabel('Контекст мастера').getByRole('button', { name: 'Музыка' }).click();
       const restored = clean.getByRole('group', { name: 'Бард' });
       await expect(restored.getByRole('button', { name: /^Играть: .*\.wav$/ })).toHaveCount(1);
+      await expect(restored.getByRole('button', { name: 'Играть: Обычный бой' })).toHaveCount(0);
       await restored.getByRole('button', { name: 'Играть: Тишина.wav' }).click();
       await expect(restored.getByText('00:16')).toBeVisible();
     } finally {

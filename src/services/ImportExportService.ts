@@ -1,3 +1,4 @@
+import { readBardLibrary } from '../domain/audio/bardLibrary';
 import { recordTechnicalEvent } from '../core/observability/technicalJournal';
 import { loadBrowserCustomContent, readBrowserCustomContent } from '../core/persistence/browserProjectContent';
 import { readZipEntries, writeZip, zipTextEntry, type ZipEntry, type ZipFileEntry } from '../core/archive/zip';
@@ -426,6 +427,12 @@ function forkAssets(assets: Record<string, MapAsset>): {
 function remapSceneAssets<T extends PersistedState['sceneTable'] | Omit<PersistedState['sceneTable'], 'assets'>>(sceneTable: T, ids: Record<string, string>): T {
   return {
     ...sceneTable,
+    ...(sceneTable.bardLibrary && {
+      bardLibrary: {
+        ...sceneTable.bardLibrary,
+        localIds: readBardLibrary(sceneTable.bardLibrary).localIds.map(id => ids[id] ?? id)
+      }
+    }),
     scenes: Object.fromEntries(Object.entries(sceneTable.scenes).map(([sceneId, scene]) => [sceneId, {
       ...scene,
       backgroundAssetId: scene.backgroundAssetId ? ids[scene.backgroundAssetId] ?? scene.backgroundAssetId : undefined,

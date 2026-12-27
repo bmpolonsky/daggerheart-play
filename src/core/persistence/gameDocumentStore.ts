@@ -1,3 +1,4 @@
+import { readBardLibrary } from '../../domain/audio/bardLibrary';
 import { assetReferenceIds } from '../../domain/game/assetReferences';
 import {
   createGameDocument,
@@ -124,6 +125,7 @@ export function worldAssetUsageCounts(world: Pick<StoredWorld, 'games'> & Partia
   assetReferenceIds(world.shared?.customContent).forEach(add);
   for (const game of Object.values(world.games)) {
     assetReferenceIds(game.state).forEach(add);
+    readBardLibrary(game.state.sceneTable.bardLibrary).localIds.forEach(add);
     for (const scene of Object.values(game.state.sceneTable.scenes)) {
       add(scene.backgroundAssetId);
       add(scene.music.assetId);

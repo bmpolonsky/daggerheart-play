@@ -1,14 +1,14 @@
 /** @jsxImportSource preact */
 import { useMemo, useState } from 'preact/hooks';
-import { AudioLines, CloudRain, Flame, Music2, Pause, Play, Plus, Repeat1, SkipBack, SkipForward, Square, Volume2, VolumeX, Wind } from 'lucide-react';
+import { AudioLines, CloudRain, Flame, Music2, Pause, Play, SlidersHorizontal, Repeat1, SkipBack, SkipForward, Square, Volume2, VolumeX, Wind } from 'lucide-react';
 import { useStream } from '../../../../core/hooks/useStream';
 import { layerTitles } from '../../../../domain/audio/ambience';
-import { useBuiltinAssets } from '../../../components/common/useBuiltinAssets';
+import { AudioLibraryDialog } from '../../../audio/AudioLibraryDialog';
 import { standardTrack } from '../../../../domain/audio/standardTracks';
 import { bardTracks, layers, timeLabel, trackName } from '../../../../domain/audio/bard';
 import type { SceneTableState } from '../../../../domain/rules/types';
 import { bardService as bard, p2pSessionService } from '../../../../services/serviceRegistry';
-import { Button, ChoiceCard, EmptyState, IconButton, Notice, RangeField, SearchField, SectionHeader, Surface, WorldAssetPickerDialog } from '../../../components/common';
+import { Button, ChoiceCard, EmptyState, IconButton, Notice, RangeField, SearchField, SectionHeader, Surface } from '../../../components/common';
 import styles from './Bard.module.css';
 
 const icons = { wind: Wind, rain: CloudRain, fire: Flame };
@@ -58,9 +58,10 @@ export function SceneMusicControls({ sceneTable }: { sceneTable: SceneTableState
   const session = useStream(p2pSessionService.session$);
   const [query, setQuery] = useState('');
   const [picker, setPicker] = useState(false);
-  const { visible: showBuiltins } = useBuiltinAssets();
-  const tracks = useMemo(() => bardTracks(sceneTable.assets, query, showBuiltins), [sceneTable.assets, query, showBuiltins]);
-  const total = useMemo(() => bardTracks(sceneTable.assets, '', showBuiltins).length, [sceneTable.assets, showBuiltins]);
+  const live = sceneTable.scenes[sceneTable.liveSceneId] ?? sceneTable.scenes[sceneTable.sceneOrder[0]];
+  const preferred = live?.music.assetId;
+  const tracks = useMemo(() => bardTracks(sceneTable.assets, query, sceneTable.bardLibrary, preferred), [sceneTable.assets, query, sceneTable.bardLibrary, preferred]);
+  const total = useMemo(() => bardTracks(sceneTable.assets, '', sceneTable.bardLibrary, preferred).length, [sceneTable.assets, sceneTable.bardLibrary, preferred]);
   const selected = state.assetId ? standardTrack(state.assetId) ?? sceneTable.assets[state.assetId] : undefined;
   const mute = output.muted ? 'Включить звук у себя' : 'Выключить звук у себя';
   return (
@@ -92,10 +93,10 @@ export function SceneMusicControls({ sceneTable }: { sceneTable: SceneTableState
         </section>
         <section aria-label="Треки" className={styles.tracks}>
           <SectionHeader className={styles.heading} title="Треки" actions={
-            <Button size="xs" iconBefore={<Plus size={14} />} onClick={() => setPicker(true)}>Добавить</Button>
+            <Button size="xs" iconBefore={<SlidersHorizontal size={14} />} onClick={() => setPicker(true)}>Настроить</Button>
           } />
           <SearchField aria-label="Поиск треков" size="sm" placeholder="Поиск треков" value={query} onInput={e => setQuery(e.currentTarget.value)} />
-          {!tracks.length && <EmptyState size="sm" title="Ничего не найдено" />}
+          {!tracks.length && <EmptyState size="sm" title={total ? "Ничего не найдено" : "Выберите треки в фонотеке"} />}
           {tracks.map(asset => {
             const included = standardTrack(asset.id);
             const current = asset.id === state.assetId;
@@ -105,7 +106,7 @@ export function SceneMusicControls({ sceneTable }: { sceneTable: SceneTableState
               onClick={() => current ? bard.toggleMusic() : bard.select(asset.id)}>
               {playing ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}
               <span>{trackName(asset.name)}</span>
-              {playing && <AudioLines size={16} />}
+              {asset.id === preferred ? <small className={styles.local}>Сцена</small> : playing && <AudioLines size={16} />}
             </ChoiceCard>;
           })}
         </section>
@@ -117,12 +118,7 @@ export function SceneMusicControls({ sceneTable }: { sceneTable: SceneTableState
         <Volume label="Громкость у меня" value={output.volume} showValue onChange={volume => bard.setOutput({ volume })} />
         <Button size="xs" noWrap iconBefore={<Square size={12} fill="currentColor" />} onClick={() => bard.stopAll()}>Остановить всё</Button>
       </footer>
-      {picker && <WorldAssetPickerDialog kind="audio" selectedId={selected?.id} onClose={() => setPicker(false)}
-        onSelect={asset => {
-          if (asset.storage !== 'indexeddb' && !standardTrack(asset.id)) throw new Error('Выберите локальный аудиофайл.');
-          setQuery('');
-          bard.select(asset.id);
-        }} />}
+      {picker && <AudioLibraryDialog onClose={() => { setPicker(false); setQuery(''); }} />}
     </div>
   );
 }

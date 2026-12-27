@@ -24,12 +24,14 @@ test('Bard plays world files locally and keeps the mix when switching GM tabs', 
   await open();
   const panel = page.getByRole('group', { name: 'Бард' });
   const button = (name: string) => panel.getByRole('button', { name, exact: true });
-  await button('Добавить').click();
-  const dialog = page.getByRole('dialog', { name: 'Выбор файла мира' });
+  await button('Настроить').click();
+  const dialog = page.getByRole('dialog', { name: 'Фонотека Барда' });
   await dialog.getByLabel('Загрузить файлы мира').setInputFiles([
     silentFile('Старый маяк', 25), silentFile('Горная тропа', 30), silentFile('Тихая заводь', 48)
   ]);
-  await dialog.getByRole('button', { name: 'Выбрать Тихая заводь.wav' }).click();
+  await expect(dialog.getByRole('checkbox', { name: 'Тихая заводь.wav' })).toBeChecked();
+  await dialog.getByRole('button', { name: 'Готово' }).click();
+  await panel.getByRole('button', { name: 'Играть: Тихая заводь.wav' }).click();
   await expect(panel.getByText('00:48')).toBeVisible();
   const seek = panel.getByRole('slider', { name: 'Перемотка' });
   await expect.poll(async () => Number(await seek.inputValue())).toBeGreaterThan(0.1);
@@ -86,6 +88,17 @@ test('Bard fits mobile and supports ambience without any files', async ({ page }
   await expect(panel.getByRole('button', { name: 'Дождь' })).toHaveAttribute('aria-pressed', 'true');
   await expect(panel.getByRole('button', { name: 'Остановить всё' })).toBeInViewport();
   expect(await panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await panel.getByRole('button', { name: 'Настроить' }).click();
+  const library = page.getByRole('dialog', { name: 'Фонотека Барда' });
+  await library.getByLabel('Загрузить файлы мира').setInputFiles([silentFile('Горная тропа', 90), silentFile('На причале', 62)]);
+  await library.getByRole('checkbox', { name: 'Обычный бой' }).uncheck();
+  await library.getByRole('button', { name: 'Прослушать На причале.wav' }).click();
+  await expect(library.getByText('01:02')).toBeVisible();
+  await library.getByLabel('Перемотка прослушивания').fill('24');
+  await library.locator('footer button').click();
+  await expect(library.locator('audio')).toHaveJSProperty('paused', true);
+  await expect(library.getByRole('button', { name: 'Готово' })).toBeInViewport();
+  expect(await library.locator('section').first().evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await page.screenshot({ path: info.outputPath('Bard-Mobile.png') });
 });
 
@@ -130,41 +143,31 @@ test('hiding bundled resources keeps playback and custom music across picker cha
   const open = () => page.getByLabel('Контекст мастера').getByRole('button', { name: 'Музыка' }).click();
   await open();
   const bard = page.getByRole('group', { name: 'Бард' });
-  const dialog = page.getByRole('dialog', { name: 'Выбор файла мира' });
-  const toggle = dialog.getByRole('checkbox', { name: 'Показывать встроенные ресурсы' });
-  const add = () => bard.getByRole('button', { name: 'Добавить' }).click();
-  await add();
-  await expect(toggle).toBeChecked();
-  await expect(dialog.getByRole('button', { name: /^Выбрать / })).toHaveCount(5);
-  await dialog.getByRole('button', { name: 'Выбрать Таверна' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Фонотека Барда' });
+  const add = () => bard.getByRole('button', { name: 'Настроить' }).click();
   const player = bard.getByRole('region', { name: 'Музыка сцены' });
-  await expect(player).toContainText('Сейчас играет');
+  await click('Играть: Таверна');
   await add();
-  await toggle.uncheck();
-  await expect(dialog.getByText('Доступно файлов для всех игр мира: 0')).toBeVisible();
-  await page.screenshot({ path: info.outputPath('empty.png') });
-  await click('Закрыть выбор файла');
+  await expect(dialog.getByRole('checkbox', { checked: true })).toHaveCount(5);
+  for (const box of await dialog.getByRole('checkbox').all()) await box.uncheck();
+  await dialog.getByRole('button', { name: 'Готово' }).click();
   await expect(player).toContainText('Таверна');
   await expect(player).toContainText('Сейчас играет');
   await expect(bard.getByRole('button', { name: /^Пауза: / })).toHaveCount(0);
-  await player.getByRole('button', { name: 'Пауза' }).click();
-  await player.getByRole('button', { name: 'Играть', exact: true }).click();
   await add();
   await dialog.getByLabel('Загрузить файлы мира').setInputFiles(silentFile('Проверка', 10));
-  await expect(dialog.getByRole('button', { name: 'Выбрать Проверка.wav' })).toBeVisible();
-  await click('Закрыть выбор файла');
+  await expect(dialog.getByRole('checkbox', { name: 'Проверка.wav' })).toBeChecked();
+  await dialog.getByRole('button', { name: 'Готово' }).click();
   await player.getByRole('button', { name: 'Следующий трек' }).click();
   await expect(player).toContainText('Проверка');
-  // A reload before autosave intentionally opens the draft recovery dialog.
   await waitForStoredMarker(page, 'Проверка.wav');
   await page.reload();
   await open();
   await expect(bard.getByRole('button', { name: /^Играть: / })).toHaveCount(1);
   await add();
-  await expect(toggle).not.toBeChecked();
-  await toggle.check();
-  await expect(dialog.getByRole('button', { name: /^Выбрать / })).toHaveCount(6);
-  await page.screenshot({ path: info.outputPath('audio.png') });
+  await expect(dialog.getByRole('checkbox', { checked: true })).toHaveCount(1);
+  await dialog.getByRole('checkbox', { name: 'Таверна' }).check();
+  await expect(dialog.getByRole('checkbox', { checked: true })).toHaveCount(2);
 });
 
 test('Bard repeats a complete import on one audio node, then stops at the end with repeat off', async ({ page }) => {

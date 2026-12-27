@@ -7,6 +7,7 @@ import { standardTrack } from '../domain/audio/standardTracks';
 import { ambience } from '../domain/audio/ambience';
 import { bardTracks, initialBard, layers, positionAt, type BardSnapshot, type Layer } from '../domain/audio/bard';
 import type { MapAsset } from '../domain/tabletop/types';
+import type { BardLibrary } from '../domain/audio/bardLibrary';
 import type { AssetService } from './AssetService';
 
 type Channel = 'music' | Layer;
@@ -44,11 +45,11 @@ export class BardService {
     if (saved) this.patch(saved);
   }
 
-  setLibrary(assets: Record<string, MapAsset>, preferred?: string, showBuiltins = true) {
+  setLibrary(assets: Record<string, MapAsset>, preferred?: string, library?: BardLibrary) {
     if (this.follower) return;
-    this.queue = bardTracks(assets, '', showBuiltins).map(track => track.id);
+    this.queue = bardTracks(assets, '', library, preferred).map(track => track.id);
     const current = this.state.get().assetId;
-    if (current && !standardTrack(current) && !this.queue.includes(current)) this.change({ assetId: null, position: 0, startedAtMs: null });
+    if (current && !standardTrack(current) && !assets[current]) this.change({ assetId: null, position: 0, startedAtMs: null });
     if (preferred && (standardTrack(preferred) || this.queue.includes(preferred)) && this.state.get().startedAtMs === null
       && (preferred !== this.preferredId || !this.state.get().assetId)) {
       this.change({ assetId: preferred, position: 0, startedAtMs: null }, true);

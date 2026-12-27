@@ -1,3 +1,4 @@
+import { inLibrary, type BardLibrary } from './bardLibrary';
 import { standardTracks } from './standardTracks';
 import type { MapAsset } from '../tabletop/types';
 import { filterWorldAssets } from '../tabletop/worldAssets';
@@ -39,13 +40,16 @@ export function positionAt(state: Pick<BardSnapshot, 'position' | 'startedAtMs' 
   return state.repeat && state.startedAtMs !== null ? value % duration : Math.min(value, duration);
 }
 
-export function bardTracks(assets: Record<string, MapAsset>, query = '', showBuiltins = true) {
+export function bardTracks(assets: Record<string, MapAsset>, query = '', library?: BardLibrary, preferred?: string) {
   const needle = query.trim().toLocaleLowerCase();
-  const included = standardTracks.filter(track => showBuiltins &&
+  const included = standardTracks.filter(track =>
     [track.name, track.title, track.author].some(text => text.toLocaleLowerCase().includes(needle)));
   const local = filterWorldAssets(assets, 'audio', query)
     .filter(asset => asset.storage === 'indexeddb' && !asset.id.startsWith('bard:'));
-  return [...included, ...local];
+  const tracks = [...included, ...local].filter(track => !library || track.id === preferred || inLibrary(library, track.id));
+  const pinned = tracks.findIndex(track => track.id === preferred);
+  if (pinned > 0) tracks.unshift(...tracks.splice(pinned, 1));
+  return tracks;
 }
 
 export function trackName(name: string) {

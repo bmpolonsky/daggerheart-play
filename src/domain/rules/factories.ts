@@ -1,3 +1,4 @@
+import { readBardLibrary } from '../audio/bardLibrary';
 import { isStoredWeapon } from './weaponInventory';
 import { createId } from '../../core/utils/id';
 import { nowIso } from '../../core/utils/date';
@@ -476,6 +477,7 @@ export function createSceneTableState(input?: Partial<SceneTableState>): SceneTa
     liveSceneId,
     scenes: scenes ?? { [scene.id]: scene },
     sceneOrder: input?.sceneOrder ?? [scene.id],
+    bardLibrary: readBardLibrary(input?.bardLibrary, input?.scenes ? input.assets : undefined),
     assets: input?.assets ?? {},
     participants: input?.participants ?? { 'local-gm': createLocalParticipant() },
     selectedTokenId: input?.selectedTokenId ?? null,

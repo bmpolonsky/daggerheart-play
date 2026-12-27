@@ -560,10 +560,12 @@ test.describe('P2P session workflow', () => {
       await gm.getByLabel('Контекст мастера').getByRole('button', { name: 'Музыка' }).click();
       const panel = gm.getByRole('group', { name: 'Бард' });
       await expect(panel.getByRole('group', { name: 'Способ доставки музыки игрокам' })).toHaveCount(0);
-      await panel.getByRole('button', { name: 'Добавить' }).click();
-      const picker = gm.getByRole('dialog', { name: 'Выбор файла мира' });
+      await panel.getByRole('button', { name: 'Настроить' }).click();
+      const picker = gm.getByRole('dialog', { name: 'Фонотека Барда' });
       await picker.getByLabel('Загрузить файлы мира').setInputFiles(silentFile('session-tone', 30));
-      await picker.getByRole('button', { name: 'Выбрать session-tone.wav' }).click();
+      await expect(picker.getByRole('checkbox', { name: 'session-tone.wav' })).toBeChecked();
+      await picker.getByRole('button', { name: 'Готово' }).click();
+      await panel.getByRole('button', { name: 'Играть: session-tone.wav' }).click();
       const unlock = player.getByRole('button', { name: 'Включить звук', exact: true });
       await expect(unlock).toBeVisible({ timeout: 15000 });
       expect(relay.messages.some(message => message.type === 'binary' && JSON.stringify(message.metadata).includes('audio/wav'))).toBe(true);
@@ -638,10 +640,12 @@ test.describe('P2P session workflow', () => {
     await expect(player.locator('.player-dice-overlay .polyhedral-dice-stage')).toBeVisible({ timeout: 20_000 });
 
     await gm.getByLabel('Контекст мастера').getByRole('button', { name: 'Музыка' }).click();
-    await gm.getByRole('group', { name: 'Бард' }).getByRole('button', { name: 'Добавить' }).click();
-    const picker = gm.getByRole('dialog', { name: 'Выбор файла мира' });
+    await gm.getByRole('group', { name: 'Бард' }).getByRole('button', { name: 'Настроить' }).click();
+    const picker = gm.getByRole('dialog', { name: 'Фонотека Барда' });
     await picker.getByLabel('Загрузить файлы мира').setInputFiles(silentFile('roomstep-tone', 15));
-    await picker.getByRole('button', { name: 'Выбрать roomstep-tone.wav' }).click();
+    await expect(picker.getByRole('checkbox', { name: 'roomstep-tone.wav' })).toBeChecked();
+    await picker.getByRole('button', { name: 'Готово' }).click();
+    await gm.getByRole('group', { name: 'Бард' }).getByRole('button', { name: 'Играть: roomstep-tone.wav' }).click();
     await expect.poll(async () => (await status(player))[0]?.duration, { timeout: 15000 }).toBe(15);
 
     await openCurrentSettings(player, 'Подключение');

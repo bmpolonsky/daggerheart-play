@@ -1,3 +1,4 @@
+import type { BardLibrary } from '../audio/bardLibrary';
 import { type ContentAccess } from '../content/access';
 import type { MapAsset, TableParticipant, TableScene, TableVisibility } from '../tabletop/types';
 import type { SceneMusicDeliveryMode } from '../audio/sceneAudio';
@@ -809,6 +810,7 @@ export interface SceneTableState {
   liveSceneId: string;
   scenes: Record<string, TableScene>;
   sceneOrder: string[];
+  bardLibrary?: BardLibrary;
   assets: Record<string, MapAsset>;
   participants: Record<string, TableParticipant>;
   selectedTokenId: string | null;

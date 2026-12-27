@@ -1,3 +1,4 @@
+import { readBardLibrary, withTrack } from '../domain/audio/bardLibrary';
 import { clamp, toSafeInteger } from '../core/utils/clamp';
 import { nowIso } from '../core/utils/date';
 import { pauseSceneMusic, playSceneMusic, setSceneMusicTrack, setSceneMusicVolume, stopSceneMusic, type SceneMusicDeliveryMode } from '../domain/audio/sceneAudio';
@@ -39,6 +40,12 @@ export interface AddActorTokenOptions {
 
 export class SceneTableService {
   readonly sceneTable$ = sceneTableStore.toStream();
+
+  setBardTrackEnabled(id: string, enabled: boolean) {
+    sceneTableStore.update(state => ({
+      ...state, bardLibrary: withTrack(state.bardLibrary ?? readBardLibrary(undefined, state.assets), id, enabled)
+    }));
+  }
 
   assignLocalPlayerCharacter(characterId: string | null): void {
     let nextParticipants: SceneTableState['participants'] | null = null;

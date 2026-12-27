@@ -1,3 +1,4 @@
+import { AudioLibraryDialog } from '../../audio/AudioLibraryDialog';
 import { Download, FileAudio, FileImage, FolderOpen, HardDrive, Trash2, Upload, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { MapAsset } from '../../../domain/tabletop/types';
@@ -277,6 +278,7 @@ export function WorldAssetPickerDialog({ kind, onSelect, selectedId, onClose }: 
   const table = useStream(sceneTableService.sceneTable$);
   const session = useStream(p2pSessionService.session$);
   if (session.role === 'player') return null;
+  if (kind === 'audio') return <AudioLibraryDialog onClose={onClose} onSelect={onSelect} selectedId={selectedId} />;
   return (
     <Dialog aria-label="Выбор файла мира" className={styles.dialog} title={<strong>Выбор файла мира</strong>}
       actions={<IconButton variant="ghost" title="Закрыть" aria-label="Закрыть выбор файла" onClick={onClose}><X size={18} /></IconButton>}
