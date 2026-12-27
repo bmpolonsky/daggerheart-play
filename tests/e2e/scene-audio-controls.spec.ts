@@ -108,11 +108,12 @@ test('audio credits open on demand under About, outside the Bard', async ({ page
   const credits = library.locator('details').filter({ hasText: 'Лицензии звуков и музыки' });
   await expect(credits.locator('a').first()).toBeHidden();
   await credits.locator('summary').click();
-  await expect(credits.locator('a')).toHaveCount(24);
-  await expect(credits.locator('a[href*="/sounds/"]')).toHaveCount(3);
-  await expect(credits.getByText('CC0 1.0', { exact: true })).toHaveCount(4);
+  await expect(credits.locator('a')).toHaveCount(15);
+  await expect(credits.locator('a[href*="/sounds/"]')).toHaveCount(0);
+  await expect(credits.getByText('CC0 1.0', { exact: true })).toHaveCount(1);
   await expect(credits.getByText(/Composed by Jonathan Shaw/)).toBeVisible();
-  await expect(credits.getByText(/обработаны и зациклены/)).toBeVisible();
+  await expect(credits.getByText(/созданы в Sound/)).toBeVisible();
+  for (const title of ['W2b-Hills', 'Rain-C-Lower', 'F3b-Calm']) await expect(credits).toContainText(title);
   await expect(credits.getByText(/без изменений/)).toBeVisible();
   await page.screenshot({ path: info.outputPath('licenses.png') });
   await page.reload();

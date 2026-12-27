@@ -45,7 +45,7 @@ test('Roomstep plays a quarter-file, pauses, seeks, switches, joins late and res
   for (const context of contexts) await context.route('**/*', async route => {
     const request = route.request();
     if (new URL(request.url()).hostname !== '127.0.0.1') return route.abort();
-    if (/\/(wind-conifer|rain-grass|campfire-coals)-[^/]+\.mp3$/.test(request.url())) return route.continue();
+    if (/\/(wind-hills|rain-lower|fire-calm)-[^/]+\.mp3$/.test(request.url())) return route.continue();
     if (/\.(ogg|mp3|wav)(\?|$)/.test(request.url())) {
       const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers().range ?? '');
       const size = substitute.buffer.byteLength;
@@ -150,7 +150,7 @@ test('Roomstep plays a quarter-file, pauses, seeks, switches, joins late and res
     expect((await status(player)).every(v => v.muted)).toBe(true);
     for (const guest of [gm, player, late]) {
       await expect.poll(async () => (await status(guest))[1]?.time).toBeGreaterThan(0.05);
-      expect((await status(guest))[1].duration).toBeCloseTo(39, 0);
+      expect((await status(guest))[1].duration).toBeCloseTo(20, 0);
       expect((await status(guest))[0].time).toBeGreaterThan(13);
     }
     await gm.screenshot({ path: info.outputPath('gm.png') });
@@ -192,7 +192,7 @@ test('Nature loops play through their own boundaries without music, with a synch
     const request = route.request();
     const url = new URL(request.url());
     if (url.hostname !== '127.0.0.1') return route.abort();
-    if (request.resourceType() === 'media' && !/\/(wind-conifer|rain-grass|campfire-coals)-[^/]+\.mp3$/.test(url.pathname))
+    if (request.resourceType() === 'media' && !/\/(wind-hills|rain-lower|fire-calm)-[^/]+\.mp3$/.test(url.pathname))
       return route.abort();
     if (request.method() === 'POST' && url.pathname.endsWith('/functions/v1/roomstep')) {
       const action = request.postDataJSON().action;
@@ -213,40 +213,51 @@ test('Nature loops play through their own boundaries without music, with a synch
     await expect.poll(async () => (await status(gm)).filter(v => v.time > 0.15 && !v.paused && !v.error)).toHaveLength(3);
     await gm.screenshot({ path: info.outputPath('nature.png') });
     const durations = (await status(gm)).map(v => Math.round(v.duration));
-    expect(durations).toEqual([39, 35, 37]);
-    // Observe real, uninterrupted playback with the supplied files. No seek or accelerated clock.
-    const cycles = await gm.evaluate(() => {
-      const voices = ((window as any).voices as HTMLAudioElement[]).filter(v => v.getAttribute('src'));
-      return Promise.all(voices.map(audio => new Promise<{loop:boolean; gap:number; interrupted:boolean}>(resolve => {
-        let previous = audio.currentTime;
-        let sample = performance.now();
-        let interrupted = false;
-        const interruption = () => { interrupted = true; };
-        audio.addEventListener('pause', interruption);
-        audio.addEventListener('ended', interruption);
-        const watch = window.setInterval(() => {
-          const now = performance.now();
-          const current = audio.currentTime;
-          if (current < 1 && previous > audio.duration - 1) {
-            clearInterval(watch);
-            const gap = (now - sample) - (audio.duration - previous + current) * 1000;
-            resolve({ loop: audio.loop && !audio.paused && !audio.error, gap, interrupted });
+    expect(durations).toEqual([20, 30, 23]);
+    // Tap each live loop for a full cycle, with no seeks or accelerated clock.
+    // Check actual PCM across the wrap, not just a modulo time calculation.
+    const cycles = await gm.evaluate(async () => {
+      const voices: AudioBufferSourceNode[] = (window as any).loopNodes();
+      const context = voices[0].context as AudioContext;
+      const module = URL.createObjectURL(new Blob([`
+        class LoopMeter extends AudioWorkletProcessor {
+          frames = 0; run = 0; longest = 0;
+          process([input]) {
+            if (!input[0]) return true;
+            for (const v of input[0]) {
+              this.run = v === 0 ? this.run + 1 : 0;
+              this.longest = Math.max(this.longest, this.run);
+            }
+            this.frames += input[0].length;
+            if (this.frames % sampleRate < 128)
+              this.port.postMessage({ frames: this.frames, longest: this.longest });
+            return true;
           }
-          sample = now;
-          previous = current;
-        }, 50);
+        }
+        registerProcessor('loop-meter', LoopMeter);
+      `], { type: 'text/javascript' }));
+      try { await context.audioWorklet.addModule(module); } finally { URL.revokeObjectURL(module); }
+      return Promise.all(voices.map(source => new Promise<{ frames: number; longest: number; rate: number }>(resolve => {
+        const meter = new AudioWorkletNode(context, 'loop-meter');
+        meter.port.onmessage = ({ data }) => {
+          if (data.frames <= source.buffer!.length) return;
+          source.disconnect(meter);
+          meter.disconnect();
+          meter.port.close();
+          resolve({ ...data, rate: context.sampleRate });
+        };
+        source.connect(meter).connect(context.destination);
       })));
     });
-    console.log('Observed loop transitions in ms', cycles);
-    for (const cycle of cycles) {
-      expect(cycle.loop).toBe(true);
-      expect(cycle.interrupted).toBe(false);
-      expect(Math.abs(cycle.gap)).toBeLessThan(250);
-    }
+    console.log('Rendered Sound loops', JSON.stringify(cycles));
+    for (const cycle of cycles) expect(cycle.longest).toBeLessThan(cycle.rate * 0.001);
     await join(late, url);
     await expect.poll(async () => (await status(late)).filter(v => v.time > 0.05 && !v.paused && !v.error)).toHaveLength(3);
     const [a, b] = await Promise.all([status(gm), status(late)]);
-    const drift = a.map((v, i) => Math.abs(v.time - b[i].time));
+    const drift = a.map((v, i) => {
+      const delta = Math.abs(v.time - b[i].time);
+      return Math.min(delta, v.duration - delta);
+    });
     console.log('Nature late join differences in ms', drift.map(d => Math.round(d * 1000)));
     await late.waitForTimeout(2000);
     const [c,d] = await Promise.all([status(gm),status(late)]);
@@ -259,9 +270,9 @@ test('Nature loops play through their own boundaries without music, with a synch
     expect((await status(late)).every(v => v.muted)).toBe(true);
     expect((await status(gm)).every(v => !v.muted)).toBe(true);
     await button('Дождь').click();
-    await expect.poll(async () => (await status(late)).map(v => Math.round(v.duration))).toEqual([39, 37]);
+    await expect.poll(async () => (await status(late)).map(v => Math.round(v.duration))).toEqual([20, 23]);
     await button('Дождь').click();
-    await expect.poll(async () => (await status(late)).map(v => Math.round(v.duration))).toEqual([39, 37, 35]);
+    await expect.poll(async () => (await status(late)).map(v => Math.round(v.duration))).toEqual([20, 23, 30]);
     expect((await status(late))[2].volume).toBeCloseTo(0.4 * 0.44);
     expect((await status(late))[2].muted).toBe(true);
     await late.getByRole('button', { name: 'Включить звук у себя' }).click();

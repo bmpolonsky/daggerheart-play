@@ -1,3 +1,4 @@
+import { AmbienceLoops } from './AmbienceLoops';
 import { audioNow } from './roomstep/audioClock';
 import { localAppStorageStore } from '../core/persistence/appBrowserStorage';
 import { Store } from '../core/store/Store';
@@ -21,6 +22,9 @@ export class BardService {
   readonly snapshot$ = this.state.toStream();
   readonly playback$ = this.playback.toStream();
   private readonly voices = new Map<Channel, Voice>();
+  // Keep the media-element fallback for browsers without Web Audio.
+  private readonly loops = typeof AudioContext === 'undefined' ? null : new AmbienceLoops(
+    () => this.now() + this.offsetMs, (key, message) => this.error(key, message));
   private queue: string[] = [];
   private preferredId?: string;
   private follower = false;
@@ -142,12 +146,14 @@ export class BardService {
     } else if (channel === 'music' && state.assetId) {
       void this.loadMusic(state.assetId);
     } else if (channel !== 'music') {
+      this.loops?.stop(channel);
       this.release(channel);
       this.render(state);
     }
   }
 
   reset() {
+    this.loops?.close();
     ++this.generation;
     for (const key of this.voices.keys()) this.release(key);
     this.queue = [];
@@ -214,7 +220,8 @@ export class BardService {
         }
       }
     }
-    for (const layer of layers) {
+    if (this.loops) this.loops.sync(next);
+    else for (const layer of layers) {
       const start = next.ambience[layer].startedAtMs;
       const voice = this.voices.get(layer);
       if (start === null) {
@@ -318,6 +325,7 @@ export class BardService {
   private mix() {
     const state = this.state.get();
     const output = this.playback.get();
+    this.loops?.mix(state, output.volume, output.muted);
     for (const [channel, { audio }] of this.voices) {
       audio.volume = level(output.volume * (channel === 'music' ? state.volume : state.ambience[channel].volume));
       audio.muted = output.muted;

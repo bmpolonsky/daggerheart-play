@@ -1,5 +1,5 @@
 /** @jsxImportSource preact */
-import { ambience, layerTitles, natureLicense } from '../../../../domain/audio/ambience';
+import { ambience, layerTitles } from '../../../../domain/audio/ambience';
 import { layers } from '../../../../domain/audio/bard';
 import { standardTracks } from '../../../../domain/audio/standardTracks';
 import { SectionHeader } from '../../../components/common';
@@ -23,10 +23,12 @@ export function AudioLicenses() {
       <SectionHeader title="Daggerheart Play" subtitle={__APP_RELEASE__} />
       <details className={styles.credits}>
         <summary>Лицензии звуков и музыки</summary>
-        <SectionHeader title="Окружение" subtitle="Записи с Freesound обработаны и зациклены. Применены фильтрация, выравнивание громкости и плавный стык." />
+        <SectionHeader title="Окружение" subtitle="Оригинальные звуки созданы в Sound для Daggerheart Play. Уровни выровнены, границы петель сглажены." />
         <ul>
-          {layers.map(key => <Credit key={key} name={layerTitles[key]} {...ambience[key]}
-            authorUrl={new URL('../../', ambience[key].source).href} license="CC0 1.0" licenseUrl={natureLicense} />)}
+          {layers.map(key => <li key={key}>
+            <strong>{layerTitles[key]}</strong> — {ambience[key].title} — {ambience[key].seconds} с<br />
+            {ambience[key].edit}
+          </li>)}
         </ul>
         <SectionHeader title="Музыка" subtitle="Все пять треков включены без изменений." />
         <ul>{standardTracks.map(track => <Credit key={track.id} {...track} />)}</ul>

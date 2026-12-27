@@ -223,7 +223,7 @@ test('the built-in queue uses local static URLs on both sides and never reads wo
   expect(getBlob).not.toHaveBeenCalled();
 });
 
-test('late join wraps each field recording independently and mix changes keep its playback position', () => {
+test('late join wraps each ambience loop independently and mix changes keep its playback position', () => {
   const getBlob = vi.fn(async () => null);
   const voices: HTMLAudioElement[] = [];
   const bard = new BardService({ getBlob }, () => {
@@ -235,7 +235,7 @@ test('late join wraps each field recording independently and mix changes keep it
   for (const layer of Object.values(state.ambience)) layer.startedAtMs = 1000;
   bard.applySnapshot(state, 0, null);
   for (const voice of voices) voice.onloadedmetadata?.call(voice, new Event('loadedmetadata'));
-  expect(voices.map(v => v.currentTime)).toEqual([17.5, 25.5, 21.5]);
+  expect(voices.map(v => v.currentTime)).toEqual([15.5, 5.5, 3.5]);
   expect(voices.every(v => v.loop && !v.paused)).toBe(true);
   expect(getBlob).not.toHaveBeenCalled();
   voices[0].currentTime = 18;
