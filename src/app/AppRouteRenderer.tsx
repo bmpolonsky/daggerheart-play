@@ -1,12 +1,17 @@
 /** @jsxImportSource preact */
 import { Suspense } from 'preact/compat';
-import { appBasePath, type NavigableRouteId, type RouteId } from './routing';
+import { appBasePath, routeNavigation, type NavigableRouteId, type RouteId } from './routing';
 import { lazyRoute } from './lazyRoute';
 import { RoleEntry } from '../ui/lobby/RoleEntry';
 
 const PlayerViewApp = lazyRoute(async () => {
   const { PlayerViewApp } = await import('../ui/vtt/PlayerViewApp');
   return { default: PlayerViewApp };
+});
+
+const ImageGeneratorDialog = lazyRoute(async () => {
+  const { ImageGeneratorDialog } = await import('../tools/image-generator/ImageGeneratorDialog');
+  return { default: ImageGeneratorDialog };
 });
 
 const CombatBuilderTool = lazyRoute(async () => {
@@ -28,13 +33,25 @@ interface AppRouteRendererProps {
 
 export function AppRouteRenderer({ activeLocation, activeRoute, onNavigateRoute }: AppRouteRendererProps) {
   const basePath = appBasePath();
+  const closeGenerator = () => {
+    if (activeRoute === 'game-images' && window.history.state?.imageGeneratorFromGame) {
+      window.history.back();
+      return;
+    }
+    // A bookmark has no in-app predecessor. Close without bouncing back into the editor.
+    const destination = activeRoute === 'game-images' ? 'game' : 'entry';
+    window.history.replaceState({}, '', routeNavigation(destination).url);
+    onNavigateRoute(destination);
+  };
 
   return (
     <Suspense fallback={<RouteFallback />}>
       {(activeRoute === 'entry' || activeRoute === 'join') && (
         <RoleEntry key={activeLocation} basePath={basePath} onSelectRole={onNavigateRoute} />
       )}
-      {activeRoute === 'game' && <PlayerViewApp />}
+      {(activeRoute === 'game' || activeRoute === 'game-images') &&
+        <PlayerViewApp onCloseGenerator={activeRoute === 'game-images' ? closeGenerator : undefined} />}
+      {activeRoute === 'images' && <ImageGeneratorDialog standalone onClose={closeGenerator} />}
       {activeRoute === 'combat' && <CombatBuilderTool />}
       {activeRoute === 'cards' && <CardCreatorTool />}
     </Suspense>

@@ -34,8 +34,9 @@ export const emptyDraft: ImageDraft = {
   tools: { tool: 'pen', color: '#ffffff', penWidth: 8, eraserWidth: 28, grid: false, snap: false, fill: false, center: false, constrain: false }
 };
 
-export function draftKey(worldId: string, profile: string | null) {
-  if (!worldId || profile === '') throw new Error('Не удалось определить владельца черновика.');
+// A null world scopes the standalone draft separately from every world ID.
+export function draftKey(worldId: string | null, profile: string | null) {
+  if (worldId === '' || profile === '') throw new Error('Не удалось определить владельца черновика.');
   return 'image-draft:v1:' + JSON.stringify([worldId, profile]);
 }
 
@@ -65,7 +66,7 @@ export function draftRecord(draft: ImageDraft): ImageDraft {
     !['battlemap', 'location', 'character'].includes(mode) || !Object.hasOwn(imageStyles, style) ||
     !Object.hasOwn(sketchFrames, size) || !['low', 'medium', 'high'].includes(quality) ||
     !/^gpt-image-2\.[56]-(flare|sunburst)$/.test(model) ||
-    !['pen', 'eraser', 'rect', 'ellipse', 'line'].includes(tool) || !/^#[0-9a-f]{6}$/i.test(color) ||
+    !['pen', 'eraser', 'bucket', 'rect', 'ellipse', 'line'].includes(tool) || !/^#[0-9a-f]{6}$/i.test(color) ||
     ![penWidth, eraserWidth].every(n => Number.isInteger(n) && n >= 1 && n <= 50) ||
     ![grid, snap, fill, center, constrain].every(v => typeof v === 'boolean') ||
     !validPng(sketch) || !Array.isArray(undo) || !undo.every(validPng)) {
@@ -106,12 +107,31 @@ export class DraftSession {
   private writing: Promise<void> | null = null;
   constructor(private store: Pick<KeyValueDocumentStore, 'get' | 'put' | 'delete'>, readonly key: string) {}
 
+  // A reload can terminate an IndexedDB transaction after put() has started.
+  // Only a pending write needs a synchronous, tab-local handoff at page exit.
+  private get pendingKey() { return this.key + ':pending'; }
+
+  stagePending() {
+    if (!this.latest) return true;
+    try {
+      sessionStorage.setItem(this.pendingKey, JSON.stringify(draftRecord(this.latest)));
+      return true;
+    } catch { return false; }
+  }
+
+  private forgetPending() {
+    try { sessionStorage.removeItem(this.pendingKey); } catch { /* Storage may be blocked. */ }
+  }
+
   async load() {
-    const record = await this.store.get<ImageDraft>(this.key);
+    let pending: string | null = null;
+    try { pending = sessionStorage.getItem(this.pendingKey); } catch { /* IndexedDB still works. */ }
+    const record = pending ? JSON.parse(pending) : await this.store.get<ImageDraft>(this.key);
     const draft = record === null ? emptyDraft : draftRecord(record);
     const frames = draft.sketch || draft.undo.length
       ? await Promise.all([...draft.undo, draft.sketch].map(png => decodeFrame(png, draft.size)))
       : [];
+    if (pending) await this.save(draft);
     return { draft, frames };
   }
 
@@ -128,7 +148,10 @@ export class DraftSession {
     while (this.latest) {
       const next = this.latest;
       this.writing ??= this.store.put(this.key, draftRecord(next)).then(() => {
-        if (next === this.latest) this.latest = null;
+        if (next === this.latest) {
+          this.latest = null;
+          this.forgetPending();
+        }
       }).finally(() => { this.writing = null; });
       await this.writing;
     }
@@ -137,6 +160,7 @@ export class DraftSession {
   async clear() {
     await this.flush().catch(() => undefined);
     await this.store.delete(this.key);
+    this.forgetPending();
     this.latest = null;
   }
 }

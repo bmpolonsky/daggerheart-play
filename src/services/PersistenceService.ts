@@ -901,7 +901,7 @@ export function isRemotePlayerJoin(): boolean {
   const activeSession = readActiveSession();
   // A remembered player room must not disable the explicit GM workspace in
   // this tab. readWorkspaceRole validates that choice against the saved session.
-  return normalizedPath.endsWith('/game')
+  return (normalizedPath.endsWith('/game') || normalizedPath.endsWith('/game/image-generator'))
     && activeSession?.role === 'player'
     && readWorkspaceRole() !== 'gm';
 }

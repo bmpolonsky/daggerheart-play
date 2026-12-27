@@ -2,6 +2,7 @@
 import { consumeMobilePreviewHistory } from '../../app/mobilePreviewHistory';
 import { contentAccessForGame } from '../../domain/content/access';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { ImageGeneratorDialog } from '../../tools/image-generator/ImageGeneratorDialog';
 import { currentRoutePathname, locationSignature } from '../../app/routing';
 import { BookOpenText, ScrollText, Swords, X } from 'lucide-react';
 import { useStream } from '../../core/hooks/useStream';
@@ -63,7 +64,7 @@ import { CharacterSyncStatus } from './playerView/CharacterSyncStatus';
 import { ContentPreviewPanel } from './playerView/ContentPreviewPanel';
 import './playerView/player-view.css';
 
-export function PlayerViewApp({ role: roleProp }: { role?: TableViewRole }) {
+export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: TableViewRole; onCloseGenerator?: () => void }) {
   const p2pSession = useStream(p2pSessionService.session$);
   const [storedSessionAtEntry] = useState(() => p2pSessionService.storedSession());
   const [workspaceRoleAtEntry] = useState(readWorkspaceRole);
@@ -680,6 +681,7 @@ export function PlayerViewApp({ role: roleProp }: { role?: TableViewRole }) {
           />
         </Dialog>
       )}
+      {onCloseGenerator && <ImageGeneratorDialog key={role} standalone={role !== 'gm'} onClose={onCloseGenerator} />}
     </main>
   );
 }

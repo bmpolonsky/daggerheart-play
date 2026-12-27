@@ -1,10 +1,11 @@
 /** @jsxImportSource preact */
-import { Circle, Crosshair, Eraser, Hand, Keyboard, Magnet, Plus, Grid3X3, ImagePlus, Minus, PaintBucket, Pencil, Pipette, Redo2, Square, Trash2, Undo2 } from 'lucide-react';
+import { Circle, Crosshair, Eraser, Hand, Keyboard, Magnet, Plus, Grid3X3, Minus, PaintBucket, Pencil, Pipette, Redo2, Square, Trash2, Undo2 } from 'lucide-react';
+import type { ComponentChildren, RefObject } from 'preact';
 import { useLayoutEffect, useEffect, useRef, useState } from 'preact/hooks';
 import { Button, ConfirmDialog, IconButton, Notice, RangeField, Toolbar } from '../../ui/components/common';
 import type { ImageSize } from './prompt';
 import { fitSketch, gridStep, maxZoom, sketchFrames, snapPoint, type Point } from './sketchGeometry';
-import { drawStroke, isBrush, type Stroke, type Tool } from './sketchStroke';
+import { drawStroke, fillRegion, isBrush, type Stroke, type Tool } from './sketchStroke';
 import { useSketchView } from './useSketchView';
 import { recentUndo, type ImageDraft, type SketchSettings } from './imageDraft';
 import { SketchHelp } from './SketchHelp';
@@ -19,7 +20,8 @@ const tools = [
   { id: 'eraser', label: 'Ластик (E)', key: '', Icon: Eraser },
   { id: 'rect', label: 'Прямоугольник', key: 'R', Icon: Square },
   { id: 'ellipse', label: 'Эллипс', key: 'O', Icon: Circle },
-  { id: 'line', label: 'Отрезок', key: 'L', Icon: Minus }
+  { id: 'line', label: 'Отрезок', key: 'L', Icon: Minus },
+  { id: 'bucket', label: 'Залить область', key: 'F', Icon: PaintBucket }
 ] as const;
 
 const colored = (image: ImageData) => {
@@ -29,20 +31,22 @@ const colored = (image: ImageData) => {
 };
 
 interface SketchCanvasProps {
+  children: ComponentChildren;
   active: boolean;
   size: ImageSize;
   initial: ImageDraft;
   frames: ImageData[];
   onChange: (data: Pick<ImageDraft, 'sketch' | 'undo'>) => void;
   onSettings: (settings: SketchSettings) => void;
-  reference?: { url: string; serial: number };
+  referenceInput: RefObject<HTMLInputElement>;
+  reference?: { source: Blob | string };
 }
 
-export function SketchCanvas({ onChange, onSettings, initial, frames, reference, size, active }: SketchCanvasProps) {
+export function SketchCanvas({ children, onChange, onSettings, initial, frames, reference, referenceInput, size, active }: SketchCanvasProps) {
   const { width: frameWidth, height: frameHeight } = sketchFrames[size];
   const aspectRatio = frameWidth + ' / ' + frameHeight;
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
   const history = useRef<ImageData[]>(frames);
   const index = useRef(Math.max(0, frames.length - 1));
   const encoded = useRef(new WeakMap<ImageData, string | null>());
@@ -158,29 +162,39 @@ export function SketchCanvas({ onChange, onSettings, initial, frames, reference,
     ctx.fillRect(0, 0, frameWidth, frameHeight);
     commit();
   };
-  const importImage = async (url: string) => {
+  const imageRequest = useRef(0);
+  const importImage = async (source: Blob | string) => {
+    const startFrame = history.current[index.current];
     const img = new Image();
-    img.src = url;
+    const request = ++imageRequest.current;
+    // A cross-origin image without CORS would disable undo, export and draft saving.
+    img.crossOrigin = 'anonymous';
+    img.src = typeof source === 'string' ? source : URL.createObjectURL(source);
     try { await img.decode(); }
-    catch { setError('Не удалось открыть изображение.'); return; }
+    catch {
+      if (request === imageRequest.current) setError('Не удалось открыть изображение. Попробуйте загрузить файл с устройства.');
+      return;
+    }
+    finally { if (typeof source !== 'string') URL.revokeObjectURL(img.src); }
+    // A slow remote image must not displace a newer import or drawing.
+    if (request !== imageRequest.current) return;
     const ctx = context();
-    if (!ctx || stroke.current) return;
+    if (!ctx || stroke.current || history.current[index.current] !== startFrame) return;
     navigation.reset();
     paintReference(ctx, img);
     commit();
     setError('');
   };
   useEffect(() => {
-    if (reference) void importImage(reference.url);
-  }, [reference?.serial]);
+    if (reference) void importImage(reference.source);
+  }, [reference]);
   const upload = async (file?: File) => {
     if (!file) return;
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 20 * 1024 * 1024) {
       setError('Выберите PNG, JPEG или WebP до 20 МБ.');
       return;
     }
-    const url = URL.createObjectURL(file);
-    try { await importImage(url); } finally { URL.revokeObjectURL(url); }
+    await importImage(file);
   };
 
   const selectTool = (next: Tool) => {
@@ -213,6 +227,20 @@ export function SketchCanvas({ onChange, onSettings, initial, frames, reference,
     context()?.putImageData(current.snapshot, 0, 0);
     setBlank(!colored(current.snapshot));
   };
+  // Capture can be lost before pointerup. A brush already painted its path,
+  // but a shape is still a preview. Never draw at lostpointercapture's (0, 0).
+  const finishInterruptedStroke = () => {
+    const current = stroke.current;
+    if (!current) return;
+    if (!isBrush(current.tool)) { cancel(); return; }
+    stroke.current = null;
+    commit();
+  };
+  const lostCapture = (event: PointerEvent) => {
+    if (canvasRef.current?.hasPointerCapture(event.pointerId)) return;
+    navigation.up(event.pointerId);
+    if (stroke.current?.id === event.pointerId) finishInterruptedStroke();
+  };
   const start = (event: PointerEvent) => {
     const ctx = context();
     if (!ctx || event.button > 1) return;
@@ -230,12 +258,12 @@ export function SketchCanvas({ onChange, onSettings, initial, frames, reference,
     const point = coordinates(event);
     keys.alt = event.altKey;
     keys.shift = event.shiftKey;
-    if (picking || (event.altKey && isBrush(tool))) {
+    if (picking || (event.altKey && (isBrush(tool) || tool === 'bucket'))) {
       sample(point);
       return;
     }
     if (hold.current) hold.current.used = true;
-    const start = snapPoint(point, snap && !isBrush(tool));
+    const start = snapPoint(point, snap && !isBrush(tool) && tool !== 'bucket');
     setBlank(false);
     stroke.current = {
       id: event.pointerId, touch: event.pointerType === 'touch', start: { ...start }, last: start,
@@ -248,8 +276,15 @@ export function SketchCanvas({ onChange, onSettings, initial, frames, reference,
     const current = stroke.current;
     if (cursor.current && event.pointerType !== 'touch') {
       const rect = navigation.frame.current!.getBoundingClientRect();
-      cursor.current.style.left = (event.clientX - rect.left) + 'px';
-      cursor.current.style.top = (event.clientY - rect.top) + 'px';
+      let x = event.clientX - rect.left, y = event.clientY - rect.top;
+      if (snapCursor) {
+        const point = snapPoint(coordinates(event), true);
+        const paper = canvasRef.current!.getBoundingClientRect();
+        x = paper.left - rect.left + point.x * paper.width / frameWidth;
+        y = paper.top - rect.top + point.y * paper.height / frameHeight;
+      }
+      cursor.current.style.left = x + 'px';
+      cursor.current.style.top = y + 'px';
       cursor.current.hidden = false;
     }
     if (navigation.move(event) || !current || current.id !== event.pointerId) return;
@@ -262,6 +297,13 @@ export function SketchCanvas({ onChange, onSettings, initial, frames, reference,
     const current = stroke.current;
     if (!current || current.id !== event.pointerId) return;
     if (aborted) { cancel(); return; }
+    if (current.tool === 'bucket') {
+      if (!fillRegion(current.snapshot, current.start, current.color)) { cancel(); return; }
+      stroke.current = null;
+      context()?.putImageData(current.snapshot, 0, 0);
+      commit();
+      return;
+    }
     const point = coordinates(event);
     if (!draw(point)) {
       cancel();
@@ -335,6 +377,7 @@ export function SketchCanvas({ onChange, onSettings, initial, frames, reference,
       case 'KeyR': selectTool('rect'); break;
       case 'KeyO': selectTool('ellipse'); break;
       case 'KeyL': selectTool('line'); break;
+      case 'KeyF': selectTool('bucket'); break;
       case 'KeyI': setPicking(v => !v); setHand(false); break;
       case 'KeyG': setGrid(v => !v); break;
       case 'KeyS': setSnap(v => !v); break;
@@ -356,7 +399,7 @@ export function SketchCanvas({ onChange, onSettings, initial, frames, reference,
     const dialog = canvasRef.current?.closest<HTMLElement>('[role="dialog"]');
     if (!dialog || !active) return;
     const key = (e: KeyboardEvent) => handleKey.current(e);
-    const interrupt = () => { cancel(); releaseKeys(); navigation.stop(); };
+    const interrupt = () => { finishInterruptedStroke(); releaseKeys(); navigation.stop(); };
     dialog.addEventListener('keydown', key, true);
     window.addEventListener('keyup', key);
     window.addEventListener('blur', interrupt);
@@ -364,13 +407,14 @@ export function SketchCanvas({ onChange, onSettings, initial, frames, reference,
       dialog.removeEventListener('keydown', key, true);
       window.removeEventListener('keyup', key);
       window.removeEventListener('blur', interrupt);
-      interrupt();
+      cancel(); releaseKeys(); navigation.stop();
     };
   }, [active]);
 
   const shape = tool === 'ellipse' || tool === 'rect';
   const moving = hand || space || navigation.panning;
   const ring = isBrush(tool) && !picking && !moving;
+  const snapCursor = snap && (shape || tool === 'line') && !picking && !moving;
   return (
     <section className={styles.sketch} aria-label="Эскиз">
       <Toolbar className={styles.sketchTools} aria-label="Инструменты эскиза">
@@ -381,7 +425,9 @@ export function SketchCanvas({ onChange, onSettings, initial, frames, reference,
             return <IconButton key={id} variant={selected ? 'primary' : 'ghost'} aria-pressed={selected}
               aria-label={label} title={title} onClick={() => selectTool(id)}><Icon size={18} /></IconButton>;
           })}
-          <IconButton variant={shape && fill ? 'primary' : 'ghost'} aria-label="Заливка" title="Заливка фигур" aria-pressed={shape && fill} disabled={!shape} onClick={() => setFill(v => !v)}><PaintBucket size={17} /></IconButton>
+          {shape && <Button size="sm" variant={fill ? 'primary' : 'secondary'} aria-pressed={fill}
+            aria-label="Заливка новых фигур" title="Заливка новых прямоугольников и эллипсов"
+            onClick={() => setFill(v => !v)}>С заливкой</Button>}
         </div>
         <div className={styles.toolGroup} role="group" aria-label="Палитра">
           {palette.map(([label, value]) => <IconButton key={value} size="sm" variant="ghost" aria-label={label} title={label} aria-pressed={color === value && tool !== 'eraser'} onClick={() => chooseColor(value)}>
@@ -392,26 +438,40 @@ export function SketchCanvas({ onChange, onSettings, initial, frames, reference,
             <input aria-label="Цвет кисти" type="color" value={color} onInput={e => chooseColor(e.currentTarget.value)} />
           </label>
         </div>
-        <div className={styles.range}><RangeField label={tool === 'eraser' ? 'Ластик' : 'Толщина'} size="compact" min={1} max={50} value={width} valueLabel={width + ' px'} onInput={e => setWidth(Number(e.currentTarget.value))} /></div>
+        {tool === 'bucket' ? <small className={styles.muted}>Нажмите внутри контура</small> :
+          <div className={styles.range}><RangeField label={tool === 'eraser' ? 'Ластик' : 'Толщина'} size="compact" min={1} max={50} value={width} valueLabel={width + ' px'} onInput={e => setWidth(Number(e.currentTarget.value))} /></div>}
       </Toolbar>
-      <input ref={fileRef} hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={e => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ''; void upload(file); }} />
-      <div className={styles.canvasStage} style={{ aspectRatio }}>
+      <input ref={referenceInput} hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={e => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ''; void upload(file); }} />
+      <div className={styles.canvasStage} style={{ aspectRatio }} data-dragging={dragging}
+        onDragOver={event => {
+          if (!Array.from(event.dataTransfer?.types ?? []).includes('Files')) return;
+          event.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
+        onDrop={event => {
+          setDragging(false);
+          event.preventDefault();
+          void upload(event.dataTransfer?.files[0]);
+        }}>
         <div ref={navigation.frame} className={styles.canvasFrame} style={{ aspectRatio, width: 'min(100%, ' + (100 * frameWidth / frameHeight) + 'cqh)' }}>
           <div className={styles.paper} style={{ transform: 'translate(' + (100 * view.x) + '%, ' + (100 * view.y) + '%) scale(' + view.zoom + ')' }}>
             <canvas ref={canvasRef} tabIndex={0} aria-label="Полотно эскиза" width={frameWidth} height={frameHeight}
               style={{ cursor: navigation.panning ? 'grabbing' : moving ? 'grab' : ring ? 'none' : 'crosshair' }}
               onPointerDown={start} onPointerMove={move} onPointerUp={e => end(e)} onPointerCancel={e => end(e, true)}
-              onLostPointerCapture={e => end(e, true)} onPointerLeave={() => { if (cursor.current) cursor.current.hidden = true; }} />
+              onLostPointerCapture={lostCapture} onPointerLeave={() => { if (cursor.current) cursor.current.hidden = true; }} />
             {grid && <div aria-hidden="true" className={styles.grid} style={{ ['--grid-line']: 1 / view.zoom + 'px', backgroundSize: (100 * gridStep / frameWidth) + '% ' + (100 * gridStep / frameHeight) + '%' }} />}
           </div>
-          <span ref={cursor} className={styles.brushCursor} hidden aria-hidden="true"
-            style={{ width: (100 * width * view.zoom / frameWidth) + '%', visibility: ring ? 'visible' : 'hidden' }} />
-          {blank && <div className={styles.blank} aria-hidden="true"><Pencil size={24} />Нарисуйте эскиз<small>или оставьте холст пустым</small></div>}
+          <span key={snapCursor ? 'snap' : 'brush'} ref={cursor} className={styles.brushCursor} hidden aria-hidden="true"
+            data-snap={snapCursor} style={{ width: snapCursor ? '10px' : (100 * width * view.zoom / frameWidth) + '%',
+              visibility: ring || snapCursor ? 'visible' : 'hidden' }} />
+          {(blank || dragging) && <div className={styles.blank} aria-hidden="true"><Pencil size={24} />
+            {dragging ? 'Открыть на холсте' : 'Нарисуйте скетч'}<small>{dragging ? 'Замену можно отменить' : 'или перетащите сюда изображение'}</small>
+          </div>}
         </div>
       </div>
       {error && <Notice tone="error" role="alert">{error}</Notice>}
       <Toolbar className={styles.utilities} aria-label="Холст">
-        <Button variant="secondary" aria-label="Загрузить референс" iconBefore={<ImagePlus size={16} />} onClick={() => fileRef.current?.click()}>Референс</Button>
         <div className={styles.toolGroup}>
           <IconButton variant={hand ? 'primary' : 'ghost'} aria-label="Перемещать холст" aria-pressed={hand} title="Перемещать холст (Пробел)" onClick={() => { setHand(v => !v); setPicking(false); }}><Hand size={17} /></IconButton>
           <IconButton variant="ghost" aria-label="Уменьшить" disabled={view.zoom <= 1} onClick={() => navigation.zoom(1 / 1.25)}><Minus size={17} /></IconButton>
@@ -420,14 +480,15 @@ export function SketchCanvas({ onChange, onSettings, initial, frames, reference,
         </div>
         <div className={styles.toolGroup}>
           <IconButton variant={grid ? 'primary' : 'ghost'} aria-pressed={grid} aria-label="Сетка эскиза (G)" title="Сетка только в редакторе (G)" onClick={() => setGrid(v => !v)}><Grid3X3 size={17} /></IconButton>
-          <IconButton variant={snap ? 'primary' : 'ghost'} aria-label="Привязка к сетке" title="Привязка фигур и отрезков к сетке (S)" aria-pressed={snap} onClick={() => setSnap(v => !v)}><Magnet size={17} /></IconButton>
+          <IconButton variant={snap ? 'primary' : 'ghost'} aria-label="Привязка к сетке" title="Привязка фигур и отрезков даже при скрытой сетке (S)" aria-pressed={snap} onClick={() => setSnap(v => !v)}><Magnet size={17} /></IconButton>
           <IconButton variant="ghost" disabled={position.index === 0} aria-label="Отменить" title="Отменить (Ctrl/⌘+Z)" onClick={() => travel(-1)}><Undo2 size={18} /></IconButton>
           <IconButton variant="ghost" disabled={position.index >= position.count - 1} aria-label="Повторить" title="Повторить (Ctrl/⌘+Shift+Z)" onClick={() => travel(1)}><Redo2 size={18} /></IconButton>
           <IconButton variant="ghost" disabled={blank} aria-label="Очистить эскиз" title="Очистить эскиз" onClick={() => setConfirmClear(true)}><Trash2 size={17} /></IconButton>
           <IconButton variant="ghost" aria-label="Управление эскизом" title="Управление и горячие клавиши" onClick={() => setHelp(true)}><Keyboard size={18} /></IconButton>
         </div>
+        {children}
       </Toolbar>
-      {!isBrush(tool) && <Toolbar className={styles.shapeOptions} aria-label="Параметры фигуры">
+      {(shape || tool === 'line') && <Toolbar className={styles.shapeOptions} aria-label="Параметры фигуры">
         {shape && <Button size="sm" variant={center ? 'primary' : 'secondary'} aria-pressed={center} iconBefore={<Crosshair size={14} />} onClick={() => setCenter(v => !v)}>Из центра</Button>}
         <Button size="sm" variant={constrain ? 'primary' : 'secondary'} aria-pressed={constrain} onClick={() => setConstrain(v => !v)}>{tool === 'line' ? 'Шаг 45°' : tool === 'ellipse' ? 'Круг' : 'Квадрат'}</Button>
       </Toolbar>}

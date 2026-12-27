@@ -1,11 +1,12 @@
 /** @jsxImportSource preact */
-import { Check, Copy, Download, DraftingCompass, ExternalLink, Images, ImageUp, Layers2, Map, Maximize2, Mountain, Pencil, RectangleHorizontal, RectangleVertical, RotateCcw, Save, Sparkles, Square, UserRound, X } from 'lucide-react';
+import { Check, ChevronDown, Copy, Download, DraftingCompass, ExternalLink, FolderOpen, ImagePlus, Images, ImageUp, Layers2, Map, Maximize2, Mountain, Pencil, RectangleHorizontal, RectangleVertical, RotateCcw, Save, Sparkles, Square, UserRound, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useStream } from '../../core/hooks/useStream';
 import { gameStore, sceneTableStore } from '../../stores/gameStores';
+import { publicAssetUrl } from '../../domain/content/publicAssets';
 import { DEFAULT_SCENE_BACKGROUND_FRAMING } from '../../domain/tabletop/sceneBackground';
 import { assetService, persistenceService, sceneTableService } from '../../services/serviceRegistry';
-import { Badge, Button, ChoiceCard, ConfirmDialog, Dialog, IconButton, Notice, SectionHeader, SegmentedControl, SelectField, Surface, TabButton, Tabs, TextAreaField, TextField, Toolbar } from '../../ui/components/common';
+import { ActionMenu, Badge, Button, ChoiceCard, ConfirmDialog, Dialog, IconButton, Notice, SectionHeader, SegmentedControl, SelectField, Surface, TabButton, Tabs, TextAreaField, TextField, Toolbar, WorldAssetPickerDialog } from '../../ui/components/common';
 import { generateRpgImage, imageGatewayConfigured, type ImageGateway } from './imageGateway';
 import { imageStyles, type ImageMode, type ImageModel, type ImageQuality, type ImageSize, type ImageStyle } from './prompt';
 import { compileManualPrompt, copySketchPng, pastedImageFiles, pngSketchBlob, validateImportedImage } from './manualHandoff';
@@ -29,6 +30,7 @@ interface Result {
   savedAssetId?: string;
 }
 export interface ImageGeneratorDialogProps {
+  standalone?: boolean;
   onClose: () => void;
   initialSceneId?: string;
   /** Authorized server gateway, explicitly available for this session. */
@@ -38,7 +40,7 @@ export interface ImageGeneratorDialogProps {
 }
 
 export function ImageGeneratorDialog(props: ImageGeneratorDialogProps) {
-  return <DraftLoader onClose={props.onClose} render={({ session, draft, frames }) =>
+  return <DraftLoader standalone={props.standalone} onClose={props.onClose} render={({ session, draft, frames }) =>
     <Editor key={session.key} {...props} session={session} initial={draft} frames={frames} />} />;
 }
 
@@ -48,7 +50,7 @@ interface EditorProps extends ImageGeneratorDialogProps {
   frames: ImageData[];
 }
 
-function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initial, frames }: EditorProps) {
+function Editor({ standalone, onClose, initialSceneId, onAssetSaved, gateway, session, initial, frames }: EditorProps) {
   const sceneTable = useStream(sceneTableService.sceneTable$);
   const initialGameId = useRef(gameStore.get().id);
   const [draft, setDraft] = useState(initial);
@@ -59,7 +61,8 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
   const [draftError, setDraftError] = useState('');
   const [draftBusy, setDraftBusy] = useState(false);
   const [discard, setDiscard] = useState(false);
-  const [reference, setReference] = useState<{ url: string; serial: number }>();
+  const [reference, setReference] = useState<{ source: Blob | string }>();
+  const [pickingImage, setPickingImage] = useState(false);
   const [results, setResults] = useState<Result[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
   const [galleryOpen, setGalleryOpen] = useState(false);
@@ -82,11 +85,14 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
   const [sketchFallback, setSketchFallback] = useState(false);
   const [promptFallback, setPromptFallback] = useState(false);
   const [importing, setImporting] = useState(false);
+  const referenceInput = useRef<HTMLInputElement>(null);
   const importInput = useRef<HTMLInputElement>(null);
   const nextId = useRef(1);
   const pending = useRef<AbortController | null>(null);
   const urls = useRef<string[]>([]);
   const mounted = useRef(true);
+  const acceptedClose = useRef(false);
+  const unsavedResults = results.some(item => !item.savedAssetId);
   const current = results.find(item => item.id === selected);
   const viewingResult = galleryOpen && !!current;
   const showGallery = (show: boolean) => {
@@ -95,7 +101,7 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
     workspace.current?.scrollTo(0, 0);
     settings.current?.scrollTo(0, 0);
   };
-  const configured = !!gateway || imageGatewayConfigured();
+  const configured = !standalone && (!!gateway || imageGatewayConfigured());
   const scenes = Object.values(sceneTable.scenes);
 
   useEffect(() => () => {
@@ -130,13 +136,18 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
 
   useEffect(() => {
     const guard = (event: BeforeUnloadEvent) => {
-      if (!session.dirty) return;
+      if (session.stagePending() && !unsavedResults && !busy) return;
       event.preventDefault();
       event.returnValue = '';
     };
+    const leave = () => { session.stagePending(); };
     window.addEventListener('beforeunload', guard);
-    return () => window.removeEventListener('beforeunload', guard);
-  }, [session]);
+    window.addEventListener('pagehide', leave);
+    return () => {
+      window.removeEventListener('beforeunload', guard);
+      window.removeEventListener('pagehide', leave);
+    };
+  }, [session, unsavedResults, busy]);
 
   const resetDraft = async () => {
     setConfirmReset(false);
@@ -164,7 +175,7 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
     showGallery(true);
   };
   const importResults = async (files: File[]) => {
-    if (!files.length || importing || saving || busy) return;
+    if (standalone || !files.length || importing || saving || busy) return;
     setImporting(true); setError(''); setStatus('');
     let imported = 0;
     let invalid = 0;
@@ -214,6 +225,7 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
   };
 
   const save = async (sceneId?: string) => {
+    if (standalone) return;
     if (!current || saving || busy || importing) return;
     if (gameStore.get().id !== initialGameId.current) { setError('Игра изменилась. Откройте генератор в нужном мире.'); return; }
     if (sceneId && !sceneTableStore.get().scenes[sceneId]) { setError('Сцена больше не существует.'); return; }
@@ -255,8 +267,23 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
     anchor.download = current.name + (current.blob.type === 'image/webp' ? '.webp' : current.blob.type === 'image/jpeg' ? '.jpg' : '.png');
     anchor.click();
   };
-  const unsavedResults = results.some(item => !item.savedAssetId);
+  // Same-document Back does not fire beforeunload. Keep the editor mounted
+  // for the same confirmation as Close when the gallery would be discarded.
+  const entry = useRef({ url: window.location.href, state: window.history.state });
+  useLayoutEffect(() => {
+    const traverse = (event: Event) => {
+      if (acceptedClose.current || window.location.href === entry.current.url) return;
+      if (!saving && !importing && !draftBusy && !busy && !unsavedResults && !draftError && session.stagePending()) return;
+      event.preventDefault();
+      window.history.pushState(entry.current.state, '', entry.current.url);
+      void close();
+    };
+    window.addEventListener('daggerheart-play:before-traverse', traverse);
+    return () => window.removeEventListener('daggerheart-play:before-traverse', traverse);
+  }, [session, saving, importing, draftBusy, busy, unsavedResults, draftError, pickingImage]);
   const close = async () => {
+    // Escape can arrive before the picker has moved focus into its portal.
+    if (pickingImage) { setPickingImage(false); return; }
     if (saving || importing || draftBusy) return;
     setDraftBusy(true);
     try {
@@ -280,7 +307,7 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
     }
   };
   const saveSketch = async () => {
-    if (locked || !sketch || sketchAsset) return;
+    if (standalone || locked || !sketch || sketchAsset) return;
     setSaving(true);
     setSketchError('');
     try {
@@ -295,7 +322,7 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
     try {
       await copySketchPng(sketch);
       setSketchFallback(false);
-      setCopyStatus('Эскиз скопирован как PNG.');
+      setCopyStatus('Скетч скопирован.');
     } catch {
       setSketchFallback(true);
       setCopyStatus('Не удалось скопировать PNG. Скачайте эскиз файлом.');
@@ -327,13 +354,6 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
           <TabButton active={!viewingResult} onClick={() => showGallery(false)}><Pencil size={15} />Эскиз</TabButton>
           <TabButton active={viewingResult} onClick={() => showGallery(true)}><Images size={16} />Галерея <Badge>{results.length}</Badge></TabButton>
         </Tabs>}
-        {!viewingResult && <div className={styles.sketchSave}>
-          {sketchAsset
-            ? <span role="status" className={styles.muted}><Check size={14} /> {sketchAsset.name} в файлах мира</span>
-            : <Button variant="secondary" size="sm" iconBefore={<Save size={15} />} disabled={!sketch || locked}
-                title="Сохранить скетч в файлы мира" aria-label="Сохранить скетч в файлы мира"
-                onClick={() => void saveSketch()}>Сохранить скетч</Button>}
-        </div>}
         <IconButton variant="ghost" title="Сбросить черновик" aria-label="Сбросить черновик" onClick={() => setConfirmReset(true)} disabled={locked}><RotateCcw size={17} /></IconButton>
         <IconButton variant="ghost" title="Закрыть" aria-label="Закрыть генератор" onClick={close} disabled={saving || importing || draftBusy}><X size={21} /></IconButton>
       </header>
@@ -355,13 +375,22 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
             </SelectField>
             <div className={styles.format}>
               <span>Формат</span>
-              <SegmentedControl<ImageSize> label="Ориентация" layout="equal" tone="gold" value={size} onChange={size => update({ size })} options={[
+              <SegmentedControl<ImageSize> label="Ориентация" size="md" layout="equal" tone="gold" value={size} onChange={size => update({ size })} options={[
                 { value: '1536x1024', label: <span title="Горизонтальный"><RectangleHorizontal size={18} />3:2</span> },
                 { value: '1024x1024', label: <span title="Квадрат"><Square size={15} />1:1</span> },
                 { value: '1024x1536', label: <span title="Вертикальный"><RectangleVertical size={18} />2:3</span> }
               ]} />
             </div>
           </div>
+          {!viewingResult && <div className={styles.sketchFiles}>
+            <SectionHeader title="Добавить фон" actions={sketch && <small className={styles.muted}>Заменит рисунок</small>} />
+            <div className={standalone ? undefined : styles.copyActions}>
+              <Button fullWidth={standalone} size="sm" disabled={locked} iconBefore={<ImagePlus size={15} />} aria-label="Загрузить на холст с устройства"
+                title="Заменить рисунок на холсте. Это можно отменить." onClick={() => referenceInput.current?.click()}>С устройства</Button>
+              {!standalone && <Button size="sm" disabled={locked} iconBefore={<FolderOpen size={15} />} aria-label="Загрузить на холст из файлов мира"
+                title="Открыть копию на холсте. Оригинал останется в файлах мира." onClick={() => setPickingImage(true)}>Из файлов мира</Button>}
+            </div>
+          </div>}
           {viewingResult && <div className={styles.saveFields}>
             <TextField label="Название файла" value={current.name} disabled={saving || !!current.savedAssetId} onInput={e => { const name = e.currentTarget.value; setResults(items => items.map(item => item.id === current.id ? { ...item, name } : item)); }} />
             {current.savedAssetId && !status && <p className={styles.muted}><Check size={14} /> Сохранено в файлах мира</p>}
@@ -374,22 +403,21 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
             {status && <Notice tone="success" role="status">{status}</Notice>}
           </div>}
           <div className={styles.handoff}>
-            <SectionHeader title="Подготовить" />
+            <SectionHeader title="Внешний генератор" />
+            <p className={styles.muted}>Сервис откроется в новой вкладке. Вставьте туда {sketch ? 'промпт, а затем скетч' : 'скопированный промпт'}.</p>
+            <ActionMenu ariaLabel="Генераторы изображений" items={generators.map(([label, url]) => ({
+              id: url, label, icon: <ExternalLink size={14} />,
+              onSelect: () => window.open(url, '_blank', 'noopener,noreferrer')
+            }))} renderTrigger={props =>
+              <Button {...props} fullWidth size="sm" iconBefore={<ExternalLink size={15} />} iconAfter={<ChevronDown size={14} />}>Открыть генератор</Button>
+            } />
             <div className={styles.copyActions}>
-              <Button variant={viewingResult ? 'secondary' : 'primary'} iconBefore={<Copy size={15} />} aria-label="Копировать промпт" disabled={!description.trim() && !sketch} onClick={() => void copyPrompt()}>Копировать промпт</Button>
-              <Button variant="secondary" iconBefore={<Copy size={15} />} aria-label="Копировать скетч" title="Копировать скетч (PNG)" disabled={!sketch} onClick={() => void copySketch()}>Копировать скетч</Button>
+              <Button variant={viewingResult ? 'secondary' : 'primary'} iconBefore={<Copy size={15} />} aria-label="Копировать промпт" title="Копировать описание, стиль и формат в буфер обмена" disabled={!description.trim() && !sketch} onClick={() => void copyPrompt()}>Копировать промпт</Button>
+              <Button variant="secondary" iconBefore={<Copy size={15} />} aria-label="Копировать скетч" title="Копировать скетч в буфер обмена (PNG)" disabled={!sketch} onClick={() => void copySketch()}>Копировать скетч</Button>
             </div>
             {copyStatus && <small role="status" className={styles.muted}>{copyStatus}</small>}
-            {sketchFallback && sketch && <Button fullWidth size="sm" variant="ghost" iconBefore={<Download size={14} />} onClick={downloadSketch}>Скачать эскиз (PNG)</Button>}
+            {viewingResult && sketchFallback && sketch && <Button fullWidth size="sm" variant="ghost" iconBefore={<Download size={14} />} onClick={downloadSketch}>Скачать скетч на устройство (PNG)</Button>}
             {promptFallback && <TextAreaField label="Готовый промпт" readOnly rows={5} value={compileManualPrompt({ mode, style, description, hasSketch: !!sketch }, size)} />}
-          </div>
-          <div className={styles.generators}>
-            <SectionHeader title="Открыть генератор" />
-            <div className={styles.copyActions}>
-              {generators.map(([label, url]) =>
-                <Button key={url} variant="ghost" size="sm" aria-label={`Открыть ${label}`} iconAfter={<ExternalLink size={13} />}
-                  onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}>{label}</Button>)}
-            </div>
           </div>
           {configured && !viewingResult && <>
             <div className={styles.divider} />
@@ -409,26 +437,37 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
             <Button fullWidth variant="primary" iconBefore={<Sparkles size={17} />} disabled={!canGenerate} onClick={() => void generate()}>{busy ? 'Генерация…' : 'Сгенерировать'}</Button>
           </>}
           {busy && <Button fullWidth variant="ghost" onClick={() => pending.current?.abort()}>Отменить запрос</Button>}
-          <div className={styles.importZone} data-dragging={dragging} tabIndex={0} role="group" aria-label="Вставить готовое изображение" onPaste={pasteResult}
-            onDragOver={e => { if (Array.from(e.dataTransfer?.types ?? []).includes('Files')) { e.preventDefault(); setDragging(true); } }}
-            onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false); }}
-            onDrop={e => { setDragging(false); const files = Array.from(e.dataTransfer?.files ?? []); if (files.length) { e.preventDefault(); void importResults(files); } }}>
-            <ImageUp size={22} aria-hidden="true" />
-            <strong>Добавить в библиотеку мира</strong>
-            <small>Перетащите файл или вставьте его сюда ({pasteShortcut}), затем нажмите «Сохранить».</small>
-            <Button size="sm" variant="secondary" disabled={locked} onClick={() => importInput.current?.click()}>{importing ? 'Открываем…' : 'Загрузить файл'}</Button>
-          </div>
-          <input ref={importInput} hidden type="file" multiple accept="image/png,image/jpeg,image/webp" onChange={e => { const files = Array.from(e.currentTarget.files ?? []); e.currentTarget.value = ''; void importResults(files); }} />
+          {!standalone && <>
+            <div className={styles.importZone} data-dragging={dragging} tabIndex={0} role="group" aria-label="Вставить готовое изображение" onPaste={pasteResult}
+              onDragOver={e => { if (Array.from(e.dataTransfer?.types ?? []).includes('Files')) { e.preventDefault(); setDragging(true); } }}
+              onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false); }}
+              onDrop={e => { setDragging(false); const files = Array.from(e.dataTransfer?.files ?? []); if (files.length) { e.preventDefault(); void importResults(files); } }}>
+              <Button variant="ghost" fullWidth disabled={locked} iconBefore={<ImageUp size={18} />}
+                onClick={() => importInput.current?.click()}>{importing ? 'Открываем…' : viewingResult ? 'Загрузить ещё' : 'Загрузить результат'}</Button>
+              <small>Перетащите или вставьте картинку ({pasteShortcut}), чтобы сохранить её в файлах мира.</small>
+            </div>
+            <input ref={importInput} hidden type="file" multiple accept="image/png,image/jpeg,image/webp" onChange={e => { const files = Array.from(e.currentTarget.files ?? []); e.currentTarget.value = ''; void importResults(files); }} />
+          </>}
           {error && <Notice tone="error" role="alert">{error}</Notice>}
         </Surface>
         <div className={styles.stage}>
           <div className={styles.canvasPanel} hidden={viewingResult}>
-            <SketchCanvas key={resetCount} active={!viewingResult && !draftBusy} onChange={update} onSettings={tools => update({ tools })}
-              initial={resetCount ? emptyDraft : initial} frames={resetCount ? [] : frames} reference={reference} size={size} />
+            <SketchCanvas referenceInput={referenceInput} key={resetCount} active={!viewingResult && !draftBusy && !pickingImage} onChange={update} onSettings={tools => update({ tools })}
+              initial={resetCount ? emptyDraft : initial} frames={resetCount ? [] : frames} reference={reference} size={size}>
+              <div className={styles.sketchOutput} role="group" aria-label="Сохранение скетча">
+                {!standalone && (sketchAsset
+                  ? <span role="status" className={styles.saved} title={sketchAsset.name + ' в файлах мира'}><Check size={14} /> {sketchAsset.name} в мире</span>
+                  : <Button size="sm" iconBefore={<Save size={15} />} disabled={!sketch || locked}
+                      title="Сохранить скетч в файлы мира" aria-label="Сохранить скетч в файлы мира"
+                      onClick={() => void saveSketch()}>Сохранить в файлы мира</Button>)}
+                <Button variant={standalone ? "secondary" : "ghost"} size="sm" disabled={!sketch} title="Скачать скетч на устройство" aria-label="Скачать скетч на устройство (PNG)"
+                  iconBefore={<Download size={14} />} onClick={downloadSketch}>{standalone ? 'Скачать скетч (PNG)' : 'Скачать PNG'}</Button>
+              </div>
+            </SketchCanvas>
           </div>
           {viewingResult && <section className={styles.resultPanel} aria-label="Галерея">
             <Toolbar className={styles.resultActions}>
-              <Button variant="secondary" iconBefore={<Layers2 size={16} />} onClick={() => { setReference({ url: current.url, serial: Date.now() }); showGallery(false); }}>В эскиз</Button>
+              <Button variant="secondary" iconBefore={<Layers2 size={16} />} onClick={() => { setReference({ source: current.blob }); showGallery(false); }}>Рисовать поверх</Button>
               <Button variant="secondary" iconBefore={<Download size={16} />} onClick={download}>Скачать</Button>
               <IconButton variant="ghost" aria-label="Развернуть изображение" title="Развернуть изображение" onClick={() => setPreviewOpen(true)}><Maximize2 size={18} /></IconButton>
             </Toolbar>
@@ -444,6 +483,12 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
           </section>}
         </div>
       </div>
+      {!standalone && pickingImage && <WorldAssetPickerDialog kind="image" onClose={() => setPickingImage(false)}
+        onSelect={async asset => {
+          const source = asset.storage === 'remote' ? publicAssetUrl(asset.url ?? '') : await assetService.getBlob(asset.id);
+          if (!source) throw new Error('Изображение недоступно на этом устройстве.');
+          setReference({ source });
+        }} />}
       {previewOpen && current && <Dialog aria-label="Просмотр изображения" className={styles.fullPreview} onClose={() => setPreviewOpen(false)}>
         <header className={styles.header}>
           <div><h2>{current.name}</h2></div>
@@ -453,7 +498,7 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
         <div className={styles.fullPreviewImage}><img src={current.url} alt="Полноразмерное изображение" /></div>
       </Dialog>}
       {confirmReplace && <ConfirmDialog title="Заменить фон сцены?" body="Текущая картинка останется в файлах мира. Новый фон будет назначен выбранной сцене." destructive={false} confirmLabel="Заменить" onCancel={() => setConfirmReplace(false)} onConfirm={() => { setConfirmReplace(false); void save(targetScene); }} />}
-      {confirmReset && <ConfirmDialog title="Сбросить черновик?" body="Описание, эскиз и настройки этого мира будут сброшены. Галерея и файлы мира останутся."
+      {confirmReset && <ConfirmDialog title="Сбросить черновик?" body={standalone ? "Описание, эскиз и настройки будут сброшены." : "Описание, эскиз и настройки этого мира будут сброшены. Галерея и файлы мира останутся."}
         confirmLabel="Сбросить" onCancel={() => setConfirmReset(false)} onConfirm={() => void resetDraft()} />}
       {(confirmClose || discard) && <ConfirmDialog title={discard ? 'Закрыть без сохранения?' : 'Закрыть генератор?'}
         body={[
@@ -463,7 +508,7 @@ function Editor({ onClose, initialSceneId, onAssetSaved, gateway, session, initi
         ].filter(Boolean).join(' ')}
         confirmLabel={discard ? 'Закрыть без сохранения' : 'Закрыть'}
         onCancel={() => { setConfirmClose(false); setDiscard(false); }}
-        onConfirm={() => { pending.current?.abort(); onClose(); }} />}
+        onConfirm={() => { acceptedClose.current = true; pending.current?.abort(); onClose(); }} />}
     </Dialog>
   );
 }

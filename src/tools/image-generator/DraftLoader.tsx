@@ -9,33 +9,33 @@ import { Button, ConfirmDialog, Dialog, Notice, Toolbar } from '../../ui/compone
 import { draftKey, localDraft, type DraftSession } from './imageDraft';
 
 type Loaded = Awaited<ReturnType<DraftSession['load']>> & { session: DraftSession };
-type Props = { onClose: () => void; render: (data: Loaded) => VNode };
+type Props = { standalone?: boolean; onClose: () => void; render: (data: Loaded) => VNode };
 
 const config = readSupabaseSessionConfig();
 
-export function DraftLoader({ onClose, render }: Props) {
+export function DraftLoader({ standalone, onClose, render }: Props) {
   const auth = useStream(supabaseMasterAuth$);
   const worlds = useStream(persistenceService.storedWorlds$);
-  const worldId = worlds.find(world => world.active)?.id;
+  const worldId = standalone ? null : worlds.find(world => world.active)?.id;
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<Loaded>();
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetting, setResetting] = useState(false);
-  const profile = !config || auth.status === 'signedOut' ? null :
+  const profile = !config || auth.status === 'signedOut' || (standalone && auth.status === 'error') ? null :
     auth.status === 'signedIn' && auth.userId ? auth.userId : undefined;
-  const key = ready && worldId && profile !== undefined ? draftKey(worldId, profile) : '';
+  const key = ready && worldId !== undefined && profile !== undefined ? draftKey(worldId, profile) : '';
 
   useEffect(() => {
     let live = true;
     setFailed(false);
     void Promise.all([
-      persistenceService.ensureActiveWorldId(),
+      !standalone && persistenceService.ensureActiveWorldId(),
       config && initializeSupabaseMasterAuth(config)
     ]).then(() => { if (live) setReady(true); }, () => { if (live) setFailed(true); });
     return () => { live = false; };
-  }, [attempt]);
+  }, [attempt, standalone]);
 
   useEffect(() => {
     let live = true;
@@ -73,7 +73,7 @@ export function DraftLoader({ onClose, render }: Props) {
           <Button disabled={resetting} variant="primary" onClick={retry}>Повторить</Button>
         </Toolbar>
       </> : <span role="status">Открываем черновик…</span>}
-      {confirmReset && <ConfirmDialog title="Сбросить черновик?" body="Удалится только черновик этого мира на устройстве. Файлы мира останутся."
+      {confirmReset && <ConfirmDialog title="Сбросить черновик?" body={standalone ? "Удалится черновик на этом устройстве." : "Удалится только черновик этого мира на устройстве. Файлы мира останутся."}
         confirmLabel="Сбросить" onConfirm={() => void reset()} onCancel={() => setConfirmReset(false)} />}
     </Dialog>
   );

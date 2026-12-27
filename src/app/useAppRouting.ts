@@ -24,7 +24,8 @@ export function useAppRouting() {
       window.location.search !== navigation.search ||
       window.location.hash !== navigation.hash
     ) {
-      window.history.pushState({}, '', navigation.url);
+      const fromGame = navigation.route === 'game-images' && routeFromLocation() === 'game';
+      window.history.pushState(fromGame ? { imageGeneratorFromGame: true } : {}, '', navigation.url);
     }
     setActiveRoute(navigation.route);
     setActiveLocation(locationSignature());
@@ -35,6 +36,10 @@ export function useAppRouting() {
 
     const handlePopState = (event: Event) => {
       if (consumeMobilePreviewHistory(event)) return;
+      if (!window.dispatchEvent(new Event('daggerheart-play:before-traverse', { cancelable: true }))) {
+        event.stopImmediatePropagation();
+        return;
+      }
       syncCurrentRoute();
     };
     const handleOpenWorkspace = (event: Event) => {

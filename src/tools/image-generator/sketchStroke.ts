@@ -1,6 +1,6 @@
 import { shapeEnds, snapPoint, type Point, type Shape } from './sketchGeometry';
 
-export type Tool = 'pen' | 'eraser' | Shape;
+export type Tool = 'pen' | 'eraser' | 'bucket' | Shape;
 export type Stroke = {
   id: number;
   touch: boolean;
@@ -18,6 +18,7 @@ export const isBrush = (tool: Tool) => tool === 'pen' || tool === 'eraser';
 
 export function drawStroke(ctx: CanvasRenderingContext2D, stroke: Stroke, pointer: Point, keys: Modifiers) {
   const { tool, last, width } = stroke;
+  if (tool === 'bucket') return false; // Applied once on release, after pinch detection.
   ctx.lineWidth = width;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -54,5 +55,61 @@ export function drawStroke(ctx: CanvasRenderingContext2D, stroke: Stroke, pointe
     if (stroke.fill) ctx.fill();
   }
   ctx.stroke();
+  return true;
+}
+
+// Four-connected, exact-colour flood fill. Mark each pixel as soon as it is
+// queued, so even a full canvas needs at most one stack entry per pixel.
+export function fillRegion(image: ImageData, point: Point, color: string) {
+  const { width, height, data } = image;
+  const x = Math.floor(point.x), y = Math.floor(point.y);
+  if (x < 0 || y < 0 || x >= width || y >= height) return false;
+  const pixels = new Uint32Array(data.buffer, data.byteOffset, width * height);
+  const ink = new Uint8Array([parseInt(color.slice(1, 3), 16), parseInt(color.slice(3, 5), 16), parseInt(color.slice(5), 16), 255]);
+  const replacement = new Uint32Array(ink.buffer)[0];
+  const start = y * width + x;
+  const source = pixels[start];
+  if (source === replacement) return false;
+  // A stroke of the same colour can leave an antialiased seam.
+  // Cover only blends between the old and new colours backed by solid ink.
+  // Never queue an edge pixel, so the fill cannot travel through the outline.
+  const original = pixels.slice();
+  const base = data.slice(start * 4, start * 4 + 4);
+  const delta = ink.map((value, channel) => Math.abs(value - base[channel]));
+  const strongest = delta.indexOf(Math.max(...delta));
+  const isBlend = (offset: number) => {
+    const t = (data[offset + strongest] - base[strongest]) / (ink[strongest] - base[strongest]);
+    if (t <= 0 || t >= 1) return false;
+    return base.every((v, channel) => Math.abs(data[offset + channel] - v - t * (ink[channel] - v)) <= 2);
+  };
+  const stack = new Uint32Array(pixels.length);
+  let count = 0;
+  const visit = (index: number, direction: number) => {
+    if (pixels[index] === replacement) return;
+    if (pixels[index] !== source) {
+      if (!direction || !isBlend(index * 4)) return;
+      const next = index + direction;
+      if (original[next] === replacement) {
+        pixels[index] = replacement;
+      } else if (original[next + direction] === replacement &&
+        (Math.abs(direction) === width || Math.floor((next + direction) / width) === Math.floor(index / width)) &&
+        (pixels[next] === replacement || isBlend(next * 4))) {
+        // A diagonal edge can cover two adjacent pixels in a row.
+        pixels[index] = pixels[next] = replacement;
+      }
+      return;
+    }
+    pixels[index] = replacement;
+    stack[count++] = index;
+  };
+  visit(start, 0);
+  while (count) {
+    const index = stack[--count];
+    const column = index % width;
+    if (column) visit(index - 1, column > 1 ? -1 : 0);
+    if (column < width - 1) visit(index + 1, column < width - 2 ? 1 : 0);
+    if (index >= width) visit(index - width, -width);
+    if (index < pixels.length - width) visit(index + width, width);
+  }
   return true;
 }

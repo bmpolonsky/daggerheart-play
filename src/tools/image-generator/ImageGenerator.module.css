@@ -1,12 +1,22 @@
 .dialog, .fullPreview {
-  width: calc(100vw - 32px);
-  height: calc(100dvh - 32px);
-  max-height: calc(100dvh - 32px) !important;
   grid-template-rows: auto minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);
   background: var(--dh-ink-900);
   padding: 0;
   gap: 0;
+}
+.fullPreview {
+  width: calc(100vw - 32px);
+  height: calc(100dvh - 32px);
+  max-height: calc(100dvh - 32px) !important;
+}
+.dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-height: 100dvh !important;
+  border-radius: 0;
 }
 .dialog [hidden] { display: none; }
 .header {
@@ -22,19 +32,15 @@
 .title { display: flex; align-items: center; gap: 10px; }
 .title svg, .importZone > svg { color: var(--dh-chrome-accent); }
 .views > button { gap: 8px; }
-.sketchSave > span { display: flex; min-height: 32px; align-items: center; gap: 6px; }
-@media (max-width: 900px) {
-  .header { flex-wrap: wrap; }
-  .sketchSave { order: 2; width: 100%; }
-  .sketchSave > * { width: 100%; justify-content: center; }
-}
+.saved { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: .78rem; color: var(--dh-paper-100); overflow-wrap: anywhere; }
+.saved svg { flex: none; color: var(--dh-chrome-accent); }
 .workspace { min-height: 0; display: grid; grid-template-columns: clamp(316px, 25vw, 368px) minmax(0, 1fr); }
 .workspace .settings {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 16px;
+  gap: 18px;
+  padding: 18px;
   overflow: auto;
   overscroll-behavior: contain;
 }
@@ -43,32 +49,34 @@
 .connection { gap: 10px; }
 .muted { font-size: .78rem; line-height: 1.4; color: var(--dh-paper-muted); margin: 0; }
 .divider { height: 1px; background: var(--dh-border); }
+.fields { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
+.fields > * { grid-column: 1 / -1; }
+.fields > .styleField, .format { grid-column: auto; }
+.styleField { min-width: 0; }
 .format { display: grid; gap: 6px; }
+.format button { padding-inline: 3px; }
 .format > span { font-size: .68rem; font-weight: 950; text-transform: uppercase; color: var(--dh-paper-muted); }
 .format button span, .modes button span { display: flex; align-items: center; justify-content: center; gap: 7px; }
-.modes button span { flex-direction: column; padding-block: 11px; }
+.modes button span { padding-block: 4px; gap: 5px; }
 .modes > button { border-radius: var(--dh-radius); padding-inline: 0; }
 .modes button[aria-pressed=true] svg, .format button[aria-pressed=true] svg { color: var(--dh-chrome-accent); }
-.handoff { border-top: 1px solid var(--dh-border); padding-top: 12px; gap: 9px; }
-.generators { display: grid; gap: 5px; }
-.generators .copyActions { gap: 2px 8px; }
-.generators .copyActions > button { justify-content: space-between; }
-.generators svg { color: var(--dh-paper-muted); }
+.sketchFiles, .handoff { display: grid; gap: 9px; border-top: 1px solid var(--dh-border); padding-top: 14px; }
+.sketchFiles { gap: 8px; }
+.sketchOutput { display: flex; align-items: center; gap: 8px; }
+.sketchOutput > button { padding-inline: 8px; gap: 6px; }
 .copyActions { display: grid; grid-template-columns: 1.05fr 1fr; gap: 8px; }
 .copyActions > button { padding-inline: 4px; gap: 5px; }
 .importZone {
   display: grid;
-  justify-items: center;
   text-align: center;
-  gap: 7px;
-  padding: 16px;
-  margin-top: auto;
+  padding: 8px 10px 14px;
   border: 1px dashed var(--dh-border-strong);
   border-radius: var(--dh-radius);
-  font-size: .91rem;
 }
+.importZone svg { color: var(--dh-chrome-accent); }
 .importZone:is(:focus-within, [data-dragging=true]) { background: var(--dh-control-active); border-color: var(--dh-chrome-accent); outline: none; }
-.importZone small { color: var(--dh-paper-muted); max-width: 270px; font-size: .78rem; line-height: 1.4; }
+.importZone small { color: var(--dh-paper-muted); font-size: .75rem; line-height: 1.4; }
+.canvasStage[data-dragging=true] .blank { background: var(--dh-glass-strong); color: var(--dh-chrome-accent); }
 .stage {
   min-height: 0;
   overflow: auto;
@@ -85,6 +93,9 @@
   background: var(--dh-glass);
 }
 .toolGroup { display: flex; align-items: center; gap: 2px; }
+@media (max-width: 380px) {
+  .sketchTools .toolGroup { flex-wrap: wrap; justify-content: center; }
+}
 .swatch { width: 19px; height: 19px; border-radius: 50%; }
 [aria-pressed=true] > .swatch { outline: 1px solid var(--dh-paper-100); outline-offset: 3px; }
 .color { display: inline-flex; gap: 4px; align-items: center; margin-left: 6px; color: var(--dh-paper-muted); }
@@ -134,41 +145,44 @@
   .workspace .settings { padding: 14px; gap: 14px; }
   .fields, .saveFields { gap: 10px; }
   .handoff { padding-top: 8px; gap: 6px; }
-  .importZone > svg { display: none; }
+  .sketchFiles { padding-top: 8px; gap: 6px; }
   .copyActions > button { font-size: .74rem; }
-  .importZone { padding: 10px; gap: 5px; }
+  .importZone { padding: 4px 8px 8px; }
   .canvasStage { margin: 12px; }
   .sketch .sketchTools, .sketch .utilities, .resultPanel .resultActions { padding: 8px; gap: 6px 12px; }
 }
 @media (min-width: 901px) and (max-height: 810px) {
   .workspace .settings { gap: 10px; padding-block: 10px; }
   .fields textarea { height: 78px; }
-  .modes button span { padding-block: 6px; }
+  .modes button span { padding: 0; }
 }
 @media (min-width: 901px) and (max-width: 1399px) {
   .handoff .copyActions svg { display: none; }
+}
+@media (max-width: 600px), (min-width: 901px) {
+  .format svg { display: none; }
 }
 @media (max-width: 900px) {
   .workspace { display: flex; flex-direction: column; overflow: auto; overscroll-behavior: contain; gap: 14px; padding: 12px; }
   .workspace .settings { display: contents; }
   .workspace > *, .settings > * { flex-shrink: 0; }
-  .fields { order: -2; grid-template-columns: 1fr 1fr; align-items: end; }
-  .fields > * { grid-column: 1 / -1; }
-  .fields > .styleField, .format { grid-column: auto; }
+  .fields { order: -2; }
   .saveFields { order: 0; gap: 8px; }
   .stage { order: -1; border-radius: var(--dh-radius); }
   .canvasPanel, .sketch, .resultPanel { min-height: 0; height: auto; }
   .canvasStage { flex: none; height: auto; max-height: 65dvh; margin: 6px; }
   .resultPreview { flex: none; height: clamp(190px, 58vw, 48dvh); padding: 6px; }
-  .handoff { padding: 0; border: 0; }
+  .sketchFiles { order: -2; padding: 0; border: 0; }
 }
 @media (max-width: 600px) {
-  .dialog, .fullPreview { width: calc(100vw - 16px); height: calc(100dvh - 16px); max-height: calc(100dvh - 16px) !important; }
+  .fullPreview { width: calc(100vw - 16px); height: calc(100dvh - 16px); max-height: calc(100dvh - 16px) !important; }
   .header { padding: 6px 10px; gap: 6px; flex-wrap: wrap; }
   .header h2 { font-size: 1rem; }
   .views { order: 1; width: 100%; }
-  .workspace { gap: 10px; padding: 8px; }
-  .fields { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .workspace { gap: 8px; padding: 8px; }
+  .handoff { padding-top: 6px; }
+  .importZone { padding-block: 2px 6px; }
+  .fields { gap: 8px; }
   .modes button span { flex-direction: row; padding: 0; gap: 4px; }
   .fields textarea { height: 88px; }
   .sketch .sketchTools, .sketch .utilities, .resultPanel .resultActions { gap: 4px; padding: 6px; }
@@ -177,12 +191,13 @@
 }
 
 @media (max-width: 360px) {
-  .title > svg, .handoff .copyActions svg { display: none; }
+  .title > svg, .handoff .copyActions svg, .sketchOutput button svg { display: none; }
   .header h2 { font-size: .9rem; }
   .modes button span { font-size: .72rem; }
 }
 
 .paper { position: absolute; inset: 0; transform-origin: 0 0; }
+.brushCursor[data-snap=true] { background: var(--dh-chrome-accent); }
 .brushCursor {
   position: absolute;
   pointer-events: none;
@@ -203,8 +218,16 @@
 @media (min-width: 601px) and (not (any-pointer: coarse)) {
   .sketch .shapeOptions:not(:has([aria-pressed=true])) { display: none; }
 }
-@media (max-width: 1024px) {
+@media (max-width: 1120px) {
   .sketch .utilities { justify-content: center; }
+  .sketchOutput > button { font-size: .76rem; padding-inline: 6px; }
+}
+@media (max-width: 730px), (min-width: 901px) and (max-width: 1060px) {
+  .sketchOutput { width: 100%; justify-content: center; }
+}
+@media (max-width: 600px) {
+  .sketchOutput { border-top: 1px solid var(--dh-border); padding-top: 6px; }
+  .sketchOutput > :first-child { flex: 1; }
 }
 @media (max-width: 374px) {
   .sketch .utilities > button { padding-inline: 4px; }
