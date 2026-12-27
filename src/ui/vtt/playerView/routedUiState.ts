@@ -37,6 +37,8 @@ const COLLECTION_BY_SLUG = Object.fromEntries(
   ])
 ) as Record<string, ContentCollectionKey | undefined>;
 
+export const PLAYER_SETTINGS_SECTIONS = ['connection', 'diagnostics', 'about'] as const;
+
 const SETTINGS_SLUGS: Record<string, string> = {
   backups: 'backups',
   experiments: 'experiments',
@@ -114,12 +116,14 @@ export function parseRoutedPlayerViewState(pathname: string, role: TableViewRole
     };
   }
   if (section === 'settings') {
+    const requested = SETTINGS_BY_SLUG[subsection ?? ''] ?? null;
+    const allowed = PLAYER_SETTINGS_SECTIONS.find(section => section === requested);
     return {
       toolsOpen: true,
       toolsTab: 'settings',
       libraryCollection: null,
       libraryEntrySlug: null,
-      settingsSection: SETTINGS_BY_SLUG[subsection ?? ''] ?? null,
+      settingsSection: role === 'player' && subsection ? allowed ?? 'connection' : requested,
       handoutId: null
     };
   }

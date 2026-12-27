@@ -249,6 +249,7 @@ test('direct player library links use the same collections as quick search', () 
     assert.equal(buildRoutedPlayerViewLocation('player', route).hash, '#/library/compendium/rules');
     assert.notEqual(parseRoutedPlayerViewState(path, 'gm').libraryCollection, 'rules');
   }
+  assert.equal(parseRoutedPlayerViewState('/library/settings/files', 'player').settingsSection, 'connection');
   for (const tab of ['scenes', 'combat', 'notes', 'npc']) {
     assert.equal(parseRoutedPlayerViewState('/library/' + tab, 'player').toolsOpen, false);
   }

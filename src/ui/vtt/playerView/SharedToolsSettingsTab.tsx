@@ -14,6 +14,7 @@ import {
   SharedToolsGameSettingsPanel,
   SharedToolsPlayersSettingsPanel
 } from './SharedToolsSettingsPanels';
+import { PLAYER_SETTINGS_SECTIONS } from './routedUiState';
 import type { TableViewRole } from './types';
 
 export type SettingsSectionId = 'game' | 'projectGames' | 'players' | 'connection' | 'diagnostics' | 'files' | 'backups' | 'experiments' | 'about';
@@ -24,10 +25,10 @@ export const GM_SETTINGS_SECTIONS: SettingsSectionId[] = [
   ...(experiments.length ? ['experiments' as const] : []),
   'connection', 'diagnostics', 'about'
 ];
-export const PLAYER_SETTINGS_SECTIONS: SettingsSectionId[] = ['connection', 'diagnostics', 'about'];
+export { PLAYER_SETTINGS_SECTIONS };
 
 export function settingsSectionsForRole(role: TableViewRole): SettingsSectionId[] {
-  return role === 'gm' ? GM_SETTINGS_SECTIONS : PLAYER_SETTINGS_SECTIONS;
+  return role === 'gm' ? GM_SETTINGS_SECTIONS : [...PLAYER_SETTINGS_SECTIONS];
 }
 
 export function normalizeSettingsSection(section: SettingsSectionId, role: TableViewRole): SettingsSectionId {
