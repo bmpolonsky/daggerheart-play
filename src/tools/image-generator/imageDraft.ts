@@ -23,14 +23,26 @@ export interface ImageDraft {
   model: ImageModel;
   quality: ImageQuality;
   size: ImageSize;
+  previousSizes?: Partial<Record<ImageMode, ImageSize>>;
   sketch: string | null;
   undo: (string | null)[];
   tools: SketchSettings;
 }
 
+const defaultSizes: Record<ImageMode, ImageSize> = {
+  battlemap: '1024x1024', location: '1536x1024', character: '1024x1536'
+};
+
+// Older drafts only carry the active size. Remember it before leaving that mode.
+export function switchImageMode(draft: ImageDraft, mode: ImageMode): ImageDraft {
+  if (mode === draft.mode) return draft;
+  const previousSizes = { ...draft.previousSizes, [draft.mode]: draft.size };
+  return { ...draft, mode, previousSizes, size: previousSizes[mode] ?? defaultSizes[mode] };
+}
+
 export const emptyDraft: ImageDraft = {
   mode: 'battlemap', description: '', style: 'realistic', model: 'gpt-image-2.5-flare',
-  quality: 'medium', size: '1536x1024', sketch: null, undo: [],
+  quality: 'medium', size: defaultSizes.battlemap, sketch: null, undo: [],
   tools: { tool: 'pen', color: '#ffffff', penWidth: 8, eraserWidth: 28, grid: false, snap: false, fill: false, center: false, constrain: false }
 };
 
@@ -72,7 +84,13 @@ export function draftRecord(draft: ImageDraft): ImageDraft {
     !validPng(sketch) || !Array.isArray(undo) || !undo.every(validPng)) {
     throw new Error('Повреждён черновик генератора.');
   }
+  const previousSizes: ImageDraft['previousSizes'] = {};
+  for (const key of Object.keys(defaultSizes) as ImageMode[]) {
+    const saved = draft.previousSizes?.[key];
+    if (key !== mode && typeof saved === 'string' && Object.hasOwn(sketchFrames, saved)) previousSizes[key] = saved;
+  }
   return { mode, description, style, model, quality, size, sketch, undo: recentUndo(undo),
+    ...(Object.keys(previousSizes).length ? { previousSizes } : {}),
     tools: { tool, color, penWidth, eraserWidth, grid, snap, fill, center, constrain } };
 }
 

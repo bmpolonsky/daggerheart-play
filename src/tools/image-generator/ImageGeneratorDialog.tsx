@@ -11,7 +11,7 @@ import { generateRpgImage, imageGatewayConfigured, type ImageGateway } from './i
 import { imageStyles, type ImageMode, type ImageModel, type ImageQuality, type ImageSize, type ImageStyle } from './prompt';
 import { compileManualPrompt, copySketchPng, pastedImageFiles, pngSketchBlob, validateImportedImage } from './manualHandoff';
 import { DraftLoader } from './DraftLoader';
-import { emptyDraft, type DraftSession, type ImageDraft } from './imageDraft';
+import { emptyDraft, switchImageMode, type DraftSession, type ImageDraft } from './imageDraft';
 import { SketchCanvas } from './SketchCanvas';
 import styles from './ImageGenerator.module.css';
 
@@ -116,7 +116,7 @@ function Editor({ standalone, onClose, initialSceneId, onAssetSaved, gateway, se
     if (row && active) row.scrollLeft = active.offsetLeft - (row.clientWidth - active.offsetWidth) / 2;
   }, [viewingResult, selected]);
   const changeMode = (next: ImageMode) => {
-    if (next !== mode) update({ mode: next, size: next === 'character' ? '1024x1536' : '1536x1024' });
+    setDraft(current => switchImageMode(current, next));
   };
 
   const previousSize = useRef(initial.size);

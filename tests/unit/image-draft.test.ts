@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DraftSession, draftKey, draftRecord, emptyDraft, recentUndo } from '../../src/tools/image-generator/imageDraft';
+import { DraftSession, draftKey, draftRecord, emptyDraft, recentUndo, switchImageMode } from '../../src/tools/image-generator/imageDraft';
 
 function memoryStore() {
   const data = new Map<string, unknown>();
@@ -11,6 +11,21 @@ function memoryStore() {
 }
 
 describe('local image drafts', () => {
+  it('keeps a legacy wide map when switching modes and reloading another mode', () => {
+    const wide = draftRecord({ ...emptyDraft, size: '1536x1024' });
+    const portrait = draftRecord(switchImageMode(wide, 'character'));
+    expect(portrait.size).toBe('1024x1536');
+    expect(switchImageMode(portrait, 'battlemap').size).toBe('1536x1024');
+    expect(emptyDraft.size).toBe('1024x1024');
+  });
+
+  it('allows only known modes and sizes in remembered formats', () => {
+    const previousSizes = JSON.parse('{"location":"bad","character":"1024x1024","token":"secret"}');
+    const draft = draftRecord({ ...emptyDraft, previousSizes });
+    expect(draft.previousSizes).toEqual({ character: '1024x1024' });
+    expect(switchImageMode(draft, 'location').size).toBe('1536x1024');
+  });
+
   it('scopes reads and reset to one world and profile, including signed-out users', async () => {
     const store = memoryStore();
     const sessions = [

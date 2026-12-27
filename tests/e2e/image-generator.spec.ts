@@ -113,6 +113,7 @@ test('mock generation saves through the world library and assigns scene backgrou
   await preview.getByRole('button',{name:'Закрыть просмотр'}).click();
   const request = await page.evaluate(()=>(window as any).__IMAGE_REQUESTS__ as Array<Record<string,unknown>>);
   expect(request).toHaveLength(1);
+  expect(request[0].size).toBe('1024x1024');
   expect(request[0].prompt).toContain('90 degrees');
   expect(request[0].prompt).toContain('Тестовая карта: мост и брод');
   expect(request[0]).not.toHaveProperty('image');
@@ -172,7 +173,7 @@ test('mobile generator remains scrollable and supports reference upload, shapes 
   const bounds = await canvas.boundingBox();
   expect(bounds!.width).toBeGreaterThan(280);
   expect(bounds!.width).toBeLessThan(390);
-  expect(bounds!.width / bounds!.height).toBeCloseTo(1.5, 2);
+  expect(bounds!.width / bounds!.height).toBeCloseTo(1, 2);
   await expect(dialog.getByRole('button',{name:'Закрыть генератор'})).toBeInViewport();
 });
 
@@ -258,7 +259,7 @@ test('manual handoff copies separate MIME types, opens four plain generator URLs
     {type:'image/png',types:['image/png'],bytes:expect.any(Number),items:1},
     {type:'text/plain',text:expect.stringContaining('Лесной мост и брод')}
   ]);
-  expect(calls[2].text).toContain('landscape (3:2)');
+  expect(calls[2].text).toContain('square (1:1)');
   expect(calls[2].text).toContain('REFERENCE INTERPRETATION');
   for (const name of ['Gemini', 'Microsoft Copilot', 'Алиса AI']) {
     await openExternal(name);
@@ -362,6 +363,41 @@ test('reframing and browsing results preserve the sketch and undo history', asyn
   expect(await pixels()).toBe(blank);
 });
 
+for (const entry of ['world', 'standalone']) {
+  test('map starts square and remembers a manual format per mode in ' + entry, async ({ page }) => {
+    if (entry === 'world') await openGenerator(page);
+    else await page.goto('/#/tools/image-generator');
+    const editor = page.getByRole('dialog', { name: 'Генератор изображений' });
+    const button = (name: string) => editor.getByRole('button', { name, exact: true });
+    const canvas = editor.getByLabel('Полотно эскиза');
+    const format = async (ratio: string, width: number, height: number) => {
+      await expect(button(ratio)).toHaveAttribute('aria-pressed', 'true');
+      await expect(canvas).toHaveAttribute('width', String(width));
+      await expect(canvas).toHaveAttribute('height', String(height));
+    };
+    await expect(editor.getByRole('button', { name: /^(3:2|1:1|2:3)$/ })).toHaveText(['3:2', '1:1', '2:3']);
+    await format('1:1', 800, 800);
+    await button('Локация').click();
+    await format('3:2', 960, 640);
+    await button('Персонаж').click();
+    await format('2:3', 640, 960);
+    await button('Карта').click();
+    await format('1:1', 800, 800);
+    await button('3:2').click();
+    await canvas.click();
+    await page.reload();
+    await format('3:2', 960, 640);
+    await button('Персонаж').click();
+    await button('1:1').click();
+    await page.reload();
+    await format('1:1', 800, 800);
+    await button('Карта').click();
+    await format('3:2', 960, 640);
+    await button('Персонаж').click();
+    await format('1:1', 800, 800);
+  });
+}
+
 async function openSketch(page: Page) {
   const dialog = await openGenerator(page);
   const canvas = dialog.getByLabel('Полотно эскиза');
@@ -369,7 +405,8 @@ async function openSketch(page: Page) {
   await page.evaluate(() => document.fonts.ready);
   await canvas.scrollIntoViewIfNeeded();
   const bounds = (await canvas.boundingBox())!;
-  const xy = (x: number, y: number) => [bounds.x + x * bounds.width / 960, bounds.y + y * bounds.height / 640] as const;
+  const [w, h] = await canvas.evaluate((c: HTMLCanvasElement) => [c.width, c.height]);
+  const xy = (x: number, y: number) => [bounds.x + x * bounds.width / w, bounds.y + y * bounds.height / h] as const;
   return {
     dialog, canvas, bounds, xy,
     move: (x: number, y: number) => page.mouse.move(...xy(x, y)),
@@ -768,7 +805,7 @@ test('sketch uses the world image format and survives picker, reload and edits w
   const picker = page.getByRole('dialog', { name: 'Выбор файла мира' });
   await expect(picker.getByRole('checkbox', { name: label })).not.toBeChecked();
   await expect(picker.getByRole('button', { name: /^Выбрать / })).toHaveCount(1);
-  await expect.poll(() => picker.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(960);
+  await expect.poll(() => picker.locator('img').evaluate((image: HTMLImageElement) => [image.naturalWidth, image.naturalHeight])).toEqual([800, 800]);
   if (process.env.GENERATOR_SCREENSHOT_DIR) await page.screenshot({ path: process.env.GENERATOR_SCREENSHOT_DIR + '/picker.png' });
   await picker.getByRole('button', { name: `Выбрать ${firstName}` }).click();
   await expect(picker).toHaveCount(0);
@@ -1109,7 +1146,8 @@ test('grid visibility and snapping are independent in all four states and after 
     await page.evaluate(() => document.fonts.ready);
     await canvas.scrollIntoViewIfNeeded();
     const r = (await canvas.boundingBox())!;
-    const move = (x: number, y: number) => page.mouse.move(r.x + x * r.width / 960, r.y + y * r.height / 640);
+    const [w, h] = await canvas.evaluate((c: HTMLCanvasElement) => [c.width, c.height]);
+    const move = (x: number, y: number) => page.mouse.move(r.x + x * r.width / w, r.y + y * r.height / h);
     await move(92, 93);
     await expect(page.locator('[data-snap=true]')).toHaveCount(magnetic ? 1 : 0);
     await page.mouse.down();
