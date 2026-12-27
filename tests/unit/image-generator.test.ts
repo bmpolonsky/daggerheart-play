@@ -85,7 +85,7 @@ describe('server image gateway contract', () => {
 });
 
 import { compileManualPrompt, pngSketchBlob, pastedImageFiles, validateImportedImage } from '../../src/tools/image-generator/manualHandoff';
-import { readImageGeneratorFlag, IMAGE_GENERATOR_FLAG_KEY } from '../../src/tools/image-generator/experimentalFlag';
+import { readServerImageFlag, SERVER_IMAGE_FLAG_KEY } from '../../src/tools/image-generator/experimentalFlag';
 describe('manual image handoff', () => {
   it('uses one plain text prompt with sketch instructions and chosen orientation',()=>{
     const prompt=compileManualPrompt({...base,hasSketch:true},'1024x1536');
@@ -106,11 +106,11 @@ describe('manual image handoff', () => {
     expect(validateImportedImage(image)).toBe(image);
     expect(()=>validateImportedImage(new File(['x'],'bad.svg',{type:'image/svg+xml'}))).toThrow('PNG');
   });
-  it('defaults the experimental preference to off and never trusts malformed values',()=>{
-    expect(readImageGeneratorFlag({getItem:()=>null})).toBe(false);
-    expect(readImageGeneratorFlag({getItem:key=>key===IMAGE_GENERATOR_FLAG_KEY?'true':null})).toBe(true);
-    expect(readImageGeneratorFlag({getItem:()=> 'yes'})).toBe(false);
-    expect(readImageGeneratorFlag({getItem:()=>{throw Error('blocked')}} as any)).toBe(false);
+  it('defaults the server experiment to off and never trusts malformed values',()=>{
+    expect(readServerImageFlag({getItem:()=>null})).toBe(false);
+    expect(readServerImageFlag({getItem:key=>key===SERVER_IMAGE_FLAG_KEY?'true':null})).toBe(true);
+    expect(readServerImageFlag({getItem:()=> 'yes'})).toBe(false);
+    expect(readServerImageFlag({getItem:()=>{throw Error('blocked')}} as any)).toBe(false);
   });
 });
 

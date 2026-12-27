@@ -149,10 +149,6 @@ test('@live-roomstep shares the assigned editor image once and keeps unassigned 
     await openSharedGmGame(gm, room);
     await importGameDocument(gm, createPopulatedGameDocument(), 'editor-room.dhgame');
     await joinSeat(guest, room);
-    const library = await openGameLibrary(gm);
-    await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Настройки', exact: true }).click();
-    await library.getByLabel('Разделы настроек').getByRole('button', { name: 'Эксперименты', exact: true }).click();
-    await library.getByRole('checkbox', { name: 'Генератор изображений', exact: true }).check();
     await closeLibrary(gm);
     await gm.getByLabel('Чат игры').getByRole('button', { name: 'Ещё', exact: true }).click();
     await gm.getByRole('menuitem', { name: 'Генератор изображений', exact: true }).click();

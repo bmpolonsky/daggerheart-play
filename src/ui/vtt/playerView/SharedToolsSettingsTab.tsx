@@ -3,6 +3,7 @@ import { Archive, Info, Dices, FlaskConical, FolderOpen, Globe2, Radio, Stethosc
 import { WorldLibraryPanel } from '../../worlds/WorldLibraryPanel';
 import type { GameState, Character } from '../../../domain/rules/types';
 import type { MapAsset, TableParticipant } from '../../../domain/tabletop/types';
+import { configuredServerImageGateway } from '../../../tools/image-generator/supabaseImageGateway';
 import { ImageGenerationSettings } from '../../../tools/image-generator/ImageGenerationSettings';
 import { AudioLicenses } from './sharedTools/AudioLicenses';
 import { SharedToolsGamesTab } from './SharedToolsGamesTab';
@@ -17,7 +18,12 @@ import type { TableViewRole } from './types';
 
 export type SettingsSectionId = 'game' | 'projectGames' | 'players' | 'connection' | 'diagnostics' | 'files' | 'backups' | 'experiments' | 'about';
 
-export const GM_SETTINGS_SECTIONS: SettingsSectionId[] = ['game', 'players', 'projectGames', 'files', 'backups', 'experiments', 'connection', 'diagnostics', 'about'];
+const experiments = configuredServerImageGateway() ? [ImageGenerationSettings] : [];
+export const GM_SETTINGS_SECTIONS: SettingsSectionId[] = [
+  'game', 'players', 'projectGames', 'files', 'backups',
+  ...(experiments.length ? ['experiments' as const] : []),
+  'connection', 'diagnostics', 'about'
+];
 export const PLAYER_SETTINGS_SECTIONS: SettingsSectionId[] = ['connection', 'diagnostics', 'about'];
 
 export function settingsSectionsForRole(role: TableViewRole): SettingsSectionId[] {
@@ -71,7 +77,7 @@ export function SharedToolsSettingsTab({
       <div className="player-tools-settings-body">
         <h1>{settingsSectionLabel(section)}</h1>
         {section === 'backups' && role === 'gm' && <WorldLibraryPanel backups />}
-        {section === 'experiments' && role === 'gm' && <ImageGenerationSettings />}
+        {section === 'experiments' && role === 'gm' && experiments.map(Experiment => <Experiment key={Experiment.name} />)}
         {section === 'game' && role === 'gm' && (
           <SharedToolsGameSettingsPanel game={game} />
         )}
