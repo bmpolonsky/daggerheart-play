@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import sharp from 'sharp';
 import { readFile } from 'node:fs/promises';
-import { openGmGame } from './game-route-helpers';
+import { installDeterministicP2PTransport } from './game-route-helpers';
 import { openGameLibrary } from './tools-helpers';
 
 async function openEditor(page: Page) {
@@ -83,7 +83,11 @@ test('standalone card edits, prints and round-trips without a world', async ({ p
 });
 
 test('separate cards tab updates the same Compendium entity in a disposable world', async ({ page, context }) => {
-  await openGmGame(page);
+  // Enter through the lobby so this tab owns a GM workspace on reload.
+  await installDeterministicP2PTransport(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Мастер', exact: true }).click();
+  await page.getByRole('button', { name: 'Открыть игру', exact: true }).click();
   const library = await openGameLibrary(page);
   await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Справочник', exact: true }).click();
   await library.getByLabel('Коллекции справочника').getByRole('button', { name: 'Противники' }).click();

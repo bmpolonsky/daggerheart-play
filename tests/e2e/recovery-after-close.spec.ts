@@ -81,7 +81,9 @@ for (const kind of ['threshold', 'handout', 'countdown']) for (const mode of ['r
       return;
     }
     await expect(recovery).toBeVisible();
-    await expect(current.getByRole('dialog')).toHaveCount(1);
+    // Routing may restore the underlying library. Only recovery can be interactive.
+    await expect(current.locator('[role="dialog"]:not([inert])')).toHaveCount(1);
+    await expect(recovery).not.toHaveAttribute('inert', '');
     await recovery.getByRole('combobox', { name: 'Восстановительная копия', exact: true }).focus();
     await current.keyboard.press('Tab');
     await expect(recovery.getByRole('button', { name: 'Не сейчас', exact: true })).toBeFocused();

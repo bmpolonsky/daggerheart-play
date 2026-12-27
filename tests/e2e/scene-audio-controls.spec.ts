@@ -259,3 +259,31 @@ test('cancelling a Bard import keeps only finished files', async ({ page, browse
   await expect(library.getByRole('progressbar')).toHaveCount(0);
   await expect(library.getByRole('checkbox', { name: /Второй|Третий/ })).toHaveCount(0);
 });
+
+test('a full asset store preserves the previous scene track across reload', async ({ page }) => {
+  await installDeterministicP2PTransport(page);
+  await page.goto('/#/game');
+  const library = await openGameLibrary(page);
+  await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Сцены' }).click();
+  const picker = library.locator('.player-tools-scene-music-picker').first();
+  const input = picker.locator('input[type=file]');
+  await input.setInputFiles(silentFile('Первый', 2));
+  await expect(picker).toContainText('Первый.wav');
+  await waitForStoredMarker(page, 'Первый.wav');
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args) {
+      if (this.name === 'assets') throw new DOMException('Storage full', 'QuotaExceededError');
+      return put.apply(this, args);
+    };
+  });
+  await input.setInputFiles(silentFile('Второй', 3));
+  await expect(page.getByText('Не удалось загрузить аудиофайл', { exact: true })).toBeVisible();
+  await expect(picker).toContainText('Первый.wav');
+  await page.reload();
+  await expect(picker).toContainText('Первый.wav');
+  await library.getByRole('button', { name: 'Из хранилища' }).last().click();
+  const chooser = page.getByRole('dialog', { name: 'Выбор файла мира' });
+  await expect(chooser.getByRole('button', { name: 'Выбрать Первый.wav' })).toBeVisible();
+  await expect(chooser.getByText('Второй.wav', { exact: true })).toHaveCount(0);
+});

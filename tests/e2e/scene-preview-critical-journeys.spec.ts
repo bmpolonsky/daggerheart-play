@@ -94,7 +94,7 @@ test('GM previews privately, including weather on a custom map, until the scene 
     await picker(player).fill('Сцены');
     await expect(player.getByRole('option', { name: 'Сцены Инструменты' })).toHaveCount(0);
     await picker(player).fill('Друид');
-    await picker(player).press('Enter');
+    await player.getByRole('option', { name: /^Друид Классы/ }).first().click();
     await expect(player.locator('.player-compendium-generic-card')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await closeLibrary(player);
     await preview.getByRole('button', { name: 'Показать игрокам' }).click();
@@ -267,16 +267,16 @@ test('both roles share the table, sheet and portal theme on desktop and mobile',
     await compare('.dh-dialog', '.dh-dialog input');
     for (const page of pages) {
       await picker(page).fill('Друид');
-      await picker(page).press('Enter');
+      await page.getByRole('option', { name: /^Друид Классы/ }).first().click();
       await expect(page.getByLabel('Полная запись компендиума').getByRole('heading', { name: 'Друид', exact: true })).toBeVisible();
     }
     await compare('.player-tools-modal__panel', '.player-tools-modal__context-nav', '.player-library-detail');
-    for (const page of pages) {
-      await closeLibrary(page);
-      await page.getByLabel('Чат игры').getByRole('button', { name: 'Ещё', exact: true }).click();
-      await expect(page.getByRole('menu')).toBeVisible();
-    }
-    await compare('[role="menu"]', '[role="menuitem"]');
+    for (const page of pages) await closeLibrary(page);
+    const more = (page: Page) => page.getByLabel('Чат игры').getByRole('button', { name: 'Ещё', exact: true });
+    await expect(more(player)).toHaveCount(0);
+    await more(gm).click();
+    await expect(gm.getByRole('menu')).toBeVisible();
+    await expect(gm.getByRole('menuitem', { name: 'Настройки' })).toBeVisible();
     for (const page of pages) {
       await page.keyboard.press('Escape');
       await page.getByRole('button', { name: 'Открыть панель костей' }).click();
