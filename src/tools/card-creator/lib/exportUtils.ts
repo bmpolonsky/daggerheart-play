@@ -114,16 +114,22 @@ export function buildSafeFileName(title?: string | null, fallback = "карта"
   return sanitized.slice(0, 80);
 }
 
-export async function exportCardAsPng(cardElement: HTMLElement, title?: string | null) {
+export async function exportCardAsPng(
+  cardElement: HTMLElement,
+  title?: string | null,
+  options: { primeImages?: boolean } = {},
+) {
   let restoreImages: (() => void) | undefined;
   try {
     restoreImages = await inlineExternalImages(cardElement);
-    const { toPng } = await import("html-to-image");
-    const dataUrl = await toPng(cardElement, {
-      pixelRatio: 2,
-      backgroundColor: "transparent",
-      skipFonts: false,
-    });
+    const { toCanvas, toPng } = await import("html-to-image");
+    const renderOptions = { pixelRatio: 2, backgroundColor: "transparent", skipFonts: false };
+    // WebKit may omit the portrait on the first SVG foreignObject paint,
+    // even when the source image has already decoded in the document.
+    if (options.primeImages && cardElement.querySelector("img")) {
+      await toCanvas(cardElement, renderOptions);
+    }
+    const dataUrl = await toPng(cardElement, renderOptions);
 
     const link = document.createElement("a");
     const safeTitle = buildSafeFileName(title);
