@@ -2,6 +2,7 @@
   min-width: 0;
   min-height: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 12px;
   overflow: auto;
@@ -9,6 +10,10 @@
   border-radius: var(--dh-radius);
 }
 .dragging { outline: 2px dashed var(--dh-gold-500); outline-offset: -3px; background: var(--dh-gold-soft); }
+.browser > :global(.dh-section-header) { flex-wrap: wrap; }
+.browser > :global(.dh-section-header) > :first-child { flex: 1 1 145px; }
+.toolbar :global(.dh-segmented) { flex-wrap: wrap; }
+.toolbar :global(.dh-segment) { flex-shrink: 0; }
 .toolbar { justify-content: space-between; flex-wrap: wrap; }
 .toolbar :global(.dh-checkbox) { width: auto; }
 .toolbar :global(.dh-search-field) { flex: 1 1 155px; min-width: min(155px, 100%); max-width: 100%; }
