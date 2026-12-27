@@ -160,7 +160,7 @@ test('mobile generator remains scrollable and supports reference upload, shapes 
     return c.toDataURL().split(',')[1];
   });
   const chooser = page.waitForEvent('filechooser');
-  await dialog.getByRole('button', { name: 'Открыть файл на холсте' }).click();
+  await dialog.getByRole('button', { name: 'Загрузить на холст с устройства' }).click();
   await (await chooser).setFiles({name:'reference.png',mimeType:'image/png',buffer:Buffer.from(data,'base64')});
   await expect.poll(()=>canvas.evaluate((el:HTMLCanvasElement)=>el.toDataURL())).not.toBe(initial);
   const uploaded = await canvas.evaluate((el:HTMLCanvasElement)=>el.toDataURL());
@@ -236,9 +236,9 @@ test('manual handoff copies separate MIME types, opens four plain generator URLs
   };
   await openExternal('ChatGPT');
   await dialog.getByRole('button',{name:'Копировать скетч',exact:true}).click();
-  await expect(dialog.getByText('Эскиз скопирован как PNG.')).toBeVisible();
+  await expect(dialog.getByText('Скетч в буфере обмена. Вставьте его в генератор.')).toBeVisible();
   await dialog.getByRole('button',{name:'Копировать промпт',exact:true}).click();
-  await expect(dialog.getByText('Промпт скопирован.')).toBeVisible();
+  await expect(dialog.getByText('Промпт в буфере обмена. Вставьте его в генератор.')).toBeVisible();
   const calls = await page.evaluate(()=>(window as any).__MANUAL_CALLS__);
   expect(calls).toEqual([
     {type:'open',url:'https://chatgpt.com/',target:'_blank',features:'noopener,noreferrer'},
@@ -255,7 +255,7 @@ test('manual handoff copies separate MIME types, opens four plain generator URLs
       .map(url => ({type:'open', url, target:'_blank', features:'noopener,noreferrer'}))
   );
   const zone = dialog.getByRole('group',{name:'Вставить готовое изображение'});
-  await expect(zone.getByRole('button', { name: 'Результат для библиотеки мира' })).toBeVisible();
+  await expect(zone.getByRole('button', { name: 'Загрузить результат' })).toBeVisible();
   const paste = (target: ReturnType<typeof dialog.getByLabel>, type: 'text' | 'image') => target.evaluate((el,arg)=>{
     const data=new DataTransfer();
     if(arg.type==='text') data.setData('text/plain','sample text');
@@ -284,9 +284,9 @@ test('manual handoff copies separate MIME types, opens four plain generator URLs
   // Browser permission failure results in an explicit file-download fallback.
   await page.evaluate(() => { navigator.clipboard.write = async () => { throw new DOMException('denied','NotAllowedError'); }; });
   await dialog.getByRole('button',{name:'Копировать скетч',exact:true}).click();
-  await expect(dialog.getByRole('button',{name:'Скачать эскиз (PNG)',exact:true})).toBeVisible();
+  await expect(dialog.getByRole('button',{name:'Скачать скетч на устройство (PNG)',exact:true})).toBeVisible();
   const downloadPromise = page.waitForEvent('download');
-  await dialog.getByRole('button',{name:'Скачать эскиз (PNG)',exact:true}).click();
+  await dialog.getByRole('button',{name:'Скачать скетч на устройство (PNG)',exact:true}).click();
   const downloaded=await downloadPromise;
   expect(downloaded.suggestedFilename()).toBe('sketch.png');
   await dialog.getByRole('button', { name: 'Сбросить черновик' }).click();
@@ -341,7 +341,7 @@ test('reframing and browsing results preserve the sketch and undo history', asyn
   await button('Эскиз').click();
   expect(await pixels()).toBe(original);
   await dialog.getByRole('button', { name: /Галерея/ }).click();
-  await button('В эскиз').click();
+  await button('Рисовать поверх').click();
   await expect.poll(pixels).not.toBe(original);
   await button('Отменить').click();
   expect(await pixels()).toBe(original);
@@ -845,10 +845,77 @@ test('dropping a reference on the canvas is undoable and separate from importing
   await dialog.getByRole('button', { name: 'Отменить', exact: true }).click();
   expect(await pixels()).toBe(original);
   const download = page.waitForEvent('download');
-  await dialog.getByRole('button', { name: 'Скачать эскиз (PNG)' }).click();
+  await dialog.getByRole('button', { name: 'Скачать скетч на устройство (PNG)' }).click();
   expect((await download).suggestedFilename()).toBe('sketch.png');
   await drop(dialog.getByRole('group', { name: 'Вставить готовое изображение' }));
   await expect(dialog.getByLabel('Название файла')).toHaveValue('grove');
   await dialog.getByRole('button', { name: 'Эскиз', exact: true }).click();
   expect(await pixels()).toBe(original);
 });
+
+for (const width of [1280, 390]) {
+  test(`draw over a world image and save a separate sketch at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 720 });
+    const dialog = await openGenerator(page);
+    const button = (name: string) => dialog.getByRole('button', { name, exact: true });
+    const canvas = dialog.getByLabel('Полотно эскиза');
+    const pixels = () => canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL());
+    await canvas.click();
+    const original = await pixels();
+    const sample = await page.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = 600;
+      c.height = 400;
+      const ctx = c.getContext('2d')!;
+      ctx.fillStyle = '#385943';
+      ctx.fillRect(0, 0, 600, 400);
+      ctx.fillStyle = '#477eaa';
+      ctx.fillRect(250, 0, 100, 400);
+      ctx.fillStyle = '#ccab75';
+      ctx.fillRect(200, 140, 200, 32);
+      return c.toDataURL().split(',')[1];
+    });
+    const chooser = page.waitForEvent('filechooser');
+    await button('Загрузить результат').click();
+    await (await chooser).setFiles({ name: 'Мост.png', mimeType: 'image/png', buffer: Buffer.from(sample, 'base64') });
+    await button('Сохранить в файлы мира').click();
+    await expect(dialog.getByText('Изображение сохранено в файлах мира.')).toBeVisible();
+    await button('Эскиз').click();
+    expect(await pixels()).toBe(original);
+
+    const picker = page.getByRole('dialog', { name: 'Выбор файла мира' });
+    const openPicker = button('Загрузить на холст из файлов мира');
+    await openPicker.click();
+    await page.keyboard.press('Escape');
+    await expect(picker).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    expect(await pixels()).toBe(original);
+    const pickMap = async () => {
+      await openPicker.click();
+      await picker.getByLabel('Поиск файлов').fill('Мост');
+      const map = picker.getByRole('button', { name: /^Выбрать Мост\.(png|webp)$/ });
+      await map.scrollIntoViewIfNeeded();
+      if (process.env.GENERATOR_SCREENSHOT_DIR) {
+        await picker.locator('img').evaluate((el: HTMLImageElement) => el.decode());
+        await page.screenshot({ path: process.env.GENERATOR_SCREENSHOT_DIR + '/world-picker-' + width + '.png' });
+      }
+      await map.click();
+      await expect(picker).toHaveCount(0);
+    };
+    await pickMap();
+    await expect.poll(pixels).not.toBe(original);
+    const loaded = await pixels();
+    await canvas.click();
+    expect(await pixels()).not.toBe(loaded);
+    await button('Отменить').click();
+    expect(await pixels()).toBe(loaded);
+    await button('Отменить').click();
+    expect(await pixels()).toBe(original);
+    await button('Повторить').click();
+    await button('Повторить').click();
+    await button('Сохранить скетч в файлы мира').click();
+    await expect(dialog.getByTitle(/^Скетч 1\.(png|webp) в файлах мира$/)).toBeVisible();
+    await pickMap();
+    await expect.poll(pixels).toBe(loaded);
+  });
+}

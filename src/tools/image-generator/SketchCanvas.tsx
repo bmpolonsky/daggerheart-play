@@ -37,7 +37,7 @@ interface SketchCanvasProps {
   onChange: (data: Pick<ImageDraft, 'sketch' | 'undo'>) => void;
   onSettings: (settings: SketchSettings) => void;
   referenceInput: RefObject<HTMLInputElement>;
-  reference?: { url: string; serial: number };
+  reference?: { source: Blob | string };
 }
 
 export function SketchCanvas({ onChange, onSettings, initial, frames, reference, referenceInput, size, active }: SketchCanvasProps) {
@@ -160,29 +160,39 @@ export function SketchCanvas({ onChange, onSettings, initial, frames, reference,
     ctx.fillRect(0, 0, frameWidth, frameHeight);
     commit();
   };
-  const importImage = async (url: string) => {
+  const imageRequest = useRef(0);
+  const importImage = async (source: Blob | string) => {
+    const startFrame = history.current[index.current];
     const img = new Image();
-    img.src = url;
+    const request = ++imageRequest.current;
+    // A cross-origin image without CORS would disable undo, export and draft saving.
+    img.crossOrigin = 'anonymous';
+    img.src = typeof source === 'string' ? source : URL.createObjectURL(source);
     try { await img.decode(); }
-    catch { setError('Не удалось открыть изображение.'); return; }
+    catch {
+      if (request === imageRequest.current) setError('Не удалось открыть изображение. Попробуйте загрузить файл с устройства.');
+      return;
+    }
+    finally { if (typeof source !== 'string') URL.revokeObjectURL(img.src); }
+    // A slow remote image must not displace a newer import or drawing.
+    if (request !== imageRequest.current) return;
     const ctx = context();
-    if (!ctx || stroke.current) return;
+    if (!ctx || stroke.current || history.current[index.current] !== startFrame) return;
     navigation.reset();
     paintReference(ctx, img);
     commit();
     setError('');
   };
   useEffect(() => {
-    if (reference) void importImage(reference.url);
-  }, [reference?.serial]);
+    if (reference) void importImage(reference.source);
+  }, [reference]);
   const upload = async (file?: File) => {
     if (!file) return;
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 20 * 1024 * 1024) {
       setError('Выберите PNG, JPEG или WebP до 20 МБ.');
       return;
     }
-    const url = URL.createObjectURL(file);
-    try { await importImage(url); } finally { URL.revokeObjectURL(url); }
+    await importImage(file);
   };
 
   const selectTool = (next: Tool) => {
