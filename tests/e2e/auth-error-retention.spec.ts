@@ -42,7 +42,13 @@ test('email login failure remains visible after toast expiry and clears on a suc
   });
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Войти', exact: true }).click();
+  const signIn = page.getByRole('button', { name: 'Войти', exact: true });
+  await page.getByRole('button', { name: 'Мастер', exact: true }).click();
+  await expect(signIn).toHaveCount(0);
+  await page.getByRole('button', { name: 'Мои миры' }).click();
+  await expect(signIn).toHaveCount(0);
+  await page.getByRole('button', { name: 'Резервные копии', exact: true }).click();
+  await signIn.click();
   const dialog = page.getByRole('dialog', { name: 'Аккаунт мастера', exact: true });
   await dialog.getByLabel('Почта мастера', { exact: true }).fill('qa@example.test');
   await dialog.getByRole('button', { name: 'Отправить ссылку', exact: true }).click();
@@ -61,4 +67,54 @@ test('email login failure remains visible after toast expiry and clears on a suc
   await expect(dialog.getByText('Запрос принят сервисом входа. Проверьте почту и спам; доставка письма может занять несколько минут.', { exact: true })).toBeVisible();
   await expect(error).toHaveCount(0);
   expect(attempts).toBe(2);
+});
+
+test('cloud account is scoped to backups, including PKCE return and logout', async ({ page, baseURL }, info) => {
+  const user = { id: 'demo-owner', email: 'master@example.test', is_anonymous: false, aud: 'authenticated' };
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const calls: string[] = [];
+  await page.route('**/*', async route => {
+    const req = route.request();
+    const url = new URL(req.url());
+    if (url.origin === new URL(baseURL!).origin) return route.continue();
+    if (url.hostname !== 'auth-fixture.invalid') return route.abort();
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,POST,OPTIONS',
+      'access-control-allow-headers': req.headers()['access-control-request-headers'] || '*' };
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    calls.push(url.pathname);
+    const reply = (json: unknown) => route.fulfill({ headers, json });
+    if (url.pathname.endsWith('/otp')) return reply({});
+    if (url.pathname.endsWith('/token')) return reply({ user, token_type: 'bearer', expires_in: 3600,
+      access_token: 'test-session', refresh_token: 'test-refresh' });
+    if (url.pathname.endsWith('/user')) return reply(user);
+    if (url.pathname.endsWith('/logout')) return route.fulfill({ status: 204, headers });
+    if (url.pathname.endsWith('/list/world-backups')) return reply([{ name: 'demo.dhworld' }]);
+    if (url.pathname.endsWith('/demo-owner/demo.dhworld')) return reply({ metadata: { worldName: 'Долина туманов', gameCount: 2 } });
+    return route.abort();
+  });
+  await page.goto('/');
+  await button('Мои миры').click();
+  await expect(button('Войти')).toHaveCount(0);
+  expect(calls).toEqual([]);
+  await button('Резервные копии').click();
+  await button('Войти').click();
+  await page.getByLabel('Почта мастера').fill(user.email);
+  await button('Отправить ссылку').click();
+  await expect(page.getByText(/Запрос принят сервисом/)).toBeVisible();
+  await page.goto('/?code=test-return');
+  await expect(button(user.email)).toBeVisible();
+  await expect(page.getByText('Долина туманов')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('account.png') });
+  await button('Библиотека').click();
+  await expect(button(user.email)).toHaveCount(0);
+  await expect(page.getByText('Долина туманов')).toHaveCount(0);
+  await button('Закрыть миры').click();
+  await expect(button(user.email)).toHaveCount(0);
+  await button('Мои миры').click();
+  await button('Резервные копии').click();
+  await button(user.email).click();
+  await button('Выйти').click();
+  await expect(button('Войти')).toBeVisible();
+  await expect(page.getByText('Долина туманов')).toHaveCount(0);
+  expect(calls).toContain('/auth/v1/logout');
 });

@@ -87,12 +87,7 @@ test('Roomstep plays a quarter-file, pauses, seeks, switches, joins late and res
     const panel = gm.getByRole('group', { name: 'Бард' });
     const button = (name: string) => panel.getByRole('button', { name, exact: true });
     await expect(panel.getByText('За столом')).toBeVisible();
-    await panel.getByText('Авторы и лицензии звуков и музыки').click();
-    await expect(panel.locator('details a')).toHaveCount(16);
-    await expect(panel.locator('details a[href^="https://freesound.org/"]')).toHaveCount(3);
-    await expect(panel.locator('details').getByText('CC0 1.0', { exact: true })).toHaveCount(4);
-    await expect(panel.getByText(/Composed by Jonathan Shaw/)).toBeVisible();
-    await panel.getByText('Авторы и лицензии звуков и музыки').click();
+    await expect(panel.locator('details, a')).toHaveCount(0);
     await panel.getByLabel('Поиск треков').fill('torone');
     await expect(panel.getByRole('button', { name: /^Играть: / })).toHaveCount(3);
     await panel.getByLabel('Поиск треков').fill('');

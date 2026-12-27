@@ -1,12 +1,12 @@
 /** @jsxImportSource preact */
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { CloudDownload, CloudUpload, Download, Ellipsis, FolderOpen, Globe2, Pencil, Plus, Trash2, Upload } from 'lucide-react';
+import { CloudDownload, Download, Ellipsis, FolderOpen, Globe2, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import type { StoredGameSummary, StoredWorldSummary } from '../../core/persistence/gameDocumentStore';
 import { useStream } from '../../core/hooks/useStream';
 import { formatDateTime } from '../../core/utils/date';
-import { readSupabaseSessionConfig } from '../../domain/p2p/supabaseSession';
+import { isBackupSignInReturn, readSupabaseSessionConfig } from '../../domain/p2p/supabaseSession';
 import { importExportService, localWorldBackupService, persistenceService, worldBackupService } from '../../services/serviceRegistry';
-import { initializeSupabaseMasterAuth, supabaseMasterAuth$ } from '../../services/supabaseClient';
+import { supabaseMasterAuth$ } from '../../services/supabaseClient';
 import type { ServerWorldSummary } from '../../services/WorldBackupService';
 import { ActionMenu, Badge, Button, ConfirmDialog, EmptyState, IconButton, ListItem, Notice, SectionHeader, SelectField, Surface, TabButton, Tabs, Toolbar } from '../components/common';
 import { MasterAccountControl } from '../auth/MasterSignInDialog';
@@ -21,7 +21,8 @@ type PendingDelete =
 
 export function WorldLibraryPanel({ onOpen }: { onOpen?: () => void }) {
   const worlds = useStream(persistenceService.storedWorlds$);
-  const [backupId, setBackupId] = useState<string | null>(null);
+  const [backupId, setBackupId] = useState<string | null>(() => isBackupSignInReturn() ? '' : null);
+  const backupsOpen = backupId !== null;
   const targetWorld = worlds.find(world => world.id === backupId) ?? worlds.find(world => world.active) ?? worlds[0];
   const openBackups = (id: string | null) => {
     setMessage(null);
@@ -40,12 +41,9 @@ export function WorldLibraryPanel({ onOpen }: { onOpen?: () => void }) {
 
   useEffect(() => { void refreshLocal(); }, []);
   useEffect(() => {
-    if (config) void initializeSupabaseMasterAuth(config);
-  }, [config?.publishableKey, config?.url]);
-  useEffect(() => {
-    if (auth.status === 'signedIn') void refreshServer();
+    if (backupsOpen && auth.status === 'signedIn') void refreshServer();
     else setServerWorlds([]);
-  }, [auth.status]);
+  }, [backupsOpen, auth.status, auth.userId]);
 
   const refreshLocal = async () => {
     await Promise.all([persistenceService.refreshStoredWorlds(), persistenceService.refreshStoredGames()]);
@@ -162,7 +160,7 @@ export function WorldLibraryPanel({ onOpen }: { onOpen?: () => void }) {
       }
     });
   };
-  const serverEnabled = auth.status === 'signedIn' && Boolean(worldBackupService);
+  const serverEnabled = backupsOpen && auth.status === 'signedIn' && Boolean(worldBackupService);
 
   return (
     <section className={styles.root} aria-label="Миры">
@@ -188,7 +186,7 @@ export function WorldLibraryPanel({ onOpen }: { onOpen?: () => void }) {
                 onClick={() => worldImportRef.current?.click()}>Восстановить из файла</Button>
             </Toolbar>
           </section>
-          {config && <SectionHeader title="Облако" subtitle="Для серверных копий нужен аккаунт." actions={(
+          {config && <SectionHeader title="Облако" subtitle={serverEnabled ? 'Новая копия заменит предыдущую для этого мира.' : 'Вход нужен только для облачных копий.'} actions={(
             <Toolbar>
               {targetWorld && serverEnabled && <Button size="sm" disabled={busyId === `backup:${targetWorld.id}`} onClick={() => void saveToServer(targetWorld)}>На сервер</Button>}
               <MasterAccountControl config={config} />
@@ -219,7 +217,6 @@ export function WorldLibraryPanel({ onOpen }: { onOpen?: () => void }) {
                 leftAccessory={<Globe2 size={17} aria-hidden="true" />}
                 rightAccessory={(
                   <Toolbar className={styles.rowActions}>
-                    {serverEnabled && <Button size="xs" disabled={busyId === `backup:${world.id}`} iconBefore={<CloudUpload size={14} aria-hidden="true" />} onClick={() => void saveToServer(world)}>На сервер</Button>}
                     {!world.active && <Button size="xs" disabled={busyId === world.id} onClick={() => void openWorld(world)}>Открыть</Button>}
                     <ActionMenu
                       ariaLabel={`Действия с миром ${world.name || 'Без названия'}`}

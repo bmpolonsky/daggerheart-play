@@ -3,6 +3,7 @@ import wind from './nature/wind-conifer.mp3?url';
 import rain from './nature/rain-grass.mp3?url';
 import fire from './nature/campfire-coals.mp3?url';
 
+export const layerTitles: Record<Layer, string> = { wind: 'Ветер', rain: 'Дождь', fire: 'Костёр' };
 export const natureLicense = 'https://creativecommons.org/publicdomain/zero/1.0/';
 
 // These local recordings already contain the loop transitions. The room only

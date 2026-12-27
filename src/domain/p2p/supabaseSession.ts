@@ -15,3 +15,10 @@ export function readSupabaseSessionConfig(env: Partial<ImportMetaEnv> = import.m
   }
   return { url: url.replace(/\/$/, ''), publishableKey };
 }
+
+// Supabase exchanges its PKCE code when the cloud account control mounts.
+// Reopen that control's section on return without starting auth on every lobby visit.
+export function isBackupSignInReturn(): boolean {
+  return typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('code')
+    && Boolean(readSupabaseSessionConfig());
+}

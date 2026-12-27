@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openGameLibrary } from './tools-helpers';
 import { installDeterministicP2PTransport } from './game-route-helpers';
 import { importPopulatedGame, openFilledGmGame } from './filled-game-helpers';
 
@@ -85,4 +86,34 @@ test('Bard fits mobile and supports ambience without any files', async ({ page }
   await expect(panel.getByRole('button', { name: 'Остановить всё' })).toBeInViewport();
   expect(await panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await page.screenshot({ path: info.outputPath('Bard-Mobile.png') });
+});
+
+test('audio credits open on demand under About, outside the Bard', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Мастер').click();
+  await expect(button('Войти')).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('lobby.png') });
+  await button('Открыть игру').click();
+  await page.getByLabel('Контекст мастера').getByRole('button', { name: 'Музыка' }).click();
+  const panel = page.getByRole('group', { name: 'Бард' });
+  await expect(panel.getByRole('button', { name: /^Играть: / })).toHaveCount(5);
+  await expect(panel.locator('details, a')).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('bard.png') });
+  const library = await openGameLibrary(page);
+  await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Настройки' }).click();
+  await button('О приложении').click();
+  const credits = library.locator('details').filter({ hasText: 'Лицензии звуков и музыки' });
+  await expect(credits.locator('a').first()).toBeHidden();
+  await credits.locator('summary').click();
+  await expect(credits.locator('a')).toHaveCount(24);
+  await expect(credits.locator('a[href*="/sounds/"]')).toHaveCount(3);
+  await expect(credits.getByText('CC0 1.0', { exact: true })).toHaveCount(4);
+  await expect(credits.getByText(/Composed by Jonathan Shaw/)).toBeVisible();
+  await expect(credits.getByText(/обработаны и зациклены/)).toBeVisible();
+  await expect(credits.getByText(/без изменений/)).toBeVisible();
+  await page.screenshot({ path: info.outputPath('licenses.png') });
+  await page.reload();
+  await expect(credits.locator('summary')).toBeVisible();
 });

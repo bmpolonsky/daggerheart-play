@@ -1,0 +1,22 @@
+.credits {
+  color: var(--dh-paper-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.credits summary {
+  cursor: pointer;
+  color: var(--dh-paper-100);
+  padding-block: 8px;
+  font-weight: 700;
+}
+.credits[open] summary { margin-bottom: 14px; }
+.credits ul {
+  list-style: none;
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  margin: 12px 0 24px;
+}
+.credits strong { color: var(--dh-paper-100); }
+.credits a { color: var(--dh-primary-bg); text-underline-offset: 3px; }

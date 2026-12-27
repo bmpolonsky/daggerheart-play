@@ -395,7 +395,6 @@
 }
 .role-entry__topbar .dh-tab-row { width: 100%; }
 .role-entry__topbar .dh-tab { gap: 7px; min-height: 40px; }
-.role-entry__account { grid-column: 1 / -1; justify-self: center; }
 .role-entry__master-flow, .role-entry__player-flow {
   border-radius: 0 0 18px 18px;
   padding: 16px 22px 22px;

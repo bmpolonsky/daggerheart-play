@@ -2,19 +2,15 @@
 import { useMemo, useState } from 'preact/hooks';
 import { AudioLines, CloudRain, Flame, Music2, Pause, Play, Plus, Repeat1, SkipBack, SkipForward, Square, Volume2, VolumeX, Wind } from 'lucide-react';
 import { useStream } from '../../../../core/hooks/useStream';
-import { ambience, natureLicense } from '../../../../domain/audio/ambience';
-import { standardTrack, standardTracks } from '../../../../domain/audio/standardTracks';
+import { layerTitles } from '../../../../domain/audio/ambience';
+import { standardTrack } from '../../../../domain/audio/standardTracks';
 import { bardTracks, layers, timeLabel, trackName } from '../../../../domain/audio/bard';
 import type { SceneTableState } from '../../../../domain/rules/types';
 import { bardService as bard, p2pSessionService } from '../../../../services/serviceRegistry';
 import { Button, ChoiceCard, EmptyState, IconButton, Notice, RangeField, SearchField, SectionHeader, Surface, WorldAssetPickerDialog } from '../../../components/common';
 import styles from './Bard.module.css';
 
-const sounds = {
-  wind: { title: 'Ветер', Icon: Wind },
-  rain: { title: 'Дождь', Icon: CloudRain },
-  fire: { title: 'Костёр', Icon: Flame }
-};
+const icons = { wind: Wind, rain: CloudRain, fire: Flame };
 
 function Volume({ label, value, onChange, showValue }: {
   label: string; value: number; onChange: (value: number) => void; showValue?: boolean;
@@ -71,7 +67,7 @@ export function SceneMusicControls({ sceneTable }: { sceneTable: SceneTableState
         <SectionHeader className={styles.heading} title={<><Music2 size={19} />Бард</>} actions={<span className={styles.local}>{session.connected && session.transportMode === 'roomstep' ? 'За столом' : 'Локально'}</span>} />
         <NowPlaying title={selected ? trackName(selected.name) : ''} count={total} />
         {(['music', ...layers] as const).map(key => output.errors[key] && (
-          <Notice key={key} tone="error" role="alert">{key === 'music' ? 'Музыка' : sounds[key].title} · {output.errors[key]}
+          <Notice key={key} tone="error" role="alert">{key === 'music' ? 'Музыка' : layerTitles[key]} · {output.errors[key]}
             <Button size="xs" onClick={() => bard.retry(key)}>Повторить</Button>
           </Notice>
         ))}
@@ -79,7 +75,8 @@ export function SceneMusicControls({ sceneTable }: { sceneTable: SceneTableState
           <SectionHeader className={styles.heading} title="Окружение" />
           <div className={styles.layers}>
             {layers.map(key => {
-              const { title, Icon } = sounds[key];
+              const Icon = icons[key];
+              const title = layerTitles[key];
               const layer = state.ambience[key];
               const active = layer.startedAtMs !== null;
               return <div key={key} className={styles.layer} data-layer={key}>
@@ -109,21 +106,6 @@ export function SceneMusicControls({ sceneTable }: { sceneTable: SceneTableState
               {playing ? <AudioLines size={16} /> : included && <small className={styles.local}>В игре</small>}
             </ChoiceCard>;
           })}
-          <details className={styles.credits}>
-            <summary>Авторы и лицензии звуков и музыки</summary>
-            {layers.map(key => <p key={key}>
-              <strong>{sounds[key].title}</strong><br />
-              <a href={ambience[key].source} target="_blank" rel="noopener noreferrer">{ambience[key].title}</a><br />
-              {ambience[key].author} · <a href={natureLicense} target="_blank" rel="noopener noreferrer">CC0 1.0</a>
-            </p>)}
-            <p>Записи окружения с Freesound обработаны и зациклены.</p>
-            {standardTracks.map(track => <p key={track.id}>
-              <strong>{track.name}</strong><br />
-              <a href={track.source} target="_blank" rel="noopener noreferrer">{track.title}</a><br />
-              {track.author} · <a href={track.licenseUrl} target="_blank" rel="noopener noreferrer">{track.license}</a>
-            </p>)}
-            <p>Пять музыкальных треков включены без изменений. Нажмите название, чтобы открыть источник.</p>
-          </details>
         </section>
       </div>
       <footer className={styles.output}>

@@ -2,6 +2,7 @@
 import type { GameState, Character } from '../../../domain/rules/types';
 import type { MapAsset, TableParticipant } from '../../../domain/tabletop/types';
 import { ImageGenerationSettings } from '../../../tools/image-generator/ImageGenerationSettings';
+import { AudioLicenses } from './sharedTools/AudioLicenses';
 import { SharedToolsGamesTab } from './SharedToolsGamesTab';
 import { SharedToolsAssetsTab } from './sharedTools/SharedToolsAssetsTab';
 import {
@@ -12,10 +13,10 @@ import {
 } from './SharedToolsSettingsPanels';
 import type { TableViewRole } from './types';
 
-export type SettingsSectionId = 'game' | 'projectGames' | 'players' | 'connection' | 'diagnostics' | 'files';
+export type SettingsSectionId = 'game' | 'projectGames' | 'players' | 'connection' | 'diagnostics' | 'files' | 'about';
 
-export const GM_SETTINGS_SECTIONS: SettingsSectionId[] = ['game', 'projectGames', 'players', 'connection', 'diagnostics', 'files'];
-export const PLAYER_SETTINGS_SECTIONS: SettingsSectionId[] = ['connection', 'diagnostics'];
+export const GM_SETTINGS_SECTIONS: SettingsSectionId[] = ['game', 'projectGames', 'players', 'connection', 'diagnostics', 'files', 'about'];
+export const PLAYER_SETTINGS_SECTIONS: SettingsSectionId[] = ['connection', 'diagnostics', 'about'];
 
 export function settingsSectionsForRole(role: TableViewRole): SettingsSectionId[] {
   return role === 'gm' ? GM_SETTINGS_SECTIONS : PLAYER_SETTINGS_SECTIONS;
@@ -33,7 +34,8 @@ export function settingsSectionLabel(section: SettingsSectionId): string {
     players: 'Игроки',
     connection: 'Подключение',
     diagnostics: 'Диагностика',
-    files: 'Файлы'
+    files: 'Файлы',
+    about: 'О приложении'
   };
   return labels[section];
 }
@@ -79,6 +81,7 @@ export function SharedToolsSettingsTab({
         {section === 'diagnostics' && (
           <SharedToolsDiagnosticsSettingsPanel role={role} />
         )}
+        {section === 'about' && <AudioLicenses />}
         {section === 'files' && role === 'gm' && (
           <SharedToolsAssetsTab assets={assets} />
         )}

@@ -5,8 +5,7 @@ import { LobbyArtwork, LobbyBrand } from './LobbyArtwork';
 import { Crown, HardDrive, UserRound, Globe2, Swords, GalleryVerticalEnd } from 'lucide-react';
 import { useStream } from '../../core/hooks/useStream';
 import { persistenceService } from '../../services/serviceRegistry';
-import { readSupabaseSessionConfig } from '../../domain/p2p/supabaseSession';
-import { MasterAccountControl } from '../auth/MasterSignInDialog';
+import { isBackupSignInReturn } from '../../domain/p2p/supabaseSession';
 import { Button, Dialog, ListItem, Surface, Tabs, TabButton, Toolbar } from '../components/common';
 import { openWorkspaceInNewTab } from '../vtt/playerView/helpers';
 import { GmLobbyCard } from './GmLobbyCard';
@@ -29,9 +28,8 @@ type LobbyRole = 'gm' | 'player';
 const LOBBY_ROLE_KEY = 'daggerheart:lobby-role';
 
 export function SessionLobby({ initialPlayerRoomId = '', inviteContext, onEnterGm, onJoinRoom }: SessionLobbyProps) {
-  const supabaseConfig = readSupabaseSessionConfig();
   const [role, setRole] = useState<LobbyRole>(() => initialPlayerRoomId ? 'player' : readLobbyRole());
-  const [gamesOpen, setGamesOpen] = useState(false);
+  const [gamesOpen, setGamesOpen] = useState(isBackupSignInReturn);
   const storedGames = useStream(persistenceService.storedGames$);
   const activeGame = storedGames.find((game) => game.active) ?? storedGames[0] ?? null;
 
@@ -60,11 +58,6 @@ export function SessionLobby({ initialPlayerRoomId = '', inviteContext, onEnterG
             <TabButton active={role === 'gm'} onClick={() => selectRole('gm')}><Crown size={15} aria-hidden="true" /> Мастер</TabButton>
             <TabButton active={role === 'player'} onClick={() => selectRole('player')}><UserRound size={15} aria-hidden="true" /> Игрок</TabButton>
           </Tabs>
-          {role === 'gm' && supabaseConfig && (
-            <Toolbar className="role-entry__account">
-              <MasterAccountControl config={supabaseConfig} />
-            </Toolbar>
-          )}
         </header>
         {role === 'gm' ? (
           <div className="role-entry__master-flow">
