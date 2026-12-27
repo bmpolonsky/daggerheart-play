@@ -163,7 +163,7 @@ function CollectionFields(props: EditorFieldsProps) {
   }
 }
 
-export function AdversaryFields({ draft, setField, portable = false }: Pick<EditorFieldsProps, 'draft' | 'setField'> & { portable?: boolean }) {
+function AdversaryFields({ draft, setField }: EditorFieldsProps) {
   const thresholds = numberArray(draft.damage_thresholds, [0, 0]);
   const role = text(draft.type_slug, 'standard').toLowerCase();
   const attackBonus = number(draft.attack_bonus, 0);
@@ -196,9 +196,9 @@ export function AdversaryFields({ draft, setField, portable = false }: Pick<Edit
           hideLabel
           size="compact"
           previewStyle={{ objectFit: 'contain' }}
-          onFileSelect={async (file) => setField('image_url', await (portable ? readFileAsDataUrl(file) : p2pSessionService.savePortraitFile(file)))}
+          onFileSelect={async (file) => setField('image_url', await p2pSessionService.savePortraitFile(file))}
           selectedAssetId={assetIdFromReference(text(draft.image_url)) ?? undefined}
-          onAssetSelect={portable ? undefined : (asset) => setField('image_url', worldAssetImageSource(asset))}
+          onAssetSelect={(asset) => setField('image_url', worldAssetImageSource(asset))}
           onClear={() => setField('image_url', null)}
         />
       </div>

@@ -7,11 +7,10 @@ import { editorService } from "@cards/services/editorService";
 import { customCardsService, type CustomCardRecord } from "@cards/services/customCardsService";
 
 interface SidebarContainerProps {
-  onOpenAdversaries: () => void;
   onOpenDomainManager: () => void;
 }
 
-export function SidebarContainer({ onOpenDomainManager, onOpenAdversaries }: SidebarContainerProps) {
+export function SidebarContainer({ onOpenDomainManager }: SidebarContainerProps) {
   const templatesState = useStream(templatesService.templates$);
   const { isLoading, error, searchTerm } = templatesState;
   const { items: customCards } = useStream(customCardsService.customCards$);
@@ -44,7 +43,6 @@ export function SidebarContainer({ onOpenDomainManager, onOpenAdversaries }: Sid
       customCards={customCards}
       onSelectCustomCard={handleCustomCardClick}
       onDeleteCustomCard={handleCustomCardDelete}
-      onOpenAdversaries={onOpenAdversaries}
       onOpenDomainManager={onOpenDomainManager}
     />
   );

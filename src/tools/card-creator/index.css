@@ -51,9 +51,9 @@
   text-decoration: underline;
 }
 
-.tool-viewport--cards :where(.app-shell) button,
-.tool-viewport--cards :where(.app-shell) input,
-.tool-viewport--cards :where(.app-shell) textarea {
+.tool-viewport--cards button,
+.tool-viewport--cards input,
+.tool-viewport--cards textarea {
   font: inherit;
   color: inherit;
 }
