@@ -92,7 +92,7 @@ test('cloud account is scoped to backups, including PKCE return and logout', asy
     if (url.pathname.endsWith('/list/world-backups')) return reply([{ name: 'demo.dhworld' }]);
     if (req.method() === 'POST' && url.pathname.endsWith('.dhworld')) {
       const data = req.postDataBuffer()!;
-      const form = await new Response(data, { headers: { 'Content-Type': req.headers()['content-type'] } }).formData();
+      const form = await new Response(Uint8Array.from(data), { headers: { 'Content-Type': req.headers()['content-type'] } }).formData();
       const archive = [...form.values()].find(value => typeof value !== 'string');
       if (!(archive instanceof Blob)) throw new Error('Missing .dhworld upload');
       uploaded = Buffer.from(await archive.arrayBuffer());

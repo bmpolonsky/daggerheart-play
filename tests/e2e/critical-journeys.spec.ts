@@ -640,7 +640,7 @@ test.describe('critical persisted journeys', () => {
     const entries = unzipSync(await readFile(await (await download).path()));
     expect(Object.keys(entries).join(' ')).not.toMatch(/\.(ogg|wav|mp3|webp)|bard:v1:/);
     expect(new TextDecoder().decode(entries['data/world.json'])).toContain('bard:v1:01');
-    await library.getByRole('button', { name: 'Новый мир' }).click();
+    await library.getByRole('button', { name: 'Новый мир', exact: true }).click();
     await expect(library.getByText('Новый мир создан.')).toBeVisible();
     await selectSettingsSection(library, 'Файлы');
     await expect(checkbox).toBeChecked();
