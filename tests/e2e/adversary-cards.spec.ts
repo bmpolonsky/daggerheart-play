@@ -47,6 +47,7 @@ test('standalone card edits, prints and round-trips without a world', async ({ p
   await field('Название свойства 1').fill('Светляки');
   await field('Текст свойства 1').fill('Освещают тропу.');
   await expect(preview).toContainText('Светляки');
+  await expect(preview).not.toContainText(/[·•⋅]/);
   await expect(preview).toContainText('5 / 11');
   await expect(preview).toContainText('7 Физический');
   const json = page.waitForEvent('download');

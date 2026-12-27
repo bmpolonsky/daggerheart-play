@@ -17,7 +17,7 @@ export function printableAdversary(draft: CustomContentDraft) {
     ...data,
     role: adversaryTypeLabel(data.type),
     thresholdsText: Array.isArray(limits) && limits.some(Number) ? limits.join(' / ') : '—',
-    attack: `${data.attackModifier >= 0 ? '+' : ''}${data.attackModifier} · ${data.weaponName} · ${rangeLabel(data.attackRange)}`,
+    attack: `${data.attackModifier >= 0 ? '+' : ''}${data.attackModifier} ${data.weaponName} — ${rangeLabel(data.attackRange)}`,
     damage: `${damage} ${draft.damage_type === 'any' ? 'Любой' : DAMAGE_TYPE_LABELS[data.damageType]}`
   };
 }

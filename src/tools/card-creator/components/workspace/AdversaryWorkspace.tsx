@@ -106,7 +106,7 @@ export default function AdversaryWorkspace({ onClose }: { onClose: () => void })
               if (item) open(item.raw, custom.includes(item) ? item.raw : undefined);
             }}>
               <option value="" disabled>Открыть противника…</option>
-              {custom.length > 0 && <optgroup label={`Мир · ${world?.name}`}>{custom.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</optgroup>}
+              {custom.length > 0 && <optgroup label={`Мир: ${world?.name}`}>{custom.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</optgroup>}
               <optgroup label="Шаблоны справочника">{templates.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</optgroup>
             </SelectControl>
             <Button size="sm" disabled={busy} onClick={() => open()}>Новый</Button>
@@ -131,20 +131,20 @@ export default function AdversaryWorkspace({ onClose }: { onClose: () => void })
           </Toolbar>
         </div>
         <aside className="adversary-workspace__preview" aria-label="Предпросмотр печати">
-          <SectionHeader title="Печать" subtitle="63 × 88 мм · масштаб 100%" />
+          <SectionHeader title="Печать" subtitle="63 × 88 мм — масштаб 100%" />
           <div className="adversary-paper" ref={paper}>
             <div className="adversary-paper__body">
               {card.imageUrl && <AssetImage src={card.imageUrl} loading="eager" alt="" />}
               <h2>{String(draft.name || 'Без названия')}</h2>
-              <strong>{card.role} · Ранг {card.tier}</strong>
+              <strong>{card.role} — Ранг {card.tier}</strong>
               {card.summary && <p><i>{card.summary}</i></p>}
-              {card.motives && <p><b>Мотивы и тактика</b> · {card.motives}</p>}
+              {card.motives && <p><b>Мотивы и тактика:</b> {card.motives}</p>}
               <div className="adversary-paper__rules">
                 <b>Сложность</b> {card.difficulty}　<b>Пороги</b> {card.thresholdsText}<br />
                 <b>Раны</b> {card.hp}　<b>Стресс</b> {card.stress}
                 {card.hordePerHp && <>　<b>На Рану</b> {card.hordePerHp}</>}
-                <p><b>Атака</b> {card.attack} · {card.damage}</p>
-                {card.experiencesText && <p><b>Опыт</b> · {card.experiencesText}</p>}
+                <p><b>Атака</b> {card.attack} — {card.damage}</p>
+                {card.experiencesText && <p><b>Опыт:</b> {card.experiencesText}</p>}
               </div>
               {card.features.map((f, i) => <article key={f.id ?? i}>
                 <b>{f.name}</b>
