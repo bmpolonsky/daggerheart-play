@@ -1,14 +1,21 @@
 /** @jsxImportSource preact */
 import { useEffect } from 'preact/hooks';
-import { persistenceService } from '../services/serviceRegistry';
+import { contentService, persistenceService, standaloneCompendium } from '../services/serviceRegistry';
 import { Suspense } from 'preact/compat';
-import { appBasePath, routeNavigation, type NavigableRouteId, type RouteId } from './routing';
+import { buildRoutedPlayerViewLocation, parseRoutedPlayerViewState } from '../ui/vtt/playerView/routedUiState';
+import type { ContentCollectionKey } from '../domain/content/types';
+import { appBasePath, currentRoutePathname, isCompendiumPath, routeNavigation, type NavigableRouteId, type RouteId } from './routing';
 import { lazyRoute } from './lazyRoute';
 import { RoleEntry } from '../ui/lobby/RoleEntry';
 
 const PlayerViewApp = lazyRoute(async () => {
   const { PlayerViewApp } = await import('../ui/vtt/PlayerViewApp');
   return { default: PlayerViewApp };
+});
+
+const SharedToolsModal = lazyRoute(async () => {
+  const { SharedToolsModal } = await import('../ui/vtt/playerView/SharedToolsModal');
+  return { default: SharedToolsModal };
 });
 
 const ImageGeneratorDialog = lazyRoute(async () => {
@@ -36,11 +43,34 @@ interface AppRouteRendererProps {
 export function AppRouteRenderer({ activeLocation, activeRoute, onNavigateRoute }: AppRouteRendererProps) {
   // Player stores can outlive a transport. Never mount the local lobby over
   // them, including on browser Back. A fresh entry boot reads the local world.
-  const returningToLobby = activeRoute === 'entry' && persistenceService.isPlayerWorkspace;
+  const path = currentRoutePathname();
+  const reboot = (activeRoute === 'entry' && persistenceService.isPlayerWorkspace)
+    || (standaloneCompendium && !isCompendiumPath(path));
+  const reference = standaloneCompendium ? parseRoutedPlayerViewState(path, 'gm') : null;
+  const collection = reference?.libraryCollection ?? 'rules';
   useEffect(() => {
-    if (returningToLobby) window.location.reload();
-  }, [returningToLobby]);
-  if (returningToLobby) return <RouteFallback />;
+    if (reboot) window.location.reload();
+    else if (standaloneCompendium && collection !== contentService.content$.get().selectedCollection) {
+      contentService.setSelectedCollection(collection);
+    }
+  }, [reboot, collection]);
+  if (reboot) return <RouteFallback />;
+  if (reference) {
+    const select = (key: ContentCollectionKey, slug?: string | null) => {
+      window.location.hash = buildRoutedPlayerViewLocation('gm', {
+        toolsOpen: true, toolsTab: 'library', libraryCollection: key, libraryEntrySlug: slug
+      }).hash;
+    };
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <SharedToolsModal standalone role="gm" tab="library"
+          routedLibraryEntrySlug={reference.libraryEntrySlug}
+          onLibraryCollectionChange={select}
+          onLibraryEntryChange={(slug: string | null) => select(collection, slug)}
+          onClose={() => onNavigateRoute('entry')} />
+      </Suspense>
+    );
+  }
   const basePath = appBasePath();
   const closeGenerator = () => {
     if (activeRoute === 'game-images' && window.history.state?.imageGeneratorFromGame) {

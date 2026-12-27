@@ -333,6 +333,11 @@ test('explicit local GM entry leaves a stale player transport and preserves its 
     assert.equal(readWorkspaceRole(), 'player');
     sessionAppStorageStore.reload();
     assert.equal(readWorkspaceRole(), 'player');
+    await session.stop({ forgetSession: false });
+    assert.equal(readWorkspaceRole(), 'player');
+    await session.stop();
+    sessionAppStorageStore.reload();
+    assert.equal(readWorkspaceRole(), undefined);
   } finally {
     await session.stop().catch(() => undefined);
     restoreWindow();

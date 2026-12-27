@@ -1,4 +1,5 @@
 import { normalizeContentAccess, type ContentAccessInput } from '../domain/content/access';
+import { emptyCustomContent } from '../domain/game/gameDocument';
 import { nowIso } from '../core/utils/date';
 import { reloadBrowserCustomContent, replaceBrowserCustomContent, subscribeCustomContentChanges } from '../core/persistence/browserProjectContent';
 import { createId } from '../core/utils/id';
@@ -99,14 +100,14 @@ export class ContentService {
     }
   }
 
-  async reload(preferLiveApi = false): Promise<void> {
+  async reload(preferLiveApi = false, publicOnly = false): Promise<void> {
     const requestId = ++this.currentRequestId;
     contentStore.update((state) => ({ ...state, isLoading: true, error: null }));
 
     try {
       const [loadedCollections, customContent] = await Promise.all([
         Promise.all(CONTENT_COLLECTIONS.map(async (config) => ({ config, loaded: await this.readCollection(config, preferLiveApi) }))),
-        reloadBrowserCustomContent()
+        publicOnly ? emptyCustomContent() : reloadBrowserCustomContent()
       ]);
       const payloadFor = <T>(key: ContentCollectionKey): ApiPayload<T> =>
         (loadedCollections.find((entry) => entry.config.key === key)?.loaded.payload ?? { data: [] }) as ApiPayload<T>;

@@ -14,6 +14,7 @@ import { shouldRecoverLibraryFilters } from '../../../../domain/content/libraryP
 
 export function LibraryResults({
   libraryView,
+  standalone = false,
   editable = false,
   editorTarget,
   editorDirty,
@@ -28,6 +29,7 @@ export function LibraryResults({
   targetCharacterId
 }: {
   libraryView: ContentLibraryView;
+  standalone?: boolean;
   editable?: boolean;
   editorTarget?: CompendiumEditorTarget | null;
   editorDirty?: boolean;
@@ -168,7 +170,7 @@ export function LibraryResults({
       ) : selectedEntry && (
         <LibraryDetailPanel
           actionMessage={actionMessage}
-          entry={selectedEntry}
+          entry={standalone ? { ...selectedEntry, actions: [], editable: undefined } : selectedEntry}
           onAction={setActionMessage}
           onEdit={editable ? (target) => onEditorTargetChange?.({ collection: target.collection, raw: target.raw, persisted: true }) : undefined}
           onCopy={editable ? (target) => onEditorTargetChange?.({ collection: target.collection, raw: contentService.createCustomCopy(target.collection, target.raw), persisted: false }) : undefined}

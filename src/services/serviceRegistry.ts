@@ -1,3 +1,5 @@
+import { currentRoutePathname, isCompendiumPath } from '../app/routing';
+import { readWorkspaceRole, shouldResumeActiveSession } from './p2p/P2PSessionPersistence';
 import { EventRollService } from './EventRollService';
 import { unifiedRollDraftService } from './UnifiedRollDraftService';
 import { BardService } from './BardService';
@@ -108,7 +110,18 @@ export const tagTeamService = new TagTeamService({ dice: diceService,
   isConnectedPlayer: () => p2pSessionService.isConnectedPlayerSession() });
 export const uiService = new UiService();
 
+// A fresh tab has no table intent. A remembered room in another tab does
+// not make a reference link a player join. Combat's copy links need the GM editor.
+export const standaloneCompendium = typeof window !== 'undefined' && Boolean(window.location)
+  && isCompendiumPath(currentRoutePathname()) && !readWorkspaceRole()
+  && !shouldResumeActiveSession('player') && !shouldResumeActiveSession('gm')
+  && !new URLSearchParams(window.location.search).has('copy');
+
 export async function bootServices(): Promise<void> {
+  if (standaloneCompendium) {
+    await contentService.reload(false, true);
+    return;
+  }
   persistenceService.start();
   await persistenceService.whenReady();
   localWorldBackupService.start();

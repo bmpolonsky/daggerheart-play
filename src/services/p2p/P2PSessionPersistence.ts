@@ -56,6 +56,9 @@ export function forgetActiveSession(): void {
   sessionAppStorageStore.update((state) => ({
     p2p: {
       ...state.p2p,
+      // Only explicit disconnect forgets the player intent. Reconnect keeps
+      // it, so links in this tab remain scoped while the transport is down.
+      workspaceRole: state.p2p?.workspaceRole === 'player' ? undefined : state.p2p?.workspaceRole,
       resumeRoomId: undefined
     }
   }));

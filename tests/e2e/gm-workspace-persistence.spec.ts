@@ -155,11 +155,27 @@ test('actual player reload never hydrates or overwrites the saved local GM world
     localStorage.setItem('daggerheart-play', JSON.stringify(app));
     sessionStorage.setItem('daggerheart-play', JSON.stringify({ version: 1, p2p: { workspaceRole: 'player' } }));
   });
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (const path of ['/game', '/library/compendium/classes/druid', '/library/characters']) {
+    await page.goto('/#' + path);
     await page.reload();
     await expect(page.locator('[data-vtt-root]')).toHaveClass(/player-view--player/);
     await expect(page.getByRole('button', { name: 'QA — Серафим', exact: true })).toHaveCount(0);
     await expect(page.getByText('Продолжительный отдых', { exact: true })).toHaveCount(0);
     expect(await storedSummary(page)).toEqual(before);
   }
+});
+
+test('a fresh compendium tab is public, read-only and does not initialize a local world', async ({ page }) => {
+  await page.goto('/#/library/compendium/adversaries/red-ooze');
+  const detail = page.locator('.player-library-detail');
+  await expect(detail).toContainText(/Алая слизь/i);
+  await expect(page.locator('[data-vtt-root]')).toHaveCount(0);
+  await expect(detail.getByRole('button', { name: /Подготовить|Отправить/ })).toHaveCount(0);
+  await page.reload();
+  await expect(detail).toContainText(/Алая слизь/i);
+  await page.goto('/#/library/compendium/environments/raging-river');
+  await expect(detail).toContainText(/Бушующая река/i);
+  expect(await page.evaluate(async () => (await indexedDB.databases()).map(db => db.name))).not.toContain('daggerheart-play-game');
+  await page.getByRole('button', { name: 'Закрыть библиотеку' }).click();
+  await expect(page.getByLabel('Выбор роли')).toBeVisible();
 });

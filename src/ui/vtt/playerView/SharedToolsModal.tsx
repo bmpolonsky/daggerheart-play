@@ -34,6 +34,7 @@ import type { ContentCollectionKey } from '../../../domain/content/types';
 import './player-tools.css';
 
 export function SharedToolsModal({
+  standalone = false,
   role,
   tab,
   targetCharacterId,
@@ -50,6 +51,7 @@ export function SharedToolsModal({
   onHandoutChange,
   onTabChange
 }: {
+  standalone?: boolean;
   role: TableViewRole;
   tab: SharedToolsTab;
   targetCharacterId?: string | null;
@@ -64,9 +66,9 @@ export function SharedToolsModal({
   routedSettingsSection?: string | null;
   routedHandoutId?: string | null;
   onHandoutChange?: (handoutId: string) => void;
-  onTabChange: (tab: SharedToolsTab) => void;
+  onTabChange?: (tab: SharedToolsTab) => void;
 }) {
-  const tabs: SharedToolsTab[] = sharedToolsTabsForRole(role).filter((item) => item !== 'npc' && item !== 'names');
+  const tabs: SharedToolsTab[] = standalone ? ['library'] : sharedToolsTabsForRole(role).filter((item) => item !== 'npc' && item !== 'names');
   const catalog = useStream(contentService.content$);
   const game = useStream(gameService.game$);
   const content = role === 'player' ? playerCompendium(catalog, contentAccessForGame(game)) : catalog;
@@ -95,8 +97,8 @@ export function SharedToolsModal({
   }, [onEditorDirtyChange]);
 
   useEffect(() => {
-    contentService.applyGameSourceDefaults(game.id, contentAccessForGame(game));
-  }, [game.id, contentAccessForGame(game)]);
+    if (!standalone) contentService.applyGameSourceDefaults(game.id, contentAccessForGame(game));
+  }, [standalone, game.id, contentAccessForGame(game)]);
 
   useEffect(() => {
     if (activeTab !== 'library') return;
@@ -126,7 +128,7 @@ export function SharedToolsModal({
     if (onSettingsSectionChange) {
       onSettingsSectionChange(section);
     } else {
-      onTabChange('settings');
+      onTabChange?.('settings');
     }
   };
   const changeLibraryCollection = (collection: ContentCollectionKey) => {
@@ -136,13 +138,13 @@ export function SharedToolsModal({
     if (onLibraryCollectionChange) {
       onLibraryCollectionChange(collection);
     } else {
-      onTabChange('library');
+      onTabChange?.('library');
     }
   };
   const changeTab = (nextTab: SharedToolsTab) => {
     if (libraryEditorDirty && typeof window !== 'undefined' && !window.confirm('Отменить несохранённые изменения?')) return;
     updateLibraryEditorDirty(false);
-    onTabChange(nextTab);
+    onTabChange?.(nextTab);
   };
   const close = () => {
     if (libraryEditorDirty && typeof window !== 'undefined' && !window.confirm('Отменить несохранённые изменения?')) return;
@@ -152,7 +154,7 @@ export function SharedToolsModal({
   return (
     <Dialog aria-label="Библиотека игры" className={`player-tools-modal__panel ${activeTab === 'settings' ? 'play-settings' : ''}`} onClose={close}>
         <header className="player-tools-modal__header">
-          <Tabs variant="underline" align="start" className="player-tools-modal__primary-nav" label="Разделы библиотеки">
+          {standalone ? <strong>Справочник</strong> : <Tabs variant="underline" align="start" className="player-tools-modal__primary-nav" label="Разделы библиотеки">
             {tabs.map((item) => (
               <TabButton active={activeTab === item} key={item} onClick={() => changeTab(item)}>
                 {toolTabLabel(item)}
@@ -164,7 +166,7 @@ export function SharedToolsModal({
                 <ExternalLink size={13} aria-hidden="true" />
               </TabButton>
             )}
-          </Tabs>
+          </Tabs>}
           <IconButton autoFocus variant="ghost" type="button" title="Закрыть" aria-label="Закрыть библиотеку" onClick={close}>
             <X size={18} aria-hidden="true" />
           </IconButton>
@@ -219,7 +221,8 @@ export function SharedToolsModal({
           {activeTab === 'library' && (
             <SharedToolsLibraryTab
               copyEntrySlug={role === 'gm' ? routedLibraryCopySlug : null}
-              editable={role === 'gm'}
+              standalone={standalone}
+              editable={!standalone && role === 'gm'}
               libraryView={libraryView}
               onEditorDirtyChange={updateLibraryEditorDirty}
               onCopyEntryConsumed={onLibraryCopyConsumed}

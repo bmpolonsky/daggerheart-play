@@ -2,9 +2,10 @@
 import { useEffect, useState } from 'preact/hooks';
 import { publicAssetUrl } from '../../domain/content/publicAssets';
 import { LobbyArtwork, LobbyBrand } from './LobbyArtwork';
-import { Crown, HardDrive, UserRound, Globe2, Swords, GalleryVerticalEnd } from 'lucide-react';
+import { BookOpenText, Crown, HardDrive, UserRound, Globe2, Swords, GalleryVerticalEnd } from 'lucide-react';
 import { useStream } from '../../core/hooks/useStream';
 import { persistenceService } from '../../services/serviceRegistry';
+import { hashRouteLocation } from '../../app/routing';
 import { isBackupSignInReturn } from '../../domain/p2p/supabaseSession';
 import { Button, Dialog, ListItem, Surface, Tabs, TabButton, Toolbar } from '../components/common';
 import { openWorkspaceInNewTab } from '../vtt/playerView/helpers';
@@ -48,6 +49,7 @@ export function SessionLobby({ initialPlayerRoomId = '', inviteContext, onEnterG
       <div className="role-entry__content">
         <Toolbar aria-label="Инструменты" className="role-entry__tools">
           <Button size="sm" variant="ghost" iconBefore={<Globe2 size={15} />} onClick={() => setGamesOpen(true)}>Мои миры</Button>
+          <Button size="sm" variant="ghost" iconBefore={<BookOpenText size={15} />} onClick={() => window.open(hashRouteLocation('/library/compendium').url, '_blank', 'noopener,noreferrer')}>Справочник</Button>
           <Button size="sm" variant="ghost" iconBefore={<Swords size={15} />} onClick={() => openWorkspaceInNewTab('combat')}>Конструктор боя</Button>
           <Button size="sm" variant="ghost" iconBefore={<GalleryVerticalEnd size={15} />} onClick={() => openWorkspaceInNewTab('cards')}>Редактор карт</Button>
         </Toolbar>

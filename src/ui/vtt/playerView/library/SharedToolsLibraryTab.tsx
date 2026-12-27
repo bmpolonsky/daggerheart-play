@@ -16,6 +16,7 @@ import { LibraryResults } from './LibraryResults';
 export function SharedToolsLibraryTab({
   libraryView,
   copyEntrySlug,
+  standalone = false,
   editable = false,
   onEditorDirtyChange,
   onCopyEntryConsumed,
@@ -26,6 +27,7 @@ export function SharedToolsLibraryTab({
 }: {
   libraryView: ContentLibraryView;
   copyEntrySlug?: string | null;
+  standalone?: boolean;
   editable?: boolean;
   onEditorDirtyChange?: (dirty: boolean) => void;
   onCopyEntryConsumed?: () => void;
@@ -43,8 +45,8 @@ export function SharedToolsLibraryTab({
     { value: 'core', label: 'Основная книга' },
     { value: 'hope-and-fear', label: 'Hope & Fear' },
     { value: 'void', label: 'The Void' },
-    { value: 'homebrew', label: 'Свои' }
-  ], []);
+    ...(standalone ? [] : [{ value: 'homebrew', label: 'Свои' }])
+  ], [standalone]);
   useEffect(() => {
     setEditorTarget((current) => current && current.collection !== libraryView.selectedCollection ? null : current);
   }, [libraryView.selectedCollection]);
@@ -112,6 +114,7 @@ export function SharedToolsLibraryTab({
 
       <LibraryResults
           copyEntrySlug={copyEntrySlug}
+          standalone={standalone}
           editable={editable}
           libraryView={libraryView}
           targetCharacterId={targetCharacterId}

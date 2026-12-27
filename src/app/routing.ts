@@ -46,6 +46,10 @@ export function routePathFromLocation(location: LocationLike, basePath = appBase
   return legacyRouteTarget(path) ?? path;
 }
 
+export function isCompendiumPath(path: string): boolean {
+  return /^\/library\/compendium(?:\/|$)/.test(path);
+}
+
 export function currentRoutePathname(): string {
   if (typeof window === 'undefined') return '/';
   return routePathFromLocation(window.location);
