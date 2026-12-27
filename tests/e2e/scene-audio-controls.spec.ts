@@ -203,3 +203,29 @@ test('Bard repeats a complete import on one audio node, then stops at the end wi
   await expect(panel.getByRole('button', { name: 'Играть', exact: true })).toBeVisible();
   await expect(panel.getByLabel('Перемотка')).toHaveValue('0');
 });
+
+test('Bard imports eligible PCM as seekable WebM and keeps the final partial Opus frame', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Other engines may retain the source file');
+  await listen(page);
+  await page.goto('/#/game');
+  await page.getByLabel('Контекст мастера').getByRole('button', { name: 'Музыка' }).click();
+  const panel = page.getByRole('group', { name: 'Бард' });
+  await panel.getByRole('button', { name: 'Настроить' }).click();
+  const library = page.getByRole('dialog', { name: 'Фонотека Барда' });
+  const file = silentFile('Импорт', 37);
+  file.buffer.writeUInt32LE(48000, 24);
+  file.buffer.writeUInt32LE(48000, 28);
+  await library.getByLabel('Загрузить файлы мира').setInputFiles(file);
+  await expect(library.getByRole('checkbox', { name: 'Импорт.webm' })).toBeChecked();
+  await library.getByRole('button', { name: 'Прослушать Импорт.webm' }).click();
+  const seek = library.getByLabel('Перемотка прослушивания');
+  await expect(seek).toBeEnabled();
+  await seek.fill('3');
+  await expect.poll(() => library.locator('audio').evaluate((el: HTMLAudioElement) => el.seeking ? 0 : el.currentTime)).toBeGreaterThanOrEqual(3);
+  await library.getByRole('button', { name: 'Готово' }).click();
+  await panel.getByRole('button', { name: 'Играть: Импорт.webm' }).click();
+  await expect.poll(() => page.evaluate(() => {
+    const source: AudioBufferSourceNode | undefined = (window as any).loopNodes()[0];
+    return source?.buffer && Math.round(source.buffer.duration * 48000);
+  })).toBe(file.buffer.length - 44);
+});

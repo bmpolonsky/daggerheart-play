@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Headphones, Pause, Play, Upload, X } from 'lucide-react';
+import { audioAccept, normalizeLocalAudio } from '../../core/audio/localAudio';
 import { useStream } from '../../core/hooks/useStream';
 import { bardTracks, timeLabel } from '../../domain/audio/bard';
 import { inLibrary, readBardLibrary } from '../../domain/audio/bardLibrary';
@@ -124,7 +125,8 @@ function Library({ onSelect, selectedId, onClose }: Props) {
     setError('');
     setQuery('');
     try {
-      for (const file of files) {
+      for (const inputFile of files) {
+        const file = await normalizeLocalAudio(inputFile);
         if (!acceptsWorldAsset(file, 'audio')) { setError('Нужен непустой аудиофайл'); continue; }
         const asset = await assetService.saveFile(file, { isCurrent });
         if (!isCurrent()) return;
@@ -154,7 +156,7 @@ function Library({ onSelect, selectedId, onClose }: Props) {
       onDrop={e => { e.preventDefault(); void upload(Array.from(e.dataTransfer?.files ?? [])); }}>
       <div className={styles.line}>
         <SearchField size="sm" aria-label="Найти трек" placeholder="Найти трек" value={query} onInput={e => setQuery(e.currentTarget.value)} />
-        <input ref={input} hidden multiple type="file" accept="audio/*" aria-label="Загрузить файлы мира"
+        <input ref={input} hidden multiple type="file" accept={audioAccept} aria-label="Загрузить файлы мира"
           onChange={e => { void upload(Array.from(e.currentTarget.files ?? [])); e.currentTarget.value = ''; }} />
         <Button size="sm" iconBefore={<Upload size={15} />} disabled={busy} onClick={() => input.current?.click()}>Загрузить</Button>
       </div>

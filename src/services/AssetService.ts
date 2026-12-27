@@ -1,7 +1,7 @@
 import { createMapAsset } from '../domain/tabletop/factories';
 import type { MapAsset } from '../domain/tabletop/types';
 import { assetResourcePath } from '../domain/game/gameDocument';
-import { sceneTableStore } from '../stores/gameStores';
+import { gameStore, sceneTableStore } from '../stores/gameStores';
 import { createAssetBlobStore, type AssetBlobStore } from '../core/persistence/assetBlobStore';
 import { isOptimizableImageType, optimizeImageForStorage } from '../core/images/optimizeImage';
 
@@ -11,6 +11,7 @@ interface PutAssetBlobOptions {
 
 interface SaveFileOptions extends PutAssetBlobOptions {
   reuseIdentical?: boolean;
+  optimizationSignal?: AbortSignal;
   isCurrent?: () => boolean;
 }
 
@@ -18,6 +19,18 @@ export class AssetService {
   constructor(private blobStore: AssetBlobStore | null = createAssetBlobStore()) {}
 
   async saveFile(file: File, options: SaveFileOptions = {}): Promise<MapAsset> {
+    let isCurrent = options.isCurrent;
+    // Only fresh local imports reach this path. Restores and transfers use putBlob directly.
+    if (/^audio\/(?:x-)?(?:wav|wave|flac)$/i.test(file.type) && file.size >= 256 * 1024 &&
+        file.size <= 64 * 1024 * 1024 && typeof AudioEncoder !== 'undefined') {
+      const gameId = gameStore.get().id;
+      isCurrent = () => gameId === gameStore.get().id && (options.isCurrent?.() ?? true);
+      const original = file;
+      file = await import('../core/audio/optimizeAudio')
+        .then(module => module.optimizeAudio(original, options.optimizationSignal))
+        .catch(() => original);
+      if (!isCurrent()) throw new Error('Мир изменился.');
+    }
     const optimized = await optimizeImageForStorage(file, file.name);
     // Safari/WebKit may reject a File instance when Dexie sends it through
     // IndexedDB's structured clone. Persist a plain Blob for every asset while
@@ -36,7 +49,7 @@ export class AssetService {
       storage: 'indexeddb'
     });
     await this.putBlob(asset.id, storedBlob);
-    if (options.isCurrent && !options.isCurrent()) {
+    if (isCurrent && !isCurrent()) {
       await this.deleteBlob(asset.id);
       throw new Error('Мир изменился.');
     }

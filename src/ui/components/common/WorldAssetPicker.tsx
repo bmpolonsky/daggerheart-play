@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { MapAsset } from '../../../domain/tabletop/types';
 import { acceptsWorldAsset, assetKind, filterWorldAssets, formatAssetSize, WORLD_ASSET_LABELS, type WorldAssetFilter } from '../../../domain/tabletop/worldAssets';
 import { assetService, persistenceService, p2pSessionService, sceneTableService } from '../../../services/serviceRegistry';
+import { audioAccept, normalizeLocalAudio } from '../../../core/audio/localAudio';
 import { useStream } from '../../../core/hooks/useStream';
 import { builtinAssets } from '../../../domain/tabletop/builtinAssets';
 import { publicAssetUrl } from '../../../domain/content/publicAssets';
@@ -68,7 +69,8 @@ export function WorldAssetBrowser({ assets, kind = 'all', onSelect, selectedId }
     let imported = 0;
     const failed: string[] = [];
     // Sequential processing limits parallel decoding and IndexedDB memory pressure.
-    for (const file of files) {
+    for (const inputFile of files) {
+      const file = await normalizeLocalAudio(inputFile);
       if (!acceptsWorldAsset(file, kind)) {
         failed.push(file.name);
         continue;
@@ -207,7 +209,7 @@ export function WorldAssetBrowser({ assets, kind = 'all', onSelect, selectedId }
         <EmptyState icon={<HardDrive size={22} />} title={selectableCount ? 'Ничего не найдено' : 'Файлов пока нет'}
           body={selectableCount ? undefined : 'Загрузите файлы или перетащите их сюда.'} />
       )}
-      <input ref={input} hidden type="file" multiple accept={kind === 'image' ? 'image/*' : kind === 'audio' ? 'audio/*' : undefined}
+      <input ref={input} hidden type="file" multiple accept={kind === 'image' ? 'image/*' : kind === 'audio' ? audioAccept : undefined}
         aria-label="Загрузить файлы мира" disabled={busy} onChange={(event) => {
           const target = event.currentTarget;
           const files = Array.from(target.files ?? []);
