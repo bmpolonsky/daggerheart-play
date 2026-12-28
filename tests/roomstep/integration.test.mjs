@@ -165,3 +165,52 @@ test('two isolated players and GM use Roomstep with SQL, recover a dropped ackno
     resetAllStores();
   }
 }, 40000);
+
+test('GM edits during a requested snapshot use its acknowledged revision, including after rejoin', async () => {
+  const { relay, db } = await testDatabase();
+  const world = structuredClone(snapshotPersistedState());
+  world.game.fear = 0;
+  const event = (kind, value) => ({ version: 2, channel: 'data', id: token(), sentAt: new Date().toISOString(),
+    payload: { kind, id: token(), value, createdAt: new Date().toISOString() } });
+  let hold;
+  const gm = new RoomstepTransport({ role: 'gm', participantId: 'gm', initialSnapshot: world }, async input => {
+    const result = await relay('gm', input);
+    if (hold && input.request?.ops.some(op => op.body.type === 'table')) {
+      // The relay has committed the requested snapshot. Delay only the GM's acknowledgement.
+      hold.sent.resolve();
+      await hold.release.promise;
+    }
+    return result;
+  });
+  const player = new RoomstepTransport({ role: 'player', participantId: 'player' }, input => relay('player', input));
+  let received;
+  player.subscribe(({ payload }) => {
+    if (payload.kind === 'snapshot') received = payload.value;
+  });
+  gm.subscribe(({ sender, payload }) => {
+    if (payload.kind === 'snapshotRequest') void gm.send(event('snapshot', world), sender.peerId);
+  });
+  try {
+    await gm.connect('RACE26');
+    for (const fear of [5, 3]) {
+      received = undefined;
+      await player.connect('RACE26');
+      await expect.poll(() => received?.game.fear, { timeout: 5000 }).toBe(world.game.fear);
+      hold = { sent: Promise.withResolvers(), release: Promise.withResolvers() };
+      await player.send(event('snapshotRequest', {}));
+      await hold.sent.promise;
+      world.game.fear = fear;
+      world.game.sessionTitle = 'Round ' + fear;
+      await gm.send(event('snapshot', world));
+      hold.release.resolve();
+      hold = undefined;
+      await expect.poll(() => received?.game, { timeout: 5000 }).toMatchObject({ fear, sessionTitle: 'Round ' + fear });
+      await player.disconnect();
+    }
+  } finally {
+    hold?.release.resolve();
+    await player.disconnect();
+    await gm.disconnect();
+    await db.close();
+  }
+}, 25000);
