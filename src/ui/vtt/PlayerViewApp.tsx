@@ -462,6 +462,7 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
   };
 
   const cards = useCharacterCards({
+    catalog: content,
     character: needsSeatSelection ? null : displayedCharacter,
     gameId: game.id, role, showCoins: game.showCoins, panelOpen, activityOpen,
     showScene: () => selectMobileLayer('scene'),

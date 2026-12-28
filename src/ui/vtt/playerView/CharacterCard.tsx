@@ -1,14 +1,15 @@
 /** @jsxImportSource preact */
-import { Pin, X } from 'lucide-react';
+import { Minus, Pin, Plus, X } from 'lucide-react';
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { DOMAIN_CARD_TYPE_LABELS } from '@cards/lib/constants';
 import { useStream } from '../../../core/hooks/useStream';
+import { equipmentPickerImageBackdrop } from '../../../domain/content/equipmentPresentation';
 import { DAMAGE_TYPE_LABELS } from '../../../domain/rules/constants';
 import { recallLabel, type HandEntry } from '../../../domain/tabletop/abilityHand';
 import type { PlayerViewCharacterSummary } from '../../../domain/tabletop/playerView';
 import { characterService } from '../../../services/serviceRegistry';
-import { AssetImage, IconButton, Notice, Surface } from '../../components/common';
+import { AssetImage, Button, IconButton, Notice, Surface } from '../../components/common';
 import { prefillCharacterRoll, prefillPreparedDiceRoll } from './CharacterRollDialog';
 import { CharacterCardControls } from './ContentPreviewPanel';
 import { usePreviewHistory } from './PlayerContextPanel';
@@ -19,7 +20,7 @@ import { FeatureRules } from './playerChrome/feedCards/FeatureFeedCard';
 import type { TableViewRole } from './types';
 import styles from './AbilityHand.module.css';
 
-export function CardReader({ hero, entry, role, showCoins, pinned, pin, togglePin, close, left, right, handOpen }: {
+export function CardReader({ hero, entry, role, showCoins, pinned, pin, togglePin, toggleVisibility, close, left, right, handOpen }: {
   hero: PlayerViewCharacterSummary;
   entry: HandEntry;
   role: TableViewRole;
@@ -27,6 +28,7 @@ export function CardReader({ hero, entry, role, showCoins, pinned, pin, togglePi
   pinned: boolean;
   pin: () => void;
   togglePin: () => void;
+  toggleVisibility?: () => void;
   close: () => void;
   left: number;
   right: number;
@@ -92,7 +94,7 @@ export function CardReader({ hero, entry, role, showCoins, pinned, pin, togglePi
   const { source } = entry;
   const pinLabel = pinned ? 'Снять закрепление' : 'Закрепить карту';
   const pinOnInteraction = (event: Event) => {
-    if (event.target instanceof Element && !event.target.closest('header')) pin();
+    if (!toggleVisibility && event.target instanceof Element && !event.target.closest('header')) pin();
   };
   const macro = (card: PlayerViewDomainCard, action: PlayerViewDomainCardMacro) => runDomainCardMacroAction(card, action, {
     character: hero, role, sourceLabel: 'inHand' in source ? undefined : source.sourceLabel,
@@ -105,26 +107,44 @@ export function CardReader({ hero, entry, role, showCoins, pinned, pin, togglePi
       style={{ '--rail': right + 'px' }} onPointerDown={pinOnInteraction} onFocusIn={pinOnInteraction}>
       <CardFront entry={entry}>
         {'inHand' in source
-          ? <p><DomainCardMacroText card={source} role={role} onMacro={macro} /></p>
-          : <FeatureRules feature={source} onMacro={macro} />}
+          ? <p><DomainCardMacroText card={source} role={role} onMacro={toggleVisibility ? undefined : macro} /></p>
+          : <FeatureRules feature={source} onMacro={toggleVisibility ? undefined : macro} />}
       </CardFront>
       <header className={styles.tools}>
-        <IconButton size="xs" variant="ghost" aria-label={pinLabel} title={pinLabel} aria-pressed={pinned} onClick={togglePin}>
+        {!toggleVisibility && <IconButton size="xs" variant="ghost" aria-label={pinLabel} title={pinLabel} aria-pressed={pinned} onClick={togglePin}>
           <Pin size={15} fill={pinned ? 'currentColor' : 'none'} aria-hidden="true" />
-        </IconButton>
-        <IconButton size="xs" variant="ghost" aria-label="Закрыть карту" title="Закрыть карту (Esc)" onClick={close}><X size={16} /></IconButton>
+        </IconButton>}
+        <IconButton size="xs" variant="ghost" aria-label="Закрыть карту" title={toggleVisibility ? 'Закрыть карту' : 'Закрыть карту (Esc)'} onClick={close}><X size={16} /></IconButton>
       </header>
-      <Surface className={styles.actions} padding="sm" tone="solid" aria-label="Действия карты">
+      {toggleVisibility ? (
+        <Button variant="secondary" onClick={toggleVisibility}
+          iconBefore={entry.hiddenFromTray ? <Plus size={16} /> : <Minus size={16} />}>
+          {entry.hiddenFromTray ? 'Показать в колоде' : 'Скрыть из колоды'}
+        </Button>
+      ) : <Surface className={styles.actions} padding="sm" tone="solid" aria-label="Действия карты">
         {result && <Notice role="status" tone={result.tone}>{result.message}</Notice>}
         <CharacterCardControls hero={hero} character={character} entry={entry} showCoins={showCoins} />
-      </Surface>
+      </Surface>}
     </article>
+  );
+}
+
+// Wrap between words. A word wider than its slot gets an ellipsis inside
+// that line. The reader and the accessible name always retain the full title.
+export function MiniTitle({ name, compact = false }: { name: string; compact?: boolean }) {
+  const parts = name.split(/(\s+)/);
+  const longest = parts.reduce((length, part) => Math.max(length, part.length), 1);
+  return (
+    <span aria-hidden="true" className={compact ? styles.spine : styles.caption} style={{ '--longest': longest }}>
+      {parts.map((part, index) => index % 2 ? part : <span key={index}>{part}</span>)}
+    </span>
   );
 }
 
 // All sizes share the same art, banners and divider geometry. The miniatures have no live controls.
 export function CardFront({ entry, mini = false, children }: { entry: HandEntry; mini?: boolean; children?: ComponentChildren }) {
   const { source, ornament, image } = entry;
+  const [failedImage, setFailedImage] = useState<string>();
   const domain = 'inHand' in source ? source : undefined;
   const type = domain?.cardType?.toLowerCase();
   const label = type && Object.hasOwn(DOMAIN_CARD_TYPE_LABELS, type) ? DOMAIN_CARD_TYPE_LABELS[type] : entry.label;
@@ -135,7 +155,10 @@ export function CardFront({ entry, mini = false, children }: { entry: HandEntry;
     <div className={mini ? styles.mini : styles.face} data-brief={!entry.weapon && source.text.length < 145} data-layout={layout} data-kind={entry.special || entry.label}
       data-dark={entry.darkText} aria-hidden={mini || undefined}>
       <span className={styles.picture}>
-        {image ? <AssetImage className={styles.art} src={image} alt="" draggable={false} loading="eager" />
+        {image && image !== failedImage
+          ? <AssetImage className={styles.art} src={image} alt="" draggable={false} loading="eager"
+              data-backdrop={entry.zone === 'gear' ? equipmentPickerImageBackdrop(image) : undefined}
+              onError={() => setFailedImage(image)} />
           : <Engraving entry={entry} />}
         {ornament && <span className={styles.ribbon}>
           <AssetImage src={`./image/${family}/banner/${slug}.webp`} alt="" loading="eager" />
@@ -146,7 +169,7 @@ export function CardFront({ entry, mini = false, children }: { entry: HandEntry;
         </span>}
         <span className={styles.divider}><AssetImage src={divider} alt="" /><b>{label}</b></span>
       </span>
-      {mini ? <span className={styles.caption}>{source.name}</span> : (
+      {mini ? <MiniTitle name={source.name} /> : (
         <div className={styles.paper} tabIndex={0} aria-label="Текст карты">
           <h3>{source.name}</h3>
           {entry.weapon ? (

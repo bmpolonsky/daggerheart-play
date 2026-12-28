@@ -2,21 +2,28 @@
 import { Check, GalleryHorizontalEnd, GripVertical, ListFilter, Minus, Pencil, Plus } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { localAppStorageStore } from '../../../core/persistence/appBrowserStorage';
-import { abilityHand, zoneNames, type HandEntry, type HandZone } from '../../../domain/tabletop/abilityHand';
+import { abilityHand, zoneNames, type HandCatalog, type HandEntry, type HandZone } from '../../../domain/tabletop/abilityHand';
 import type { PlayerViewCharacterSummary } from '../../../domain/tabletop/playerView';
 import { ActionMenu, ChoiceCard, DraggableSurface, IconButton, ListItem, type ActionMenuItem } from '../../components/common';
 import { CharacterSheetDomainCards } from './CharacterSheetDomainCards';
 import { SheetSection } from './PlayerSheetControls';
 import { cardTraySize } from './cardTraySize';
-import { CardReader, CardFront } from './CharacterCard';
+import { CardReader, CardFront, MiniTitle } from './CharacterCard';
 import type { TableViewRole } from './types';
 import styles from './AbilityHand.module.css';
 
 type Deck = ReturnType<typeof abilityHand>;
 type Filter = HandZone | 'all';
+type TrayEdit = { key?: string } | null;
 type Selection = { scope: string; key: string; pinned: boolean; fromSheet?: boolean };
 
+// Dialog teardown can both restore focus and uncover a card under a stationary pointer.
+function fromDialog(target: EventTarget | null) {
+  return target instanceof Element && target.closest('[role="dialog"]');
+}
+
 interface Options {
+  catalog: HandCatalog;
   gameId: string;
   character: PlayerViewCharacterSummary | null;
   role: TableViewRole;
@@ -59,34 +66,36 @@ function useTableSpace(activity: boolean, panel: boolean) {
   return space;
 }
 
-export function useCharacterCards({ gameId, character, role, showCoins, activityOpen, panelOpen, sheetVisible, sceneVisible, showScene, scope, hidden }: Options) {
+export function useCharacterCards({ catalog, gameId, character, role, showCoins, activityOpen, panelOpen, sheetVisible, sceneVisible, showScene, scope, hidden }: Options) {
   const preference = role === 'gm' ? 'gmCardHand' : 'playerCardHand';
   const listPreference = role === 'gm' ? 'gmCardList' : 'playerCardList';
   const [preferences, setPreferences] = useState(() => localAppStorageStore.getState().preferences);
-  // Opt-in comparison only. The ordinary dock and saved preferences stay unchanged.
-  const [wrapLabels, setWrapLabels] = useState<boolean | null>(() => {
-    // The lobby replaces the URL before lazily loading the game.
-    if (typeof window === 'undefined') return null;
-    const entryUrl = window.performance.getEntriesByType?.('navigation')[0]?.name ?? window.location.href;
-    return new URL(entryUrl).searchParams.get('labels') === 'wrap' ? true : null;
-  });
   const expanded = preferences?.[listPreference] ?? role === 'gm';
   // Personal view preference survives reconnects without entering the shared character or game history.
   const visibilityScope = JSON.stringify([gameId, role, character?.id]);
   const visibility = preferences?.gearCardVisibility?.[visibilityScope];
-  const deck = useMemo(() => character && abilityHand(character, showCoins, visibility), [character, showCoins, visibility]);
+  const deck = useMemo(() => character && abilityHand(character, showCoins, visibility, catalog), [character, showCoins, visibility, catalog.classes, catalog.equipment]);
   // Hidden shortcuts must still be reachable for editing. Wealth stays on the sheet.
   const available = Boolean(deck && (deck.hand.length || deck.features.length || deck.gear.some((item) => item.visibilityKey) || deck.vault.length));
   const open = available && (preferences?.[preference] ?? role === 'player');
   const origin = useRef<HTMLElement | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
+  // Inspection is temporary. Keep the pinned selection intact until editing ends.
+  const [edit, setEdit] = useState<TrayEdit>(null);
+  useLayoutEffect(() => { setEdit(null); }, [scope, open, sceneVisible]);
+  const inspecting = edit?.key && deck ? [...deck.features, ...deck.gear].find((entry) => entry.key === edit.key) : undefined;
   const space = useTableSpace(activityOpen, panelOpen && !!character);
   const selected = selection?.scope === scope && deck
     ? Object.values(deck).flat().find((entry) => entry.key === selection.key) : undefined;
+  const displayed = edit ? inspecting : selected;
   const close = () => {
     if (document.activeElement?.closest('article[data-hand]')) origin.current?.focus({ preventScroll: true });
     origin.current = null;
     setSelection(null);
+  };
+  const closeInspection = () => {
+    document.querySelector<HTMLButtonElement>('[data-card-tray] button[data-inspecting]')?.focus({ preventScroll: true });
+    setEdit({});
   };
   const pinned = Boolean(selected && selection?.pinned);
   const dismissPreview = () => { if (!pinned) close(); };
@@ -96,21 +105,24 @@ export function useCharacterCards({ gameId, character, role, showCoins, activity
     if (!readerVisible) dismissPreview();
   }, [readerVisible]);
   useEffect(() => {
-    if (!selected || !readerVisible) return;
+    if ((!selected && !edit) || !readerVisible) return;
     const outside = (event: PointerEvent) => {
       if (event.target instanceof Element && event.target.closest('.player-scene-stage, .player-view__scene-image, .player-view__scene-dim')) close();
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('[role="dialog"],[role="menu"],.mini-dice-launcher.dh-is-open')) return;
-      close();
+      if (edit) {
+        setEdit(null);
+        document.querySelector<HTMLButtonElement>('button[data-edit-tray]')?.focus();
+      } else close();
     };
-    if (!pinned) document.addEventListener('pointerdown', outside, true);
+    if (!edit && !pinned) document.addEventListener('pointerdown', outside, true);
     window.addEventListener('keydown', escape);
     return () => {
       document.removeEventListener('pointerdown', outside, true);
       window.removeEventListener('keydown', escape);
     };
-  }, [!!selected, pinned, readerVisible]);
+  }, [!!selected, pinned, readerVisible, !!edit]);
 
   const togglePreference = (key: typeof preference | typeof listPreference, current: boolean) => {
     const next = localAppStorageStore.update((state) => ({ preferences: { ...state.preferences, [key]: !current } }));
@@ -152,6 +164,7 @@ export function useCharacterCards({ gameId, character, role, showCoins, activity
     setPreferences(next.preferences);
   };
   const pin = (entry: HandEntry, fromSheet = false) => {
+    setEdit(null);
     setSelection({ scope, key: entry.key, pinned: true, fromSheet });
     const target = document.activeElement;
     if (target instanceof HTMLElement && target.matches('button:focus-visible') && !target.closest('article[data-hand]')) {
@@ -181,10 +194,11 @@ export function useCharacterCards({ gameId, character, role, showCoins, activity
       {/* Retain the dragged position while pinned, including collision handling. */}
       {sceneVisible && (open || pinned) && <CardTray visible={open} key={scope} deck={deck} limit={character.handLimit} space={space}
         toggleShortcut={toggleShortcut} preferredWidth={preferences?.cardTrayWidth} saveWidth={saveWidth}
-        wrapLabels={wrapLabels} toggleLabels={() => setWrapLabels(!wrapLabels)}
-        active={selected} peek={peek} pin={pin} clear={dismissPreview} />}
-      {readerVisible && selected && <CardReader key={scope + selected.key} hero={character}
-        entry={selected} pinned={pinned} pin={() => { if (!pinned) pin(selected); }} close={close} role={role}
+        editing={!!edit} setEdit={setEdit} active={displayed} peek={peek} pin={pin} clear={dismissPreview} />}
+      {readerVisible && displayed && <CardReader key={scope + displayed.key} hero={character}
+        entry={displayed} pinned={!edit && pinned} pin={() => { if (!pinned) pin(displayed); }} role={role}
+        toggleVisibility={edit ? () => toggleShortcut(displayed) : undefined}
+        close={edit ? closeInspection : close}
         togglePin={() => setSelection((current) => current && { ...current, pinned: !current.pinned })}
         showCoins={showCoins} left={space.left} right={space.right} handOpen={open && sceneVisible} />}
     </>
@@ -222,18 +236,19 @@ function CardList({ deck, pin, hero, expanded }: {
   </>;
 }
 
-function CardTray({ visible, toggleShortcut, preferredWidth, saveWidth, deck, limit, space, active, peek, pin, clear, wrapLabels, toggleLabels }: {
+function CardTray({ visible, editing, setEdit, toggleShortcut, preferredWidth, saveWidth, deck, limit, space, active, peek, pin, clear }: {
+  editing: boolean; setEdit: (edit: TrayEdit) => void;
   toggleShortcut: (entry: HandEntry) => void;
   preferredWidth?: number; saveWidth: (width?: number) => void;
-  visible: boolean; wrapLabels: boolean | null; toggleLabels: () => void;
+  visible: boolean;
   deck: Deck; limit: number; space: ReturnType<typeof useTableSpace>; active?: HandEntry;
   peek: (entry: HandEntry) => void; pin: (entry: HandEntry) => void; clear: () => void;
 }) {
   const options = [...deck.features, ...deck.gear].filter((entry) => entry.visibilityKey);
   const [filter, setFilter] = useState<Filter>(() => deck.hand.length || options.length ? 'all' : 'vault');
-  const [editing, setEditing] = useState(false);
+  const touchPreview = useRef(false);
+  const preview = (entry: HandEntry) => editing ? setEdit({ key: entry.key }) : peek(entry);
   const editLabel = editing ? 'Завершить настройку колоды' : 'Настроить колоду';
-  useEffect(() => { if (!visible) setEditing(false); }, [visible]);
   const [draft, setDraft] = useState<number>();
   const resize = useRef<{ x: number; width: number; scale: number }>();
   const moved = useRef(false);
@@ -278,23 +293,12 @@ function CardTray({ visible, toggleShortcut, preferredWidth, saveWidth, deck, li
     onSelect: () => { clear(); setFilter(id); }
   }));
   if (preferredWidth !== undefined) items.push({ id: 'reset-width', label: 'Автоширина', onSelect: () => saveWidth() });
-  if (wrapLabels !== null) items.push({
-    id: 'labels',
-    label: wrapLabels ? 'Текст по вертикали' : 'Текст по горизонтали',
-    onSelect: toggleLabels
-  });
   const menu = <ActionMenu placement="top-end" ariaLabel="Набор карт" items={items}
     renderTrigger={(props) => <IconButton {...props} size="xs" variant={filter === 'all' ? 'ghost' : 'secondary'}
       title="Набор карт и Хранилище" aria-label="Набор карт и Хранилище"><ListFilter size={16} /></IconButton>}
   />;
   return (
-    <div className={styles.anchor} data-card-tray onKeyDown={(event) => {
-      if (editing && event.key === 'Escape') {
-        event.preventDefault();
-        setEditing(false);
-        event.currentTarget.querySelector<HTMLButtonElement>('button[data-edit-tray]')?.focus();
-      }
-    }} aria-hidden={!visible} inert={!visible} style={{ '--tray-width': width + 'px', '--card-min': cardMin + 'px' }}>
+    <div className={styles.anchor} data-card-tray aria-hidden={!visible} inert={!visible} style={{ '--tray-width': width + 'px', '--card-min': cardMin + 'px' }}>
       <DraggableSurface reclampOnContentResize onPointerMoveCapture={(event) => {
         if (event.currentTarget.querySelector('header')?.hasPointerCapture(event.pointerId)) moved.current = true;
       }} onPointerDownCapture={(event) => {
@@ -304,16 +308,22 @@ function CardTray({ visible, toggleShortcut, preferredWidth, saveWidth, deck, li
           {options.length > 0 && <IconButton size="xs" variant={editing ? 'primary' : 'ghost'} data-edit-tray
             aria-label={editLabel} aria-pressed={editing} title={editLabel} onClick={() => {
               clear();
-              setEditing(!editing);
+              setEdit(editing ? null : {});
             }}>
             {editing ? <Check size={17} /> : <Pencil size={14} />}
           </IconButton>}
           {!editing && menu}
         </>} defaultPosition={position} followDefaultPosition className={styles.hand}>
-        <div className={styles.row} data-wrap-labels={wrapLabels || undefined} ref={strip} onKeyDown={(event) => {
+        <div className={styles.row} ref={strip} onKeyDown={(event) => {
           const buttons = Array.from(strip.current?.querySelectorAll('button') ?? []);
           const i = buttons.indexOf(event.target as HTMLButtonElement);
           if (i < 0) return;
+          if (editing && event.key === 'ArrowUp') {
+            event.preventDefault();
+            preview(entries[i]);
+            requestAnimationFrame(() => document.querySelector<HTMLElement>('article[data-hand] [tabindex="0"]')?.focus({ preventScroll: true }));
+            return;
+          }
           const next = ({ ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: buttons.length - 1 } as Record<string, number>)[event.key];
           if (next == null) return;
           event.preventDefault();
@@ -323,14 +333,34 @@ function CardTray({ visible, toggleShortcut, preferredWidth, saveWidth, deck, li
           }
         }}>
           {entries.map((entry) => (
-            <ChoiceCard key={entry.key} className={styles.target} aria-label={entry.source.name} aria-description={editing ? 'Показывать в колоде' : entry.detail}
-              selected={!editing && active?.key === entry.key} aria-pressed={editing ? !entry.hiddenFromTray : undefined}
+            <ChoiceCard key={entry.key} className={styles.target} aria-label={entry.source.name}
+              data-inspecting={editing && active?.key === entry.key || undefined}
+              aria-description={editing ? 'Показывать в колоде. Стрелка вверх открывает текст карты.' : entry.detail}
+              selected={active?.key === entry.key} aria-pressed={editing ? !entry.hiddenFromTray : undefined}
               title={editing ? `${entry.hiddenFromTray ? 'Показать в колоде' : 'Скрыть из колоды'} — ${entry.source.name}` : undefined}
-              onPointerEnter={(event) => { if (!editing && event.pointerType === 'mouse') peek(entry); }}
-              onFocus={() => { if (!editing) peek(entry); }} onClick={() => editing ? toggleShortcut(entry) : pin(entry)}>
+              onPointerEnter={(event) => {
+                if (event.pointerType !== 'mouse' || fromDialog(event.relatedTarget)) return;
+                // WebKit can replay an enter with no related target after a dialog
+                // closes. Keep keyboard focus in charge until the mouse moves.
+                if (!event.relatedTarget && strip.current?.contains(document.activeElement)) return;
+                preview(entry);
+              }}
+              onPointerMove={(event) => {
+                if (event.pointerType === 'mouse' && active?.key !== entry.key && strip.current?.contains(document.activeElement)) preview(entry);
+              }}
+              onFocus={(event) => { if (!fromDialog(event.relatedTarget)) preview(entry); }}
+              onPointerDown={(event) => {
+                // A tap on the card reads it. The +/- remains a single-tap shortcut.
+                touchPreview.current = event.pointerType !== 'mouse' && !(event.target as Element).closest('[data-visibility]');
+              }}
+              onClick={(event) => {
+                if (!editing) return pin(entry);
+                preview(entry);
+                if (!event.detail || !touchPreview.current) toggleShortcut(entry);
+              }}>
               <CardFront entry={entry} mini />
-              <span aria-hidden="true" className={styles.spine}>{entry.source.name}</span>
-              {editing && <span aria-hidden="true" className={styles.mark}>
+              <MiniTitle name={entry.source.name} compact />
+              {editing && <span aria-hidden="true" data-visibility className={styles.mark}>
                 {entry.hiddenFromTray ? <Plus size={14} /> : <Minus size={14} />}
               </span>}
             </ChoiceCard>

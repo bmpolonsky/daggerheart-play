@@ -71,10 +71,17 @@ test('the same character cards work from the GM list and map, including a sixth 
   await expect(list).toHaveAttribute('aria-expanded', 'true');
   await expect(hand.getByRole('button', { name: /^Заклинание/ })).toHaveCount(6);
   const miniatures = hand.locator('.dh-choice-card');
-  const spineModes = await miniatures.evaluateAll((cards) => cards.map((card) =>
-    getComputedStyle(card.lastElementChild!).writingMode
-  ));
-  expect(new Set(spineModes)).toEqual(new Set(['vertical-rl']));
+  const expectHorizontalTray = async () => {
+    const cards = await miniatures.evaluateAll((buttons) => buttons.map((button) => {
+      const label = Array.from(button.querySelectorAll('span')).find((span) =>
+        span.textContent === button.getAttribute('aria-label') && span.getClientRects().length > 0
+      );
+      return { top: button.getBoundingClientRect().top, mode: label && getComputedStyle(label).writingMode };
+    }));
+    expect(new Set(cards.map((card) => card.top)).size).toBe(1);
+    expect(new Set(cards.map((card) => card.mode))).toEqual(new Set(['horizontal-tb']));
+  };
+  await expectHorizontalTray();
   await expect(hand.locator('[data-layout="domain"] img[src*="/banner/"]').first()).toBeVisible();
   await expect(reader).toHaveAttribute('data-pinned', 'true');
   await expect(reader).toHaveAttribute('aria-label', 'Заклинание 1');
@@ -133,7 +140,14 @@ test('the same character cards work from the GM list and map, including a sixth 
   await page.keyboard.press('ArrowRight');
   await expect(trayButton('Заклинание 2')).toBeFocused();
   await expect(reader).toHaveAttribute('aria-label', 'Заклинание 2');
+  // A stationary mouse re-enters the first card when WebKit uncovers it after history traversal.
+  await trayButton('Заклинание 1').dispatchEvent('pointerenter', { pointerType: 'mouse', relatedTarget: null, bubbles: false });
+  await expect(reader).toHaveAttribute('aria-label', 'Заклинание 2');
+  await trayButton('Заклинание 1').hover({ position: { x: 8, y: 35 } });
+  await expect(reader).toHaveAttribute('aria-label', 'Заклинание 1');
+  await expect(trayButton('Заклинание 2')).toBeFocused();
   await page.keyboard.press('Enter');
+  await expect(reader).toHaveAttribute('aria-label', 'Заклинание 2');
   await expect(reader.getByLabel('Текст карты')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(reader).toHaveCount(0);
@@ -147,14 +161,27 @@ test('the same character cards work from the GM list and map, including a sixth 
   await trayButton('Целебная мазь').click();
   await expect(button('Убрать в инвентарь')).toHaveCount(0);
   await edit.click();
+  await expectHorizontalTray();
   await expect(trayButton('Заклинание 1')).toHaveCount(0);
+  await trayButton('Факел').hover();
+  await expect(reader).toHaveAttribute('aria-label', 'Факел');
+  await expect(trayButton('Факел')).toHaveAttribute('aria-pressed', 'false');
   await trayButton('Целебная мазь').click();
+  await expect(reader).toContainText('Нанесите мазь на рану.');
+  await expect(reader.getByRole('button', { name: 'Использовать' })).toHaveCount(0);
+  await expect(reader.getByRole('button', { name: 'Показать в колоде' })).toBeVisible();
   await expect(trayButton('Целебная мазь')).toHaveAttribute('aria-pressed', 'false');
   await done.click();
+  await expectHorizontalTray();
   await expect(hand).not.toContainText('Целебная мазь');
   await expect(inventory).toContainText('Целебная мазь');
   await expect(reader).toHaveAttribute('data-pinned', 'true');
   await edit.click();
+  await trayButton('Целебная мазь').press('ArrowUp');
+  await expect(reader.getByLabel('Текст карты')).toBeFocused();
+  await button('Закрыть карту').press('Enter');
+  await expect(reader).toHaveCount(0);
+  await expect(trayButton('Целебная мазь')).toBeFocused();
   await trayButton('Целебная мазь').press('Enter');
   await page.keyboard.press('Escape');
   await expect(edit).toBeFocused();
@@ -195,6 +222,13 @@ test('the same character cards work from the GM list and map, including a sixth 
   await expect(hand.getByRole('button', { name: /^Заклинание/ })).toHaveCount(5);
 
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByText('Сцена', { exact: true }).first().click();
+  await expect(hand).toBeVisible();
+  await expectHorizontalTray();
+  await edit.click();
+  await expectHorizontalTray();
+  await done.click();
+  await expectHorizontalTray();
   await page.getByText('Лист', { exact: true }).first().click();
   await expect(page.getByLabel('Разделы листа персонажа')).toBeVisible();
   await button('Деньги').click();

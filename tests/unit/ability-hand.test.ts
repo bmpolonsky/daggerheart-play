@@ -1,6 +1,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { createCharacter, createDomainCard, createInventoryItem, createSheetCard, createWeapon } from '../../src/domain/rules/factories';
+import { mapRawClassItem, mapRawEquipmentItem } from '../../src/domain/content/mappers';
 import { cardTraySize } from '../../src/ui/vtt/playerView/cardTraySize';
 import { abilityHand } from '../../src/domain/tabletop/abilityHand';
 import { buildCharacterSummary } from '../../src/domain/tabletop/playerView';
@@ -101,4 +102,43 @@ test('legacy shortcut choices survive without changing the sheet or spending a r
   assert.deepEqual(moved.gear.map((item) => item.key), deck.gear.map((item) => item.key));
   assert.equal(moved.gear.filter((item) => item.inventory).length, hero.inventory.length);
   assert.deepEqual(hero, original);
+});
+
+test('card covers use the source catalog, keep overrides and never borrow a hero portrait', () => {
+  const catalog = {
+    classes: [
+      mapRawClassItem({ slug: 'guardian', image_url: '/image/subclass/stalwart.webp' }),
+      mapRawClassItem({ slug: 'wizard', image_url: '/image/subclass/school-of-knowledge.webp' }),
+      mapRawClassItem({ slug: 'witch', image_url: '' })
+    ],
+    equipment: [
+      mapRawEquipmentItem({ id: 7242, slug: 'rapier', image_url: '/image/equipment/rapier.webp' }),
+      mapRawEquipmentItem({ id: 7084, slug: 'whip', image_url: '/image/equipment/whip.webp' })
+    ]
+  };
+  const hero = buildCharacterSummary(createCharacter({
+    className: 'Guardian', portraitUrl: 'hero.webp',
+    sheetCards: [
+      createSheetCard({ id: 'sheet-class-guardian-127', kind: 'classFeature' }),
+      createSheetCard({ id: 'sheet-class-wizard-142', kind: 'classFeature' }),
+      createSheetCard({ id: 'sheet-class-witch-1', kind: 'classFeature' }),
+      createSheetCard({ id: 'sheet-class-guardian-128', kind: 'classFeature', imageUrl: 'mine.webp' }),
+      createSheetCard({ id: 'sheet-communityFeature-duneborne-2101', kind: 'communityFeature' })
+    ],
+    weapons: [createWeapon({ id: 'a', sourceId: 7242 }), createWeapon({ id: 'b', sourceSlug: 'whip' }),
+      createWeapon({ id: 'c', name: 'Рапира' })],
+    inventory: [createInventoryItem({ id: 'stored', weapon: createWeapon({ id: 'd', sourceId: 7242 }) })],
+    domainCards: [createDomainCard({ id: 'blank', imageUrl: null })]
+  }));
+  const before = structuredClone(hero);
+  const deck = abilityHand(hero, false, {}, catalog);
+  assert.deepEqual(deck.features.map(({ image }) => image), [
+    './image/subclass/stalwart.webp', './image/subclass/school-of-knowledge.webp', undefined, 'mine.webp', undefined
+  ]);
+  assert.deepEqual(deck.gear.filter((item) => item.weapon || item.inventory).map(({ image }) => image), [
+    './image/equipment/rapier.webp', './image/equipment/whip.webp', undefined, './image/equipment/rapier.webp'
+  ]);
+  assert.equal(deck.hand[0].image, undefined);
+  assert.equal(abilityHand(hero).features[0].image, undefined);
+  assert.deepEqual(hero, before);
 });

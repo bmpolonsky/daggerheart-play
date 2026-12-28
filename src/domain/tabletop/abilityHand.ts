@@ -1,3 +1,4 @@
+import type { ContentState, LibraryClassItem, LibraryEquipmentItem } from '../content/types';
 import { domainCardRecallStressCost } from '../rules/cardLoadout';
 import { CLASS_DOMAINS, DOMAIN_NAMES, DAMAGE_TYPE_LABELS } from '../rules/constants';
 import { analyzeFeatureRules } from '../rules/featureEffects';
@@ -47,7 +48,17 @@ function hasGameEffect(owner: Hero, item: Hero['inventory'][number]): boolean {
   }).some((macro) => macro.kind !== 'reference');
 }
 
-export function abilityHand(owner: Hero, showCoins = false, visibility: Readonly<Record<string, boolean>> = {}) {
+export type HandCatalog = Pick<ContentState, 'classes' | 'equipment'>;
+
+// Sheet features and equipped weapons keep the catalog reference, not the artwork.
+// Resolve it at display time, including for existing characters and multiclasses.
+function catalogImage(items: readonly (LibraryClassItem | LibraryEquipmentItem)[], id?: string | number, slug?: string) {
+  const byId = id == null ? undefined : items.find((item) => item.id === id || item.sourceId === id);
+  const match = byId ?? (slug ? items.find((item) => item.slug === slug) : undefined);
+  return match?.imageUrl?.trim() || undefined;
+}
+
+export function abilityHand(owner: Hero, showCoins = false, visibility: Readonly<Record<string, boolean>> = {}, catalog?: HandCatalog) {
   // This is the complete sheet. Personal shortcuts never change the hand, vault or inventory.
   const deck: Record<HandZone, HandEntry[]> = { hand: [], features: [], gear: [], vault: [] };
   for (const card of owner.domainCards) {
@@ -58,7 +69,7 @@ export function abilityHand(owner: Hero, showCoins = false, visibility: Readonly
       : recallLabel(recallCost);
     deck[zone].push({
       key: `domain/${card.id}`, zone, source: card,
-      image: card.imageUrl || owner.portraitUrl,
+      image: card.imageUrl?.trim() || undefined,
       ornament: domain && `domain/${domain.toLowerCase()}`,
       darkText: domain === 'Splendor' || domain === 'Bone',
       recallCost: card.permanentlyVaulted || !card.recallCost ? undefined : recallCost,
@@ -68,17 +79,23 @@ export function abilityHand(owner: Hero, showCoins = false, visibility: Readonly
   }
   const heroClass = Object.keys(CLASS_DOMAINS).find((key) => key !== 'Custom' && key === owner.className);
   const ornament = heroClass && `class/${heroClass.toLowerCase()}`;
+  const classImage = (source?: Hero['features'][number]) => {
+    if (source?.sourceId != null || source?.slug) return catalogImage(catalog?.classes ?? [], source.sourceId, source.slug);
+    return heroClass ? catalog?.classes.find((item) => item.className === heroClass)?.imageUrl?.trim() || undefined : undefined;
+  };
+  const weaponImage = (weapon: { sourceId?: string | number; sourceSlug?: string }) =>
+    catalogImage(catalog?.equipment ?? [], weapon.sourceId, weapon.sourceSlug);
   const beastform = owner.className === 'Druid' || owner.features.some((feature) => /зверин|beastform|beast form/i.test(`${feature.name}\n${feature.text}`));
   if (beastform) deck.features.push({
     key: 'beastform', zone: 'features', special: 'beastform', label: 'Класс', layout: 'class', ornament,
-    image: owner.portraitUrl, detail: owner.activeBeastform?.name ?? 'Не активна',
+    image: classImage(), detail: owner.activeBeastform?.name ?? 'Не активна',
     source: { id: 'beastform', name: 'Звериная форма', text: '' }
   });
   for (const group of groupPlayerViewFeatures(owner.features)) {
     for (const feature of group.features) {
       deck.features.push({
         key: `feature/${feature.id}`, zone: 'features', source: feature,
-        image: feature.imageUrl || owner.portraitUrl, layout: group.id,
+        image: feature.imageUrl?.trim() || (group.id === 'class' ? classImage(feature) : undefined), layout: group.id,
         ornament: group.id === 'class' || group.id === 'subclass' ? ornament : undefined,
         label: group.id === 'other' ? feature.sourceLabel : group.label,
         detail: [feature.originName ?? feature.sourceLabel, feature.subtitle].filter(Boolean).join(', ')
@@ -88,6 +105,7 @@ export function abilityHand(owner: Hero, showCoins = false, visibility: Readonly
   for (const weapon of owner.weapons) {
     deck.gear.push({
       key: `weapon/${weapon.id}`, zone: 'gear', label: 'Оружие', weapon,
+      image: weapon.id.startsWith('beastform:') ? undefined : weaponImage(weapon),
       detail: `${weapon.traitLabel}, ${weapon.range}, ${weapon.damage} ${DAMAGE_TYPE_LABELS[weapon.damageType]}`,
       source: {
         id: weapon.id, sourceId: weapon.sourceId, slug: weapon.sourceSlug,
@@ -115,7 +133,8 @@ export function abilityHand(owner: Hero, showCoins = false, visibility: Readonly
       // Equipping a stored weapon changes its inventory row id, but not the weapon id.
       visibilityKey: isStoredWeapon(item.weapon) ? `weapon/${item.weapon.id}` : `item/${item.id}`,
       key: `item/${item.id}`, zone: 'gear', inventory: item, detail,
-      label: item.kind === 'consumable' ? 'Расходник' : 'Инвентарь', image: item.imageUrl || undefined,
+      label: item.kind === 'consumable' ? 'Расходник' : 'Инвентарь',
+      image: item.imageUrl?.trim() || (stored ? weaponImage(stored) : undefined),
       source: {
         id: item.id, name: item.name, sourceLabel: 'Инвентарь',
         sourceId: stored?.sourceId ?? item.sourceId, slug: stored?.sourceSlug ?? item.sourceSlug,
