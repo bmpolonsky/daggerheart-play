@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { resolve } from 'node:path';
 import { createIsolatedDeterministicP2PRelay, installDeterministicP2PTransport } from './game-route-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 import { readStoredGameState } from './persistence-helpers';
 
 const fixture = resolve('tests/fixtures/qa-world/synthetic-coverage-world.dhworld');
@@ -26,7 +26,7 @@ async function loadTable(page: Page, seat = false) {
 
 async function sceneSettings(page: Page) {
   const library = await openGameLibrary(page);
-  await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Сцены' }).click();
+  await selectWorkspaceOption(library, 'Разделы библиотеки', 'Сцены');
   return library.locator('.player-tools-scene-editor');
 }
 
@@ -76,6 +76,7 @@ test('GM previews privately, including weather on a custom map, until the scene 
     const editor = await sceneSettings(gm);
     await editor.locator('input[accept="image/*"]').setInputFiles(resolve('public/image/community/card/ridgeborne.webp'));
     await expect(editor.getByRole('button', { name: 'Убрать карта поля' })).toBeVisible();
+    await editor.getByRole('button', { name: 'Эффект', exact: true }).click();
     await editor.getByLabel('Эффект сцены').selectOption('snow');
     await expect(editor.locator('canvas[data-weather=snow]')).toBeVisible();
     await editor.getByRole('button', { name: 'Сохранить эффект' }).click();
@@ -105,6 +106,7 @@ test('GM previews privately, including weather on a custom map, until the scene 
     await expect(preview).toHaveCount(0);
     await expect(gm.getByLabel('Текущая сцена', { exact: true })).toHaveCount(0);
     const live = await sceneSettings(gm);
+    await live.getByRole('button', { name: 'Эффект', exact: true }).click();
     await live.getByLabel('Эффект сцены').selectOption('rain');
     await expect(live.locator('canvas[data-weather=rain]')).toBeVisible();
     await expect(stage(player).locator('canvas[data-weather=snow]')).toBeVisible();
@@ -170,6 +172,7 @@ test('the lobby selector stays local and the saved screen effect survives reload
   await page.getByRole('button', { name: 'Открыть игру' }).click();
   await expect(page.locator('canvas[data-weather]')).toHaveCount(0);
   const editor = await sceneSettings(page);
+  await editor.getByRole('button', { name: 'Эффект', exact: true }).click();
   await editor.getByLabel('Эффект сцены').selectOption('sparks');
   await expect(editor.locator('canvas[data-weather=sparks]')).toBeVisible();
   await editor.getByRole('button', { name: 'Применить для всех' }).click();
@@ -257,7 +260,7 @@ test('both roles share the table, sheet and portal theme on desktop and mobile',
       '.player-character-panel-shell', '.player-character-panel__hope', '.player-sheet-section h3',
       '.player-character-panel__edit, .player-context-navigation > .dh-button',
       '.player-fear-track', '.player-fear-track__value', '.mini-dice-launcher', '.mini-dice-launcher__search');
-    await expect(player.locator('.mini-dice-launcher')).toHaveCSS('background-color', 'rgb(13, 17, 22)');
+    await expect(player.locator('.mini-dice-launcher')).toHaveCSS('background-color', 'rgba(16, 18, 20, 0.95)');
     await expect(player.locator('.player-fear-track button')).toHaveCount(0);
 
     for (const page of pages) {
@@ -270,7 +273,9 @@ test('both roles share the table, sheet and portal theme on desktop and mobile',
       await page.getByRole('option', { name: /^Друид Классы/ }).first().click();
       await expect(page.getByLabel('Полная запись компендиума').getByRole('heading', { name: 'Друид', exact: true })).toBeVisible();
     }
-    await compare('.player-tools-modal__panel', '.player-tools-modal__context-nav', '.player-library-detail');
+    const collections = '[role="group"][aria-label="Коллекции справочника"]';
+    for (const page of pages) await expect(page.locator(collections)).toBeVisible();
+    await compare('.player-tools-modal__panel', `div:has(> ${collections})`, collections, '.player-library-detail');
     for (const page of pages) await closeLibrary(page);
     const more = (page: Page) => page.getByLabel('Чат игры').getByRole('button', { name: 'Ещё', exact: true });
     await expect(more(player)).toHaveCount(0);
