@@ -2,7 +2,7 @@ import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { createPopulatedGameDocument, importGameDocument } from './filled-game-helpers';
 import { openGmGame } from './game-route-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 const before = process.env.EDITOR_DENSITY_BEFORE === '1';
 const out = () => test.info().outputPath();
 const catalog = (name: string) => JSON.parse(readFileSync(new URL(`../../public/data/${name}.json`, import.meta.url), 'utf8')).data;
@@ -17,13 +17,13 @@ for (const [width, bonus] of [[1440,true],[1180,true],[500,true],[390,true],[118
   const armor=catalog('equipment').find((x:any)=>x.slug===(bonus?'gambeson-armor':'leather-armor'));
   hero.armor={...hero.armor,name:armor.name,sourceSlug:armor.slug,equipped:true,score:armor.armor_score,markedSlots:0,baseMajor:armor.base_thresholds[0],baseSevere:armor.base_thresholds[1],feature:armor.features.map((f:any)=>`${f.name}: ${f.main_body}`).join('\n'),featureText:''};
   await importGameDocument(page,doc,'density.dhgame');const library=await openGameLibrary(page);
-  await library.getByLabel('Разделы библиотеки').getByRole('button',{name:'Персонажи',exact:true}).click();
+  await selectWorkspaceOption(library, 'Разделы библиотеки', 'Персонажи');
   await library.getByRole('navigation',{name:'Ростер персонажей',exact:true}).getByRole('button',{name:hero.name,exact:true}).click();
   const editor=library.getByRole('region',{name:'Редактор персонажа',exact:true});
-  await editor.getByLabel('Разделы листа персонажа').getByRole('button',{name:'Характеристики',exact:true}).click();
+  await selectWorkspaceOption(editor, 'Разделы листа персонажа', 'Характеристики');
   const prefix=`${before?'before':'after'}-${width}-${bonus}`;
   await page.screenshot({path:`${out()}/${prefix}-view.png`});
-  await editor.getByRole('button',{name:'Редактировать',exact:true}).click();
+  await editor.getByRole('button',{name:'Править',exact:true}).click();
   await page.screenshot({path:`${out()}/${prefix}-edit.png`});
   const metrics=await editor.evaluate(el=>{
     const traits=Array.from(el.querySelectorAll('.trait-card')).map(e=>{const r=e.getBoundingClientRect();return{x:r.x,y:r.y,w:r.width,h:r.height,overflow:e.scrollWidth-e.clientWidth};});
@@ -46,7 +46,7 @@ for (const [width, bonus] of [[1440,true],[1180,true],[500,true],[390,true],[118
   await editor.getByRole('button',{name:'Готово',exact:true}).click();
   await expect(editor.getByLabel('Ключевые параметры').locator('.inline-stat').filter({hasText:'Уклонение'}).locator('strong')).toHaveText(bonus?'10':'9');
   await expect(editor.getByLabel('Ключевые параметры').locator('.inline-stat').filter({hasText:'Мастерство'}).locator('strong')).toHaveText('2');
-  await editor.getByRole('button',{name:'Редактировать',exact:true}).click();await expect(editor.getByRole('spinbutton',{name:'Мастерство',exact:true})).toHaveValue('2');
+  await editor.getByRole('button',{name:'Править',exact:true}).click();await expect(editor.getByRole('spinbutton',{name:'Мастерство',exact:true})).toHaveValue('2');
   await editor.getByRole('button',{name:'Удалить персонажа '+hero.name,exact:true}).click();
   await page.getByRole('dialog',{name:/Удалить персонажа/}).getByRole('button',{name:'Отмена',exact:true}).click();
   await expect(editor.getByRole('heading',{name:hero.name,exact:true})).toBeVisible();

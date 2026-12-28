@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { createCharacter } from '../../src/domain/rules/factories';
 import { openGmGame } from './game-route-helpers';
 import { createPopulatedGameDocument, filledCharacterName, filledCharacterResources, importGameDocument, openFilledGmGame } from './filled-game-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 
 async function chooseRichOption(page: Page, label: string, index = 0): Promise<void> {
   const trigger = page.getByRole('button', { name: label, exact: true });
@@ -39,7 +39,7 @@ test.describe('strict character level-up', () => {
       await openGameLibrary(page);
 
       const workspace = page.getByRole('dialog', { name: 'Библиотека игры' });
-      await workspace.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Персонажи' }).click();
+      await selectWorkspaceOption(workspace, 'Разделы библиотеки', 'Персонажи');
       await workspace.getByLabel('Ростер персонажей').getByRole('button', { name: new RegExp(filledCharacterName) }).first().click();
       const editor = workspace.getByLabel('Редактор персонажа');
       await editor.getByRole('button', { name: 'Новый уровень' }).click();
@@ -91,7 +91,7 @@ test.describe('strict character level-up', () => {
     await test.step('Verify derived limits without enabling free editing prematurely', async () => {
       await expect(editor.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Ресурсы' })).toHaveAttribute('aria-pressed', 'true');
       await expect(editor.getByRole('region', { name: 'Базовые лимиты', exact: true }).getByRole('spinbutton', { name: 'Раны', exact: true })).toHaveCount(0);
-      await editor.getByRole('button', { name: 'Редактировать' }).click();
+      await editor.getByRole('button', { name: 'Править' }).click();
       await expect(editor.getByRole('region', { name: 'Базовые лимиты', exact: true }).getByRole('spinbutton', { name: 'Раны', exact: true })).toHaveValue(String(filledCharacterResources.hp.max + 1));
       await expect(editor.getByRole('region', { name: 'Базовые лимиты', exact: true }).getByRole('spinbutton', { name: 'Стресс', exact: true })).toHaveValue(String(filledCharacterResources.stress.max + 1));
     });
@@ -102,7 +102,7 @@ test.describe('strict character level-up', () => {
     await openFilledGmGame(page);
     await openGameLibrary(page);
     const workspace = page.getByRole('dialog', { name: 'Библиотека игры' });
-    await workspace.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Персонажи' }).click();
+    await selectWorkspaceOption(workspace, 'Разделы библиотеки', 'Персонажи');
     await workspace.getByLabel('Ростер персонажей').getByRole('button', { name: new RegExp(filledCharacterName) }).first().click();
     await workspace.getByLabel('Редактор персонажа').getByRole('button', { name: 'Новый уровень' }).click();
 
@@ -120,11 +120,11 @@ test.describe('strict character level-up', () => {
     await openFilledGmGame(page);
     await openGameLibrary(page);
     const workspace = page.getByRole('dialog', { name: 'Библиотека игры' });
-    await workspace.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Персонажи' }).click();
+    await selectWorkspaceOption(workspace, 'Разделы библиотеки', 'Персонажи');
     await workspace.getByLabel('Ростер персонажей').getByRole('button', { name: new RegExp(filledCharacterName) }).first().click();
     const editor = workspace.getByLabel('Редактор персонажа');
-    await editor.getByRole('button', { name: 'Редактировать', exact: true }).click();
-    await editor.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Снаряжение' }).click();
+    await editor.getByRole('button', { name: 'Править', exact: true }).click();
+    await selectWorkspaceOption(editor, 'Разделы листа персонажа', 'Снаряжение');
     await editor.getByRole('button', { name: 'Добавить карту домена', exact: true }).click();
 
     await expect(page.getByRole('option', { name: /Вихрь Клинок — уровень 1/ })).toBeAttached();
@@ -140,7 +140,7 @@ test.describe('strict character level-up', () => {
     await openGameLibrary(page);
 
     const workspace = page.getByRole('dialog', { name: 'Библиотека игры' });
-    await workspace.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Персонажи' }).click();
+    await selectWorkspaceOption(workspace, 'Разделы библиотеки', 'Персонажи');
     await workspace.getByLabel('Ростер персонажей').getByRole('button', { name: new RegExp(filledCharacterName) }).first().click();
     await workspace.getByLabel('Редактор персонажа').getByRole('button', { name: 'Новый уровень' }).click();
 
@@ -183,7 +183,7 @@ test.describe('strict character level-up', () => {
 
     await openGameLibrary(page);
     const workspace = page.getByRole('dialog', { name: 'Библиотека игры' });
-    await workspace.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Персонажи' }).click();
+    await selectWorkspaceOption(workspace, 'Разделы библиотеки', 'Персонажи');
     await workspace.getByLabel('Ростер персонажей').getByRole('button', { name: new RegExp(filledCharacterName) }).first().click();
     const editor = workspace.getByLabel('Редактор персонажа');
     await editor.getByRole('button', { name: 'Новый уровень' }).click();

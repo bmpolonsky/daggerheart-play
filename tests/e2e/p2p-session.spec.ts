@@ -6,7 +6,7 @@ import { createSheetCard } from '../../src/domain/rules/factories';
 import { createIsolatedDeterministicP2PRelay, installDeterministicP2PTransport, openGmGame, openPlayerGame, openSharedGmGame, openSharedPlayerGame } from './game-route-helpers';
 import { createPopulatedGameDocument, filledCharacterName, importGameDocument } from './filled-game-helpers';
 import { expectInsideBounds, expectInsideViewport, expectNoOverlap, expectTopLayerAtPoint, rect } from './layout-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 
 async function openSharedSettings(page: Page, role: 'gm' | 'player', section: 'Игра' | 'Подключение' | 'Диагностика' | 'Миры'): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -521,11 +521,11 @@ test.describe('P2P session workflow', () => {
 
       await openGameLibrary(gm);
       const gmWorkspace = gm.getByRole('dialog', { name: 'Библиотека игры' });
-      await gmWorkspace.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Персонажи' }).click();
+      await selectWorkspaceOption(gmWorkspace, 'Разделы библиотеки', 'Персонажи');
       await gmWorkspace.getByLabel('Ростер персонажей').getByRole('button', { name: new RegExp(filledCharacterName) }).first().click();
       const gmEditor = gmWorkspace.getByLabel('Редактор персонажа');
-      await gmEditor.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Свойства' }).click();
-      await gmEditor.getByRole('button', { name: 'Редактировать', exact: true }).click();
+      await selectWorkspaceOption(gmEditor, 'Разделы листа персонажа', 'Свойства');
+      await gmEditor.getByRole('button', { name: 'Править', exact: true }).click();
       await gmEditor.getByRole('button', { name: 'Добавить свойство', exact: true }).click();
       const customFeatureDialog = gm.getByRole('dialog', { name: 'Новое свойство' });
       await gm.setViewportSize({ width: 390, height: 568 });
@@ -563,11 +563,11 @@ test.describe('P2P session workflow', () => {
       await player.setViewportSize({ width: 390, height: 844 });
       await openGameLibrary(player);
       const workspace = player.getByRole('dialog', { name: 'Библиотека игры' });
-      await workspace.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Персонажи' }).click();
+      await selectWorkspaceOption(workspace, 'Разделы библиотеки', 'Персонажи');
       const ownEditor = workspace.getByLabel('Мой персонаж');
       await expect(ownEditor).toContainText(filledCharacterName);
       await expect(ownEditor.getByRole('button', { name: 'Свободное редактирование' })).toBeVisible();
-      await ownEditor.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Свойства' }).click();
+      await selectWorkspaceOption(ownEditor, 'Разделы листа персонажа', 'Свойства');
       await expect(ownEditor).toContainText('Домашняя выучка');
       await expect(ownEditor).toContainText('Уклонение: +1');
       await expect(workspace.getByText('Ран', { exact: true })).toHaveCount(0);
@@ -611,7 +611,7 @@ test.describe('P2P session workflow', () => {
       await openGameLibrary(gm);
       const workspace = gm.getByRole('dialog', { name: 'Библиотека игры' });
       await workspace.getByRole('button', { name: 'Настройки' }).click();
-      await workspace.getByLabel('Разделы настроек').getByRole('button', { name: 'Игра', exact: true }).click();
+      await selectWorkspaceOption(workspace, 'Разделы настроек', 'Игра');
       await expect(workspace.getByLabel('Передача музыки сцены')).toHaveCount(0);
       await workspace.getByRole('button', { name: 'Закрыть библиотеку' }).click();
       await gm.getByLabel('Контекст мастера').getByRole('button', { name: 'Музыка' }).click();

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { filledCharacterName, openFilledGmGame } from './filled-game-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 
 test('creating a second hero opens its Library editor without replacing the viewed scene sheet', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -9,7 +9,7 @@ test('creating a second hero opens its Library editor without replacing the view
   await expect(page.getByLabel('Персонаж игрока')).toContainText(filledCharacterName);
 
   const library = await openGameLibrary(page);
-  await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Персонажи', exact: true }).click();
+  await selectWorkspaceOption(library, 'Разделы библиотеки', 'Персонажи');
   const roster = library.getByRole('navigation', { name: 'Ростер персонажей' });
   await roster.getByRole('button', { name: filledCharacterName, exact: true }).click();
   const editor = library.getByRole('region', { name: 'Редактор персонажа' });
@@ -29,7 +29,7 @@ test('creating a second hero opens its Library editor without replacing the view
   await expect(roster.locator('.player-tools-character-card')).toHaveCount(previousCount + 1);
   await expect(editor.getByRole('heading', { name: name!, exact: true })).toBeVisible();
   await expect(roster.locator('.dh-is-selected')).toContainText(name!);
-  await expect(roster.locator('.dh-is-selected').getByRole('button', { name: 'Убрать со сцены', exact: true })).toBeVisible();
+  await expect(roster.locator('.dh-is-selected').getByRole('button', { name: /^На сцене — / })).toBeVisible();
 
   await library.getByRole('button', { name: 'Закрыть библиотеку', exact: true }).click();
   await expect(page.getByLabel('Персонаж игрока')).toContainText(filledCharacterName);

@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { openGmGame, openPlayerGame } from './game-route-helpers';
 import { expectInsideViewport, expectNoOverlap, rect } from './layout-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 
 async function expectNoHorizontalOverflow(page: Page, width: number): Promise<void> {
   await expect(page.locator('body')).toHaveJSProperty('scrollWidth', width);
@@ -64,7 +64,7 @@ test.describe('dark glass visual system smoke', () => {
     const modal = page.getByRole('dialog', { name: 'Библиотека игры' });
     await expect(modal).toBeVisible();
     await expectInsideViewport(page, modal);
-    await modal.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Персонажи' }).click();
+    await selectWorkspaceOption(modal, 'Разделы библиотеки', 'Персонажи');
     const createHeroButton = modal.getByRole('button', { name: 'Создать героя' }).first();
     await expectStableButton(createHeroButton);
     await createHeroButton.click();
@@ -73,7 +73,7 @@ test.describe('dark glass visual system smoke', () => {
     await expect(builder).toBeVisible();
     await expectInsideViewport(page, builder);
     // The shared table theme uses the neutral --dh-paper-100 token.
-    await expect(builder.getByLabel('Сводка героя')).toHaveCSS('color', 'rgb(238, 234, 226)');
+    await expect(builder.getByLabel('Сводка героя')).toHaveCSS('color', 'rgb(246, 245, 242)');
     await expectNoHorizontalOverflow(page, 1440);
   });
 
@@ -83,7 +83,7 @@ test.describe('dark glass visual system smoke', () => {
 
     await openGameLibrary(page);
     const modal = page.getByRole('dialog', { name: 'Библиотека игры' });
-    const nav = modal.getByLabel('Разделы библиотеки');
+    const nav = modal.getByRole('group', { name: 'Разделы библиотеки' });
     const body = modal.getByLabel('Содержимое библиотеки');
 
     await expect(modal).toBeVisible();

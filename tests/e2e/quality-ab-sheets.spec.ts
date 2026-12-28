@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { createCharacter, createWeapon } from '../../src/domain/rules/factories';
 import { createPopulatedGameDocument, filledAdversaryName, filledCharacterName, importGameDocument } from './filled-game-helpers';
 import { installDeterministicP2PTransport } from './game-route-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 import { readStoredGameState } from './persistence-helpers';
 
 const root = (process.env.QUALITY_OUTPUT_DIR ?? 'test-results/quality-ab');
@@ -84,10 +84,10 @@ async function editor(page: Page, edit = false) {
     await existingLibrary.waitFor({ state: 'visible', timeout: 15_000 });
   }
   const library = await existingLibrary.isVisible() ? existingLibrary : await openGameLibrary(page);
-  await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Персонажи', exact: true }).click();
+  await selectWorkspaceOption(library, 'Разделы библиотеки', 'Персонажи');
   await library.getByLabel('Ростер персонажей').getByRole('button', { name: filledCharacterName, exact: true }).click();
   const panel = library.getByLabel('Редактор персонажа', { exact: true });
-  if (edit) await panel.getByRole('button', { name: 'Редактировать', exact: true }).click();
+  if (edit) await panel.getByRole('button', { name: 'Править', exact: true }).click();
   return { library, panel };
 }
 
@@ -129,7 +129,7 @@ test('weapon actions and inventory roundtrip', async ({ page, baseURL }) => {
     await page.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Инвентарь', exact: true }).click();
     await snap(page, 'weapon-stowed', panel);
     const { panel: edit } = await editor(page, true);
-    await edit.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Снаряжение', exact: true }).click();
+    await selectWorkspaceOption(edit, 'Разделы листа персонажа', 'Снаряжение');
     await snap(page, 'weapon-stowed-editor', edit);
     await optionalAction(edit.getByRole('button', { name: 'Надеть оружие QA Короткий посох', exact: true }), 'equip stored weapon');
     await snap(page, 'weapon-equipped-editor', edit);
@@ -154,17 +154,17 @@ test('Library money persistence and armor fine tune', async ({ page, baseURL }) 
   await open(page, baseURL);
   const original = (await readStoredGameState(page)).characters.entities[actorId];
   let { panel } = await editor(page);
-  await panel.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Снаряжение', exact: true }).click();
+  await selectWorkspaceOption(panel, 'Разделы листа персонажа', 'Снаряжение');
   await snap(page, 'library-base-formula', panel);
-  await panel.getByRole('button', { name: 'Редактировать', exact: true }).click();
+  await panel.getByRole('button', { name: 'Править', exact: true }).click();
   for (const amount of ['10', '70']) {
     await panel.getByLabel('Горсти', { exact: true }).fill(amount); await panel.getByLabel('Горсти', { exact: true }).blur();
     await panel.getByRole('button', { name: 'Готово', exact: true }).click();
-    await panel.getByRole('button', { name: 'Редактировать', exact: true }).click();
+    await panel.getByRole('button', { name: 'Править', exact: true }).click();
     await expect(panel.getByLabel('Горсти', { exact: true })).toHaveValue(amount);
     observations.push({ action: 'money save reopen', input: amount, actual: await panel.getByLabel('Горсти', { exact: true }).inputValue() });
   }
-  await panel.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Характеристики', exact: true }).click();
+  await selectWorkspaceOption(panel, 'Разделы листа персонажа', 'Характеристики');
   const fine = panel.locator('details').filter({ hasText: 'Тонкая настройка брони и порогов' });
   await fine.locator('summary').click(); await snap(page, 'armor-fine-tune', panel);
   // Done ends the edit session; the 500ms autosave is still asynchronous.

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { createPopulatedGameDocument, filledCharacterName, importGameDocument, openFilledGmGame } from './filled-game-helpers';
 import { openGmGame } from './game-route-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 import { createInventoryItem, createWeapon } from '../../src/domain/rules/factories';
 
 const name = 'QA Рунический клинок';
@@ -27,11 +27,11 @@ test('weapon moves to read-only inventory and back without losing editable attac
   await expect(sheet.getByRole('button', { name: `Надеть оружие ${name}`, exact: true })).toHaveCount(1);
 
   const library = await openGameLibrary(page);
-  await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Персонажи', exact: true }).click();
+  await selectWorkspaceOption(library, 'Разделы библиотеки', 'Персонажи');
   await library.getByRole('navigation', { name: 'Ростер персонажей' }).getByRole('button', { name: filledCharacterName, exact: true }).click();
   const editor = library.getByRole('region', { name: 'Редактор персонажа' });
-  await editor.getByRole('button', { name: 'Редактировать', exact: true }).click();
-  await editor.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Снаряжение', exact: true }).click();
+  await editor.getByRole('button', { name: 'Править', exact: true }).click();
+  await selectWorkspaceOption(editor, 'Разделы листа персонажа', 'Снаряжение');
   await expect(editor.getByRole('button', { name: `Надеть оружие ${name}`, exact: true })).toHaveCount(1);
   await expect(editor.getByLabel('Количество', { exact: true })).toHaveCount(0);
   await expect(editor.getByLabel('Название', { exact: true })).toHaveCount(0);
@@ -50,7 +50,7 @@ test('wizard explicit no-secondary choice survives a two-handed primary and back
   await page.setViewportSize({ width: 1440, height: 900 });
   await openFilledGmGame(page);
   const library = await openGameLibrary(page);
-  await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Персонажи', exact: true }).click();
+  await selectWorkspaceOption(library, 'Разделы библиотеки', 'Персонажи');
   await library.getByRole('button', { name: 'Создать героя', exact: true }).click();
   const builder = page.getByRole('dialog', { name: 'Новый герой', exact: true });
   await builder.getByRole('button', { name: 'Случайный герой', exact: true }).click();
@@ -98,12 +98,12 @@ test('stored weapon can be discarded directly while both hands are occupied', as
   character.inventory = [createInventoryItem({ id: 'qa-stowed-item', name: stowed.name, quantity: 1, weapon: stowed })];
   await importGameDocument(page, document, 'stored-weapon-delete.dhgame');
   const library = await openGameLibrary(page);
-  await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Персонажи', exact: true }).click();
+  await selectWorkspaceOption(library, 'Разделы библиотеки', 'Персонажи');
   await library.getByLabel('Ростер персонажей').getByRole('button', { name: filledCharacterName, exact: true }).click();
   const editor = library.getByLabel('Редактор персонажа');
-  await editor.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Снаряжение', exact: true }).click();
+  await selectWorkspaceOption(editor, 'Разделы листа персонажа', 'Снаряжение');
   await expect(editor).toContainText('Базовый урон:');
-  await editor.getByRole('button', { name: 'Редактировать', exact: true }).click();
+  await editor.getByRole('button', { name: 'Править', exact: true }).click();
   const remove = editor.getByRole('button', { name: 'Удалить предмет QA Запасной клинок', exact: true });
   await expect(remove).toHaveCount(1);
   await remove.click();

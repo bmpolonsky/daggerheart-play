@@ -2,15 +2,15 @@ import { expect, test } from '@playwright/test';
 import { resolve } from 'node:path';
 import { createPopulatedGameDocument, importGameDocument } from './filled-game-helpers';
 import { openGmGame } from './game-route-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 
 for (const count of [26, 50]) for (const width of [1188, 390]) test(`large character roster preserves row contents ${count} at ${width}`, async ({ page }, info) => {
   await page.setViewportSize({ width, height: width === 1188 ? 761 : 844 });
   await openGmGame(page);
   if (count === 26) {
     const library = await openGameLibrary(page);
-    await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Настройки', exact: true }).click();
-    await library.getByLabel('Разделы настроек').getByRole('button', { name: 'Миры', exact: true }).click();
+    await selectWorkspaceOption(library, 'Разделы библиотеки', 'Настройки');
+    await selectWorkspaceOption(library, 'Разделы настроек', 'Миры');
     await library.locator('input[type="file"][accept*=".dhworld"]').setInputFiles(resolve('tests/fixtures/qa-world/synthetic-coverage-world.dhworld'));
     await expect(library.getByText('Мир импортирован: synthetic-coverage-world.dhworld', { exact: true })).toBeVisible();
     await library.getByRole('button', { name: 'Закрыть библиотеку', exact: true }).click();
@@ -28,7 +28,7 @@ for (const count of [26, 50]) for (const width of [1188, 390]) test(`large chara
     await importGameDocument(page, doc, 'large-roster.dhgame');
   }
   const library = await openGameLibrary(page);
-  await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Персонажи', exact: true }).click();
+  await selectWorkspaceOption(library, 'Разделы библиотеки', 'Персонажи');
   const roster = library.getByRole('navigation', { name: 'Ростер персонажей', exact: true });
   const back = library.getByRole('button', { name: 'Вернуться к ростеру персонажей', exact: true });
   if (await back.isVisible()) await back.click();
@@ -53,17 +53,18 @@ for (const count of [26, 50]) for (const width of [1188, 390]) test(`large chara
   await info.attach('scroll-diagnostics', { body: JSON.stringify(await roster.evaluate(el => { const result = []; for (let node: Element | null = el; node; node = node.parentElement) { const box = node.getBoundingClientRect(); const style = getComputedStyle(node); result.push({ className: node.className, top: box.top, height: box.height, clientHeight: node.clientHeight, scrollHeight: node.scrollHeight, scrollTop: node.scrollTop, overflow: style.overflowY }); } return result; }), null, 2), contentType: 'application/json' });
   await expect(cards.last()).toBeInViewport();
   const lastName = (await cards.last().locator('.dh-list-item__title').innerText()).trim();
-  const sceneCountBefore = await roster.getByRole('button', { name: 'Убрать со сцены', exact: true }).count();
+  const sceneCountBefore = await roster.getByRole('button', { name: /^На сцене — / }).count();
   // Real pointer hit on the visible name, not a forced click on its overlay.
   const titleBox = (await cards.last().locator('.dh-list-item__title').boundingBox())!;
   await page.mouse.click(titleBox.x + titleBox.width / 2, titleBox.y + titleBox.height / 2);
   const editor = library.getByRole('region', { name: 'Редактор персонажа', exact: true });
   await expect(editor.getByRole('heading', { name: lastName, exact: true })).toBeVisible();
   if (await back.isVisible()) await back.click();
-  await expect(roster.getByRole('button', { name: 'Убрать со сцены', exact: true })).toHaveCount(sceneCountBefore);
+  await expect(roster.getByRole('button', { name: /^На сцене — / })).toHaveCount(sceneCountBefore);
   await cards.last().getByRole('button', { name: 'На сцену', exact: true }).click();
-  await expect(cards.last().getByRole('button', { name: 'Убрать со сцены', exact: true })).toBeVisible();
-  await cards.last().getByRole('button', { name: 'Убрать со сцены', exact: true }).click();
+  await expect(cards.last().getByRole('button', { name: /^На сцене — / })).toBeVisible();
+  await cards.last().getByRole('button', { name: /^На сцене — / }).click();
+  await page.getByRole('menuitem', { name: 'Убрать со сцены', exact: true }).click();
   await expect(cards.last().getByRole('button', { name: 'На сцену', exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath(`TC026-${count}-${width}-last-row.png`) });
 });

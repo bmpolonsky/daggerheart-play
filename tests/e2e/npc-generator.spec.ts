@@ -39,7 +39,7 @@ for (const width of [1440, 320]) {
     const before = await card.innerText();
     const firstName = await card.getByRole('heading', { level: 3 }).innerText();
     const header = generator.locator('header');
-    await expect(header.getByRole('button', { name: 'Сгенерировать', exact: true })).toBeVisible();
+    await expect(header.getByRole('button', { name: 'Новый NPC', exact: true })).toBeVisible();
     await expect(header.getByRole('button', { name: 'Скопировать NPC целиком', exact: true })).toBeVisible();
     await expect(generator.getByRole('button', { name: 'Добавить NPC в чат приватно' })).toHaveCount(0);
     const headerBounds = await header.boundingBox();
@@ -78,7 +78,7 @@ for (const width of [1440, 320]) {
     await expect(card.getByRole('heading', { level: 3 })).not.toHaveText(valuesBeforeGender[0]!);
     expect((await card.locator('[data-npc-value]').allTextContents()).slice(1)).toEqual(valuesBeforeGender.slice(1));
     const beforeRegenerate = await card.getByRole('heading', { level: 3 }).innerText();
-    await generator.getByRole('button', { name: 'Сгенерировать' }).click();
+    await generator.getByRole('button', { name: 'Новый NPC' }).click();
     await expect(card.getByRole('heading', { level: 3 })).not.toHaveText(beforeRegenerate);
     // Exercise real reroll actions with long entries, so layout is not tested on lucky short text.
     await page.evaluate(() => { (window as typeof window & { npcTestRandom?: number }).npcTestRandom = 0; });
@@ -122,7 +122,7 @@ test('NPC shows loading, empty and failure states and can retry without inventin
   const generator = page.getByRole('region', { name: 'Генератор NPC', exact: true });
   const card = generator.getByRole('region', { name: 'Сгенерированный NPC' });
   await expect(generator).toContainText('Загружаю родословные и сообщества');
-  await expect(generator.getByRole('button', { name: 'Сгенерировать' })).toBeDisabled();
+  await expect(generator.getByRole('button', { name: 'Новый NPC' })).toBeDisabled();
   await expect(card).toHaveCount(0);
   release();
   await expect(generator).toContainText('В доступных источниках нет родословных или сообществ');
@@ -134,5 +134,5 @@ test('NPC shows loading, empty and failure states and can retry without inventin
   mode = 'ready';
   await generator.getByRole('button', { name: 'Обновить справочник' }).click();
   await expect(card).toContainText('Риббет');
-  await expect(generator.getByRole('button', { name: 'Сгенерировать' })).toBeEnabled();
+  await expect(generator.getByRole('button', { name: 'Новый NPC' })).toBeEnabled();
 });

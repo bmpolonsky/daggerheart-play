@@ -1,8 +1,8 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { filledAdversaryName, filledCharacterName, filledCharacterResources, filledEnvironmentName, openFilledGmGame } from './filled-game-helpers';
 import { openPlayerGame } from './game-route-helpers';
-import { expectInsideHorizontalBounds, expectInsideViewport, expectNoOverlap, rect } from './layout-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { expectInsideViewport, expectNoOverlap, rect } from './layout-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 
 async function waitForStoredSceneFraming(page: import('@playwright/test').Page, expected: { zoom: number; offsetX: number; offsetY: number }): Promise<void> {
   await expect.poll(() => page.evaluate(async (framing) => {
@@ -190,7 +190,7 @@ test.describe('filled VTT layout regressions', () => {
     await openGameLibrary(page);
 
     const workspace = page.getByRole('dialog', { name: 'Библиотека игры' });
-    const primaryNav = workspace.getByLabel('Разделы библиотеки');
+    const primaryNav = workspace.getByRole('group', { name: 'Разделы библиотеки' });
     const body = workspace.getByLabel('Содержимое библиотеки');
     await primaryNav.getByRole('button', { name: 'Бой' }).click();
     expect((await rect(primaryNav)).height).toBeGreaterThanOrEqual(36);
@@ -212,36 +212,36 @@ test.describe('filled VTT layout regressions', () => {
     const bodyScroll = await body.evaluate((element) => ({ client: element.clientHeight, scroll: element.scrollHeight }));
     expect(bodyScroll.scroll).toBeGreaterThan(bodyScroll.client);
     expect(combatScroll.overflow).not.toBe('hidden');
+    await expect(encounter).toBeHidden();
+    await workspace.getByRole('button', { name: 'Состав боя', exact: true }).click();
+    await expect(encounter).toBeVisible();
     await encounter.scrollIntoViewIfNeeded();
     await expectInsideViewport(page, encounter, 2);
+    await workspace.getByRole('button', { name: 'К подбору', exact: true }).click();
+    await expect(detail).toBeVisible();
     await workspace.getByRole('button', { name: 'Закрыть описание' }).click();
     await expect(catalog).toBeVisible();
     expect((await rect(catalog)).height).toBeGreaterThanOrEqual(640);
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await primaryNav.getByRole('button', { name: 'Справочник' }).click();
-    const contextNav = workspace.getByLabel('Коллекции справочника');
-    expect((await rect(primaryNav)).height).toBeGreaterThanOrEqual(36);
+    await selectWorkspaceOption(workspace, 'Разделы библиотеки', 'Справочник');
+    const primarySelect = workspace.getByRole('combobox', { name: 'Разделы библиотеки' });
+    const collections = workspace.getByRole('combobox', { name: 'Коллекции справочника' });
+    await expectInsideViewport(page, primarySelect);
+    await expectInsideViewport(page, collections);
+    expect((await rect(primarySelect)).height).toBeGreaterThanOrEqual(36);
+    const contextNav = collections.locator('../..');
     expect((await rect(contextNav)).height).toBeGreaterThanOrEqual(48);
-    const activePrimary = primaryNav.locator('button[aria-pressed="true"]');
-    const activeContext = contextNav.locator('button[aria-pressed="true"]');
-    await expectInsideHorizontalBounds(primaryNav, activePrimary);
-    await expectInsideHorizontalBounds(contextNav, activeContext);
-    await expectNoOverlap(activePrimary, activeContext);
-    await expectNoOverlap(activeContext, body);
-
-    const firstPrimary = primaryNav.getByRole('button', { name: 'Сцены' });
-    const lastPrimary = primaryNav.getByRole('button', { name: 'Настройки' });
-    await firstPrimary.scrollIntoViewIfNeeded();
-    await expectInsideHorizontalBounds(primaryNav, firstPrimary);
-    await lastPrimary.scrollIntoViewIfNeeded();
-    await expectInsideHorizontalBounds(primaryNav, lastPrimary);
-    const firstContext = contextNav.getByRole('button', { name: 'Правила' });
-    const lastContext = contextNav.getByRole('button', { name: 'Звероформы' });
-    await firstContext.scrollIntoViewIfNeeded();
-    await expectInsideHorizontalBounds(contextNav, firstContext);
-    await lastContext.scrollIntoViewIfNeeded();
-    await expectInsideHorizontalBounds(contextNav, lastContext);
+    expect((await rect(collections)).height).toBeGreaterThanOrEqual(44);
+    await expectNoOverlap(primarySelect, collections);
+    await expectNoOverlap(contextNav, body);
+    await expectNoOverlap(collections, body);
+    for (const section of ['Сцены', 'Настройки', 'Справочник']) {
+      await selectWorkspaceOption(workspace, 'Разделы библиотеки', section);
+    }
+    for (const collection of ['Звероформы', 'Правила']) {
+      await selectWorkspaceOption(workspace, 'Коллекции справочника', collection);
+    }
 
     const libraryCards = workspace.locator('.player-library-card');
     await expect.poll(() => libraryCards.count()).toBeGreaterThan(10);
@@ -266,8 +266,8 @@ test.describe('filled VTT layout regressions', () => {
     await openGameLibrary(page);
 
     const workspace = page.getByRole('dialog', { name: 'Библиотека игры' });
-    await workspace.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Справочник' }).click();
-    await workspace.getByLabel('Коллекции справочника').getByRole('button', { name: 'Правила' }).click();
+    await selectWorkspaceOption(workspace, 'Разделы библиотеки', 'Справочник');
+    await selectWorkspaceOption(workspace, 'Коллекции справочника', 'Правила');
     const search = workspace.getByLabel('Поиск по справочнику');
     const cards = workspace.locator('.player-library-card');
 
@@ -297,9 +297,8 @@ test.describe('filled VTT layout regressions', () => {
     await openGameLibrary(page);
 
     const workspace = page.getByRole('dialog', { name: 'Библиотека игры' });
-    const primaryNav = workspace.getByLabel('Разделы библиотеки');
     const body = workspace.getByLabel('Содержимое библиотеки');
-    await primaryNav.getByRole('button', { name: 'Бой' }).click();
+    await selectWorkspaceOption(workspace, 'Разделы библиотеки', 'Бой');
 
     const combatCards = workspace.locator('.player-combat-card');
     await expect.poll(() => combatCards.count()).toBeGreaterThan(10);
@@ -323,8 +322,13 @@ test.describe('filled VTT layout regressions', () => {
     await detailBody.hover({ position: { x: 28, y: 300 } });
     await page.mouse.wheel(0, 1_000);
     await expect.poll(() => body.evaluate((element) => element.scrollTop)).toBeGreaterThan(scrollTopBefore + 200);
+    await expect(encounter).toBeHidden();
+    await workspace.getByRole('button', { name: 'Состав боя', exact: true }).click();
+    await expect(encounter).toBeVisible();
     await encounter.scrollIntoViewIfNeeded();
     await expectInsideViewport(page, encounter, 2);
+    await workspace.getByRole('button', { name: 'К подбору', exact: true }).click();
+    await expect(detail).toBeVisible();
     await expect(page.locator('body')).toHaveJSProperty('scrollWidth', 390);
   });
 
@@ -333,7 +337,7 @@ test.describe('filled VTT layout regressions', () => {
     await openPlayerGame(page);
     await openGameLibrary(page);
     const workspace = page.getByRole('dialog', { name: 'Библиотека игры' });
-    await workspace.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Справочник' }).click();
+    await selectWorkspaceOption(workspace, 'Разделы библиотеки', 'Справочник');
     const body = workspace.getByLabel('Содержимое библиотеки');
     const layout = workspace.locator('.dh-list-detail-layout');
     const list = workspace.locator('.player-library-list');
@@ -382,8 +386,8 @@ test.describe('filled VTT layout regressions', () => {
     await openGameLibrary(page);
 
     const workspace = page.getByRole('dialog', { name: 'Библиотека игры' });
-    await workspace.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Справочник' }).click();
-    await workspace.getByLabel('Коллекции справочника').getByRole('button', { name: 'Окружения' }).click();
+    await selectWorkspaceOption(workspace, 'Разделы библиотеки', 'Справочник');
+    await selectWorkspaceOption(workspace, 'Коллекции справочника', 'Окружения');
     const environmentCard = workspace.locator('.player-library-card').filter({ hasText: filledEnvironmentName }).first();
     await expect(environmentCard).toBeVisible();
     await environmentCard.click();
@@ -414,12 +418,12 @@ test.describe('filled VTT layout regressions', () => {
 
     const workspace = page.getByRole('dialog', { name: 'Библиотека игры' });
     const body = workspace.getByLabel('Содержимое библиотеки');
-    await workspace.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Персонажи' }).click();
+    await selectWorkspaceOption(workspace, 'Разделы библиотеки', 'Персонажи');
     await workspace.getByLabel('Ростер персонажей').getByRole('button', { name: new RegExp(filledCharacterName) }).first().click();
 
     const editor = workspace.getByLabel('Редактор персонажа');
     await expect(editor).toBeVisible();
-    await editor.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Снаряжение' }).click();
+    await selectWorkspaceOption(editor, 'Разделы листа персонажа', 'Снаряжение');
     const cards = editor.locator('.dh-list-item').filter({ hasText: 'Заклинание' });
     await expect(cards).toHaveCount(7);
     const lastCard = cards.last();
@@ -439,7 +443,7 @@ test.describe('filled VTT layout regressions', () => {
     await openGameLibrary(page);
 
     const workspace = page.getByRole('dialog', { name: 'Библиотека игры' });
-    await workspace.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Сцены' }).click();
+    await selectWorkspaceOption(workspace, 'Разделы библиотеки', 'Сцены');
     const placement = workspace.getByLabel('Привязка');
     const zoom = workspace.getByLabel('Масштаб фона');
     const horizontal = workspace.getByLabel('Положение фона по горизонтали');
@@ -481,7 +485,7 @@ test.describe('filled VTT layout regressions', () => {
     await expect(page.locator('.player-scene-stage__board > .player-scene-stage__background')).toHaveCSS('transform', /matrix\(1\.5, 0, 0, 1\.5,/);
     await openGameLibrary(page);
     const reopenedWorkspace = page.getByRole('dialog', { name: 'Библиотека игры' });
-    await reopenedWorkspace.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Сцены' }).click();
+    await selectWorkspaceOption(reopenedWorkspace, 'Разделы библиотеки', 'Сцены');
     await expect(reopenedWorkspace.getByLabel('Базовый размер')).toHaveCount(0);
     await expect(reopenedWorkspace.getByLabel('Масштаб фона')).toHaveValue('1.5');
     await expect(reopenedWorkspace.getByLabel('Положение фона по горизонтали')).toHaveValue('0.5');
@@ -494,8 +498,8 @@ test.describe('filled VTT layout regressions', () => {
     await openGameLibrary(page);
 
     const workspace = page.getByRole('dialog', { name: 'Библиотека игры' });
-    await workspace.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Персонажи' }).click();
-    await workspace.getByRole('button', { name: 'Редактировать' }).click();
+    await selectWorkspaceOption(workspace, 'Разделы библиотеки', 'Персонажи');
+    await workspace.getByRole('button', { name: 'Править' }).click();
     await workspace.getByRole('button', { name: `Удалить персонажа ${filledCharacterName}` }).first().click();
 
     const confirmation = page.getByRole('dialog', { name: `Удалить персонажа «${filledCharacterName}»?` });
@@ -512,7 +516,7 @@ test.describe('filled VTT layout regressions', () => {
     await openGameLibrary(page);
 
     const workspace = page.getByRole('dialog', { name: 'Библиотека игры' });
-    await workspace.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Персонажи' }).click();
+    await selectWorkspaceOption(workspace, 'Разделы библиотеки', 'Персонажи');
     const roster = workspace.getByLabel('Ростер персонажей');
     const editor = workspace.getByLabel('Редактор персонажа');
     await expect(roster).toBeVisible();
@@ -524,7 +528,7 @@ test.describe('filled VTT layout regressions', () => {
     await expect(editor).toBeVisible();
     await expect(workspace.getByRole('button', { name: 'Вернуться к ростеру персонажей' })).toBeVisible();
     expect((await rect(editor)).height).toBeGreaterThan(560);
-    await expectInsideViewport(page, editor.getByLabel('Разделы листа персонажа'));
+    await expectInsideViewport(page, editor.getByRole('group', { name: 'Разделы листа персонажа' }).or(editor.getByRole('combobox', { name: 'Разделы листа персонажа' })));
 
     await workspace.getByRole('button', { name: 'Вернуться к ростеру персонажей' }).click();
     await expect(roster).toBeVisible();
@@ -621,12 +625,17 @@ async function expectInsideScrollport(scrollport: Locator, item: Locator): Promi
 
 async function firstFullyVisibleIndex(items: Locator): Promise<number> {
   return items.evaluateAll((elements) => {
-    const scrollport = elements[0]?.parentElement?.getBoundingClientRect();
-    if (!scrollport) return 0;
+    const list = elements[0]?.closest('.player-library-list');
+    if (!list) throw new Error('Missing compendium scrollport');
+    const scrollport = list.getBoundingClientRect();
+    // Avoid the sticky column headings and the scroll padding reserved for them on focus.
+    const top = scrollport.top + (parseFloat(getComputedStyle(list).scrollPaddingTop) || 0);
     const index = elements.findIndex((element) => {
       const rect = element.getBoundingClientRect();
-      return rect.top >= scrollport.top && rect.bottom <= scrollport.bottom;
+      return rect.top >= top && rect.bottom <= scrollport.bottom
+        && element.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + 1));
     });
-    return Math.max(0, index);
+    if (index < 0) throw new Error('No fully visible compendium card');
+    return index;
   });
 }

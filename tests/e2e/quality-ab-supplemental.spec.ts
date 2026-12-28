@@ -4,7 +4,7 @@ import { createExperience, createWeapon } from '../../src/domain/rules/factories
 import { rangeLabel } from '../../src/domain/rules/constants';
 import { createPopulatedGameDocument, filledAdversaryName, filledCharacterName, filledEnvironmentName, importGameDocument } from './filled-game-helpers';
 import { installDeterministicP2PTransport } from './game-route-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 import { openUnifiedFormulaEditor } from './unified-formula-helpers';
 import { sharedQualityDocument, installQualityClickCounter, qualityClickCount, qualityViewRole } from './quality-ab-fixtures';
 
@@ -160,11 +160,11 @@ test('supplemental A/B: stored weapon preview supplies and selected custom armor
     if (fixed) await expect(preview).toContainText('Состав уточняется с мастером'); await closePreview(page);
   }
   const workspace = await openGameLibrary(page);
-  await workspace.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Персонажи', exact: true }).click();
+  await selectWorkspaceOption(workspace, 'Разделы библиотеки', 'Персонажи');
   await workspace.getByLabel('Ростер персонажей').getByRole('button', { name: filledCharacterName, exact: true }).click();
   const editor = workspace.getByLabel('Редактор персонажа', { exact: true });
-  await editor.getByRole('button', { name: 'Редактировать', exact: true }).click();
-  await editor.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Характеристики', exact: true }).click();
+  await editor.getByRole('button', { name: 'Править', exact: true }).click();
+  await selectWorkspaceOption(editor, 'Разделы листа персонажа', 'Характеристики');
   async function selectArmor(title: RegExp) {
     await editor.getByRole('button', { name: /^Броня(?: \(\d+\/\d+\))?$/, exact: true }).click();
     const picker = page.getByRole('dialog', { name: /^Выбор: Броня(?: \(\d+\/\d+\))?$/, exact: true });

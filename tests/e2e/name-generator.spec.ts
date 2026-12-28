@@ -104,7 +104,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1280, height: 720
     await page.getByRole('button', { name: 'NPC', exact: true }).click();
     await expect(page).toHaveURL(/#\/library\/npc$/);
     await expect(generator).toHaveCount(0);
-    await expect(page.getByRole('region', { name: 'Генератор NPC', exact: true }).getByRole('button', { name: 'Сгенерировать', exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Генератор NPC', exact: true }).getByRole('button', { name: 'Новый NPC', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Имена и названия', exact: true }).click();
     await expect(generator.getByRole('combobox', { name: 'Стиль', exact: true })).toHaveValue('english');
     await page.reload();

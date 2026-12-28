@@ -1,11 +1,11 @@
 import {expect,test} from '@playwright/test';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {openGmGame} from './game-route-helpers';
-import {openGameLibrary} from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 const before=process.env.BUILDER_SUMMARY_BEFORE==='1',out = () => test.info().outputPath();
 for(const width of [1180,390])test(`summary groups and readiness at ${width}`,async({page})=>{
  mkdirSync(out(),{recursive:true});await page.setViewportSize({width,height:width===390?844:757});await openGmGame(page);
- const library=await openGameLibrary(page);await library.getByLabel('Разделы библиотеки').getByRole('button',{name:'Персонажи',exact:true}).click();await library.getByRole('button',{name:/Создать героя/}).first().click();
+ const library=await openGameLibrary(page);await selectWorkspaceOption(library, 'Разделы библиотеки', 'Персонажи');await library.getByRole('button',{name:/Создать героя/}).first().click();
  const builder=page.getByRole('dialog',{name:'Новый герой',exact:true});
  await page.evaluate(()=>{let seed=241;Math.random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};});
  await builder.getByRole('button',{name:'Случайный герой',exact:true}).click();await builder.getByRole('button',{name:'Личность',exact:true}).click();await builder.getByRole('textbox',{name:'Имя',exact:true}).fill('QA — Итог');

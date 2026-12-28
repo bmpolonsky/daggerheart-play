@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { createPopulatedGameDocument, filledCharacterName, importGameDocument } from './filled-game-helpers';
 import { openGmGame } from './game-route-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 const before = process.env.CHARACTER_LAYOUT_BEFORE === '1';
 const firstName = 'QA — Серафим';
 const longName = 'QA — Смешанный с очень длинным именем персонажа';
@@ -19,15 +19,15 @@ for (const width of [1180, 1440, 390]) test(`character list and editor remain us
   seats['e2e-seat-2'].name = 'Ольга — игрок';
   await importGameDocument(page, doc, 'character-library-layout.dhgame');
   const library = await openGameLibrary(page);
-  await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Персонажи', exact: true }).click();
+  await selectWorkspaceOption(library, 'Разделы библиотеки', 'Персонажи');
   const roster = library.getByRole('navigation', { name: 'Ростер персонажей', exact: true });
   const first = roster.locator('.player-tools-character-card').filter({ has: page.getByRole('button', { name: firstName, exact: true }) });
   const second = roster.locator('.player-tools-character-card').filter({ has: page.getByRole('button', { name: longName, exact: true }) });
   await page.screenshot({ path: `${out()}/${before ? 'before' : 'after'}-${width}-roster.png` });
   await first.getByRole('button', { name: firstName, exact: true }).click();
   const editor = library.getByRole('region', { name: 'Редактор персонажа', exact: true });
-  await editor.getByRole('button', { name: 'Редактировать', exact: true }).click();
-  await editor.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Характеристики', exact: true }).click();
+  await editor.getByRole('button', { name: 'Править', exact: true }).click();
+  await selectWorkspaceOption(editor, 'Разделы листа персонажа', 'Характеристики');
   await page.screenshot({ path: `${out()}/${before ? 'before' : 'after'}-${width}-editor.png` });
   if (before) return;
   const traits = editor.locator('.trait-card');
@@ -45,13 +45,14 @@ for (const width of [1180, 1440, 390]) test(`character list and editor remain us
   }
   await expect(editor.getByRole('heading', { name: firstName, exact: true })).toBeVisible();
   await editor.getByRole('button', { name: 'Готово', exact: true }).click();
-  await expect(editor.getByRole('button', { name: 'Редактировать', exact: true })).toBeVisible();
+  await expect(editor.getByRole('button', { name: 'Править', exact: true })).toBeVisible();
   const back = library.getByRole('button', { name: 'Вернуться к ростеру персонажей', exact: true });
   if (width <= 1120) await back.click();
   await expect(first.locator('.dh-list-item__detail')).toHaveCount(0);
   await expect(second.locator('.dh-list-item__detail')).toHaveText('Игрок: Ольга — игрок');
-  const remove = second.getByRole('button', { name: 'Убрать со сцены', exact: true });
+  const remove = second.getByRole('button', { name: /^На сцене — / });
   await remove.click();
+  await page.getByRole('menuitem', { name: 'Убрать со сцены', exact: true }).click();
   await expect(second.getByRole('button', { name: 'На сцену', exact: true })).toBeVisible();
   await expect(first).toHaveClass(/dh-is-selected/);
   await second.getByRole('button', { name: 'На сцену', exact: true }).click();
@@ -61,7 +62,7 @@ for (const width of [1180, 1440, 390]) test(`character list and editor remain us
   expect(await editor.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   const headingBox = (await editor.getByRole('heading', { name: longName, exact: true }).boundingBox())!;
   expect(headingBox.x + headingBox.width).toBeLessThanOrEqual(width);
-  await editor.getByRole('button', { name: 'Редактировать', exact: true }).click();
+  await editor.getByRole('button', { name: 'Править', exact: true }).click();
   const done = editor.getByRole('button', { name: 'Готово', exact: true });
   const doneBox = (await done.boundingBox())!;
   expect(doneBox.x + doneBox.width).toBeLessThanOrEqual(width);

@@ -5,7 +5,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { createDomainCard, createExperience } from '../../src/domain/rules/factories';
 import { createPopulatedGameDocument, filledCharacterName, importGameDocument } from './filled-game-helpers';
 import { openGmGame } from './game-route-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 
 const output = () => test.info().outputPath();
 const actorId = 'e2e-character-cadsuane';
@@ -206,7 +206,7 @@ for (const width of [1188, 390]) {
     await page.setViewportSize({ width, height: 844 });
     const chaosName = await boot(page);
     const library = await openGameLibrary(page);
-    await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Персонажи', exact: true }).click();
+    await selectWorkspaceOption(library, 'Разделы библиотеки', 'Персонажи');
     await library.getByRole('button', { name: 'Закрыть библиотеку', exact: true }).click();
     // Traverse actual UI-created entries, retaining Library in the forward stack.
     let found = false;

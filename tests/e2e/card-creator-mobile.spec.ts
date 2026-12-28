@@ -34,15 +34,18 @@ test.describe('mobile card creator workspace', () => {
     await expect(root).toBeVisible();
     await expect(sidebar).toBeVisible();
     await expect(search).toBeVisible();
-    await expect(workspace).toBeVisible();
-    await expect(header).toBeVisible();
     await expectHorizontallyInsideViewport(page, sidebar);
     await expectHorizontallyInsideViewport(page, search);
-    await expectHorizontallyInsideViewport(page, workspace);
-    await expectHorizontallyInsideViewport(page, header);
     await expectNoHorizontalDocumentScroll(page);
 
     await root.locator('.template-card').first().click();
+    const panes = root.getByRole('group', { name: 'Панели редактора' });
+    await expect(panes.getByRole('button', { name: 'Просмотр' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(workspace).toBeVisible();
+    await expect(header).toBeVisible();
+    await expectHorizontallyInsideViewport(page, workspace);
+    await expectHorizontallyInsideViewport(page, header);
+    await expectNoHorizontalDocumentScroll(page);
 
     const selection = root.locator('.workspace__selection');
     const preview = root.locator('.card-preview');
@@ -50,13 +53,20 @@ test.describe('mobile card creator workspace', () => {
 
     await expect(selection).toBeVisible();
     await expect(preview).toBeVisible();
-    await expect(properties).toBeVisible();
     await expectHorizontallyInsideViewport(page, selection);
 
+    await expectHorizontallyInsideViewport(page, preview);
+    await panes.getByRole('button', { name: 'Поля' }).click();
+    await expect(properties).toBeVisible();
+    await expectHorizontallyInsideViewport(page, properties);
     const typeSelect = root.locator('#card-type');
     await typeSelect.selectOption('community');
     await expect(typeSelect).toHaveValue('community');
+    await panes.getByRole('button', { name: 'Просмотр' }).click();
+    await expect(preview).toBeInViewport();
     await expect(preview.locator('.card').first()).toHaveClass(/community/);
+    await panes.getByRole('button', { name: 'Шаблоны' }).click();
+    await expect(search).toBeInViewport();
   });
 
   test('switches template category sections from the sidebar', async ({ page }) => {

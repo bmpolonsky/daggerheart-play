@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { openGmGame } from './game-route-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 
 for (const width of [1180, 390]) test(`partial trait summary preserves the reassigned value at ${width}`, async ({ page }, info) => {
   await page.setViewportSize({ width, height: 844 });
   await openGmGame(page);
   const library = await openGameLibrary(page);
-  await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Персонажи', exact: true }).click();
+  await selectWorkspaceOption(library, 'Разделы библиотеки', 'Персонажи');
   await library.getByRole('button', { name: 'Создать героя', exact: true }).click();
   const builder = page.getByRole('dialog', { name: 'Новый герой', exact: true });
   await page.evaluate(() => { let seed = 241; Math.random = () => ((seed = seed * 16807 % 2147483647) - 1) / 2147483646; });

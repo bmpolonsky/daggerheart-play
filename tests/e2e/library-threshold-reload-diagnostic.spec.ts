@@ -1,16 +1,16 @@
 import { test, expect, type Page } from '@playwright/test';
 import { createPopulatedGameDocument, importGameDocument } from './filled-game-helpers';
 import { openGmGame } from './game-route-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 import { readStoredGameState } from './persistence-helpers';
 const id='e2e-character-cadsuane', name='QA29 — перераспределение';
 const readBase=async(page:Page)=>(await readStoredGameState(page)).characters.entities[id].armor.baseMajor;
 async function editorFor(page:Page){
  const library=await openGameLibrary(page);
- await library.getByLabel('Разделы библиотеки').getByRole('button',{name:'Персонажи',exact:true}).click();
+ await selectWorkspaceOption(library, 'Разделы библиотеки', 'Персонажи');
  await library.getByRole('navigation',{name:'Ростер персонажей'}).getByRole('button',{name,exact:true}).click();
  const editor=library.getByRole('region',{name:'Редактор персонажа',exact:true});
- await editor.getByLabel('Разделы листа персонажа').getByRole('button',{name:'Характеристики',exact:true}).click();return editor;
+ await selectWorkspaceOption(editor, 'Разделы листа персонажа', 'Характеристики');return editor;
 }
 for(const mode of ['fast','held-lock','committed-control']) test(`Library armor threshold Done reload: ${mode}`,async({page,context},info)=>{
  await page.setViewportSize({width:1180,height:757});await openGmGame(page);
@@ -18,7 +18,7 @@ for(const mode of ['fast','held-lock','committed-control']) test(`Library armor 
  hero.armor={...hero.armor,name:'Кожаная броня',equipped:true,baseMajor:6,baseSevere:13,score:2,feature:'',featureText:'',sourceSlug:'leather-armor'};hero.thresholds={major:7,severe:14};
  await importGameDocument(page,doc,'threshold-diagnostic.dhgame',name);
  const editor=await editorFor(page);await expect.poll(()=>readBase(page)).toBe(6);
- await editor.getByRole('button',{name:'Редактировать',exact:true}).click();
+ await editor.getByRole('button',{name:'Править',exact:true}).click();
  await editor.locator('summary').filter({hasText:'Тонкая настройка брони и порогов'}).click();
  const base=editor.getByRole('spinbutton',{name:'База Ощутимого',exact:true});await expect(base).toHaveValue('6');
  let holder:Page|null=null;

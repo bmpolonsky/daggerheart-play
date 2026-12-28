@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { openGmGame, openPlayerGame } from './game-route-helpers';
-import { expectInsideHorizontalBounds, expectInsideViewport, expectNoOverlap, rect } from './layout-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { expectInsideViewport, expectNoOverlap, rect } from './layout-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 
 test.describe('VTT detail composition', () => {
   test('desktop keeps the scene primary and overlays optional workspaces', async ({ page }) => {
@@ -93,19 +93,15 @@ test.describe('mobile VTT composition', () => {
     await expect(modal).toHaveCount(0);
   });
 
-  test('GM tools mobile tabs expose character creation', async ({ page }) => {
+  test('GM tools mobile navigation exposes character creation', async ({ page }) => {
     await openGmGame(page);
 
     await openGameLibrary(page);
     const modal = page.getByRole('dialog', { name: 'Библиотека игры' });
-    const workspaceTabs = modal.getByRole('group', { name: 'Разделы библиотеки' });
-    const charactersTab = workspaceTabs.getByRole('button', { name: 'Персонажи' });
-
+    const sections = modal.getByRole('combobox', { name: 'Разделы библиотеки' });
     await expect(modal).toBeVisible();
-    await expect(workspaceTabs).toBeVisible();
-    await expectInsideViewport(page, workspaceTabs);
-    await expect(charactersTab).toBeVisible();
-    await charactersTab.click();
+    await expectInsideViewport(page, sections);
+    await selectWorkspaceOption(modal, 'Разделы библиотеки', 'Персонажи');
     await expect(modal.getByRole('button', { name: 'Создать героя' })).toBeVisible();
   });
 
@@ -114,13 +110,10 @@ test.describe('mobile VTT composition', () => {
 
     await openGameLibrary(page);
     const modal = page.getByRole('dialog', { name: 'Библиотека игры' });
-    const workspaceTabs = modal.getByRole('group', { name: 'Разделы библиотеки' });
-    const combatTab = workspaceTabs.getByRole('button', { name: 'Бой', exact: true });
-
-    await combatTab.scrollIntoViewIfNeeded();
-    await expectInsideHorizontalBounds(workspaceTabs, combatTab);
-    await combatTab.click();
-
+    const sections = modal.getByRole('combobox', { name: 'Разделы библиотеки' });
+    await expect(modal).toBeVisible();
+    await expectInsideViewport(page, sections);
+    await selectWorkspaceOption(modal, 'Разделы библиотеки', 'Бой');
     const combatPopupPromise = page.waitForEvent('popup');
     await modal.getByRole('button', { name: 'Развернуть бой' }).click();
     const combatPopup = await combatPopupPromise;
@@ -128,7 +121,7 @@ test.describe('mobile VTT composition', () => {
     await combatPopup.close();
 
     const cardPopupPromise = page.waitForEvent('popup');
-    await workspaceTabs.getByRole('button', { name: 'Редактор карт' }).click();
+    await modal.getByRole('button', { name: 'Редактор карт' }).click();
     const cardPopup = await cardPopupPromise;
     await expect(cardPopup).toHaveURL(/\/#\/tools\/cards$/);
     await cardPopup.close();

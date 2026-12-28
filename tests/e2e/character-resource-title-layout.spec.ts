@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { createPopulatedGameDocument, filledCharacterName, importGameDocument } from './filled-game-helpers';
 import { openGmGame } from './game-route-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 const before = process.env.RESOURCE_HEADER_BEFORE === '1';
 for (const width of [1180, 1440, 500]) test(`resource header keeps full HP Stress Armor fractions at ${width}`, async ({ page }) => {
   await page.setViewportSize({ width, height: 757 });
@@ -13,11 +13,11 @@ for (const width of [1180, 1440, 500]) test(`resource header keeps full HP Stres
   hero.armor = { ...hero.armor, score: 12, markedSlots: 10, equipped: true, feature: '', featureText: '' };
   await importGameDocument(page, doc, 'resource-title.dhgame');
   const library = await openGameLibrary(page);
-  await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Персонажи', exact: true }).click();
+  await selectWorkspaceOption(library, 'Разделы библиотеки', 'Персонажи');
   const roster = library.getByRole('navigation', { name: 'Ростер персонажей', exact: true });
   await roster.getByRole('button', { name: filledCharacterName, exact: true }).click();
   const editor = library.getByRole('region', { name: 'Редактор персонажа', exact: true });
-  await editor.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Ресурсы', exact: true }).click();
+  await selectWorkspaceOption(editor, 'Разделы листа персонажа', 'Ресурсы');
   await page.screenshot({ path: `${test.info().outputPath()}/${before ? 'before' : 'after'}-${width}.png` });
   if (before) return;
   for (const [label, value] of [['Отмеченные Раны', '10/12'], ['Отмеченный Стресс', '0/12'], ['Ячейки Брони', '10/12']]) {

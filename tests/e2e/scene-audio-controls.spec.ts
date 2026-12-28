@@ -1,6 +1,6 @@
 import { listen } from './bard-helpers';
 import { expect, test } from '@playwright/test';
-import { openGameLibrary, waitForStoredMarker } from './tools-helpers';
+import { openGameLibrary, waitForStoredMarker, selectWorkspaceOption } from './tools-helpers';
 import { installDeterministicP2PTransport } from './game-route-helpers';
 import { importPopulatedGame, openFilledGmGame } from './filled-game-helpers';
 
@@ -122,7 +122,7 @@ test('audio credits open on demand under About, outside the Bard', async ({ page
   await expect(panel.getByText('В игре', { exact: true })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('bard.png') });
   const library = await openGameLibrary(page);
-  await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Настройки' }).click();
+  await selectWorkspaceOption(library, 'Разделы библиотеки', 'Настройки');
   await button('О приложении').click();
   const source = library.getByRole('link', { name: 'Исходный код на GitHub' });
   await expect(source).toBeVisible();
@@ -269,7 +269,7 @@ test('a full asset store preserves the previous scene track across reload', asyn
   await installDeterministicP2PTransport(page);
   await page.goto('/#/game');
   const library = await openGameLibrary(page);
-  await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Сцены' }).click();
+  await selectWorkspaceOption(library, 'Разделы библиотеки', 'Сцены');
   const music = library.getByLabel('Параметры сцены').getByRole('button', { name: 'Музыка' });
   await music.click();
   const picker = library.getByRole('region', { name: 'Музыка' });

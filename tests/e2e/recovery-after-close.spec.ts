@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { createPopulatedGameDocument, importGameDocument } from './filled-game-helpers';
 import { openGmGame } from './game-route-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 import { createCountdown, createGameHandout } from '../../src/domain/rules/factories';
 import { readStoredGameState } from './persistence-helpers';
 const before = process.env.RECOVERY_BEFORE === '1';
@@ -40,16 +40,16 @@ for (const kind of ['threshold', 'handout', 'countdown']) for (const mode of ['r
   const edited = kind === 'threshold' ? 10 : kind === 'handout' ? false : 'public';
   let edit: () => Promise<void>;
   if (kind === 'threshold') {
-    const library = await openGameLibrary(page); await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Персонажи', exact: true }).click();
+    const library = await openGameLibrary(page); await selectWorkspaceOption(library, 'Разделы библиотеки', 'Персонажи');
     await library.getByRole('navigation', { name: 'Ростер персонажей' }).getByRole('button', { name, exact: true }).click();
     const editor = library.getByRole('region', { name: 'Редактор персонажа', exact: true });
-    await editor.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Характеристики', exact: true }).click();
-    await editor.getByRole('button', { name: 'Редактировать', exact: true }).click();
+    await selectWorkspaceOption(editor, 'Разделы листа персонажа', 'Характеристики');
+    await editor.getByRole('button', { name: 'Править', exact: true }).click();
     await editor.locator('summary').filter({ hasText: 'Тонкая настройка брони и порогов' }).click();
     edit = async () => { const input = editor.getByRole('spinbutton', { name: 'База Ощутимого', exact: true }); await input.fill('10'); await input.press('Tab'); };
   } else if (kind === 'handout') {
-    const library = await openGameLibrary(page); await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Раздатка', exact: true }).click();
-    edit = () => library.getByRole('checkbox', { name: 'Доступна игрокам', exact: true }).uncheck();
+    const library = await openGameLibrary(page); await selectWorkspaceOption(library, 'Разделы библиотеки', 'Раздатка');
+    edit = () => library.getByRole('checkbox', { name: 'Доступна игрокам в библиотеке', exact: true }).uncheck();
   } else {
     const field = page.getByLabel('Название отсчета', { exact: true });
     const card = field.locator('xpath=ancestor::article[contains(@class, "player-countdown-card")]');
@@ -114,8 +114,8 @@ test('journal cost and payload on the complete 26-character synthetic world', as
   test.skip(before, 'Benchmark is relevant only to the journal candidate');
   test.setTimeout(60000); await page.setViewportSize({ width: 1180, height: 757 }); await openGmGame(page);
   const library = await openGameLibrary(page);
-  await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Настройки', exact: true }).click();
-  await library.getByLabel('Разделы настроек').getByRole('button', { name: 'Миры', exact: true }).click();
+  await selectWorkspaceOption(library, 'Разделы библиотеки', 'Настройки');
+  await selectWorkspaceOption(library, 'Разделы настроек', 'Миры');
   await library.locator('input[type="file"][accept*=".dhworld"]').setInputFiles('tests/fixtures/qa-world/synthetic-coverage-world.dhworld');
   await expect(library.getByText('Мир импортирован: synthetic-coverage-world.dhworld', { exact: true })).toBeVisible();
   await library.getByRole('button', { name: 'Закрыть библиотеку', exact: true }).click();
@@ -137,11 +137,11 @@ test('two local tabs restore one copy and preserve a newer durable edit', async 
   const doc = createPopulatedGameDocument(); doc.files['data/game.json'].fear = 1;
   doc.files['data/game.json'].handouts = [createGameHandout({ id: 'qa-handout', title: 'QA — конфликт', visibleToPlayers: true })];
   await importGameDocument(page, doc, 'recovery-two-tabs.dhgame');
-  const library = await openGameLibrary(page); await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Раздатка', exact: true }).click();
+  const library = await openGameLibrary(page); await selectWorkspaceOption(library, 'Разделы библиотеки', 'Раздатка');
   await expect.poll(async () => (await readStoredGameState(page)).game.handouts[0].visibleToPlayers).toBe(true);
   const source = await libraryState(page), sourceId = source.activeWorldId;
   const release = await holdWriter(page);
-  await library.getByRole('checkbox', { name: 'Доступна игрокам', exact: true }).uncheck();
+  await library.getByRole('checkbox', { name: 'Доступна игрокам в библиотеке', exact: true }).uncheck();
   await page.close({ runBeforeUnload: false });
   const a = await context.newPage(); await a.goto('/#/game');
   const recoveryA = a.getByRole('dialog', { name: 'Восстановление изменений', exact: true }); await expect(recoveryA).toBeVisible();
@@ -184,10 +184,10 @@ test('recovery after switching worlds keeps the second world custom catalog', as
   b.files['data/game.json'].handouts = [createGameHandout({ id: 'qa-b-handout', title: 'QA B handout', visibleToPlayers: true })];
   await importGameDocument(page, b, 'qa-world-b.dhgame');
   const original = await libraryState(page), worldB = original.activeWorldId;
-  const library = await openGameLibrary(page); await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Раздатка', exact: true }).click();
+  const library = await openGameLibrary(page); await selectWorkspaceOption(library, 'Разделы библиотеки', 'Раздатка');
   const release = await holdWriter(page);
   try {
-    await library.getByRole('checkbox', { name: 'Доступна игрокам', exact: true }).uncheck();
+    await library.getByRole('checkbox', { name: 'Доступна игрокам в библиотеке', exact: true }).uncheck();
     await page.close({ runBeforeUnload: false });
     const next = await context.newPage(); await next.goto('/#/game');
     const recovery = next.getByRole('dialog', { name: 'Восстановление изменений', exact: true }); await expect(recovery).toBeVisible();

@@ -23,7 +23,7 @@ test.describe('Combat Builder mobile workspace', () => {
 
     await addButton.click();
     await expect(sheet).toHaveClass(/translate-x-0/);
-    await expect(sheet.getByText(/1 противников/).first()).toBeVisible();
+    await expect(sheet.getByText('В бою 1', { exact: true })).toBeVisible();
 
     const openSheetBox = await rect(sheet);
     expect(openSheetBox.x).toBeGreaterThanOrEqual(0);
@@ -37,6 +37,6 @@ test.describe('Combat Builder mobile workspace', () => {
     await expect(confirmation.getByRole('button', { name: 'Отмена' })).toBeFocused();
     await confirmation.getByRole('button', { name: 'Отмена' }).click();
     await expect(confirmation).toHaveCount(0);
-    await expect(sheet.getByText(/1 противников/).first()).toBeVisible();
+    await expect(sheet.getByText('В бою 1', { exact: true })).toBeVisible();
   });
 });

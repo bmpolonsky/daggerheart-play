@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createPopulatedGameDocument, importGameDocument } from './filled-game-helpers';
 import { installDeterministicP2PTransport } from './game-route-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 import { sharedQualityDocument } from './quality-ab-fixtures';
 import { chooseAncestryFeature, chooseMixedAncestryMode } from './ancestry-selection-helpers';
 
@@ -14,7 +14,7 @@ async function ancestryWizard(page: Page, baseURL?: string) {
   await expect(page.locator('[data-vtt-root]')).toBeVisible();
   await importGameDocument(page, await sharedQualityDocument(createPopulatedGameDocument()), 'ancestry-identical.dhgame');
   const library = await openGameLibrary(page);
-  await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Персонажи', exact: true }).click();
+  await selectWorkspaceOption(library, 'Разделы библиотеки', 'Персонажи');
   await library.getByRole('button', { name: 'Создать героя', exact: true }).click();
   const wizard = page.getByRole('dialog', { name: 'Новый герой', exact: true });
   await wizard.getByRole('button', { name: 'Родословная', exact: true }).click();
@@ -107,7 +107,7 @@ test('mixed ancestry retains invalid pair until corrected and saves either expli
     const library = page.getByRole('dialog', { name: 'Библиотека игры', exact: true });
     const editor = library.getByRole('region', { name: 'Редактор персонажа', exact: true });
     await expect(editor.getByRole('heading', { name: heroName, exact: true })).toBeVisible();
-    await editor.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Свойства', exact: true }).click();
+    await selectWorkspaceOption(editor, 'Разделы листа персонажа', 'Свойства');
     const features = editor.locator('.character-rule-feature').filter({ has: page.getByText('Родословная', { exact: true }) });
     await expect(features).toHaveCount(2);
     await expect(features.locator('.character-rule-feature__identity > strong')).toHaveText([...wanted]);
@@ -220,7 +220,8 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
       const previous = await region.evaluate(element => ({ top: element.scrollTop, max: element.scrollHeight - element.clientHeight }));
       if (previous.max > 0) {
         await region.focus(); await region.press('End');
-        await expect.poll(() => region.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+        // End animates. Wait for the bottom (the two integer layout metrics round independently).
+        await expect.poll(() => region.evaluate(element => element.scrollTop)).toBeGreaterThanOrEqual(Math.max(1, previous.max - 1));
         await region.evaluate((element, top) => { element.scrollTop = top; }, previous.top);
       }
     }

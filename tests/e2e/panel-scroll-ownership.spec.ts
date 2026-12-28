@@ -1,6 +1,6 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { filledCharacterName, openFilledGmGame } from './filled-game-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 
 async function verticalScrollOwners(panel: Locator) {
   return panel.evaluate((element) => [element, ...element.querySelectorAll<HTMLElement>('*')]
@@ -34,11 +34,11 @@ for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 844 
     expect(sheetOwners[0].label).toBe('Персонаж игрока');
 
     const workspace = await openGameLibrary(page);
-    await workspace.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Персонажи', exact: true }).click();
+    await selectWorkspaceOption(workspace, 'Разделы библиотеки', 'Персонажи');
     await workspace.getByLabel('Ростер персонажей').getByRole('button', { name: new RegExp(filledCharacterName) }).first().click();
     const editor = workspace.getByLabel('Редактор персонажа');
     await expect(editor).toBeVisible();
-    await editor.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Снаряжение', exact: true }).click();
+    await selectWorkspaceOption(editor, 'Разделы листа персонажа', 'Снаряжение');
     const owners = await verticalScrollOwners(workspace.getByLabel('Содержимое библиотеки'));
     // Multiple side-by-side panels may each own a scrollport. The character
     // editor itself must own exactly one, with no overflowing modal ancestor.

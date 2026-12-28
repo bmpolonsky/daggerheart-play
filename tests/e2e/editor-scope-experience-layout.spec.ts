@@ -1,7 +1,7 @@
 import { test, expect, type Locator } from '@playwright/test';
 import { createPopulatedGameDocument, filledCharacterName, importGameDocument } from './filled-game-helpers';
 import { openGmGame } from './game-route-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 import { createExperience } from '../../src/domain/rules/factories';
 const before=process.env.SCOPE_CAPTURE_BEFORE==='1';
 for(const width of [1180,400]){
@@ -15,10 +15,23 @@ for(const width of [1180,400]){
    const rows=target.getByLabel('Ключевые параметры',{exact:true}).locator('.inline-stat');await expect(rows).toHaveCount(3);
    const metrics=await rows.evaluateAll(els=>els.map(el=>{const s=getComputedStyle(el);return{display:s.display,padding:s.padding,background:s.backgroundColor,overflow:el.scrollWidth-el.clientWidth,text:el.textContent};}));
    await info.attach(entry+'-tiles',{body:JSON.stringify(metrics),contentType:'application/json'});await page.screenshot({path:info.outputPath(`${entry}-${before?'before':'after'}-${width}.png`)});
-   if(!before)for(const m of metrics){expect(m.display).toBe('grid');expect(m.padding).toBe('8px');expect(m.background).not.toBe('rgba(0, 0, 0, 0)');expect(m.overflow).toBeLessThanOrEqual(1);}
+   if (before) return;
+   const flat = entry === 'library';
+   if (flat) {
+     const strip = target.getByLabel('Ключевые параметры', { exact: true });
+     await expect(strip).toHaveCSS('border-top-width', '1px');
+     await expect(strip).toHaveCSS('border-bottom-width', '1px');
+   }
+   for (const m of metrics) {
+     expect(m.display).toBe('grid');
+     expect(m.padding).toBe(flat ? '0px' : '8px');
+     if (flat) expect(m.background).toBe('rgba(0, 0, 0, 0)');
+     else expect(m.background).not.toBe('rgba(0, 0, 0, 0)');
+     expect(m.overflow).toBeLessThanOrEqual(1);
+   }
   }
   await measure(dialog,'standalone');await dialog.getByRole('button',{name:'Закрыть редактор персонажа'}).click();
-  const library=await openGameLibrary(page);await library.getByLabel('Разделы библиотеки').getByRole('button',{name:'Персонажи',exact:true}).click();await library.getByRole('navigation',{name:'Ростер персонажей'}).getByRole('button',{name:filledCharacterName,exact:true}).click();await measure(library,'library');
+  const library=await openGameLibrary(page);await selectWorkspaceOption(library, 'Разделы библиотеки', 'Персонажи');await library.getByRole('navigation',{name:'Ростер персонажей'}).getByRole('button',{name:filledCharacterName,exact:true}).click();await measure(library,'library');
  });
  test(`long experience label and full bonus at ${width}`,async({page},info)=>{
   await page.setViewportSize({width,height:757});await openGmGame(page);const doc=createPopulatedGameDocument();const hero=doc.files['data/characters.json'].entities['e2e-character-cadsuane'];hero.hope.value=1;hero.experiences=[createExperience('Длинный опыт для проверки переносов и читаемости',2),createExperience('Верный товарищ',2)];await importGameDocument(page,doc,'long-experience.dhgame');

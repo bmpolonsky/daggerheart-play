@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { filledCharacterName, openFilledGmGame } from './filled-game-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -77,7 +77,7 @@ for (const width of [390, 1188]) {
     await page.setViewportSize({ width, height: 844 });
     await openCards(page);
     const library = await openGameLibrary(page);
-    await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Персонажи', exact: true }).click();
+    await selectWorkspaceOption(library, 'Разделы библиотеки', 'Персонажи');
     await expect(page).toHaveURL(/\/#\/library\/characters$/);
     await library.getByRole('button', { name: 'Закрыть библиотеку', exact: true }).click();
     await expect(page).toHaveURL(/\/#\/game$/);

@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openGmGame, openPlayerGame, installDeterministicP2PTransport } from './game-route-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 
 async function openSettings(page: Page) {
   const library = await openGameLibrary(page);
-  await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Настройки', exact: true }).click();
+  await selectWorkspaceOption(library, 'Разделы библиотеки', 'Настройки');
   return library;
 }
 async function openGenerator(page: Page) {
@@ -129,7 +129,7 @@ test('mock generation saves through the world library and assigns scene backgrou
   await dialog.getByRole('button',{name:'Закрыть генератор'}).click();
   await expect(dialog).toHaveCount(0);
   const library = await openSettings(page);
-  await library.getByLabel('Разделы настроек').getByRole('button',{name:'Файлы',exact:true}).click();
+  await selectWorkspaceOption(library, 'Разделы настроек', 'Файлы');
   await expect(library.getByText(/Тест генератора\.(png|webp)/)).toHaveCount(1);
   await expect.poll(async () => page.evaluate(async () => {
     const project = await new Promise<any>((resolve,reject)=>{
@@ -160,9 +160,11 @@ test('mobile generator remains scrollable and supports reference upload, shapes 
     const ctx=c.getContext('2d')!;ctx.fillStyle='#205c81';ctx.fillRect(0,0,160,120);
     return c.toDataURL().split(',')[1];
   });
+  await selectWorkspaceOption(dialog, 'Раздел генератора', 'Описание');
   const chooser = page.waitForEvent('filechooser');
   await dialog.getByRole('button', { name: 'Загрузить на холст с устройства' }).click();
   await (await chooser).setFiles({name:'reference.png',mimeType:'image/png',buffer:Buffer.from(data,'base64')});
+  await selectWorkspaceOption(dialog, 'Раздел генератора', 'Скетч');
   await expect.poll(()=>canvas.evaluate((el:HTMLCanvasElement)=>el.toDataURL())).not.toBe(initial);
   const uploaded = await canvas.evaluate((el:HTMLCanvasElement)=>el.toDataURL());
   await dialog.getByRole('button',{name:'Очистить эскиз',exact:true}).click();
@@ -181,7 +183,7 @@ test('the GM menu always offers the editor and retires the old flag without chan
   const legacy = 'daggerheart-play.experimental-image-generator.v1';
   const settings = async () => {
     const library = await openSettings(page);
-    await expect(library.getByLabel('Разделы настроек')).toBeVisible();
+    await expect(library.getByRole('group', { name: 'Разделы настроек' })).toBeVisible();
     await expect(library.getByRole('button', {name: 'Эксперименты', exact: true})).toHaveCount(0);
     await library.getByRole('button', {name:'Закрыть библиотеку'}).click();
   };
@@ -312,7 +314,7 @@ test('manual handoff copies separate MIME types, opens four plain generator URLs
   await dialog.getByRole('button',{name:'Закрыть генератор'}).click();
   await page.getByRole('dialog',{name:'Закрыть генератор?'}).getByRole('button',{name:'Закрыть',exact:true}).click();
   const library = await openSettings(page);
-  await library.getByLabel('Разделы настроек').getByRole('button',{name:'Файлы',exact:true}).click();
+  await selectWorkspaceOption(library, 'Разделы настроек', 'Файлы');
   await expect(library.getByText(/Ручная карта\.(png|webp)/)).toHaveCount(1);
 });
 
@@ -409,7 +411,11 @@ async function openSketch(page: Page) {
   const xy = (x: number, y: number) => [bounds.x + x * bounds.width / w, bounds.y + y * bounds.height / h] as const;
   return {
     dialog, canvas, bounds, xy,
-    move: (x: number, y: number) => page.mouse.move(...xy(x, y)),
+    // Shape controls may wrap the toolbar. Map bitmap coordinates against the current canvas.
+    move: async (x: number, y: number) => {
+      const rect = (await canvas.boundingBox())!;
+      await page.mouse.move(rect.x + x * rect.width / w, rect.y + y * rect.height / h);
+    },
     button: (name: string) => dialog.getByRole('button', { name, exact: true }),
     pixels: () => canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL()),
     ink: (x: number, y: number) => canvas.evaluate((c: HTMLCanvasElement, [x, y]) =>
@@ -589,7 +595,7 @@ test('draft restores after reload and reset clears only the current world', asyn
   };
   const worlds = async () => {
     const library = await openSettings(page);
-    await library.getByLabel('Разделы настроек').getByRole('button', { name: 'Миры', exact: true }).click();
+    await selectWorkspaceOption(library, 'Разделы настроек', 'Миры');
     return library;
   };
   await button('Локация').click();
@@ -726,7 +732,7 @@ test('sketch uses the world image format and survives picker, reload and edits w
   await click('Закрыть миры');
   await click('Открыть игру');
   const settings = await openSettings(page);
-  const section = (name: string) => settings.getByLabel('Разделы настроек').getByRole('button', { name, exact: true }).click();
+  const section = (name: string) => selectWorkspaceOption(settings, 'Разделы настроек', name);
   await section('Файлы');
   const label = 'Показывать встроенные ресурсы';
   await settings.getByRole('checkbox', { name: label }).uncheck();
@@ -800,7 +806,7 @@ test('sketch uses the world image format and survives picker, reload and edits w
   else expect(snapshot.signature.startsWith('\x89PNG')).toBe(true);
   expect(snapshot.data === expected).toBe(true);
   const library = await openGameLibrary(page);
-  await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Сцены' }).click();
+  await selectWorkspaceOption(library, 'Разделы библиотеки', 'Сцены');
   await library.locator('.player-tools-scene-preview').getByRole('button', { name: 'Из хранилища' }).click();
   const picker = page.getByRole('dialog', { name: 'Выбор файла мира' });
   await expect(picker.getByRole('checkbox', { name: label })).not.toBeChecked();
@@ -863,7 +869,7 @@ test('sketch uses the world image format and survives picker, reload and edits w
     expect(imported.data === snapshot.data).toBe(true);
     await fresh.screenshot({ path: info.outputPath('restored.png') });
     const restored = await openSettings(fresh);
-    await restored.getByLabel('Разделы настроек').getByRole('button', { name: 'Файлы', exact: true }).click();
+    await selectWorkspaceOption(restored, 'Разделы настроек', 'Файлы');
     await expect(restored.getByRole('heading', { name: new RegExp(`^Скетч [12]\\.${ext}$`) })).toHaveCount(2);
     await archive.saveAs(info.outputPath('sketch.dhworld'));
   } finally {
@@ -915,6 +921,7 @@ for (const width of [1280, 390]) {
     const output = dialog.getByRole('region', { name: 'Эскиз', exact: true }).getByRole('group', { name: 'Сохранение скетча' });
     await expect(output.getByRole('button', { name: 'Сохранить скетч в файлы мира' })).toBeEnabled();
     await expect(output.getByRole('button', { name: 'Скачать скетч на устройство (PNG)' })).toBeEnabled();
+    if (width === 390) await selectWorkspaceOption(dialog, 'Раздел генератора', 'Описание');
     await expect(dialog.getByText('Добавить фон', { exact: true })).toBeVisible();
     await expect(dialog.getByText('Заменит рисунок', { exact: true })).toBeVisible();
     const sample = await page.evaluate(() => {
@@ -930,6 +937,7 @@ for (const width of [1280, 390]) {
       ctx.fillRect(200, 140, 200, 32);
       return c.toDataURL().split(',')[1];
     });
+    if (width === 390) await selectWorkspaceOption(dialog, 'Раздел генератора', 'Результат');
     const chooser = page.waitForEvent('filechooser');
     await button('Загрузить результат').click();
     await (await chooser).setFiles({ name: 'Мост.png', mimeType: 'image/png', buffer: Buffer.from(sample, 'base64') });
@@ -940,12 +948,14 @@ for (const width of [1280, 390]) {
 
     const picker = page.getByRole('dialog', { name: 'Выбор файла мира' });
     const openPicker = button('Загрузить на холст из файлов мира');
+    if (width === 390) await selectWorkspaceOption(dialog, 'Раздел генератора', 'Описание');
     await openPicker.click();
     await page.keyboard.press('Escape');
     await expect(picker).toHaveCount(0);
     await expect(dialog).toBeVisible();
     expect(await pixels()).toBe(original);
     const pickMap = async () => {
+      if (width === 390) await selectWorkspaceOption(dialog, 'Раздел генератора', 'Описание');
       await openPicker.click();
       await picker.getByLabel('Поиск файлов').fill('Мост');
       const map = picker.getByRole('button', { name: /^Выбрать Мост\.(png|webp)$/ });
@@ -956,6 +966,7 @@ for (const width of [1280, 390]) {
       }
       await map.click();
       await expect(picker).toHaveCount(0);
+      if (width === 390) await selectWorkspaceOption(dialog, 'Раздел генератора', 'Скетч');
     };
     await pickMap();
     await expect.poll(pixels).not.toBe(original);
@@ -981,10 +992,11 @@ test('fast brush dots and strokes survive early capture loss, blur, undo and rel
   const pixels = () => canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL());
   const box = (await canvas.boundingBox())!;
   const initial = await pixels();
+  const scale = Math.min(1, box.width / 540);
   const stroke = async (x: number, length: number) => {
-    await page.mouse.move(box.x + x, box.y + 56);
+    await page.mouse.move(box.x + x * scale, box.y + 56);
     await page.mouse.down();
-    if (length) await page.mouse.move(box.x + x + length, box.y + 57);
+    if (length) await page.mouse.move(box.x + x * scale + (length > 2 ? length * scale : length), box.y + 57);
   };
   const undo = dialog.getByRole('button', { name: 'Отменить', exact: true });
   const redo = dialog.getByRole('button', { name: 'Повторить', exact: true });
@@ -996,11 +1008,11 @@ test('fast brush dots and strokes survive early capture loss, blur, undo and rel
   await page.mouse.up();
   const paths = await pixels();
   expect(paths).not.toBe(initial);
-  const marks = await canvas.evaluate((c: HTMLCanvasElement) => {
+  const marks = await canvas.evaluate((c: HTMLCanvasElement, scale) => {
     const rect = c.getBoundingClientRect();
-    const ink = (x: number) => c.getContext('2d')!.getImageData(x * c.width / rect.width, 56 * c.height / rect.height, 1, 1).data[0] > 0;
+    const ink = (x: number) => c.getContext('2d')!.getImageData(x * scale * c.width / rect.width, 56 * c.height / rect.height, 1, 1).data[0] > 0;
     return [...Array.from({length:12}, (_, i) => ink(24 + i * 20)), ink(355)];
-  });
+  }, scale);
   expect(marks.every(Boolean)).toBe(true);
   await canvas.evaluate(el => el.addEventListener('gotpointercapture', event => {
     el.releasePointerCapture((event as PointerEvent).pointerId);
@@ -1061,12 +1073,14 @@ test('standalone link keeps its own draft, works without login, and never offers
   await page.goto('/#/tools/image-generator');
   const d = page.getByRole('dialog',{name:'Генератор изображений'});
   await expect(d).toBeVisible();
-  await expect(d.getByRole('button',{name:/файл.*мира|Загрузить результат|Сгенерировать/})).toHaveCount(0);
+  await expect(d.getByRole('button',{name:/файл.*мира|Загрузить результат|Сгенерировать/, includeHidden:true})).toHaveCount(0);
   await expect(page.locator('[data-vtt-root]')).toHaveCount(0);
+  await selectWorkspaceOption(d, 'Раздел генератора', 'Описание');
   await expect(d.getByRole('button',{name:'Загрузить на холст с устройства'})).toBeVisible();
   const description = d.getByLabel('Описание', {exact:true});
   await description.fill('Без мира');
   const canvas = d.getByLabel('Полотно эскиза');
+  await selectWorkspaceOption(d, 'Раздел генератора', 'Скетч');
   await canvas.click();
   const pixels = () => canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL());
   const original = await pixels();
@@ -1083,14 +1097,17 @@ test('standalone link keeps its own draft, works without login, and never offers
     db.close();
     return exists;
   })).toBe(false);
+  await selectWorkspaceOption(d, 'Раздел генератора', 'Результат');
   await expect(d.getByRole('button',{name:'Копировать скетч'})).toBeEnabled();
   await expect(d.getByRole('button',{name:'Копировать промпт'})).toBeEnabled();
+  await selectWorkspaceOption(d, 'Раздел генератора', 'Скетч');
   const download = page.waitForEvent('download');
   await d.getByRole('button',{name:'Скачать скетч на устройство (PNG)'}).click();
   expect((await download).suggestedFilename()).toBe('sketch.png');
   await page.goto('/#/game/image-generator');
   await expect(d.getByRole('button',{name:'Сохранить скетч в файлы мира'})).toBeVisible();
   await expect(description).toHaveValue('');
+  await selectWorkspaceOption(d, 'Раздел генератора', 'Описание');
   await description.fill('В мире');
   await page.goBack();
   await expect(description).toHaveValue('Без мира');

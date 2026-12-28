@@ -1,14 +1,14 @@
 import { test, expect } from '@playwright/test';
 import { openGmGame } from './game-route-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 import { TECHNICAL_JOURNAL_STORAGE_KEY as key } from '../../src/core/observability/technicalJournal';
 
 test.use({ serviceWorkers: 'block' });
 async function openJournal(page: import('@playwright/test').Page) {
   await openGameLibrary(page);
   const modal = page.getByRole('dialog', { name: 'Библиотека игры' });
-  await modal.getByRole('button', { name: 'Настройки' }).click();
-  await modal.getByLabel('Разделы настроек').getByRole('button', { name: 'Диагностика' }).click();
+  await selectWorkspaceOption(modal, 'Разделы библиотеки', 'Настройки');
+  await selectWorkspaceOption(modal, 'Разделы настроек', 'Диагностика');
   await modal.getByText(/^Журнал событий:/).click();
   return modal;
 }

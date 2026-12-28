@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createPopulatedGameDocument, importGameDocument } from './filled-game-helpers';
 import { openGmGame } from './game-route-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 const before = process.env.FOLLOWUP_CAPTURE_BEFORE === '1';
 const heroName = 'QA — Друид с очень длинным именем для проверки редактора';
 async function openDruid(page: Page, width: number, height: number) {
@@ -43,9 +43,9 @@ for (const [width,height] of [[1188,761],[400,609]]) {
       expect(metrics.overflow).toBeLessThanOrEqual(1); expect(metrics.titleWidth).toBeGreaterThan(140);
       for (const button of metrics.buttons) { expect(button.left).toBeGreaterThanOrEqual(metrics.left); expect(button.right).toBeLessThanOrEqual(metrics.right+1); }
       await expect(target.getByRole('button', { name: 'Новый уровень', exact: true })).toBeInViewport();
-      await target.getByRole('button', { name: 'Редактировать', exact: true }).click();
+      await target.getByRole('button', { name: 'Править', exact: true }).click();
       await expect(target.getByRole('button', { name: 'Готово', exact: true })).toBeInViewport();
-      await target.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Ресурсы', exact: true }).click();
+      await selectWorkspaceOption(target, 'Разделы листа персонажа', 'Ресурсы');
       const limits = target.getByRole('region', { name: 'Базовые лимиты', exact: true });
       await expect(limits.getByRole('heading', { name: 'Базовые лимиты', exact: true })).toBeVisible();
       for (const label of ['Раны', 'Стресс', 'Надежда']) {
@@ -57,7 +57,7 @@ for (const [width,height] of [[1188,761],[400,609]]) {
       await target.getByRole('button', { name: 'Готово', exact: true }).click();
     }
     await check(dialog,'standalone'); await dialog.getByRole('button', { name: 'Закрыть редактор персонажа', exact: true }).click();
-    const library = await openGameLibrary(page); await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Персонажи', exact: true }).click();
+    const library = await openGameLibrary(page); await selectWorkspaceOption(library, 'Разделы библиотеки', 'Персонажи');
     await library.getByRole('navigation', { name: 'Ростер персонажей', exact: true }).getByRole('button', { name: heroName, exact: true }).click();
     await check(library.getByRole('region', { name: 'Редактор персонажа', exact: true }),'library');
   });

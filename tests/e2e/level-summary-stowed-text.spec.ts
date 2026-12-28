@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { createWeapon } from '../../src/domain/rules/factories';
 import { openGmGame } from './game-route-helpers';
 import { createPopulatedGameDocument, filledCharacterName, importGameDocument } from './filled-game-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 
 const before = process.env.COSMETIC_BEFORE === '1';
 const property = 'Громоздкое: −1 к **Искусности**. QA: личная гравировка 29 октября';
@@ -11,7 +11,7 @@ for (const width of [525, 1180]) {
     await page.setViewportSize({ width, height: 757 }); await openGmGame(page);
     await importGameDocument(page, createPopulatedGameDocument(), 'cosmetic-level-review.dhgame');
     const library = await openGameLibrary(page);
-    await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Персонажи', exact: true }).click();
+    await selectWorkspaceOption(library, 'Разделы библиотеки', 'Персонажи');
     await library.getByLabel('Ростер персонажей').getByRole('button', { name: filledCharacterName, exact: true }).click();
     await library.getByLabel('Редактор персонажа').getByRole('button', { name: 'Новый уровень', exact: true }).click();
     const wizard = page.getByRole('dialog', { name: 'Повышение уровня', exact: true });
@@ -41,11 +41,11 @@ for (const width of [525, 1180]) {
     document.files['data/characters.json'].entities['e2e-character-cadsuane'].weapons = [createWeapon({ id:'qa-engraved', name:'QA Алебарда', featureText:property, notes:property, damageFormula:'1d8+3' })];
     await importGameDocument(page, document, 'cosmetic-weapon.dhgame');
     const library = await openGameLibrary(page);
-    await library.getByLabel('Разделы библиотеки').getByRole('button', { name:'Персонажи',exact:true }).click();
+    await selectWorkspaceOption(library, 'Разделы библиотеки', 'Персонажи');
     await library.getByLabel('Ростер персонажей').getByRole('button', {name:filledCharacterName,exact:true}).click();
     const editor=library.getByLabel('Редактор персонажа');
-    await editor.getByRole('button',{name:'Редактировать',exact:true}).click();
-    await editor.getByLabel('Разделы листа персонажа').getByRole('button',{name:'Снаряжение',exact:true}).click();
+    await editor.getByRole('button',{name:'Править',exact:true}).click();
+    await selectWorkspaceOption(editor, 'Разделы листа персонажа', 'Снаряжение');
     await editor.getByRole('button',{name:'Снять оружие QA Алебарда',exact:true}).click();
     const item=editor.locator('.dh-list-item').filter({has:page.getByRole('button',{name:'Надеть оружие QA Алебарда',exact:true})});
     await item.scrollIntoViewIfNeeded();

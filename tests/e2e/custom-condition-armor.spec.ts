@@ -1,3 +1,4 @@
+import { selectWorkspaceOption } from './tools-helpers';
 import { expect, test, type Page } from '@playwright/test';
 import { createPopulatedGameDocument, filledCharacterName, importGameDocument } from './filled-game-helpers';
 import { openGmGame } from './game-route-helpers';
@@ -152,9 +153,9 @@ test('armor fine-tuning explains replacement and base edits actually recalculate
   const sheet = await openSyntheticSheet(page);
   await page.getByRole('button', { name: 'Редактировать', exact: true }).click();
   const editor = page.getByRole('dialog', { name: 'Редактор персонажа', exact: true });
-  const edit = editor.getByRole('button', { name: 'Редактировать', exact: true });
+  const edit = editor.getByRole('button', { name: 'Править', exact: true });
   if (await edit.isVisible()) await edit.click();
-  await editor.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Характеристики', exact: true }).click();
+  await selectWorkspaceOption(editor, 'Разделы листа персонажа', 'Характеристики');
   const fineTune = editor.locator('details').filter({ hasText: 'Тонкая настройка брони и порогов' });
   await fineTune.locator('summary').click();
   await expect(fineTune).toContainText('Правка базы пересчитывает пороги: база + уровень.');

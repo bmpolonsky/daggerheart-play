@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { unzipSync } from 'fflate';
 import { silentFile } from './silent-file';
 import { openGmGame } from './game-route-helpers';
-import { openGameLibrary, currentGameRow, renameGameRow, waitForStoredMarker } from './tools-helpers';
+import { openGameLibrary, currentGameRow, renameGameRow, waitForStoredMarker, selectWorkspaceOption } from './tools-helpers';
 
 // A direct /game load has no GM tab intent. Reloading a reference link
 // from there intentionally opens the standalone, read-only compendium.
@@ -23,16 +23,28 @@ async function openWorkspace(page: Page): Promise<Locator> {
 }
 
 async function selectWorkspaceTab(workspace: Locator, name: string): Promise<void> {
-  const tab = workspace.getByLabel('Разделы библиотеки').getByRole('button', { name, exact: true });
-  await tab.click();
-  await expect(tab).toHaveAttribute('aria-pressed', 'true');
+  await selectWorkspaceOption(workspace, 'Разделы библиотеки', name);
 }
 
 async function selectSettingsSection(workspace: Locator, name: string): Promise<void> {
   await selectWorkspaceTab(workspace, 'Настройки');
-  const section = workspace.getByLabel('Разделы настроек').getByRole('button', { name, exact: true });
-  await section.click();
-  await expect(section).toHaveAttribute('aria-pressed', 'true');
+  await selectWorkspaceOption(workspace, 'Разделы настроек', name);
+}
+
+async function sourceFilters(workspace: Locator) {
+  const filters = workspace.getByRole('button', { name: /^Фильтры/ });
+  if (await filters.getAttribute('aria-expanded') === 'false') await filters.click();
+  const sources = workspace.getByRole('group', { name: 'Источник материалов' });
+  await expect(sources).toBeVisible();
+  return sources;
+}
+
+async function campaignNotes(workspace: Locator) {
+  const edit = workspace.getByRole('button', { name: 'Править', exact: true });
+  if (await edit.isVisible()) await edit.click();
+  const notes = workspace.getByRole('textbox', { name: 'Заметки кампании' });
+  await expect(notes).toBeEditable();
+  return notes;
 }
 
 async function reloadGamePage(page: Page): Promise<void> {
@@ -180,7 +192,7 @@ test.describe('critical persisted journeys', () => {
       await editor.getByRole('button', { name: 'Отмена', exact: true }).click();
       await expect(editor).toHaveCount(0);
 
-      await workspace.getByLabel('Источник материалов').getByRole('button', { name: 'Свои' }).click();
+      await (await sourceFilters(workspace)).getByRole('button', { name: 'Свои' }).click();
       const search = workspace.getByLabel('Поиск по справочнику');
       await search.fill(name);
       const card = workspace.locator('.player-library-card').filter({ hasText: name });
@@ -269,7 +281,7 @@ test.describe('critical persisted journeys', () => {
     await expect(page.getByRole('dialog', { name: 'Восстановление изменений', exact: true })).toHaveCount(0);
     await selectWorkspaceTab(workspace, 'Справочник');
     await workspace.getByLabel('Коллекции справочника').getByRole('button', { name: 'Подклассы', exact: true }).click();
-    await workspace.getByLabel('Источник материалов').getByRole('button', { name: 'Свои', exact: true }).click();
+    await (await sourceFilters(workspace)).getByRole('button', { name: 'Свои', exact: true }).click();
     await workspace.getByLabel('Поиск по справочнику').fill(name);
     const card = workspace.locator('.player-library-card').filter({ hasText: name });
     await expect(card).toHaveCount(1);
@@ -288,21 +300,17 @@ test.describe('critical persisted journeys', () => {
     const editor = workspace.locator('.player-compendium-editor');
     await editor.getByLabel('Название', { exact: true }).fill('Несохранённый противник');
 
-    page.once('dialog', async (dialog) => {
+    const rejectDiscard = () => page.waitForEvent('dialog', { timeout: 5_000 }).then(async (dialog) => {
       expect(dialog.message()).toBe('Отменить несохранённые изменения?');
       await dialog.dismiss();
     });
-    await collections.getByRole('button', { name: 'Классы', exact: true }).click();
+    await Promise.all([rejectDiscard(), collections.getByRole('button', { name: 'Классы', exact: true }).click()]);
 
     await expect(editor.getByLabel('Название', { exact: true })).toHaveValue('Несохранённый противник');
     await expect(collections.getByRole('button', { name: 'Противники', exact: true })).toHaveAttribute('aria-pressed', 'true');
 
-    page.once('dialog', async (dialog) => {
-      expect(dialog.message()).toBe('Отменить несохранённые изменения?');
-      await dialog.dismiss();
-    });
     const acceptedUrl = page.url();
-    await page.goBack();
+    await Promise.all([rejectDiscard(), page.goBack()]);
     await expect(editor.getByLabel('Название', { exact: true })).toHaveValue('Несохранённый противник');
     await expect(collections.getByRole('button', { name: 'Противники', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect.poll(() => page.url()).toBe(acceptedUrl);
@@ -362,7 +370,7 @@ test.describe('critical persisted journeys', () => {
     await expect(positioningAction).toHaveCount(0);
 
     await editor.getByRole('button', { name: 'Показать игрокам' }).click();
-    await expect(editor.getByText('Показана игрокам')).toBeVisible();
+    await expect(editor.getByText('У игроков / Рабочая', { exact: true })).toBeVisible();
     await waitForLiveScene(page, 'Маяк во время шторма');
 
     await reloadGamePage(page);
@@ -372,10 +380,11 @@ test.describe('critical persisted journeys', () => {
     await expect(restoredScene).toBeVisible();
     await restoredScene.click();
     const restoredEditor = workspace.getByRole('region', { name: 'Редактор сцены Маяк во время шторма' });
-    await expect(restoredEditor.getByText('Показана игрокам')).toBeVisible();
+    await expect(restoredEditor.getByText('У игроков / Рабочая', { exact: true })).toBeVisible();
     await expect(restoredEditor.getByLabel('Подзаголовок')).toHaveValue('Колокол звучит сам по себе');
 
-    await restoredEditor.getByRole('button', { name: 'Удалить сцену' }).click();
+    await restoredEditor.getByRole('button', { name: 'Действия сцены' }).click();
+    await page.getByRole('menuitem', { name: 'Удалить сцену' }).click();
     const confirmation = page.getByRole('dialog', { name: 'Удалить сцену «Маяк во время шторма»?' });
     await expect(confirmation.getByRole('button', { name: 'Отмена' })).toBeFocused();
     await confirmation.getByRole('button', { name: 'Удалить' }).click();
@@ -411,7 +420,7 @@ test.describe('critical persisted journeys', () => {
     await openGmGame(page);
     let workspace = await openWorkspace(page);
     await selectWorkspaceTab(workspace, 'Заметки');
-    await workspace.getByLabel('Заметки кампании').fill('Вернуть капитана в третьем акте.');
+    await (await campaignNotes(workspace)).fill('Вернуть капитана в третьем акте.');
 
     await selectWorkspaceTab(workspace, 'Раздатка');
     await workspace.getByRole('button', { name: 'Новая раздатка' }).click();
@@ -426,7 +435,7 @@ test.describe('critical persisted journeys', () => {
     await reloadGamePage(page);
     await expect(workspace).toBeVisible();
     await selectWorkspaceTab(workspace, 'Заметки');
-    await expect(workspace.getByLabel('Заметки кампании')).toHaveValue('Вернуть капитана в третьем акте.');
+    await expect((await campaignNotes(workspace))).toHaveValue('Вернуть капитана в третьем акте.');
     await selectWorkspaceTab(workspace, 'Раздатка');
     const restoredEditor = workspace.getByRole('region', { name: 'Редактор раздатки Письмо из пепла' });
     await expect(restoredEditor.getByLabel('Текст')).toHaveValue('Чернила проявляются только рядом с огнём.');
@@ -434,7 +443,8 @@ test.describe('critical persisted journeys', () => {
     await expect(restoredEditor.getByRole('button', { name: 'Убрать со стола' })).toBeVisible();
 
     await restoredEditor.getByRole('button', { name: 'Убрать со стола' }).click();
-    await restoredEditor.getByRole('button', { name: 'Удалить раздатку Письмо из пепла' }).click();
+    await restoredEditor.getByRole('button', { name: 'Действия с раздаткой' }).click();
+    await page.getByRole('menuitem', { name: 'Удалить раздатку' }).click();
     const confirmation = page.getByRole('dialog', { name: 'Удалить раздатку «Письмо из пепла»?' });
     await confirmation.getByRole('button', { name: 'Удалить' }).click();
     await expect(workspace.getByRole('button', { name: /Письмо из пепла/ })).toHaveCount(0);
@@ -462,13 +472,13 @@ test.describe('critical persisted journeys', () => {
 
     const editor = workspace.getByLabel('Редактор персонажа');
     await expect(editor.getByRole('heading', { name: 'Эхо Северного ветра', exact: true })).toBeVisible();
-    await editor.getByRole('button', { name: 'Редактировать', exact: true }).click();
-    await editor.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Образ', exact: true }).click();
+    await editor.getByRole('button', { name: 'Править', exact: true }).click();
+    await selectWorkspaceOption(editor, 'Разделы листа персонажа', 'Образ');
     const nameField = editor.getByLabel('Имя');
     await nameField.fill('Эхо из Белой башни');
     await expect(nameField).toHaveValue('Эхо из Белой башни');
     await waitForStoredMarker(page, 'Эхо из Белой башни');
-    await editor.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Заметки' }).click();
+    await selectWorkspaceOption(editor, 'Разделы листа персонажа', 'Заметки');
     await editor.getByRole('textbox', { name: 'Заметки персонажа' }).fill('Помнит дорогу, которой больше нет.');
     await waitForStoredMarker(page, 'Помнит дорогу, которой больше нет.');
 
@@ -478,12 +488,12 @@ test.describe('critical persisted journeys', () => {
     const backToRoster = workspace.getByRole('button', { name: 'Вернуться к ростеру персонажей', exact: true });
     if (await backToRoster.isVisible()) await backToRoster.click();
     const restoredRoster = workspace.getByLabel('Ростер персонажей');
-    const restoredCharacter = restoredRoster.getByRole('button', { name: /Эхо из Белой башни/ });
+    const restoredCharacter = restoredRoster.getByRole('button', { name: 'Эхо из Белой башни', exact: true });
     await expect(restoredCharacter).toBeVisible();
     await restoredCharacter.click();
     const restoredEditor = workspace.getByLabel('Редактор персонажа');
-    await restoredEditor.getByRole('button', { name: 'Редактировать', exact: true }).click();
-    await restoredEditor.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Заметки' }).click();
+    await restoredEditor.getByRole('button', { name: 'Править', exact: true }).click();
+    await selectWorkspaceOption(restoredEditor, 'Разделы листа персонажа', 'Заметки');
     await expect(restoredEditor.getByRole('textbox', { name: 'Заметки персонажа' })).toHaveValue('Помнит дорогу, которой больше нет.');
     await expect(page.locator('body')).toHaveJSProperty('scrollWidth', 390);
   });
@@ -545,7 +555,7 @@ test.describe('critical persisted journeys', () => {
     await openGmGame(page);
     let workspace = await openWorkspace(page);
     await selectWorkspaceTab(workspace, 'Заметки');
-    await workspace.getByLabel('Заметки кампании').fill('Контрольная строка из архива.');
+    await (await campaignNotes(workspace)).fill('Контрольная строка из архива.');
     await waitForStoredMarker(page, 'Контрольная строка из архива.');
     await selectSettingsSection(workspace, 'Миры');
     await renameGameRow(page, currentGameRow(workspace), 'Кампания для round-trip');
@@ -562,7 +572,7 @@ test.describe('critical persisted journeys', () => {
     await selectSettingsSection(workspace, 'Миры');
     await renameGameRow(page, currentGameRow(workspace), 'Испорченная после экспорта');
     await selectWorkspaceTab(workspace, 'Заметки');
-    await workspace.getByLabel('Заметки кампании').fill('Эта строка должна исчезнуть.');
+    await (await campaignNotes(workspace)).fill('Эта строка должна исчезнуть.');
     await selectSettingsSection(workspace, 'Миры');
     await workspace.locator('input[type="file"][accept*=".dhworld"]').setInputFiles(archivePath!);
     await expect(workspace.getByText(/Мир импортирован:/)).toBeVisible();
@@ -570,7 +580,7 @@ test.describe('critical persisted journeys', () => {
     await selectSettingsSection(workspace, 'Миры');
     await expect(currentGameRow(workspace)).toContainText('Кампания для round-trip');
     await selectWorkspaceTab(workspace, 'Заметки');
-    await expect(workspace.getByLabel('Заметки кампании')).toHaveValue('Контрольная строка из архива.');
+    await expect((await campaignNotes(workspace))).toHaveValue('Контрольная строка из архива.');
   });
 
   test('restores a single Bard file into clean storage from a world archive', async ({ page, browser }) => {
@@ -632,7 +642,8 @@ test.describe('critical persisted journeys', () => {
     await picker.getByLabel('Поиск файлов').fill('Снежный перевал');
     await expect.poll(() => picker.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
     await picker.getByRole('button', { name: 'Выбрать Снежный перевал' }).click();
-    await choose.last().click();
+    await library.getByRole('button', { name: 'Музыка', exact: true }).click();
+    await library.getByRole('button', { name: 'Выбрать трек' }).click();
     await picker.getByRole('button', { name: 'Выбрать Таверна' }).click();
     await waitForStoredMarker(page, 'bard:v1:01');
     await selectSettingsSection(library, 'Файлы');
@@ -641,7 +652,9 @@ test.describe('critical persisted journeys', () => {
     await page.reload();
     await expect(checkbox).not.toBeChecked();
     await selectWorkspaceTab(library, 'Сцены');
+    await library.getByRole('button', { name: 'Музыка', exact: true }).click();
     await expect(library.getByLabel(/^Редактор сцены /).getByText('Таверна', { exact: true })).toBeVisible();
+    await library.getByRole('button', { name: 'Карта', exact: true }).click();
     await choose.first().click();
     await expect(picker.getByText('Файлов пока нет')).toBeVisible();
     await picker.getByRole('button', { name: 'Закрыть выбор файла' }).click();
@@ -715,7 +728,8 @@ test.describe('critical persisted journeys', () => {
     await picker.getByLabel('Поиск файлов').fill('карта-мира');
     await picker.getByRole('button', { name: `Выбрать ${imageName}` }).click();
     await expect(picker).not.toBeVisible();
-    await workspace.getByRole('button', { name: 'Из хранилища' }).last().click();
+    await workspace.getByRole('button', { name: 'Музыка', exact: true }).click();
+    await workspace.getByRole('button', { name: 'Выбрать трек' }).click();
     await expect(picker.getByRole('heading', { name: 'тишина.wav' })).toBeVisible();
     await expect(picker.getByRole('heading', { name: imageName })).not.toBeVisible();
     await picker.getByRole('button', { name: 'Выбрать тишина.wav' }).click();
@@ -745,7 +759,7 @@ test.describe('critical persisted journeys', () => {
     await openGmGame(page);
     const workspace = await openWorkspace(page);
     await selectWorkspaceTab(workspace, 'Заметки');
-    await workspace.getByLabel('Заметки кампании').fill('Секрет первой кампании');
+    await (await campaignNotes(workspace)).fill('Секрет первой кампании');
     await waitForStoredMarker(page, 'Секрет первой кампании');
     await selectSettingsSection(workspace, 'Миры');
     await renameGameRow(page, currentGameRow(workspace), 'Первая кампания');
@@ -757,7 +771,7 @@ test.describe('critical persisted journeys', () => {
     await selectSettingsSection(workspace, 'Миры');
     await renameGameRow(page, currentGameRow(workspace), 'Вторая кампания');
     await selectWorkspaceTab(workspace, 'Заметки');
-    await workspace.getByLabel('Заметки кампании').fill('Секрет второй кампании');
+    await (await campaignNotes(workspace)).fill('Секрет второй кампании');
     await waitForStoredMarker(page, 'Секрет второй кампании');
 
     await selectSettingsSection(workspace, 'Миры');
@@ -772,7 +786,7 @@ test.describe('critical persisted journeys', () => {
     await selectSettingsSection(workspace, 'Миры');
     await expect(currentGameRow(workspace)).toContainText('Первая кампания');
     await selectWorkspaceTab(workspace, 'Заметки');
-    await expect(workspace.getByLabel('Заметки кампании')).toHaveValue('Секрет первой кампании');
+    await expect((await campaignNotes(workspace))).toHaveValue('Секрет первой кампании');
 
     await selectSettingsSection(workspace, 'Миры');
     await secondGame.getByRole('button', { name: 'Действия с игрой Вторая кампания' }).click();
@@ -812,8 +826,8 @@ test.describe('critical persisted journeys', () => {
     await page.evaluate((slug) => { window.location.hash = `/library/compendium/adversaries/${slug}`; }, customSlug);
     const routedDetail = workspace.getByLabel('Полная запись компендиума');
     await expect(routedDetail.getByRole('heading', { name: 'Стеклянный паломник' })).toBeVisible();
-    await expect(workspace.getByLabel('Источник материалов').getByRole('button', { name: 'Все' })).toHaveAttribute('aria-pressed', 'true');
-    await workspace.getByLabel('Источник материалов').getByRole('button', { name: 'Свои' }).click();
+    await expect((await sourceFilters(workspace)).getByRole('button', { name: 'Все' })).toHaveAttribute('aria-pressed', 'true');
+    await (await sourceFilters(workspace)).getByRole('button', { name: 'Свои' }).click();
     await workspace.getByLabel('Поиск по справочнику').fill('Стеклянный паломник');
     await workspace.locator('.player-library-card').filter({ hasText: 'Стеклянный паломник' }).click();
     const createdDetail = workspace.getByLabel('Полная запись компендиума');
@@ -825,14 +839,15 @@ test.describe('critical persisted journeys', () => {
     await expect(workspace).toBeVisible();
     await selectWorkspaceTab(workspace, 'Справочник');
     await collections.getByRole('button', { name: 'Противники' }).click();
-    await workspace.getByLabel('Источник материалов').getByRole('button', { name: 'Свои' }).click();
+    await (await sourceFilters(workspace)).getByRole('button', { name: 'Свои' }).click();
     await workspace.getByLabel('Поиск по справочнику').fill('Стеклянный паломник');
     const result = workspace.locator('.player-library-card').filter({ hasText: 'Стеклянный паломник' });
     await expect(result).toHaveCount(1);
-    await expect(result).toContainText('Идёт на звон разбитых обещаний.');
+    await expect(result).toContainText(/Сложность\s*15/);
     await result.click();
     const detail = workspace.getByLabel('Полная запись компендиума');
     await expect(detail).toContainText(/Сложность\s*15/);
+    await expect(detail).toContainText('Идёт на звон разбитых обещаний.');
     await detail.getByRole('button', { name: 'Редактировать' }).click();
     const restoredEditor = workspace.locator('.player-compendium-editor');
     await expect(restoredEditor.getByLabel('Название', { exact: true })).toHaveValue('Стеклянный паломник');
@@ -851,7 +866,7 @@ test.describe('critical persisted journeys', () => {
     await expect(workspace).toBeVisible();
     await selectWorkspaceTab(workspace, 'Справочник');
     await collections.getByRole('button', { name: 'Противники' }).click();
-    await workspace.getByLabel('Источник материалов').getByRole('button', { name: 'Свои' }).click();
+    await (await sourceFilters(workspace)).getByRole('button', { name: 'Свои' }).click();
     await workspace.getByLabel('Поиск по справочнику').fill('Стеклянный паломник');
     await expect(workspace.locator('.player-library-card').filter({ hasText: 'Стеклянный паломник' })).toHaveCount(0);
   });

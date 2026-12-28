@@ -26,10 +26,15 @@ export async function openGameLibrary(page: Page): Promise<Locator> {
 
 export async function selectWorkspaceOption(library: Locator, group: string, name: string) {
   const narrow = library.getByRole('combobox', { name: group, exact: true });
+  const wide = library.getByRole('group', { name: group, exact: true });
+  await expect(narrow.or(wide)).toBeVisible();
   if (await narrow.isVisible()) {
     await narrow.selectOption({ label: name });
+    await expect(narrow.locator('option:checked')).toHaveText(name);
   } else {
-    await library.getByRole('group', { name: group, exact: true }).getByRole('button', { name, exact: true }).click();
+    const button = wide.getByRole('button', { name, exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
   }
 }
 

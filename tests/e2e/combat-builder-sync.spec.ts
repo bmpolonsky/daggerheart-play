@@ -19,7 +19,7 @@ async function openGmTable(context: BrowserContext): Promise<Page> {
 }
 
 async function addRedOoze(page: Page): Promise<void> {
-  await page.getByPlaceholder('Поиск...').fill('Алая Слизь');
+  await page.getByLabel('Поиск противников').fill('Алая Слизь');
   const redOoze = page.locator('article').filter({ hasText: 'Алая Слизь' }).first();
   await expect(redOoze).toBeVisible();
   await redOoze.getByTitle('Добавить в бой').click();
@@ -50,7 +50,7 @@ test.describe('combat builder sync', () => {
     const builder = await openCombatBuilder(context);
 
     await addRedOoze(builder);
-    await expect(builder.locator('.combat-encounter-panel')).toContainText('1 противников');
+    await expect(builder.locator('.combat-encounter-panel')).toContainText('В бою 1');
     await waitForStoredEncounterSize(builder, 1);
 
     const gm = await openGmTable(context);
@@ -60,18 +60,18 @@ test.describe('combat builder sync', () => {
 
     const secondBuilder = await openCombatBuilder(context);
     await expect(secondBuilder.locator('.combat-encounter-panel')).toContainText('Алая Слизь');
-    await expect(secondBuilder.locator('.combat-encounter-panel')).toContainText('1 противников');
+    await expect(secondBuilder.locator('.combat-encounter-panel')).toContainText('В бою 1');
 
     await secondBuilder.getByTitle('Увеличить').first().click();
     await waitForStoredEncounterSize(secondBuilder, 2);
-    await expect(builder.locator('.combat-encounter-panel')).toContainText('2 противников');
+    await expect(builder.locator('.combat-encounter-panel')).toContainText('В бою 2');
     await expect(builder.locator('.combat-encounter-panel')).toContainText('количество: 2');
 
     await secondBuilder.getByTitle('Уменьшить / Удалить').first().click();
     await secondBuilder.getByTitle('Уменьшить / Удалить').first().click();
     await waitForStoredEncounterSize(secondBuilder, 0);
 
-    await expect(builder.locator('.combat-encounter-panel')).toContainText('0 противников');
+    await expect(builder.locator('.combat-encounter-panel')).toContainText('В бою 0');
     await expect(gm.getByLabel('Противники')).toContainText('На сцене нет противников');
   });
 });

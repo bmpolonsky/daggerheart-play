@@ -5,7 +5,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createPopulatedGameDocument, filledCharacterName, importGameDocument } from './filled-game-helpers';
 import { createIsolatedDeterministicP2PRelay, installDeterministicP2PTransport } from './game-route-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 
 // Paired observational probes, deliberately not a release gate. A completed probe
 // records observed differences; it does not label old or current UX acceptable.
@@ -133,7 +133,7 @@ for (const width of [1188, 390]) {
     await openLocalGame(page, info);
     await importGameDocument(page, await sharedQualityDocument(createPopulatedGameDocument()), 'quality-preview.dhgame');
     const library = await openGameLibrary(page);
-    await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Персонажи', exact: true }).click();
+    await selectWorkspaceOption(library, 'Разделы библиотеки', 'Персонажи');
     await library.getByRole('button', { name: 'Закрыть библиотеку', exact: true }).click();
     await openCard(page);
     await observe(page, report, '01-preview-before-back');

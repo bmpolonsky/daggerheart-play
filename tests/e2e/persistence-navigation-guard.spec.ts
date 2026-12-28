@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { createPopulatedGameDocument, filledCharacterName, importGameDocument } from './filled-game-helpers';
 import { openGmGame } from './game-route-helpers';
 import { readStoredGameState as stored } from './persistence-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 
 async function guardIsActive(page: Page) {
   return page.evaluate(() => {
@@ -94,8 +94,8 @@ for (const width of [1280, 400]) test(`two app tabs retain the newer committed v
   expect((await stored(page)).game.fear).toBe(9);
   await info.attach('newer-committed-state', { body: JSON.stringify(await stored(page)), contentType: 'application/json' });
   const library = await openGameLibrary(page);
-  await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Настройки', exact: true }).click();
-  await library.getByLabel('Разделы настроек').getByRole('button', { name: 'Миры', exact: true }).click();
+  await selectWorkspaceOption(library, 'Разделы библиотеки', 'Настройки');
+  await selectWorkspaceOption(library, 'Разделы настроек', 'Миры');
   await library.getByRole('button', { name: 'Открыть', exact: true }).first().click();
   const conflict = 'Мир изменён в другой вкладке. Ваши изменения ещё не сохранены; оставьте эту вкладку открытой.';
   await expect(library.getByText(conflict, { exact: true })).toBeVisible();

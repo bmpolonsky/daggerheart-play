@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Locator } from '@playwright/test';
 import { createPopulatedGameDocument, filledCharacterName, importGameDocument } from './filled-game-helpers';
 import { openGmGame } from './game-route-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 import { readStoredGameState } from './persistence-helpers';
 
 const before = process.env.TAG_TEAM_BEFORE === '1';
@@ -97,8 +97,8 @@ test('GM can cancel an unchosen Tag Team without applying candidate consequences
 
 async function setAutomaticConsequences(page: Page, enabled: boolean) {
   const library = await openGameLibrary(page);
-  await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Настройки', exact: true }).click();
-  await library.getByLabel('Разделы настроек').getByRole('button', { name: 'Игра', exact: true }).click();
+  await selectWorkspaceOption(library, 'Разделы библиотеки', 'Настройки');
+  await selectWorkspaceOption(library, 'Разделы настроек', 'Игра');
   await library.getByRole('checkbox', { name: /Применять последствия бросков автоматически/ }).setChecked(enabled);
   await library.getByRole('button', { name: 'Закрыть библиотеку', exact: true }).click();
   await expect.poll(async () => (await readStoredGameState(page)).game.autoApplyRollConsequences).toBe(enabled);
