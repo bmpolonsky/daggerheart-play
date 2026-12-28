@@ -13,3 +13,18 @@ export const builtinAssets: Record<string, MapAsset> = Object.fromEntries([
     id: 'art:' + image, name: title, url: image.replace(/\.jpg$/, '.webp'), mimeType: 'image/webp'
   }))
 ].map(asset => [asset.id, { ...asset, createdAt: '', storage: 'remote' }]));
+
+export type CatalogSource = 'all' | 'world' | 'builtin';
+
+export function catalogTracks(tracks: { id: string }[], assets: Record<string, MapAsset>, source: CatalogSource) {
+  return tracks.map(({ id }) => builtinAssets[id] ?? assets[id])
+    .filter(asset => asset && (source === 'all' || (source === 'builtin') === (builtinAssets[asset.id] === asset)));
+}
+
+// Preserve the source order (including Bard's authored order) within each group.
+export function catalogGroups(assets: MapAsset[]) {
+  const world: MapAsset[] = [];
+  const included: MapAsset[] = [];
+  for (const asset of assets) (builtinAssets[asset.id] === asset ? included : world).push(asset);
+  return [{ builtin: false, group: world }, { builtin: true, group: included }].filter(({ group }) => group.length);
+}

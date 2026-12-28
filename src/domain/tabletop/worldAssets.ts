@@ -32,3 +32,21 @@ export function formatAssetSize(bytes?: number): string {
 export function acceptsWorldAsset(file: Pick<File, 'type' | 'size'>, filter: WorldAssetFilter): boolean {
   return file.size > 0 && (filter === 'all' || assetKind({ mimeType: file.type }) === filter);
 }
+
+export function assetMetadata(asset: MapAsset) {
+  const kind = assetKind(asset);
+  const subtype = asset.mimeType.split(';')[0].split('/')[1]?.trim().toLowerCase() ?? '';
+  const format = ({ mpeg: 'MP3', 'x-wav': 'WAV', jpeg: 'JPEG', plain: 'TXT', 'svg+xml': 'SVG' } as Record<string, string>)[subtype]
+    ?? (subtype && /^[a-z0-9]{1,8}$/.test(subtype) ? subtype.toUpperCase() : '');
+  return {
+    type: kind === 'image' ? 'Изображение' : kind === 'audio' ? 'Аудио' : 'Файл',
+    format,
+    dimensions: asset.width && asset.height ? `${asset.width} × ${asset.height}` : '',
+    size: formatAssetSize(asset.byteSize)
+  };
+}
+
+export function assetUsage(count: number | undefined, failed: boolean) {
+  if (failed || count === undefined) return { label: failed ? 'Неизвестно' : 'Проверка…', canDelete: false };
+  return { label: count === 0 ? 'Не используется' : count === 1 ? '1 использование' : `использований: ${count}`, canDelete: count === 0 };
+}

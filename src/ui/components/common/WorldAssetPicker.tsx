@@ -1,26 +1,24 @@
 import { AudioLibraryDialog } from '../../audio/AudioLibraryDialog';
-import { Download, FileAudio, FileImage, FolderOpen, HardDrive, Trash2, Upload, X } from 'lucide-react';
+import { FolderOpen, HardDrive, LayoutGrid, List, Upload, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { MapAsset } from '../../../domain/tabletop/types';
-import { assetKind, filterWorldAssets, formatAssetSize, WORLD_ASSET_LABELS, type WorldAssetFilter } from '../../../domain/tabletop/worldAssets';
+import { filterWorldAssets, WORLD_ASSET_LABELS, type WorldAssetFilter } from '../../../domain/tabletop/worldAssets';
 import { assetService, persistenceService, p2pSessionService, sceneTableService } from '../../../services/serviceRegistry';
 import { useFileImport } from './useFileImport';
 import { audioAccept } from '../../../core/audio/localAudio';
 import { useStream } from '../../../core/hooks/useStream';
 import { builtinAssets } from '../../../domain/tabletop/builtinAssets';
-import { publicAssetUrl } from '../../../domain/content/publicAssets';
+import { useAudioPreview } from '../../audio/useAudioPreview';
 import { Checkbox } from './Checkbox';
 import { useBuiltinAssets } from './useBuiltinAssets';
 import { Button } from './Button';
-import { Badge } from './Badge';
-import { Card } from './Card';
+import { AssetCatalog } from './AssetCatalog';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Dialog } from './Dialog';
 import { EmptyState } from './EmptyState';
 import { IconButton } from './IconButton';
 import { Notice } from './Notice';
 import { SearchField } from './SearchField';
-import { SectionHeader } from './SectionHeader';
 import { SegmentedControl } from './SegmentedControl';
 import { Toolbar } from './Toolbar';
 import styles from './WorldAssetPicker.module.css';
@@ -40,7 +38,10 @@ export function WorldAssetBrowser({ assets, kind = 'all', onSelect, selectedId }
   const input = useRef<HTMLInputElement | null>(null);
   const [filter, setFilter] = useState<WorldAssetFilter>(kind);
   const [query, setQuery] = useState('');
-  const [usageCounts, setUsageCounts] = useState<Record<string, number> | null>(null);
+  const [view, setView] = useState<'list' | 'grid'>('list');
+  const showView = (kind === 'all' ? filter : kind) === 'image';
+  const preview = useAudioPreview();
+  const [usage, setUsage] = useState<{ assets: typeof assets; counts: Record<string, number> }>();
   const [usageError, setUsageError] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<MapAsset | null>(null);
   const [busy, setBusy] = useState(false);
@@ -56,10 +57,10 @@ export function WorldAssetBrowser({ assets, kind = 'all', onSelect, selectedId }
   useEffect(() => {
     if (!management) return;
     let cancelled = false;
-    setUsageCounts(null);
+    setUsage(undefined);
     setUsageError(false);
     void persistenceService.getWorldAssetUsageCounts().then((counts) => {
-      if (!cancelled) setUsageCounts(counts);
+      if (!cancelled) setUsage({ assets, counts });
     }).catch(() => { if (!cancelled) setUsageError(true); });
     return () => { cancelled = true; };
   }, [assets, management]);
@@ -91,6 +92,7 @@ export function WorldAssetBrowser({ assets, kind = 'all', onSelect, selectedId }
     setBusy(true);
     try {
       const deleted = await persistenceService.deleteUnusedWorldAsset(asset.id);
+      if (deleted) preview.stop(asset.id);
       setNotice(deleted
         ? { tone: 'success', message: 'Файл удалён.' }
         : { tone: 'warning', message: 'Файл используется в мире и не был удалён.' });
@@ -149,10 +151,16 @@ export function WorldAssetBrowser({ assets, kind = 'all', onSelect, selectedId }
         void upload(Array.from(event.dataTransfer.files));
       }}
     >
-      <SectionHeader title={management ? 'Файлы мира' : 'Хранилище мира'}
-        subtitle={`Доступно файлов для всех игр мира: ${selectableCount}`}
-        actions={<Button disabled={busy} size="sm" iconBefore={<Upload size={15} aria-hidden="true" />} onClick={() => input.current?.click()}>Загрузить файлы</Button>}
-      />
+      <Toolbar className={styles.controls} aria-label="Поиск и загрузка">
+        <SearchField aria-label="Поиск файлов" placeholder="Найти файл" value={query}
+          onInput={event => setQuery(event.currentTarget.value)} />
+        {showView && <SegmentedControl label="Вид изображений" value={view} onChange={setView} options={[
+          { value: 'list', iconLabel: 'Список', label: <List size={17} /> },
+          { value: 'grid', iconLabel: 'Сетка', label: <LayoutGrid size={17} /> }
+        ]} />}
+        <Button disabled={busy} aria-label="Загрузить файлы" iconBefore={<Upload size={16} aria-hidden="true" />}
+          onClick={() => input.current?.click()}>Загрузить</Button>
+      </Toolbar>
       <Toolbar className={styles.toolbar} aria-label="Фильтры хранилища">
         {kind === 'all' && <SegmentedControl label="Тип файла" value={filter}
           options={(['all', 'image', 'audio', 'other'] as const).map((value) => ({ value, label: WORLD_ASSET_LABELS[value] }))}
@@ -162,41 +170,17 @@ export function WorldAssetBrowser({ assets, kind = 'all', onSelect, selectedId }
             void builtins.setVisible(event.currentTarget.checked).catch(() =>
               setNotice({ tone: 'error', message: 'Не удалось сохранить выбор для этого мира.' }));
           }} />
-        <SearchField aria-label="Поиск файлов" placeholder="Поиск" value={query} onInput={(event) => setQuery(event.currentTarget.value)} />
       </Toolbar>
       {batch.indicator ?? (busy && <span role="status" className={styles.status}>Обработка файлов…</span>)}
       {notice && <Notice role={notice.tone === 'error' ? 'alert' : 'status'} tone={notice.tone}>{notice.message}</Notice>}
       {usageError && <Notice tone="warning">Не удалось проверить использования. Удаление файлов недоступно.</Notice>}
+      {preview.footer}
       {visible.length > 0 ? (
-        <div className={styles.grid}>
-          {visible.map((asset) => {
-            const type = assetKind(asset);
-            const builtin = builtinAssets[asset.id] === asset;
-            const usages = usageCounts?.[asset.id] ?? 0;
-            const protectedAsset = usageCounts === null || usages > 0;
-            return (
-              <Card key={asset.id} className={`${styles.card} ${selectedId === asset.id ? styles.selected : ''}`}
-                title={asset.name}
-                subtitle={builtin ? 'Встроенный ресурс' : [
-                  formatAssetSize(asset.byteSize), management && usageCounts !== null ? usages ? `использований: ${usages}` : 'не используется' : ''
-                ].filter(Boolean).join(', ')}
-              >
-                <WorldAssetPreview asset={asset} />
-                <div className={styles.cardFooter}>
-                  <Badge size="xs" tone="neutral">{!builtin && asset.storage === 'remote' ? 'По ссылке' : type === 'audio' ? 'Аудио' : type === 'image' ? 'Изображение' : 'Файл'}</Badge>
-                  {management && !builtin && <Toolbar className={styles.cardActions} aria-label={`Действия файла ${asset.name}`}>
-                    {asset.storage === 'indexeddb' && <IconButton size="sm" variant="ghost" aria-label={`Скачать ${asset.name}`} title="Скачать файл" onClick={() => void download(asset)}><Download size={14} /></IconButton>}
-                    <IconButton variant="danger" size="sm" disabled={busy || protectedAsset}
-                      title={usageCounts === null ? 'Проверяются использования' : usages ? 'Файл используется в играх мира' : 'Удалить файл'}
-                      aria-label={`Удалить ${asset.name}`} onClick={() => setPendingDelete(asset)}><Trash2 size={14} /></IconButton>
-                  </Toolbar>}
-                  {onSelect && <Button size="sm" variant={selectedId === asset.id ? 'secondary' : 'primary'} disabled={busy}
-                    aria-label={`Выбрать ${asset.name}`} onClick={() => void select(asset)}>{selectedId === asset.id ? 'Выбрано' : 'Выбрать'}</Button>}
-                </div>
-              </Card>
-            );
-          })}
-        </div>
+        <AssetCatalog assets={visible} grid={showView && view === 'grid'} busy={busy} preview={preview}
+          action={onSelect ? { kind: 'pick', selectedId, select } : {
+            kind: 'manage', counts: usage?.assets === assets ? usage.counts : null,
+            failed: usageError, download, remove: setPendingDelete
+          }} />
       ) : (
         <EmptyState icon={<HardDrive size={22} />} title={selectableCount ? 'Ничего не найдено' : 'Файлов пока нет'}
           body={selectableCount ? undefined : 'Загрузите файлы или перетащите их сюда.'} />
@@ -214,52 +198,6 @@ export function WorldAssetBrowser({ assets, kind = 'all', onSelect, selectedId }
   );
 }
 
-function WorldAssetPreview({ asset }: { asset: MapAsset }) {
-  const root = useRef<HTMLDivElement | null>(null);
-  const kind = assetKind(asset);
-  const [requested, setRequested] = useState(false);
-  const [url, setUrl] = useState('');
-  const [unavailable, setUnavailable] = useState(false);
-  useEffect(() => {
-    if (kind !== 'image' || requested) return;
-    if (typeof IntersectionObserver === 'undefined') { setRequested(true); return; }
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry?.isIntersecting) return;
-      setRequested(true);
-      observer.disconnect();
-    }, { rootMargin: '120px' });
-    if (root.current) observer.observe(root.current);
-    return () => observer.disconnect();
-  }, [kind, requested]);
-  useEffect(() => {
-    if (!requested) return;
-    if (asset.storage === 'remote') { setUrl(kind === 'image' && asset.url ? publicAssetUrl(asset.url) : asset.url ?? ''); return; }
-    let cancelled = false;
-    let objectUrl = '';
-    void assetService.getObjectUrl(asset.id).then((nextUrl) => {
-      objectUrl = nextUrl ?? '';
-      if (!cancelled) {
-        setUrl(objectUrl);
-        if (!objectUrl) setUnavailable(true);
-      } else if (objectUrl) URL.revokeObjectURL(objectUrl);
-    }).catch(() => { if (!cancelled) setUnavailable(true); });
-    return () => {
-      cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [asset.id, asset.storage, asset.url, kind, requested]);
-  return (
-    <div ref={root} className={styles.preview}>
-      {unavailable ? <span className={styles.status}>Файл недоступен</span> : (
-        kind === 'image' && url ? <img src={url} alt="" onError={() => setUnavailable(true)} /> :
-        kind === 'audio' && url ? <audio controls autoPlay preload="metadata" src={url} onError={() => setUnavailable(true)} /> :
-        kind === 'audio' ? <Button size="xs" variant="ghost" disabled={requested} iconBefore={<FileAudio size={15} />} onClick={() => setRequested(true)}>Прослушать</Button> :
-        kind === 'image' ? <FileImage size={26} /> : <HardDrive size={26} />
-      )}
-    </div>
-  );
-}
-
 export interface WorldAssetPickerDialogProps {
   kind?: WorldAssetFilter;
   onSelect: SelectAsset;
@@ -274,7 +212,7 @@ export function WorldAssetPickerDialog({ kind, onSelect, selectedId, onClose }: 
   if (session.role === 'player') return null;
   if (kind === 'audio') return <AudioLibraryDialog onClose={onClose} onSelect={onSelect} selectedId={selectedId} />;
   return (
-    <Dialog aria-label="Выбор файла мира" className={styles.dialog} title={<strong>Выбор файла мира</strong>}
+    <Dialog aria-label="Выбор файла мира" className={styles.dialog} title={<strong>{kind === 'image' ? 'Выбор изображения' : 'Выбор файла мира'}</strong>}
       actions={<IconButton variant="ghost" title="Закрыть" aria-label="Закрыть выбор файла" onClick={onClose}><X size={18} /></IconButton>}
       onClose={onClose}>
       <WorldAssetBrowser assets={table.assets} kind={kind} selectedId={selectedId}

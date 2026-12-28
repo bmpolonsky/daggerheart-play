@@ -39,3 +39,4 @@ export { RichText } from './RichText';
 export type { RichTextProps } from './RichText';
 export * from './WorkspaceNav';
 export * from './WorkspaceBrowser';
+export * from './AssetCatalog';

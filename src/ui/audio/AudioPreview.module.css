@@ -1,0 +1,8 @@
+.hint, .line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.hint, .preview { font-size: var(--dh-font-meta); color: var(--dh-text-secondary); }
+.preview { padding: 8px 2px 0; border-top: 1px solid var(--dh-border); font-variant-numeric: tabular-nums; }
+.line { white-space: nowrap; }
+.line strong, .line label { flex: 1; min-width: 0; }
+.line strong { overflow: hidden; text-overflow: ellipsis; color: var(--dh-text-heading); text-align: right; }
+
+.preview .line > svg { color: var(--dh-primary-bg); }

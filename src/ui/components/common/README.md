@@ -901,3 +901,11 @@ as list and tile display, preview and fields, or a scene inspector. Never make
 a view switch publish a scene, a handout or an edited record. Preserve the
 draft when switching modes. Give controls that use an icon alone a name, and
 keep visible state text where a colour or an icon would be ambiguous.
+
+### AssetCatalog
+
+Use `AssetCatalog` with a filtered array of existing world or built-in descriptors.
+Its action is one of `manage` (download and safe removal), `pick` (select an existing
+ID), or `enable` (Bard membership). The parent owns search, visibility, import,
+selection and one local `useAudioPreview` instance. Keep its footer mounted outside
+the filtered rows. Use `grid` only for images. Unknown usage must disable deletion.
