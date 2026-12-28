@@ -236,10 +236,15 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
   }, [desktopLayout, role]);
 
   useEffect(() => {
-    if (role !== 'player' || !currentRoutePathname().startsWith('/library') || locationSignature() !== acceptedRouteUrlRef.current) return;
-    const next = resolvePlayerLibraryTarget(routedUi, content, game, Boolean(p2pSession.lastSnapshotAt));
+    if (role !== 'player' || locationSignature() !== acceptedRouteUrlRef.current) return;
+    const path = currentRoutePathname();
+    if (!path.startsWith('/library')) return;
+    // A search click or hash traversal may have committed a new URL before
+    // this effect runs. Validate that destination, never the previous routedUi.
+    const requested = parseRoutedPlayerViewState(path, role);
+    const next = resolvePlayerLibraryTarget(requested, content, game, Boolean(p2pSession.lastSnapshotAt));
     const destination = buildRoutedPlayerViewLocation(role, next);
-    if (destination.routePath === currentRoutePathname() && !new URLSearchParams(window.location.search).has('copy')) return;
+    if (destination.routePath === path && !new URLSearchParams(window.location.search).has('copy')) return;
     window.history.replaceState({}, '', destination.url);
     acceptedRouteUrlRef.current = locationSignature();
     setRoutedUi(next);
