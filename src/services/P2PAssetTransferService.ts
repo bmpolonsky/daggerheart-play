@@ -1,6 +1,6 @@
 import { bufferTrack } from './roomstep/bufferedTrack';
 import { outgoingBard } from '../stores/roomBard';
-import { publicTable } from '../domain/roomstep/publicTable';
+import { publicRoomAsset, publicTable } from '../domain/roomstep/publicTable';
 import { snapshotPersistedState } from '../stores/persistedState';
 import { nowIso } from '../core/utils/date';
 import { createId } from '../core/utils/id';
@@ -153,7 +153,8 @@ export class P2PAssetTransferService {
       await unavailable(transfer ? 'binary-transport-unavailable' : 'blob-not-found');
       return;
     }
-    const { resourcePath, ...publicAsset } = transfer.asset;
+    const { resourcePath, ...publicAsset } = connection.sessionMode() === 'roomstep'
+      ? publicRoomAsset(transfer.asset) : transfer.asset;
     try {
       await connection.sendBinary(
         transfer.blob,

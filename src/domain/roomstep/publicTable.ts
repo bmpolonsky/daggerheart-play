@@ -2,11 +2,21 @@ import { readRoomBard, type RoomBard } from './roomBard';
 import { createSceneMusicState } from '../audio/sceneAudio';
 import { assetIdFromReference } from '../game/assetReferences';
 import type { PersistedState, RollLogEntry } from '../rules/types';
-import type { TableScene } from '../tabletop/types';
+import type { MapAsset, TableScene } from '../tabletop/types';
 
 function publicRoll(roll: RollLogEntry) {
   return (!('visibility' in roll) || roll.visibility === 'public') &&
     (!('publication' in roll) || !roll.publication || roll.publication === 'public');
+}
+
+// Embedded files were named after the GM's scene by normalizeEmbeddedSceneAssets.
+// The title may have changed since import. Cover optimized copies and binary transfers too.
+export function publicRoomAsset({ resourcePath, ...asset }: MapAsset): MapAsset {
+  if (asset.storage === 'indexeddb') {
+    if (/ background(?:\.webp)?$/.test(asset.name)) asset.name = 'Фон сцены';
+    if (asset.name.endsWith(' music')) asset.name = 'Музыка сцены';
+  }
+  return asset;
 }
 
 /** A player's view is disposable. Never hydrate this back into the GM's document. */
@@ -16,7 +26,7 @@ export function publicTable(source: PersistedState, frame?: RoomBard | null): Pe
   // A missing live scene must never reveal the GM's current preview.
   if (!live) throw new Error('Сначала покажите сцену игрокам.');
   const scene: TableScene = {
-    ...live, notes: '', music: { ...live.music, deliveryMode: 'download' },
+    ...live, name: 'Сцена', notes: '', music: { ...live.music, deliveryMode: 'download' },
     layers: live.layers.filter(layer => layer.visible && layer.kind !== 'annotation'),
     tokens: live.tokens.filter(token => !token.hidden && token.ownership.visibility === 'public')
   };
@@ -83,6 +93,6 @@ export function publicTable(source: PersistedState, frame?: RoomBard | null): Pe
     return value;
   });
   view.sceneTable.assets = Object.fromEntries(Object.entries(table.assets)
-    .filter(([id]) => ids.has(id) && !id.startsWith('bard:')).map(([id, { resourcePath, ...asset }]) => [id, asset]));
+    .filter(([id]) => ids.has(id) && !id.startsWith('bard:')).map(([id, asset]) => [id, publicRoomAsset(asset)]));
   return bard ? { ...view, bard } : view;
 }

@@ -6,7 +6,7 @@ import { resetAllStores } from '../../src/stores/gameStores';
 import { snapshotPersistedState } from '../../src/stores/persistedState';
 import { characterService, sceneTableService } from '../../src/services/serviceRegistry';
 import { createMapAsset, createTableScene, createTokenState } from '../../src/domain/tabletop/factories';
-import { publicTable } from '../../src/domain/roomstep/publicTable';
+import { publicRoomAsset, publicTable } from '../../src/domain/roomstep/publicTable';
 import { boardModel, changes, emptyBoard, fields, materialize } from '../../src/domain/roomstep/board';
 
 test('public board never includes a preview, hidden data, unreferenced files or private character history', () => {
@@ -42,6 +42,50 @@ test('public board never includes a preview, hidden data, unreferenced files or 
   assert.ok(!JSON.stringify(view).includes('SECRET'));
   assert.equal(world.game.tableNotes, 'SECRET notes');
   assert.equal(world.sceneTable.activeSceneId, preview.id);
+});
+
+test('a lobby, scene switch and replay expose scene IDs and public subtitles but never GM titles', () => {
+  resetAllStores();
+  const world = structuredClone(snapshotPersistedState());
+  const table = world.sceneTable;
+  const first = table.scenes[table.liveSceneId];
+  first.name = 'SECRET king';
+  first.subtitle = 'У ворот';
+  const second = createTableScene({ name: 'SECRET prince', subtitle: 'В зале' });
+  table.scenes[second.id] = second;
+  table.sceneOrder.push(second.id);
+  table.activeSceneId = second.id;
+  table.assets.map = createMapAsset({ id: 'map', name: first.name + ' background.webp', mimeType: 'image/webp', storage: 'indexeddb' });
+  first.backgroundAssetId = 'map';
+  const board = emptyBoard();
+  for (const live of [first, second]) {
+    table.liveSceneId = live.id;
+    world.game.sceneTitle = live.name;
+    const before = structuredClone(world);
+    const next = fields(publicTable(world, null));
+    assert.ok(!JSON.stringify(next).includes('SECRET'));
+    for (const op of changes(board, next)) boardModel.apply(board, op, { seat: 'gm' } as Entry, 'gm');
+    const player = materialize(boardModel.decode(boardModel.encode(board)).fields);
+    assert.equal(player.game.sceneTitle, 'Сцена');
+    assert.equal(player.sceneTable.liveSceneId, live.id);
+    assert.deepEqual(Object.keys(player.sceneTable.scenes), [live.id]);
+    assert.equal(player.sceneTable.scenes[live.id].name, 'Сцена');
+    assert.equal(player.sceneTable.scenes[live.id].subtitle, live.subtitle);
+    assert.ok(!JSON.stringify(player).includes('SECRET'));
+    assert.deepEqual(world, before);
+  }
+});
+
+test('file transfers do not expose titles embedded in generated scene asset names', () => {
+  for (const suffix of [' background', ' background.webp', ' music']) {
+    const asset = { ...createMapAsset({ name: 'SECRET' + suffix, mimeType: 'image/png', storage: 'indexeddb' }), resourcePath: 'SECRET' };
+    const shared = publicRoomAsset(asset);
+    assert.ok(!JSON.stringify(shared).includes('SECRET'));
+    assert.equal(shared.id, asset.id);
+    assert.equal(asset.name, 'SECRET' + suffix);
+  }
+  const file = createMapAsset({ name: 'forest.webp', mimeType: 'image/webp', storage: 'indexeddb' });
+  assert.deepEqual(publicRoomAsset(file), file);
 });
 
 test('chunking, checkpoint, revision conflicts and late replay preserve the visible board atomically', () => {
