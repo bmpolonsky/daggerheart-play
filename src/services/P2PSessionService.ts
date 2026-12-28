@@ -1,3 +1,4 @@
+import { createdHeroId, creationDraftKey, PlayerHeroCreation } from './p2p/PlayerHeroCreation';
 import { hashRouteLocation, localPlayerMode, playerLobbyPath, routeFromLocation } from '../app/routing';
 import { contentAccessForGame } from '../domain/content/access';
 import { localPortrait, type LocalHero } from './LocalPlayerService';
@@ -234,6 +235,8 @@ export class P2PSessionService {
     P2P_CHARACTER_OUTBOX_STORAGE.storeName
   );
   private playerCharacterOutboxQueue: Promise<void> = Promise.resolve();
+  private readonly playerCreation = new PlayerHeroCreation();
+  readonly playerCreation$ = this.playerCreation.status$;
   private processedPlayerCharacterCreateIds = new Set<string>();
   // Bounded to this GM session; deliberately not a restart-durable receipt.
   private playerRollReceipts = new Map<string, { operationHash: string; accepted?: boolean }>();
@@ -345,6 +348,7 @@ export class P2PSessionService {
     if (seatChanged) this.clearCanonicalCharacterConfirmation();
     this.playerActorContext = next;
     const session = this.sessionStore.get();
+    if (seatChanged && session.role === 'player' && session.connected) this.recoverPlayerCreation();
     if (!seatChanged || session.role !== 'player' || !session.roomId || !next.participantId || !next.actorId) return;
     for (const actorId of this.pendingPlayerCharacterUpdates.keys()) {
       if (actorId !== next.actorId) this.pendingPlayerCharacterUpdates.delete(actorId);
@@ -553,6 +557,7 @@ export class P2PSessionService {
     this.subscriptions.add(this.syncService.subscribePlayerCharacterCreates((message) => {
       if (!this.applyPlayerCharacterCreate(message)) {
         this.patchSession({ lastRequestAt: nowIso(), message: 'Создание персонажа отклонено.' });
+        void this.publishSnapshot();
         return;
       }
       this.patchSession({ lastRequestAt: nowIso(), message: 'Персонаж игрока создан.' });
@@ -706,6 +711,7 @@ export class P2PSessionService {
             ...(this.hasDirectGmSnapshot ? { status: 'connected' as const } : {}),
             message: 'Данные игры получены.'
           });
+          this.recoverPlayerCreation(state);
         } finally {
           this.suppressPlayerStoreForwarding = false;
         }
@@ -774,6 +780,7 @@ export class P2PSessionService {
       lastRequestAt: state.role === 'player' && state.roomId === roomId ? state.lastRequestAt : null,
       message: state.lastSnapshotAt ? 'Соединение установлено.' : 'Получаем данные игры.'
     }));
+    this.recoverPlayerCreation();
     this.startPlayerProductRecoveryPolling();
     this.requestSessionCapabilities();
     // A snapshot can arrive inside connectReadOnly, before the handshake finishes.
@@ -873,6 +880,7 @@ export class P2PSessionService {
     this.playerCharacterFullSignatures.clear();
     this.playerCharacterRevisions.clear();
     this.pendingPlayerCharacterUpdates.clear();
+    this.playerCreation.detach();
     this.processedPlayerCharacterCreateIds.clear();
     this.suppressPlayerStoreForwarding = false;
     this.playerActorContext = {};
@@ -1265,7 +1273,52 @@ export class P2PSessionService {
     }
   }
 
-  async submitPlayerCharacterCreate(input: { draft: Partial<Character>; participantName?: string }): Promise<boolean> {
+  private creationScope() {
+    const { role, roomId, lastSnapshotAt } = this.sessionStore.get();
+    const participantId = this.playerActorContext.participantId;
+    if (role !== 'player' || !roomId || !lastSnapshotAt || !participantId
+      || readStoredPlayerSeatId(roomId) !== participantId) return null;
+    return { roomId, participantId, gameId: gameStore.get().id };
+  }
+
+  queuePlayerHero(key: string, form: string, draft: Partial<Character>) {
+    const scope = this.creationScope();
+    if (!scope || key !== creationDraftKey(scope)) return false;
+    const seat = this.sceneTableService.sceneTable$.get().participants[scope.participantId];
+    if (seat?.role !== 'player' || seat.actorIds.length) return false;
+    if (!this.playerCreation.enqueue(scope, form, draft, seat.name)) return false;
+    this.recoverPlayerCreation();
+    return true;
+  }
+
+  stopPlayerHeroRetries(requestId: string) {
+    const scope = this.creationScope();
+    const pending = this.playerCreation$.get();
+    if (scope && pending?.requestId === requestId && pending.key === creationDraftKey(scope)
+      && this.playerCreation.stopRetrying(pending)) return true;
+    this.recoverPlayerCreation();
+    toastService.show('Не удалось остановить отправку. Проверьте состояние героя.', 'error');
+    return false;
+  }
+
+  private recoverPlayerCreation(snapshot?: PersistedState) {
+    const scope = this.creationScope();
+    if (!scope) return;
+    const table = snapshot?.sceneTable ?? this.sceneTableService.sceneTable$.get();
+    const before = this.playerCreation$.get();
+    try {
+      const message = this.playerCreation.reconcile(scope, table.participants[scope.participantId],
+        (snapshot?.characters ?? charactersStore.get()).entities, !!snapshot, this.sessionStore.get().connected);
+      if (!before?.paused && this.playerCreation$.get()?.paused)
+        toastService.show('Отправка приостановлена. Черновик сохранён.', 'warning');
+      if (message) void this.submitPlayerCharacterCreate(message);
+    } catch {
+      if (before) this.patchSession({ message: 'Не удалось прочитать запрос создания героя.' });
+    }
+  }
+
+  // A successful dispatch is not a receipt. Only recoverPlayerCreation sees the GM snapshot.
+  async submitPlayerCharacterCreate(input: PlayerCharacterCreateMessage | { draft: Partial<Character>; participantName?: string }): Promise<boolean> {
     const session = this.sessionStore.get();
     if (session.role !== 'player' || !session.connected) {
       return false;
@@ -1276,7 +1329,9 @@ export class P2PSessionService {
       return false;
     }
     try {
-      await this.syncService.publishPlayerCharacterCreate({
+      if ('type' in input && (input.participantId !== participantId || input.roomId !== session.roomId
+        || input.gameId !== gameStore.get().id)) return false;
+      await this.syncService.publishPlayerCharacterCreate('type' in input ? input : {
         type: 'playerCharacterCreate',
         requestId: createId('character-create'),
         participantId,
@@ -1890,23 +1945,25 @@ export class P2PSessionService {
   }
 
   private applyPlayerCharacterCreate(message: PlayerCharacterCreateMessage): boolean {
-    if (this.processedPlayerCharacterCreateIds.has(message.requestId)) {
-      return true;
-    }
     const participantId = message.participantId.trim();
-    if (!participantId) {
+    if (!participantId) return false;
+    const currentParticipant = this.sceneTableService.sceneTable$.get().participants[participantId];
+    const id = createdHeroId(message.requestId);
+    if (id || message.gameId !== undefined || message.roomId !== undefined) {
+      if (!id || message.gameId !== gameStore.get().id || message.roomId !== this.sessionStore.get().roomId
+        || currentParticipant?.role !== 'player') return false;
+      // A duplicate may arrive after a GM restart or a subsequent reassignment.
+      // Never overwrite or bind an existing character a second time.
+      if (Object.hasOwn(charactersStore.get().entities, id)) return currentParticipant.actorIds.includes(id);
+    }
+    if (this.processedPlayerCharacterCreateIds.has(message.requestId)) return !id;
+    if (currentParticipant && (currentParticipant.role !== 'player' || currentParticipant.actorIds.length)) {
+      this.processedPlayerCharacterCreateIds.add(message.requestId);
       return false;
     }
-    const sceneTable = this.sceneTableService.sceneTable$.get();
-    const currentParticipant = sceneTable.participants[participantId];
-    if (currentParticipant?.role === 'player' && currentParticipant.actorIds.some((actorId) => charactersStore.get().entities[actorId])) {
-      this.processedPlayerCharacterCreateIds.add(message.requestId);
-      return true;
-    }
-
     const character = createCharacter({
       ...message.draft,
-      id: undefined,
+      id,
       playerName: message.participantName?.trim() || currentParticipant?.name || message.draft.playerName || ''
     });
     charactersStore.update((state) => ({
@@ -2101,6 +2158,7 @@ export class P2PSessionService {
         this.stopPlayerProductRecoveryPolling();
         return;
       }
+      this.recoverPlayerCreation();
       void this.republishPendingPlayerCharacterUpdates(true);
       this.recoverCanonicalCharacterConfirmation();
       this.requestSessionCapabilities();

@@ -88,6 +88,8 @@ export interface PlayerCharacterUpdateAckMessage {
 
 export interface PlayerCharacterCreateMessage {
   type: 'playerCharacterCreate';
+  gameId?: string;
+  roomId?: string;
   requestId: string;
   participantId: string;
   participantName?: string;
@@ -590,10 +592,12 @@ function isPlayerDecisionMessage(value: unknown): value is PlayerDecisionMessage
   );
 }
 
-function isPlayerCharacterCreateMessage(value: unknown): value is PlayerCharacterCreateMessage {
+export function isPlayerCharacterCreateMessage(value: unknown): value is PlayerCharacterCreateMessage {
   if (!isRecord(value) || value.type !== 'playerCharacterCreate' || !isRecord(value.draft)) return false;
   return (
     hasStringFields(value, ['requestId', 'participantId', 'createdAt']) &&
+    (value.gameId === undefined || typeof value.gameId === 'string') &&
+    (value.roomId === undefined || typeof value.roomId === 'string') &&
     (value.participantName === undefined || typeof value.participantName === 'string')
   );
 }

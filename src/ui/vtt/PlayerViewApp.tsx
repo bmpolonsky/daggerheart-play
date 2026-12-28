@@ -21,6 +21,9 @@ import { diceAnimationContextKey, shouldAnimateInitialDiceRoll } from '../../dom
 import { nowIso } from '../../core/utils/date';
 import { normalizeSceneBackgroundFraming, sceneBackgroundTransform } from '../../domain/tabletop/sceneBackground';
 import { localPlayers, bardService, gameService, characterService, contentService, encounterService, feedService, p2pSessionService, rollLogService, sceneTableService } from '../../services/serviceRegistry';
+import { creationDraftKey } from '../../services/p2p/PlayerHeroCreation';
+import { toastService } from '../../services/ToastService';
+import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { wizardDraftKey } from '../../services/WizardDraft';
 import { CharacterBuilderModal } from '../characters/CharacterBuilderModal';
 import { CharacterEditor } from '../characters/CharacterEditor';
@@ -108,6 +111,8 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
   }, []);
   const acceptedRouteUrlRef = useRef(typeof window === 'undefined' ? '' : locationSignature());
   const quickToolsOpen = role === 'gm' && routedUi.toolsOpen && (routedUi.toolsTab === 'npc' || routedUi.toolsTab === 'names');
+  const [stopCreation, setStopCreation] = useState<string | null>(null);
+  const creationStatus = useStream(p2pSessionService.playerCreation$);
   const [playerCharacterBuilderOpen, setPlayerCharacterBuilderOpen] = useState(false);
   const [editingCharacterId, setEditingCharacterId] = useState<string | null>(null);
   const [contentPreviewItem, setContentPreviewItem] = useState<TableFeedItem | null>(null);
@@ -376,19 +381,31 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
           : { toolsTab: 'combat' as const };
     commitRoutedUi({ toolsOpen: true, ...destination });
   }, [commitRoutedUi]);
-  const createPlayerCharacterFromBuilder = useCallback((input: Partial<Character> & { className?: DaggerheartClass }) => {
+  const remoteCreation = role === 'player' && !localPlayerMode && !!sessionRoomId;
+  const creationKey = remoteCreation && selectedPlayerSeatId
+    ? creationDraftKey({ roomId: sessionRoomId, gameId: game.id, participantId: selectedPlayerSeatId })
+    : wizardDraftKey(localPlayerMode ? 'local-player' : game.id, mutationActor);
+  const sending = remoteCreation && creationStatus?.key === creationKey ? creationStatus : null;
+  const creationBlock = !remoteCreation ? undefined
+    : !selectedPlayerSeat || waitingForSheet ? 'Место недоступно'
+    : selectedPlayerSeat.actorIds.length ? 'Мастер уже назначил героя'
+    : sending ? 'Запрос уже сохранён' : undefined;
+
+  const createPlayerCharacterFromBuilder = (input: Partial<Character> & { className?: DaggerheartClass }, form: string) => {
+    if (remoteCreation) {
+      if (creationBlock || !p2pSessionService.queuePlayerHero(creationKey, form, input)) {
+        toastService.show('Не удалось сохранить запрос. Проверьте место игрока и хранилище браузера.', 'error');
+        return false;
+      }
+      setPlayerCharacterBuilderOpen(false);
+      return 'queued' as const;
+    }
     setPlayerCharacterBuilderOpen(false);
     if (localPlayerMode) {
       localPlayers.add(input, contentAccessForGame(gameService.game$.get()));
       setPanelOpen(true);
       setMobileLayer('sheet');
       return;
-    }
-    if (role === 'player' && p2pSessionService.isConnectedPlayerSession()) {
-      return p2pSessionService.submitPlayerCharacterCreate({
-        draft: input,
-        participantName: selectedPlayerName ?? input.playerName ?? input.name
-      });
     }
     const character = characterService.createCharacter({
       ...input,
@@ -403,7 +420,7 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
     } else {
       openActor({ kind: 'character', actorId: character.id });
     }
-  }, [openActor, role, selectedPlayerName, selectedPlayerSeatId]);
+  };
   const previewHandout = useCallback((handout: Parameters<typeof buildHandoutDraftFeedItem>[0]['handout']) => {
     setContentPreviewItem(buildHandoutDraftFeedItem({
       id: `ephemeral-handout-${handout.id}`,
@@ -613,8 +630,11 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
             adversary={displayedAdversary}
             environment={displayedEnvironment}
             character={displayedCharacter}
-            emptyActionLabel={role === 'player' ? 'Создать персонажа' : undefined}
-            emptyState={localPlayerMode ? { ...model.emptyCharacterState, title: 'Мои персонажи',
+            emptyActionLabel={sending ? 'Вернуться к черновику' : role === 'player' ? 'Создать персонажа' : undefined}
+            emptyState={sending ? { ...model.emptyCharacterState,
+              title: sending.paused ? 'Отправка приостановлена' : 'Ждём подтверждения мастера',
+              description: sending.paused ? 'Проверьте назначение героя. Черновик сохранён.' : 'Запрос сохранён. После восстановления связи отправка продолжится.'
+            } : localPlayerMode ? { ...model.emptyCharacterState, title: 'Мои персонажи',
               description: 'Герои сохраняются в этом браузере. Можно играть без комнаты.' } : model.emptyCharacterState}
             role={role}
             rosterRequestId={rosterRequestId}
@@ -631,7 +651,7 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
             onOpenPlayersSettings={role === 'gm' ? () => changeSettingsSection('players') : undefined}
             onEditCharacter={displayedCharacter ? () => setEditingCharacterId(displayedCharacter.id) : undefined}
             onOpenTool={openTool}
-            onEmptyAction={role === 'player' ? () => setPlayerCharacterBuilderOpen(true) : undefined}
+            onEmptyAction={role === 'player' ? () => sending ? setStopCreation(sending.requestId) : setPlayerCharacterBuilderOpen(true) : undefined}
             onOpenActor={openActor}
           />}
         </div>
@@ -666,9 +686,16 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
           routedSettingsSection={routedUi.settingsSection}
         />
       )}
+      {stopCreation && sending?.requestId === stopCreation && <ConfirmDialog title="Вернуться к черновику?"
+        body="Повторная отправка прекратится. Мастер всё ещё может получить предыдущий запрос. Черновик сохранится."
+        confirmLabel="Вернуться к черновику" destructive={false} onCancel={() => setStopCreation(null)}
+        onConfirm={() => {
+          setStopCreation(null);
+          if (p2pSessionService.stopPlayerHeroRetries(stopCreation)) setPlayerCharacterBuilderOpen(true);
+        }} />}
       {playerCharacterBuilderOpen && (
         <CharacterBuilderModal
-          draftKey={wizardDraftKey(localPlayerMode ? 'local-player' : game.id, mutationActor)}
+          key={creationKey} draftKey={creationKey} blocked={creationBlock}
           content={content.generic}
           classes={content.classes}
           equipment={content.equipment}

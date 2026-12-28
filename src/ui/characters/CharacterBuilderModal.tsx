@@ -41,6 +41,7 @@ import { useCharacterBuilder } from './useCharacterBuilder';
 
 export function CharacterBuilderModal({
   draftKey,
+  blocked,
   content,
   classes,
   equipment,
@@ -50,13 +51,14 @@ export function CharacterBuilderModal({
   onCreate
 }: {
   draftKey: string;
+  blocked?: string;
   content: ContentState['generic'];
   classes: ContentState['classes'];
   equipment: LibraryEquipmentItem[];
   includePlaytest?: ContentAccessInput;
   allowWorldAssets?: boolean;
   onCancel: () => void;
-  onCreate: (input: Partial<Character> & { className?: DaggerheartClass }) => void | boolean | Promise<boolean>;
+  onCreate: (input: Partial<Character> & { className?: DaggerheartClass }, form: string) => void | boolean | 'queued';
 }) {
   const builder = useCharacterBuilder({ draftKey, content, classes, equipment, includePlaytest });
   const { step, steps, fields, options, result: builderResult, selections, handlers } = builder;
@@ -126,10 +128,10 @@ export function CharacterBuilderModal({
   const warningIssues = builder.issues.filter((issue) => issue.severity === 'warning');
   const effectiveArmorEvasion = clamp((builderResult.draft.evasion ?? 0) + (selectedArmor?.evasionModifier ?? 0), 0, 99);
   const createFromWizard = () => {
-    if (!builder.canCreate) return;
-    const created = onCreate(builderResult.draft);
-    if (created instanceof Promise) void created.then(ok => { if (ok) builder.saved.clear(); });
-    else if (created !== false) builder.saved.clear();
+    if (!builder.canCreate || blocked) return;
+    const created = onCreate(builderResult.draft, builder.saved.json);
+    // Online creation is cleared by the authoritative snapshot, even after reload.
+    if (created !== false && created !== 'queued') builder.saved.clear();
   };
   const selectCard = (id: string) => {
     const apply = () => {
@@ -150,7 +152,7 @@ export function CharacterBuilderModal({
     <Dialog aria-label="Новый герой" className={`cinematic-builder ${styles.shell} ${styles.full} ${step === 'ancestry' ? ancestryStyles.ancestryWizard : step === 'traits' ? traitStyles.traitsWizard : ''}`} onClose={close}>
         <HeroSteps current={step} steps={steps} onStep={navigate} onClose={close}
           issues={blockingIssues.map(issue => builderIssueStep(issue.id))}
-          error={builder.saved.error} status={builder.saved.status}
+          error={builder.saved.error || !!blocked} status={builder.saved.error ? builder.saved.status : blocked || builder.saved.status}
           onReset={() => { setReading(''); setQuery(''); setHiddenChoicePreviewKey(''); setFromSummary(false); builder.reset(); }} />
         {pending && <ConfirmDialog title={pending.title} body={pending.body} confirmLabel="Продолжить" destructive={false}
           onCancel={() => setPending(null)} onConfirm={() => { pending.apply(); setPending(null); }} />}
@@ -493,7 +495,7 @@ export function CharacterBuilderModal({
             ) : step !== 'loadout' ? (
               <Button variant="primary" type="button" onClick={() => navigate(steps[currentStepIndex + 1].id)}>Дальше</Button>
             ) : (
-              <Button variant="primary" type="button" disabled={!builder.canCreate} onClick={createFromWizard}>Создать</Button>
+              <Button variant="primary" type="button" disabled={!builder.canCreate || !!blocked} onClick={createFromWizard}>Создать</Button>
             )}
           </div>
         </div>

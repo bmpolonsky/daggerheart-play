@@ -9,6 +9,7 @@ export function useWizardDraft<T>(slot: WizardDraft<T>, value: T, dirty = true) 
     setError(!slot.save(json));
   }, [slot, json]);
   return {
+    json,
     error,
     status: error ? 'Не удалось сохранить черновик' : !active ? '' :
       slot.restored && json === JSON.stringify(slot.initial) ? 'Черновик восстановлен' : 'Черновик сохранён',
