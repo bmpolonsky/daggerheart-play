@@ -1,3 +1,4 @@
+import { isHeroTransfer, type HeroTransfer } from '../domain/rules/heroTransfer';
 import { withSessionFeatures } from '../domain/p2p/sessionFeatures';
 import { isValidExtraDice, type ExtraDieTerm } from '../domain/rules/extraDice';
 import { isPortraitUploadMessage, type PortraitUploadMessage } from '../domain/p2p/portraitUpload';
@@ -209,6 +210,9 @@ const syncChannels = {
   playerRollAck: channel<PlayerRollAckMessage>('playerRollAck', isPlayerRollAckMessage),
   sessionCapabilities: channel<SessionCapabilitiesMessage>('sessionCapabilities', isSessionCapabilitiesMessage),
   playerDecision: channel<PlayerDecisionMessage>('playerDecision', isPlayerDecisionMessage),
+  // Distinct discriminants on the existing room channel. Older GMs ignore
+  // offers rather than treating them as unreviewed first-hero creations.
+  heroTransfer: channel<HeroTransfer>('playerCharacterCreate', isHeroTransfer),
   playerCharacterCreate: channel<PlayerCharacterCreateMessage>('playerCharacterCreate', isPlayerCharacterCreateMessage),
   snapshotRequest: channel<SnapshotRequestMessage>('snapshotRequest', isSnapshotRequestMessage),
   playerCharacterResources: channel<PlayerCharacterResourcesMessage>('actor', isPlayerCharacterResourcesMessage),
@@ -398,6 +402,14 @@ export class SyncService {
     return this.subscribeChannel(syncChannels.playerDecision, listener);
   }
 
+  publishHeroTransfer(message: HeroTransfer, target: string) {
+    return this.publishChannel(syncChannels.heroTransfer, message, target);
+  }
+
+  subscribeHeroTransfers(listener: (value: HeroTransfer, event: SyncEvent, context?: SyncEventContext) => void) {
+    return this.subscribeChannel(syncChannels.heroTransfer, listener);
+  }
+
   async publishPlayerCharacterCreate(message: PlayerCharacterCreateMessage): Promise<boolean> {
     return this.publishChannel(syncChannels.playerCharacterCreate, message);
   }
@@ -454,7 +466,7 @@ export class SyncService {
     try {
       const peerId = (this.transport as SyncTransport & { peerId?: string }).peerId;
       const advertised = this.mode === 'authority' && peerId ? withSessionFeatures(snapshot, peerId) : snapshot;
-      await this.transport.publish(this.createEvent('snapshot', advertised), targetPeer);
+      await this.transport.publish(this.createEvent('snapshot', { ...advertised, heroOffersV1: true }), targetPeer);
     } catch (error) {
       this.reportNetworkError(error, 'publish', { eventKind: 'snapshot', targetPeer });
       throw error;

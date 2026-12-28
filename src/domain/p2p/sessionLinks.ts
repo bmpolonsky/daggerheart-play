@@ -34,6 +34,12 @@ export function normalizeSessionRoomId(roomId: string, fallback = createFallback
   return (roomId.trim() || fallback).toUpperCase();
 }
 
+export function buildHeroPreparationUrl(input: Pick<PlayerInviteUrlInput, 'origin' | 'basePath'>): string {
+  const link = new URL(baseRootPath(input.basePath), input.origin);
+  link.hash = '/local-player';
+  return link.toString();
+}
+
 export function buildPlayerInviteUrl(input: PlayerInviteUrlInput): string {
   const roomId = buildPlayerInviteRoomCode(input.roomId, input.networkSettings);
   const invite = new URL(baseRootPath(input.basePath), input.origin);

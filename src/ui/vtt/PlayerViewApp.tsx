@@ -1,4 +1,5 @@
 /** @jsxImportSource preact */
+import { HeroInbox } from './playerView/HeroTransfer';
 import { LocalPlayersDialog } from './playerView/LocalPlayerTools';
 import { consumeMobilePreviewHistory } from '../../app/mobilePreviewHistory';
 import { contentAccessForGame } from '../../domain/content/access';
@@ -511,6 +512,7 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
         selectedPlayerSeatId={selectedPlayerSeatId}
         sessionRoomId={sessionRoomId}
       />}
+      {role === 'gm' && <HeroInbox />}
       {localPlayerMode && <LocalPlayersDialog
         onCreate={() => setPlayerCharacterBuilderOpen(true)}
         onSelected={() => {

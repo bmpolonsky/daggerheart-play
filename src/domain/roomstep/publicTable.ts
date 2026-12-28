@@ -94,5 +94,6 @@ export function publicTable(source: PersistedState, frame?: RoomBard | null): Pe
   });
   view.sceneTable.assets = Object.fromEntries(Object.entries(table.assets)
     .filter(([id]) => ids.has(id) && !id.startsWith('bard:')).map(([id, asset]) => [id, publicRoomAsset(asset)]));
-  return bard ? { ...view, bard } : view;
+  const advertised = { ...view, heroOffersV1: true };
+  return bard ? { ...advertised, bard } : advertised;
 }

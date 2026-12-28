@@ -1,4 +1,7 @@
 /** @jsxImportSource preact */
+import { ChooseHero } from './HeroTransfer';
+import { useStream } from '../../../core/hooks/useStream';
+import { p2pSessionService } from '../../../services/serviceRegistry';
 import type { CharacterCardSections } from './types';
 import { LocalPlayerButton } from './LocalPlayerTools';
 import { localPlayerMode } from '../../../app/routing';
@@ -23,6 +26,8 @@ export function PlayerRightPanel({
   onEmptyAction?: () => void;
   onEditCharacter?: () => void;
 }) {
+  const transfer = useStream(p2pSessionService.transfers.status$);
+  const waiting = ['sending', 'pending', 'accepted'].includes(transfer);
   if (character) {
     return <CharacterSheet character={character} cardList={cardList} role="player" onEdit={onEditCharacter} />;
   }
@@ -30,11 +35,12 @@ export function PlayerRightPanel({
     <aside className="player-character-panel player-character-panel--empty" aria-label="Персонаж игрока" data-vtt-side-panel>
       <UserRound size={22} />
       <strong>{emptyState.title}</strong>
-      <p>{emptyState.description}</p>
-      <Button className="player-character-panel__cta" variant="primary" type="button" iconBefore={<LayoutDashboard size={16} aria-hidden="true" />} onClick={onEmptyAction ?? openLobby}>
+      {!waiting && <p>{transfer === 'unavailable' ? emptyState.description
+        : 'Создайте нового героя или предложите мастеру готового из этого браузера или файла.'}</p>}
+      {!waiting && <Button className="player-character-panel__cta" variant="primary" type="button" iconBefore={<LayoutDashboard size={16} aria-hidden="true" />} onClick={onEmptyAction ?? openLobby}>
         {emptyActionLabel ?? emptyState.actionLabel}
-      </Button>
-      {localPlayerMode && <LocalPlayerButton text />}
+      </Button>}
+      {localPlayerMode ? <LocalPlayerButton text /> : <ChooseHero />}
     </aside>
   );
 }
