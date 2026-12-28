@@ -44,7 +44,7 @@ export function SessionLobby({ initialPlayerRoomId = '', inviteContext, onEnterG
   }, []);
 
   return (
-    <section className="role-entry" aria-label="Выбор роли">
+    <section className={role === 'gm' ? 'role-entry role-entry--gm' : 'role-entry'} aria-label="Выбор роли">
       <LobbyArtwork basePath={inviteContext.basePath} />
       <div className="role-entry__content">
         <Toolbar aria-label="Инструменты" className="role-entry__tools">
@@ -68,6 +68,7 @@ export function SessionLobby({ initialPlayerRoomId = '', inviteContext, onEnterG
                 density="compact"
                 lines={2}
                 leftAccessory={<HardDrive size={17} aria-hidden="true" />}
+                tooltip={activeGame?.name}
                 title={activeGame?.name || 'Без названия'}
                 subtitle={activeGame ? 'Текущая игра на этом устройстве' : 'Выберите или создайте игру'}
                 rightAccessory={<Button size="xs" variant="ghost" onClick={() => setGamesOpen(true)}>Сменить</Button>}
