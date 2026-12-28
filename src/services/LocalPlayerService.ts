@@ -111,7 +111,10 @@ export class LocalPlayerService {
     if (this.removed.has(id)) return;
     this.removed.add(id);
     try {
-      localStorage.removeItem(localLevelDraftKey(id));
+      const draftKey = localLevelDraftKey(id);
+      for (const key of Object.keys(localStorage)) {
+        if (key === draftKey || key.startsWith(draftKey + ':')) localStorage.removeItem(key);
+      }
     } catch { /* Optional browser storage may be unavailable. */ }
     this.saved.delete(id);
     this.pending.delete(id);

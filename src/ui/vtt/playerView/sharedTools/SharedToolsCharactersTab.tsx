@@ -137,7 +137,7 @@ export function SharedToolsCharactersTab({
 
             </div>
             {selectedCharacter ? (
-              <CharacterEditor onScene={Boolean(activeScene?.tokens.some(token => token.actor.kind === 'character' && token.actor.id === selectedCharacter.id))} character={selectedCharacter} content={content} role="gm" actor={actor} />
+              <CharacterEditor key={selectedCharacter.id} onScene={Boolean(activeScene?.tokens.some(token => token.actor.kind === 'character' && token.actor.id === selectedCharacter.id))} character={selectedCharacter} content={content} role="gm" actor={actor} />
             ) : (
               <EmptyState
                 className="player-tools-character-editor-empty"

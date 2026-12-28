@@ -3,6 +3,9 @@ import { storedWeaponInventoryText } from '../../domain/rules/storedWeaponPresen
 import { equipmentPickerDescription, equipmentPickerImageBackdrop } from '../../domain/content/equipmentPresentation';
 import { ListItem } from '../components/common/ListItem';
 import { toastService } from '../../services/ToastService';
+import { GearFinder } from './GearFinder';
+import { useRef } from 'preact/hooks';
+import { Toolbar } from '../components/common';
 import { Trash2 } from 'lucide-react';
 import { Button } from '../components/common/Button';
 import { NumberField, SelectField, TextAreaField, TextField } from '../components/common/Field';
@@ -16,15 +19,50 @@ import type { Character, DamageType, TraitId } from '../../domain/rules/types';
 import { useStream } from '../../core/hooks/useStream';
 import { characterService, gameService } from '../../services/serviceRegistry';
 
+export function useLoadoutNavigation(character: Character) {
+  const weapons = useRef<HTMLElement>(null);
+  const cards = useRef<HTMLElement>(null);
+  const inventory = useRef<HTMLElement>(null);
+  const groups = [
+    [weapons, 'Оружие', character.weapons.length],
+    [cards, 'Карты', character.domainCards.length],
+    [inventory, 'Инвентарь', character.inventory.length]
+  ] as const;
+  const shortcuts = (
+    <>
+      <GearFinder character={character} jump={(group, index) => {
+        const row = { weapons, cards, inventory }[group].current?.querySelectorAll<HTMLElement>('[data-gear-row]')[index];
+        if (!row) return;
+        if (row instanceof HTMLDetailsElement) row.open = true;
+        const target = row.querySelector<HTMLElement>('summary') ?? row;
+        if (target === row) target.tabIndex = -1;
+        target.focus({ preventScroll: true });
+        requestAnimationFrame(() => target.scrollIntoView({ block: 'center' }));
+      }} />
+      <Toolbar className="editor-jumps" aria-label="Перейти к разделу снаряжения">
+        {groups.map(([ref, title, count]) => (
+          <Button key={title} size="sm" onClick={() => {
+            ref.current?.focus({ preventScroll: true });
+            ref.current?.scrollIntoView({ block: 'start' });
+          }}>{title} {count}</Button>
+        ))}
+      </Toolbar>
+    </>
+  );
+  return { weapons, cards, inventory, shortcuts };
+}
+
 export function LoadoutPanel({ character, content }: { character: Character; content?: ContentState }) {
   const game = useStream(gameService.game$);
+  const { weapons, cards, inventory, shortcuts } = useLoadoutNavigation(character);
   const weaponOptions = content?.equipment.filter((item) => item.type === 'primary-weapon' || item.type === 'secondary-weapon') ?? [];
   const inventoryOptions = content?.equipment.filter((item) => item.type === 'consumable' || item.type === 'item' || item.type === 'combat-wheelchair') ?? [];
   const domainCardOptions = content?.generic.domainCards ?? [];
 
   return (
-    <div className="stack gap-lg">
-      <section className="stack">
+    <div className="stack gap-lg editor-loadout">
+      {shortcuts}
+      <section className="stack" tabIndex={-1} ref={weapons}>
         <div className="row-between">
           <h3>Оружие и атаки</h3>
           <div className="character-editor-toolbar">
@@ -40,8 +78,8 @@ export function LoadoutPanel({ character, content }: { character: Character; con
             <Button onClick={() => characterService.addWeapon(character.id)}>+ Своя атака</Button>
           </div>
         </div>
-        {character.weapons.map((weapon, index) => (
-          <details className="character-editor-item" key={weapon.id} open={index === 0}>
+        {character.weapons.map((weapon) => (
+          <details className="character-editor-item" key={weapon.id} data-gear-row>
             <summary>
               <strong>{weaponLabel(weapon.name)}</strong>
               <span>{TRAIT_LABELS[weapon.trait]} — {rangeLabel(weapon.range)} — {weapon.damageFormula}</span>
@@ -128,7 +166,7 @@ export function LoadoutPanel({ character, content }: { character: Character; con
         ))}
       </section>
 
-      <section className="stack">
+      <section className="stack" tabIndex={-1} ref={cards}>
         <div className="row-between">
           <h3>Карты доменов / способности</h3>
           <div className="character-editor-toolbar">
@@ -144,7 +182,7 @@ export function LoadoutPanel({ character, content }: { character: Character; con
           </div>
         </div>
         {character.domainCards.map((card) => (
-          <div key={card.id} className="domain-card-row">
+          <div key={card.id} data-gear-row className="domain-card-row">
             {domainCardOptions.length > 0 ? (
               <RichChoicePicker
                 label="Карта"
@@ -156,6 +194,7 @@ export function LoadoutPanel({ character, content }: { character: Character; con
             ) : (
               <strong>{card.name}</strong>
             )}
+            <span>{card.inLoadout ? 'Рука' : 'Хранилище'}</span>
             <span>{DOMAIN_LABELS[card.domain] ?? card.domain}</span>
             <span>Ур. {card.level}</span>
             <span>{card.cost ? `Цена ${card.cost}` : 'Без цены'}</span>
@@ -166,7 +205,7 @@ export function LoadoutPanel({ character, content }: { character: Character; con
         ))}
       </section>
 
-      <section className="stack">
+      <section className="stack" tabIndex={-1} ref={inventory}>
         <div className="row-between">
           <h3>Инвентарь</h3>
           <div className="character-editor-toolbar">
@@ -213,9 +252,8 @@ export function LoadoutPanel({ character, content }: { character: Character; con
             />
           </div>
         </div>
-        {character.inventory.map((item, index) => item.weapon !== undefined ? (
-          <ListItem
-            key={item.id}
+        {character.inventory.map((item) => item.weapon !== undefined ? (
+          <div key={item.id} data-gear-row><ListItem
             title={item.name}
             subtitle={isStoredWeapon(item.weapon) ? `Оружие в инвентаре — ${item.weapon.damageFormula}` : 'Данные оружия неполны. Предмет сохранён, но надеть его нельзя.'}
             detail={cleanRulesText(storedWeaponInventoryText(item)) || undefined}
@@ -229,9 +267,9 @@ export function LoadoutPanel({ character, content }: { character: Character; con
                 <Trash2 size={15} aria-hidden="true" />
               </IconButton>
             </span>}
-          />
+          /></div>
         ) : (
-          <details className="character-editor-item" key={item.id} open={index === 0}>
+          <details className="character-editor-item" key={item.id} data-gear-row>
             <summary>
               <strong>{item.name || 'Предмет без названия'}</strong>
               <span>{inventoryKindLabel(item.kind)} — {item.quantity} шт.</span>

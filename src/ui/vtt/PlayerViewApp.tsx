@@ -5,7 +5,7 @@ import { contentAccessForGame } from '../../domain/content/access';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ImageGeneratorDialog } from '../../tools/image-generator/ImageGeneratorDialog';
 import { isLocalPlayerPath, localPlayerMode, localPlayerTarget, currentRoutePathname, locationSignature } from '../../app/routing';
-import { BookOpenText, ScrollText, Swords, X } from 'lucide-react';
+import { BookOpenText, ScrollText, Swords } from 'lucide-react';
 import { useStream } from '../../core/hooks/useStream';
 import {
   buildCharacterSummary,
@@ -62,8 +62,6 @@ import type { PlayerMobileLayer, PlayerViewedActor, SharedToolsTab, TableViewRol
 import type { SceneAddTarget } from './playerView/SceneAddMenu';
 import { TabButton, Tabs } from '../components/common/Tabs';
 import { Dialog } from '../components/common/Dialog';
-import { IconButton } from '../components/common/IconButton';
-import { SectionHeader } from '../components/common/SectionHeader';
 import { CharacterSyncStatus } from './playerView/CharacterSyncStatus';
 import { ContentPreviewPanel } from './playerView/ContentPreviewPanel';
 import './playerView/player-view.css';
@@ -710,15 +708,9 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
           aria-label={role === 'player' ? 'Редактор моего персонажа' : 'Редактор персонажа'}
           onClose={() => setEditingCharacterId(null)}
         >
-          <SectionHeader
-            title={characters.entities[editingCharacterId].name}
-            actions={(
-              <IconButton variant="ghost" title="Закрыть" aria-label="Закрыть редактор персонажа" onClick={() => setEditingCharacterId(null)}>
-                <X size={17} aria-hidden="true" />
-              </IconButton>
-            )}
-          />
           <CharacterEditor
+            key={editingCharacterId}
+            onClose={() => setEditingCharacterId(null)}
             character={characters.entities[editingCharacterId]}
             content={content}
             role={role}

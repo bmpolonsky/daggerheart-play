@@ -3,8 +3,8 @@ import { normalizeContentAccess, contentAccessForGame, type ContentAccessInput }
 import { AssetImage } from '../components/common/AssetImage';
 import { assetIdFromReference, worldAssetImageSource } from '../../domain/game/assetReferences';
 import { p2pSessionService } from '../../services/serviceRegistry';
-import { BookOpen, Check, Dices, Footprints, GitBranch, Heart, Layers, Minus, Pencil, Plus, Swords, Trash2, X, Zap } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { ArrowUpCircle, BookOpen, Check, Dices, Footprints, GitBranch, Heart, History, IdCard, Layers, Minus, NotebookPen, Package, Pencil, Plus, ScrollText, SlidersHorizontal, Swords, Trash2, X, Zap } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { Avatar } from '../components/common/Avatar';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
@@ -23,13 +23,14 @@ import { RichChoicePicker, type RichChoicePickerItem } from '../components/commo
 import { SectionHeader } from '../components/common/SectionHeader';
 import { WorkspaceNav } from '../components/common/WorkspaceNav';
 import { Toolbar } from '../components/common/Toolbar';
+import editor from './CharacterEditor.module.css';
 import { HeroSteps } from './builder/HeroSteps';
 import styles from './builder/HeroWorkspace.module.css';
-import { localLevelDraftKey, wizardDraftKey } from '../../services/WizardDraft';
+import { localLevelDraftKey, WizardDraft, wizardDraftKey, matchesShape } from '../../services/WizardDraft';
 import { levelDraft, levelSteps, type LevelUpStep } from './builder/levelDraft';
 import { useWizardDraft } from './builder/useWizardDraft';
 import { localPlayerMode } from '../../app/routing';
-import { CLASS_DOMAINS, CLASS_LABELS, DAGGERHEART_CLASSES, DOMAIN_LABELS, PLAYTEST_CLASSES, TRAIT_LABELS, characterClassLabel } from '../../domain/rules/constants';
+import { CLASS_DOMAINS, CLASS_LABELS, DAGGERHEART_CLASSES, DOMAIN_LABELS, PLAYTEST_CLASSES, TRAIT_LABELS, characterClassLabel, rangeLabel } from '../../domain/rules/constants';
 import type { ContentState, GenericLibraryItem, LibraryEquipmentItem } from '../../domain/content/types';
 import {
   cleanRulesText,
@@ -58,7 +59,7 @@ import { useStream } from '../../core/hooks/useStream';
 import { TraitGrid } from './TraitGrid';
 import { ResourcePanel } from './ResourcePanel';
 import { ExperienceList } from './ExperienceList';
-import { LoadoutPanel } from './LoadoutPanel';
+import { LoadoutPanel, useLoadoutNavigation } from './LoadoutPanel';
 import { CharacterHistoryPanel } from './CharacterHistoryPanel';
 import { analyzeFeatureRules } from '../../domain/rules/featureEffects';
 import type { FeatureRuleEffect } from '../../domain/rules/featureEffects';
@@ -66,7 +67,12 @@ import { buildEffectiveCharacterStats } from '../../domain/rules/effects';
 import { RuleEffectText, ruleEffectApplicationLabel, uniqueRuleEffectMessages } from '../components/common/RuleEffectText';
 import { characterSheetCardSourceLabel } from '../../domain/rules/sidecar';
 
-type CharacterEditorSection = 'identity' | 'stats' | 'resources' | 'loadout' | 'rules' | 'notes' | 'history';
+const editorSections = [
+  ['identity', 'Образ', IdCard], ['stats', 'Характеристики', SlidersHorizontal],
+  ['resources', 'Ресурсы', Heart], ['loadout', 'Снаряжение', Package],
+  ['rules', 'Свойства', ScrollText], ['notes', 'Заметки', NotebookPen], ['history', 'История', History]
+] as const;
+type CharacterEditorSection = typeof editorSections[number][0];
 
 // Common controls are typed with Preact while this legacy editor still imports
 // React types. Both resolve to preact/compat at runtime.
@@ -77,12 +83,14 @@ export function CharacterEditor({
   content,
   role = 'gm',
   onScene,
+  onClose,
   actor
 }: {
   character: Character;
   content?: ContentState;
   role?: 'gm' | 'player';
   onScene?: boolean;
+  onClose?: () => void;
   actor?: CharacterChangeActor;
 }) {
   const [levelUpOpen, setLevelUpOpen] = useState(false);
@@ -115,10 +123,20 @@ export function CharacterEditor({
     setEditMode(true);
   };
 
+  const standalone = Boolean(onClose);
+  const heading = editorSections.find(([id]) => id === section)?.[1];
   const editingStats = editMode && section === 'stats';
 
+  const vitals = !editingStats && (
+    <div className="character-editor-vitals" aria-label="Ключевые параметры">
+      <InlineStat label="Уклонение" value={effectiveStats.evasion} />
+      <InlineStat label="Броня" value={`${Math.max(0, effectiveStats.armorScore - character.armor.markedSlots)}/${effectiveStats.armorScore}`} />
+      <InlineStat label="Мастерство" value={character.proficiency} />
+    </div>
+  );
+
   return (
-    <div className="character-editor-compact">
+    <div className={`character-editor-compact ${editor.root} ${standalone ? editor.surface : ''}`}>
       <header className="character-editor-hero">
         {editMode ? (
           <PortraitPicker character={character} allowWorldAssets={role === 'gm'} />
@@ -138,7 +156,7 @@ export function CharacterEditor({
           actions={(
             <Toolbar aria-label="Действия с персонажем">
               {onScene && <span className="hero-stage-label">На сцене</span>}
-              {character.level < 10 && <Button variant="primary" onClick={() => setLevelUpOpen(true)}>Новый уровень</Button>}
+              {character.level < 10 && <Button variant={editMode ? 'secondary' : 'primary'} iconBefore={standalone && <ArrowUpCircle size={16} aria-hidden="true" />} onClick={() => setLevelUpOpen(true)}>Новый уровень</Button>}
               <Button
                 variant={editMode ? 'primary' : 'secondary'}
                 iconBefore={editMode ? <Check size={15} aria-hidden="true" /> : <Pencil size={15} aria-hidden="true" />}
@@ -155,11 +173,11 @@ export function CharacterEditor({
             </Toolbar>
           )}
         />
-        {!editingStats && <div className="character-editor-vitals" aria-label="Ключевые параметры">
-          <InlineStat label="Уклонение" value={effectiveStats.evasion} />
-          <InlineStat label="Броня" value={`${Math.max(0, effectiveStats.armorScore - character.armor.markedSlots)}/${effectiveStats.armorScore}`} />
-          <InlineStat label="Мастерство" value={character.proficiency} />
-        </div>}
+        {standalone ? (
+          <IconButton className={editor.close} variant="ghost" size="action" title="Закрыть" aria-label="Закрыть редактор персонажа" onClick={onClose}>
+            <X size={20} aria-hidden="true" />
+          </IconButton>
+        ) : vitals}
       </header>
 
       {deleteOpen && (
@@ -176,20 +194,23 @@ export function CharacterEditor({
 
       {levelUpOpen && <LevelUpPanel key={draftKey + ':' + character.level + ':' + draftVersion} draftKey={draftKey} onReset={() => setDraftVersion(v => v + 1)} character={character} content={content} domains={domains} includePlaytest={includePlaytest} role={role} actor={actor} onClose={() => setLevelUpOpen(false)} />}
 
-      {editMode && role === 'player' && (
-        <Notice tone="warning">
-          Свободное редактирование обходит игровые ограничения и записывается в историю. Для повышения по правилам используйте «Новый уровень».
-        </Notice>
-      )}
-
-      <WorkspaceNav label="Разделы листа персонажа" className="character-editor-tabs" active={section}
-        items={([
-          ['identity', 'Образ'], ['stats', 'Характеристики'], ['resources', 'Ресурсы'],
-          ['loadout', 'Снаряжение'], ['rules', 'Свойства'], ['notes', 'Заметки'], ['history', 'История']
-        ] as const).map(([id, label]) => ({ id, label, onSelect: () => setSection(id) }))}
+      <WorkspaceNav label="Разделы листа персонажа" className={`character-editor-tabs ${editor.nav}`} active={section}
+        variant={standalone ? 'rail' : 'inline'}
+        items={editorSections.map(([id, label, Icon]) => ({
+          id, label, icon: standalone && <Icon size={18} aria-hidden="true" />, onSelect: () => setSection(id)
+        }))}
       />
 
-      <div className="character-editor-workspace">
+      <div className={`character-editor-workspace ${editor.body} ${standalone ? 'dh-scroll' : ''}`} key={section}>
+        {standalone && <div className={editor.sectionHead}>
+          {section !== 'rules' && section !== 'history' && <h3>{heading}</h3>}
+          {(section === 'resources' || section === 'stats') && vitals}
+        </div>}
+        {editMode && role === 'player' && (
+          <Notice tone="warning" className={editor.warning}>
+            Свободное редактирование обходит игровые ограничения и записывается в историю. Для повышения по правилам используйте «Новый уровень».
+          </Notice>
+        )}
         {section === 'identity' && !editMode && <CharacterIdentitySummary character={character} />}
         {section === 'identity' && editMode && (
           <section className="character-editor-section" aria-label="Образ персонажа">
@@ -197,51 +218,59 @@ export function CharacterEditor({
               <TextField label="Имя" value={character.name} onChange={(event) => characterService.updateIdentity(character.id, { name: event.currentTarget.value })} />
               <TextField label="Местоимения" value={character.pronouns} onChange={(event) => characterService.updateIdentity(character.id, { pronouns: event.currentTarget.value })} />
             </div>
+            <Story character={character} />
           </section>
         )}
 
         {section === 'stats' && !editMode && <CharacterStatsSummary character={character} />}
         {section === 'stats' && editMode && (
           <section className="character-editor-section character-editor-section--stats" aria-label="Характеристики персонажа">
-            <div className="character-editor-stats-layout">
-              <TraitGrid character={character} />
-              <div className="character-editor-statline" aria-label="Пороги урона">
-                <InlineStat label="Ощутимый" value={effectiveStats.thresholds.major} />
-                <InlineStat label="Тяжелый" value={effectiveStats.thresholds.severe} />
-              </div>
-            </div>
-            <Checkbox
-              label="Броня надета"
-              className="character-editor-armor-toggle"
-              boxPosition="start"
-              checked={character.armor.equipped !== false}
-              onChange={(event) => characterService.setArmorEquipped(character.id, event.currentTarget.checked)}
-            />
-            <div className="grid-3 character-editor-combat-fields">
-              <NumberField label="Базовое уклонение" aria-label="Базовое уклонение" hint={`Итог: ${effectiveStats.evasion}`} title="Без бонусов брони и свойств." aria-description="Без бонусов брони и свойств; итог показан рядом с полем." value={character.evasion} onChange={(event) => characterService.updateEvasion(character.id, Number(event.currentTarget.value))} />
-              <NumberField label="Мастерство" value={character.proficiency} onChange={(event) => characterService.updateProficiency(character.id, Number(event.currentTarget.value))} />
-              {armorOptions.length > 0 ? (
-                <RichChoicePicker
-                  label={`Броня (${Math.max(0, effectiveStats.armorScore - character.armor.markedSlots)}/${effectiveStats.armorScore})`}
-                  value={selectedArmorId}
-                  placeholder={armorLabel(character.armor.name)}
-                  items={armorOptions.map((item) => ({
-                    id: item.id,
-                    title: item.name,
-                    subtitle: item.armorScore === null ? undefined : `Броня ${item.armorScore}`,
-                    description: item.featureText,
-                    imageUrl: item.imageUrl
-                  }))}
-                  onChange={(itemId) => {
-                    const item = armorOptions.find((candidate) => candidate.id === itemId);
-                    if (!item) { setArmorSelectionError('Выбранная броня больше недоступна в каталоге.'); return; }
-                    const result = characterService.replaceArmorFromEquipment(character.id, item);
-                    setArmorSelectionError(result.message ?? null);
-                  }}
+            <div className={editor.stats}>
+              <section>
+                <h4>Базовые значения</h4>
+                <TraitGrid character={character} draftKey={draftKey} />
+                <div className="grid-3 character-editor-combat-fields">
+                  <NumberField label="Базовое уклонение" aria-label="Базовое уклонение" hint={`Итог: ${effectiveStats.evasion}`} title="Без бонусов брони и свойств." aria-description="Без бонусов брони и свойств; итог показан рядом с полем." value={character.evasion} onChange={(event) => characterService.updateEvasion(character.id, Number(event.currentTarget.value))} />
+                  <NumberField label="Мастерство" value={character.proficiency} onChange={(event) => characterService.updateProficiency(character.id, Number(event.currentTarget.value))} />
+                </div>
+              </section>
+              <section>
+                <h4>Защита</h4>
+                <Checkbox
+                  label="Броня надета"
+                  className="character-editor-armor-toggle"
+                  boxPosition="start"
+                  checked={character.armor.equipped !== false}
+                  onChange={(event) => characterService.setArmorEquipped(character.id, event.currentTarget.checked)}
                 />
-              ) : <TextField label={`Броня (${Math.max(0, effectiveStats.armorScore - character.armor.markedSlots)}/${effectiveStats.armorScore})`} value={armorLabel(character.armor.name)} onChange={(event) => characterService.updateArmor(character.id, { name: event.currentTarget.value }, false)} />}
+                {armorOptions.length > 0 ? (
+                  <RichChoicePicker
+                    label={`Броня (${Math.max(0, effectiveStats.armorScore - character.armor.markedSlots)}/${effectiveStats.armorScore})`}
+                    value={selectedArmorId}
+                    placeholder={armorLabel(character.armor.name)}
+                    items={armorOptions.map((item) => ({
+                      id: item.id,
+                      title: item.name,
+                      subtitle: item.armorScore === null ? undefined : `Броня ${item.armorScore}`,
+                      description: item.featureText,
+                      imageUrl: item.imageUrl
+                    }))}
+                    onChange={(itemId) => {
+                      const item = armorOptions.find((candidate) => candidate.id === itemId);
+                      if (!item) { setArmorSelectionError('Выбранная броня больше недоступна в каталоге.'); return; }
+                      const result = characterService.replaceArmorFromEquipment(character.id, item);
+                      setArmorSelectionError(result.message ?? null);
+                    }}
+                  />
+                ) : <TextField label={`Броня (${Math.max(0, effectiveStats.armorScore - character.armor.markedSlots)}/${effectiveStats.armorScore})`} value={armorLabel(character.armor.name)} onChange={(event) => characterService.updateArmor(character.id, { name: event.currentTarget.value }, false)} />}
+                {armorSelectionError && <Notice tone="error" role="alert">{armorSelectionError}</Notice>}
+                <div className={`character-editor-statline ${editor.protection}`} aria-label="Пороги урона">
+                  <InlineStat label="Ощутимый" value={effectiveStats.thresholds.major} />
+                  <InlineStat label="Тяжелый" value={effectiveStats.thresholds.severe} />
+                  <InlineStat label="Уклонение" value={effectiveStats.evasion} />
+                </div>
+              </section>
             </div>
-            {armorSelectionError && <Notice tone="error" role="alert">{armorSelectionError}</Notice>}
             <details className="character-editor-advanced">
               <summary>Тонкая настройка брони и порогов</summary>
               <Notice tone="info">
@@ -309,7 +338,7 @@ export function CharacterEditor({
           </section>
         )}
 
-        {section === 'rules' && <CharacterRuleEffectsSummary character={character} editable={editMode} />}
+        {section === 'rules' && <CharacterRuleEffectsSummary character={character} draftKey={draftKey} editable={editMode} />}
 
         {section === 'notes' && !editMode && (
           <section className="character-editor-section" aria-label="Заметки персонажа">
@@ -333,6 +362,19 @@ export function CharacterEditor({
   );
 }
 
+function Story({ character }: { character: Character }) {
+  const { appearance, demeanor, backstory } = character.description ?? {};
+  const entries = [
+    ['Внешность', appearance], ['Манеры', demeanor], ['Предыстория', backstory],
+    ...(character.backgroundAnswers ?? []).map(item => [item.prompt, item.answer]),
+    ...(character.connections ?? []).map(item => [[item.targetName, item.prompt].filter(Boolean).join(' — '), item.answer])
+  ].filter(([, text]) => text?.trim());
+  if (!entries.length) return null;
+  return <dl className={editor.story}>{entries.map(([label, text], i) => (
+    <div key={i}><dt>{label}</dt><dd>{text}</dd></div>
+  ))}</dl>;
+}
+
 function CharacterIdentitySummary({ character }: { character: Character }) {
   return (
     <section className="character-editor-section" aria-label="Образ персонажа">
@@ -342,6 +384,7 @@ function CharacterIdentitySummary({ character }: { character: Character }) {
       <ListItem title="Родословная" value={character.ancestry || 'Не выбрана'} />
       <ListItem title="Сообщество" value={character.community || 'Не выбрано'} />
       {character.pronouns && <ListItem title="Местоимения" value={character.pronouns} />}
+      <Story character={character} />
     </section>
   );
 }
@@ -366,7 +409,7 @@ function CharacterStatsSummary({ character }: { character: Character }) {
   );
 }
 
-function CharacterRuleEffectsSummary({ character, editable }: { character: Character; editable: boolean }) {
+function CharacterRuleEffectsSummary({ character, editable, draftKey }: { character: Character; editable: boolean; draftKey: string }) {
   const [editingCard, setEditingCard] = useState<CharacterSheetCard | null | 'new'>(null);
   const [deleteCard, setDeleteCard] = useState<CharacterSheetCard | null>(null);
   const features = character.sheetCards.flatMap((card) => {
@@ -431,6 +474,7 @@ function CharacterRuleEffectsSummary({ character, editable }: { character: Chara
       ))}
       {editingCard && (
         <CustomFeatureDialog
+          draftKey={draftKey + ':feature:' + JSON.stringify(editingCard === 'new' ? null : editingCard.id)}
           card={editingCard === 'new' ? null : editingCard}
           onClose={() => setEditingCard(null)}
           onSave={(input) => {
@@ -456,34 +500,53 @@ function CharacterRuleEffectsSummary({ character, editable }: { character: Chara
 }
 
 function CustomFeatureDialog({
+  draftKey,
   card,
   onClose,
   onSave
 }: {
+  draftKey: string;
   card: CharacterSheetCard | null;
   onClose: () => void;
   onSave: (input: Pick<CharacterSheetCard, 'name' | 'subtitle' | 'text'>) => void;
 }) {
-  const [name, setName] = useState(card?.name ?? '');
-  const [subtitle, setSubtitle] = useState(card?.subtitle ?? '');
-  const [text, setText] = useState(card?.text ?? '');
+  const [slot] = useState(() => {
+    const original = { name: card?.name ?? '', subtitle: card?.subtitle ?? '', text: card?.text ?? '' };
+    const defaults = { base: JSON.stringify(original), ...original };
+    return new WizardDraft(draftKey, defaults, (value): value is typeof defaults =>
+      matchesShape(value, defaults) && (value as typeof defaults).base === defaults.base);
+  });
+  // The nested dialog must own Escape even before the next animation frame.
+  const body = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { body.current?.querySelector<HTMLInputElement>('[data-dialog-autofocus]')?.focus(); }, []);
+  const [name, setName] = useState(slot.initial.name);
+  const [subtitle, setSubtitle] = useState(slot.initial.subtitle);
+  const [text, setText] = useState(slot.initial.text);
+  const saved = useWizardDraft(slot, { base: slot.initial.base, name, subtitle, text });
   const effects = useMemo(() => uniqueRuleEffectMessages(analyzeFeatureRules(text).effects), [text]);
   const canSave = name.trim().length > 0 && text.trim().length > 0;
 
+  const [discard, setDiscard] = useState(false);
+  const dirty = name !== (card?.name ?? '') || subtitle !== (card?.subtitle ?? '') || text !== (card?.text ?? '');
+  const close = () => dirty ? setDiscard(true) : onClose();
+
   return (
-    <Dialog className="character-custom-feature-dialog" aria-label={card ? `Редактирование свойства ${card.name}` : 'Новое свойство'} onClose={onClose}>
+    <Dialog className="character-custom-feature-dialog" aria-label={card ? `Редактирование свойства ${card.name}` : 'Новое свойство'} onClose={close}>
+      {discard && <ConfirmDialog title="Закрыть без сохранения?" body="Изменения свойства будут потеряны."
+        confirmLabel="Закрыть" cancelLabel="Продолжить правку" onCancel={() => setDiscard(false)} onConfirm={() => { saved.clear(); onClose(); }} />}
       <SectionHeader
         title={card ? 'Редактировать свойство' : 'Новое свойство'}
         actions={(
-          <IconButton size="sm" variant="ghost" title="Закрыть" aria-label="Закрыть редактор свойства" onClick={onClose}>
+          <IconButton size="sm" variant="ghost" title="Закрыть" aria-label="Закрыть редактор свойства" onClick={close}>
             <X size={16} aria-hidden="true" />
           </IconButton>
         )}
       />
-      <div className="character-custom-feature-dialog__body">
-        <TextField autoFocus label="Название" value={name} onChange={(event) => setName(event.currentTarget.value)} />
-        <TextField label="Источник или тип" value={subtitle} onChange={(event) => setSubtitle(event.currentTarget.value)} />
-        <TextAreaField label="Текст правила" rows={10} value={text} onChange={(event) => setText(event.currentTarget.value)} />
+      <div ref={body} className="character-custom-feature-dialog__body">
+        <small role="status">{saved.status || 'Черновик сохраняется на устройстве'}</small>
+        <TextField data-dialog-autofocus label="Название" value={name} onInput={(event) => setName(event.currentTarget.value)} />
+        <TextField label="Источник или тип" value={subtitle} onInput={(event) => setSubtitle(event.currentTarget.value)} />
+        <TextAreaField label="Текст правила" rows={10} value={text} onInput={(event) => setText(event.currentTarget.value)} />
         <section className="character-custom-feature-dialog__preview" aria-label="Распознанные эффекты свойства">
           <SectionHeader title="Распознано" />
           {effects.length === 0 ? (
@@ -499,8 +562,11 @@ function CustomFeatureDialog({
         </section>
       </div>
       <Toolbar className="character-custom-feature-dialog__actions" aria-label="Сохранение свойства">
-        <Button size="sm" variant="ghost" onClick={onClose}>Отмена</Button>
-        <Button size="sm" variant="primary" disabled={!canSave} onClick={() => onSave({ name: name.trim(), subtitle: subtitle.trim(), text: text.trim() })}>Сохранить</Button>
+        <Button size="sm" variant="ghost" onClick={close}>Отмена</Button>
+        <Button size="sm" variant="primary" disabled={!canSave} onClick={() => {
+          onSave({ name: name.trim(), subtitle: subtitle.trim(), text: text.trim() });
+          saved.clear();
+        }}>Сохранить</Button>
       </Toolbar>
     </Dialog>
   );
@@ -528,29 +594,35 @@ function renderRuleEffectProse(text: string, effects: readonly FeatureRuleEffect
 }
 
 function CharacterLoadoutSummary({ character }: { character: Character }) {
+  const { weapons, cards, inventory, shortcuts } = useLoadoutNavigation(character);
   return (
-    <section className="character-editor-section" aria-label="Снаряжение персонажа">
-      <SectionHeader title="Оружие" />
-      {character.weapons.map((weapon) => (
-        <ListItem
-          key={weapon.id}
-          title={weapon.name}
-          subtitle={`${TRAIT_LABELS[weapon.trait]} — ${weapon.range} — Базовый урон: ${weapon.damageFormula}`}
-        />
-      ))}
-      <SectionHeader title="Карты доменов" />
-      {character.domainCards.map((card) => (
-        <ListItem
-          key={card.id}
-          title={card.name}
-          subtitle={`${DOMAIN_LABELS[card.domain] ?? card.domain} — уровень ${card.level}`}
-          value={card.inLoadout ? 'Рука' : 'Хранилище'}
-        />
-      ))}
-      <SectionHeader title="Инвентарь" />
-      {character.inventory.map((item) => (
-        <ListItem key={item.id} title={item.name} subtitle={cleanRulesText(storedWeaponInventoryText(item)) || undefined} value={item.quantity} />
-      ))}
+    <section className="character-editor-section editor-loadout" aria-label="Снаряжение персонажа">
+      {shortcuts}
+      <section tabIndex={-1} ref={weapons}>
+        <SectionHeader title="Оружие" />
+        {character.weapons.map((weapon) => (
+          <div key={weapon.id} data-gear-row><ListItem
+            title={weapon.name}
+            subtitle={`${TRAIT_LABELS[weapon.trait]} — ${rangeLabel(weapon.range)} — Базовый урон: ${weapon.damageFormula}`}
+          /></div>
+        ))}
+      </section>
+      <section tabIndex={-1} ref={cards}>
+        <SectionHeader title="Карты доменов" />
+        {character.domainCards.map((card) => (
+          <div key={card.id} data-gear-row><ListItem
+            title={card.name}
+            subtitle={`${DOMAIN_LABELS[card.domain] ?? card.domain} — уровень ${card.level}`}
+            value={card.inLoadout ? 'Рука' : 'Хранилище'}
+          /></div>
+        ))}
+      </section>
+      <section tabIndex={-1} ref={inventory}>
+        <SectionHeader title="Инвентарь" />
+        {character.inventory.map((item) => (
+          <div key={item.id} data-gear-row><ListItem title={item.name} subtitle={cleanRulesText(storedWeaponInventoryText(item)) || undefined} value={item.quantity} /></div>
+        ))}
+      </section>
     </section>
   );
 }

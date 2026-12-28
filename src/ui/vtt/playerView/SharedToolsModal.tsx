@@ -259,7 +259,7 @@ function SharedToolsPlayerCharacterTabHost({ characterId }: { characterId: strin
 
   return (
     <section className="player-tools-section player-tools-character-editor" aria-label="Мой персонаж">
-      <CharacterEditor character={character} content={content} role="player" />
+      <CharacterEditor key={character.id} character={character} content={content} role="player" />
     </section>
   );
 }
