@@ -806,10 +806,10 @@ function LevelUpPanel({
   const steps = needsDetails || step === 'details' ? levelSteps : levelSteps.filter(item => item.id !== 'details');
   const currentStepIndex = Math.max(0, steps.findIndex(item => item.id === step));
   const forecast = [
-    ['Раны', character.hp.max, plan.expectedHpMax],
-    ['Стресс', character.stress.max, plan.expectedStressMax],
-    ['Уклонение', character.evasion, plan.expectedEvasion],
-    ['Мастерство', character.proficiency, plan.expectedProficiency]
+    ['Раны', Heart, character.hp.max, plan.expectedHpMax],
+    ['Стресс', Zap, character.stress.max, plan.expectedStressMax],
+    ['Уклонение', Footprints, character.evasion, plan.expectedEvasion],
+    ['Мастерство', Swords, character.proficiency, plan.expectedProficiency]
   ] as const;
   const goPrevious = () => {
     setApplyIssues([]);
@@ -866,9 +866,9 @@ function LevelUpPanel({
                   </span>
                 </header>
                 <div className={styles.forecast} aria-label="Базовые показатели после повышения" role="group" aria-live="polite">
-                  {forecast.map(([label, before, after]) =>
+                  {forecast.map(([label, Icon, before, after]) =>
                     <div key={label} data-changed={before !== after}>
-                      <span>{label}</span>
+                      <span><Icon aria-hidden="true" size={17} />{label}</span>
                       <strong>{before !== after && <span>{before} → </span>}{after}</strong>
                     </div>)}
                 </div>

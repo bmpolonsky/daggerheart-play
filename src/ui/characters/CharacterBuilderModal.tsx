@@ -2,7 +2,7 @@ import { cleanLibraryHtmlText } from '../../domain/content/libraryPresentation';
 import { type ContentAccessInput } from '../../domain/content/access';
 import { assetIdFromReference, worldAssetImageSource } from '../../domain/game/assetReferences';
 import { p2pSessionService } from '../../services/serviceRegistry';
-import { Sparkles, Eye, Undo2, ArrowLeftRight } from 'lucide-react';
+import { Sparkles, Eye, Undo2, ArrowLeftRight, Heart, Footprints, Check } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { clamp } from '../../core/utils/clamp';
 import type { ContentState, LibraryEquipmentItem } from '../../domain/content/types';
@@ -211,7 +211,7 @@ export function CharacterBuilderModal({
 
           <div ref={workspace} key={step} className={`cinematic-builder-workspace ${reading ? styles.reading : styles.listFirst} ${visibleChoicePreview ? 'dh-has-choice-detail' : ''}`} role="region" aria-label="Выборы создания героя">
             {step === 'class' && (
-              <section className="cinematic-builder-step" role="group" aria-label="Шаг: Класс">
+              <section className={`cinematic-builder-step ${styles.classes}`} role="group" aria-label="Шаг: Класс">
                 <header className="cinematic-builder-step-head">
                   <h3 className="cinematic-builder-title">Выберите класс</h3>
                   <SearchField aria-label="Поиск класса" placeholder="Класс или домен" value={query} onInput={e => setQuery(e.currentTarget.value)} />
@@ -231,8 +231,9 @@ export function CharacterBuilderModal({
                         {item.imageUrl && <AssetImage src={item.imageUrl} alt="" />}
                         <strong className="cinematic-card-title">{item.name}</strong>
                         <span className="cinematic-card-meta">{item.domains.map(domainLabel).join(' + ')}</span>
-                        {item.evasion != null && item.hp != null && <span className={`cinematic-card-body ${styles.stats}`}><span>Уклонение {item.evasion}</span> <span>Раны {item.hp}</span></span>}
+                        {item.evasion != null && item.hp != null && <span className={`cinematic-card-body ${styles.stats}`}><span><Footprints size={14} aria-hidden="true" />Уклонение <b>{item.evasion}</b></span> <span><Heart size={14} aria-hidden="true" />Раны <b>{item.hp}</b></span></span>}
                       </ChoiceCard>
+                      {selectedClassOption?.id === item.id && <span className={styles.picked} aria-hidden="true"><Check size={16} strokeWidth={3}/></span>}
                       <IconButton variant="ghost" aria-label={`Описание класса «${item.name}»`} title="Посмотреть класс" onClick={event => read(item.id, event.currentTarget)}><Eye size={17} /></IconButton>
                     </div>
                   ))}

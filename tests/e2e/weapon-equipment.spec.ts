@@ -61,13 +61,13 @@ test('wizard explicit no-secondary choice survives a two-handed primary and back
   const equipment = builder.getByRole('group', { name: 'Шаг: Стартовая экипировка', exact: true });
   const chooseHand = (name: RegExp) => equipment.getByRole('group', { name: 'Комплект' }).getByRole('button', { name }).click();
   await chooseHand(/^Оружие/);
-  const sword = equipment.getByRole('button').filter({ has: page.getByText('Палаш', { exact: true }) });
+  const sword = equipment.getByRole('button', { name: /^Палаш / });
   await sword.click();
   await chooseHand(/^Вторая рука/);
   const none = equipment.getByRole('button', { name: 'Без второго оружия', exact: true });
   await none.click();
   await chooseHand(/^Оружие/);
-  await equipment.getByRole('button').filter({ has: page.getByText('Длинный Лук', { exact: true }) }).click();
+  await equipment.getByRole('button', { name: /^Длинный Лук / }).click();
   await expect(none).toHaveCount(0);
   await expect(equipment.getByRole('button', { name: /^Вторая рука/ })).toBeDisabled();
   await sword.click();

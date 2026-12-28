@@ -59,13 +59,6 @@
 .option > button:last-child { position:absolute; top:4px; right:3px; }
 .shell .option .stats { display:flex; flex-wrap:wrap; column-gap:12px; align-self:end; color:var(--dh-text-body); font-size:var(--dh-font-caption); line-height:1.3; }
 .shell :global(.dh-choice-grid):has(.option) { grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr)); }
-@media(min-width:1280px) {
-  .shell :global(.dh-choice-grid):has(.stats) { grid-template-columns:repeat(auto-fill,minmax(219px,1fr)); }
-  .shell .option:has(.stats) > :global(.dh-choice-card) { grid-template-columns:52px minmax(0,1fr); gap:4px 10px; padding:10px 36px 10px 10px; }
-  .shell .option:has(.stats) > :global(.dh-choice-card) > img { width:52px; height:82px; }
-  .shell .option .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(88px,1fr)); margin-right:-27px; }
-  .shell .option:has(.stats) :global(.cinematic-card-meta) { margin-right:-20px; }
-}
 .shell :global(.dh-choice-grid) :global(.cinematic-card-body) { font-size:var(--dh-font-meta); -webkit-line-clamp:3; display:-webkit-box; -webkit-box-orient:vertical; overflow:hidden; max-height:4.35em; line-height:1.45; }
 .shell :global(.dh-choice-grid:not(.dh-choice-grid--equipment) > .dh-choice-card) { max-height:170px; overflow:hidden; }
 .shell:global(.character-level-up-wizard) :global(.cinematic-builder-panel) { padding:20px; }
@@ -146,7 +139,10 @@
 }
 .shell :global(.dh-choice-grid--media) .option > :global(.dh-choice-card) { row-gap:7px; }
 .shell :global(.dh-choice-grid--media) .option > :global(.dh-choice-card) > img { height:74px; }
-.shell :global(.cinematic-builder-choice-detail-copy) strong { text-transform:none; line-height:1.2; }
+.shell :global(.cinematic-builder-choice-detail-copy) strong { text-transform:none; font:800 var(--dh-font-section)/1.2 "DH Overpass",sans-serif; }
+.shell :global(.cinematic-builder-choice-detail-copy) p { color:var(--dh-text-body); font:400 var(--dh-font-ui)/1.5 "DH Overpass",sans-serif; }
+.shell :global(.cinematic-builder-choice-detail-copy) { padding:16px; gap:10px; }
+.shell :global(.cinematic-builder-choice-detail) > img { object-position:50% 21%; }
 
 /* On phones the backdrop stretches ordinary workspaces to the viewport. */
 .prompt:global(.dh-dialog) {
@@ -212,3 +208,67 @@
 @media(max-height:570px) {
   .forecast { display:none; }
 }
+
+/* Give class portraits a consistent focal area. No overlay on the rules text. */
+.classes { container:class-list / inline-size; }
+.shell .classes :global(.dh-choice-grid) { grid-template-columns:repeat(auto-fill,minmax(min(100%,206px),1fr)); grid-auto-rows:max-content; padding:3px; }
+.classes .option > :global(.dh-choice-card) {
+  display:grid;
+  padding:0 0 10px;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:clamp(84px,12dvh,122px) auto auto auto;
+  gap:5px;
+  border:none;
+  align-items:center;
+  overflow:hidden;
+}
+.classes .option > :global(.dh-choice-card) > :first-child {
+  height:100%; width:100%; border-radius:0; grid-area:1/1; object-position:50% 20%; object-fit:cover;
+}
+.classes .option > :global(.dh-choice-card) > :not(:first-child) { margin-inline:12px; }
+.classes .option > :global(.dh-choice-card) :global(.cinematic-card-title) { font-size:var(--dh-font-reading); margin-top:5px; }
+.classes .option > :global(.dh-choice-card) :global(.cinematic-card-meta) { font-size:var(--dh-font-meta); font-weight:550; line-height:1.18; }
+.classes .option > :global(.dh-choice-card[aria-pressed=true]) { box-shadow:0 0 0 2px var(--dh-text-heading); }
+.classes .option > button:last-child, .classes .picked {
+  display:grid; place-items:center; border-radius:50%; background:var(--dh-surface-base); color:var(--dh-text-heading);
+}
+.classes .option > button:last-child { top:6px; right:6px; }
+.classes .picked { position:absolute; top:8px; left:8px; width:25px; height:25px; pointer-events:none; background:var(--dh-text-heading); color:var(--dh-surface-base); }
+.shell .classes .option .stats { display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; font-size:var(--dh-font-caption); color:var(--dh-text-secondary); }
+.classes .stats span { display:inline-flex; align-items:center; gap:4px; }
+.classes .stats b { color:var(--dh-text-heading); font-weight:750; }
+@container class-list (min-width:560px) {
+  .classes :global(.cinematic-builder-step-head) { grid-template-columns:1fr minmax(200px,42%); align-items:center; }
+}
+@container class-list (max-width:430px) {
+  .classes .option > :global(.dh-choice-card) {
+    grid-template-columns:clamp(72px,25cqw,104px) minmax(0,1fr);
+    grid-template-rows:auto auto 1fr; padding:0; align-content:center; gap:5px 0; min-height:106px;
+  }
+  .classes .option > :global(.dh-choice-card) > :first-child { grid-area:1/1/-1/2; min-height:0; height:106px; }
+  .classes .option > :global(.dh-choice-card) :global(.cinematic-card-title) { margin:12px 48px 0 12px; }
+  .classes .option > :global(.dh-choice-card) :global(.cinematic-card-meta) { margin-right:43px; }
+  .classes .picked { top:auto; bottom:8px; }
+  .classes .option > button:last-child { background:transparent; top:2px; right:1px; }
+  .shell .classes .option .stats { margin-bottom:12px; }
+}
+.shell .improvements .chosen { box-shadow:inset 3px 0 var(--dh-text-heading); }
+.shell .chosen .counter button:enabled { background:var(--dh-surface-selected); }
+.shell .counter button { border-radius:50%; }
+.forecast > div > span { display:flex; align-items:center; gap:7px; }
+.forecast strong > span { font-weight:500; }
+@media(max-width:680px) {
+  .forecast > div > span svg { display:none; }
+  .forecast > div { min-width:0; padding-inline:1px; }
+  .forecast > div > span { font-size:clamp(10px,3.15vw,12px); }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .classes .option button, .improvements :global(.dh-list-item), .forecast > div {
+    transition:box-shadow 140ms ease-out,background-color 140ms ease-out;
+  }
+}
+@media(hover:hover) {
+  .classes .option > :global(.dh-choice-card:hover) { background:var(--dh-surface-selected); }
+  .classes .option > button:last-child:hover { background:var(--dh-text-heading); color:var(--dh-surface-base); }
+}
+.classes .option > button:focus-visible { outline:2px solid var(--dh-gold-400); outline-offset:1px; }
