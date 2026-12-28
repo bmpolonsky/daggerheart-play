@@ -116,7 +116,8 @@ test.describe('P2P session workflow', () => {
   for (const viewport of [{ width: 1440, height: 900 }, { width: 320, height: 568 }]) {
     test(`repeated invite copies share one floating confirmation at ${viewport.width}px`, async ({ page }, info) => {
       await page.setViewportSize(viewport);
-      await page.clock.install();
+      const start = Date.now();
+      await page.clock.install({ time: start });
       const copies: string[] = [];
       await page.exposeFunction('recordCopy', (text: string) => { copies.push(text); });
       await openGmGame(page);
@@ -134,6 +135,8 @@ test.describe('P2P session workflow', () => {
       const diagnostics = dialog.getByRole('button', { name: 'Диагностика', exact: true });
       const toast = dialog.getByRole('status').filter({ hasText: 'Ссылка скопирована.' });
       await page.evaluate(() => document.fonts.ready);
+      // Freeze after setup so screenshots and layout checks cannot consume the toast's lifetime.
+      await page.clock.pauseAt(start + 60_000);
       await copy.focus();
       const geometry = () => Promise.all([rect(dialog.locator('.p2p-health-dialog')), rect(copy), rect(diagnostics)]);
       const before = await geometry();
@@ -151,9 +154,9 @@ test.describe('P2P session workflow', () => {
       await expectInsideViewport(page, toast);
       await expectNoOverlap(toast, diagnostics);
       expect(await geometry()).toEqual(before);
-      await page.clock.fastForward(2000);
+      await page.clock.fastForward(2999);
       await expect(toast).toBeVisible();
-      await page.clock.fastForward(2000);
+      await page.clock.fastForward(1);
       await expect(page.locator('.dh-toast')).toHaveCount(0);
       expect(await geometry()).toEqual(before);
 
