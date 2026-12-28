@@ -1,4 +1,5 @@
 /** @jsxImportSource preact */
+import { localPlayerMode } from '../../../../app/routing';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Eye, EyeOff, Minus, Plus, SendHorizontal, X } from 'lucide-react';
 import { useStream } from '../../../../core/hooks/useStream';
@@ -279,7 +280,7 @@ export function PlayerLeftRail({
           </Button>
         )}
         <form className="player-chat-composer" onSubmit={(event) => { event.preventDefault(); sendMessage(); }}>
-          <TextControl tone="plain" aria-label="Сообщение в чат" value={message} onInput={(event) => setMessage(event.currentTarget.value)} placeholder={`Сообщение от ${model.character?.name ?? (role === 'gm' ? 'Мастера' : 'игрока')}`} />
+          <TextControl tone="plain" aria-label="Сообщение в чат" value={message} onInput={(event) => setMessage(event.currentTarget.value)} placeholder={localPlayerMode ? 'Личная запись в чате' : `Сообщение от ${model.character?.name ?? (role === 'gm' ? 'Мастера' : 'игрока')}`} />
           <IconButton variant="primary" size="md" type="submit" disabled={!message.trim()} aria-label="Отправить сообщение" title="Отправить сообщение">
             <SendHorizontal size={15} aria-hidden="true" />
           </IconButton>

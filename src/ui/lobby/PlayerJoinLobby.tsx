@@ -8,7 +8,7 @@ import { readStoredPlayerSeatId, writeStoredPlayerSeatId } from '../../domain/p2
 import type { Character } from '../../domain/rules/types';
 import { characterClassLabel } from '../../domain/rules/constants';
 import type { TableParticipant } from '../../domain/tabletop/types';
-import { characterService, p2pSessionService, sceneTableService } from '../../services/serviceRegistry';
+import { characterService, p2pSessionService, roomTransportAvailable, sceneTableService } from '../../services/serviceRegistry';
 import { Button, ChoiceCard, EmptyState, SectionHeader, Surface, Toolbar } from '../components/common';
 import { P2PHealthIndicator } from '../p2p/P2PHealthIndicator';
 
@@ -35,7 +35,7 @@ export function PlayerJoinLobby({ onBackToLobby, onEnterPlayerRoom, roomId, base
   const joining = session.status === 'connecting' && session.role === 'player' && session.roomId === roomId;
   const waitingForSnapshot = connectedToRoom && !session.lastSnapshotAt;
   const joinFailed = session.status === 'error' && session.role === 'player' && session.roomId === roomId && !session.connected;
-  const joinStatus = joinFailed ? 'Не удалось подключиться к игре.' : hasSnapshot
+  const joinStatus = !roomTransportAvailable ? 'В этой сборке сетевая игра недоступна.' : joinFailed ? 'Не удалось подключиться к игре.' : hasSnapshot
     ? 'Данные игры получены.'
     : snapshotWaitExpired
       ? 'Подключение установлено, но данные игры ещё не получены. Попросите мастера проверить сетевую игру.'
@@ -52,7 +52,7 @@ export function PlayerJoinLobby({ onBackToLobby, onEnterPlayerRoom, roomId, base
   useEffect(() => {
     // One automatic attempt per invitation. A failed join must stay visible
     // instead of starting a new anonymous sign-in on every status change.
-    if (connectedToRoom || joining || connectKey.current === roomId) return;
+    if (!roomTransportAvailable || connectedToRoom || joining || connectKey.current === roomId) return;
     connect();
   }, [connectedToRoom, joining, roomId, selectedSeat?.name]);
 
@@ -115,8 +115,10 @@ export function PlayerJoinLobby({ onBackToLobby, onEnterPlayerRoom, roomId, base
               {visiblePlayerSeats.length === 0 && (
                 <EmptyState
                   size="sm"
-                  actions={joinFailed && <Button size="sm" type="button" onClick={connect}>Повторить подключение</Button>}
-                  title={joinFailed ? connectionDiagnosticHint(session) : hasSnapshot ? 'Места игроков пока не созданы' : joining || connectedToRoom ? 'Получаем список игроков' : session.message}
+                  actions={!roomTransportAvailable ? <Button size="sm" type="button" onClick={onBackToLobby}>В лобби</Button>
+                    : joinFailed && <Button size="sm" type="button" onClick={connect}>Повторить подключение</Button>}
+                  title={!roomTransportAvailable ? 'Откройте приглашение на сайте игры или вернитесь в лобби для локальной игры.'
+                    : joinFailed ? connectionDiagnosticHint(session) : hasSnapshot ? 'Места игроков пока не созданы' : joining || connectedToRoom ? 'Получаем список игроков' : session.message}
                   body={hasSnapshot ? 'Попросите мастера добавить игрока в настройках игры. Список обновится автоматически.' : undefined}
                 />
               )}

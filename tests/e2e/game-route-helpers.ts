@@ -48,6 +48,7 @@ export interface IsolatedDeterministicP2PRelay {
 export interface IsolatedDeterministicP2PRelayOptions {
   viewport?: { width: number; height: number };
   binaryDelayMs?: number;
+  beforeDelivery?: (message: DeterministicRelayMessage) => Promise<void> | void;
 }
 
 /**
@@ -73,6 +74,7 @@ export async function createIsolatedDeterministicP2PRelay(
   for (const client of clients) {
     await client.page.exposeBinding('__DAGGERHEART_E2E_RELAY_SEND__', async (_source, message: DeterministicRelayMessage) => {
       messages.push(message);
+      if (options.beforeDelivery) await options.beforeDelivery(message);
       if (message.type === 'envelope' && message.envelope && typeof message.envelope === 'object') {
         const sender = (message.envelope as { sender?: { peerId?: unknown } }).sender;
         if (typeof sender?.peerId === 'string') logicalPeerIds.set(client.peerId, sender.peerId);

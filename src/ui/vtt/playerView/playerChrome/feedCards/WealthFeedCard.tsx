@@ -20,7 +20,6 @@ export function WealthFeedCard({ item }: { item: TableFeedItem }) {
   const game = useStream(gameService.game$);
   const characters = useStream(characterService.characters$);
   const character = editor ? characters.entities[editor.characterId] : null;
-  const visibleFields = WEALTH_FIELDS.filter((field) => field.kind !== 'coins' || game.showCoins);
   if (!character) return null;
 
   return (
@@ -28,19 +27,29 @@ export function WealthFeedCard({ item }: { item: TableFeedItem }) {
       <FeedCardHeader item={item} label={item.kicker} />
       <section className="feed-wealth-editor" aria-label="Редактировать деньги">
         <strong>{item.title}</strong>
-        <div className={`feed-wealth-editor__grid ${game.showCoins ? 'feed-wealth-editor__grid--coins' : ''}`}>
-          {visibleFields.map((field) => (
-            <WealthInput
-              key={field.kind}
-              characterId={character.id}
-              kind={field.kind}
-              label={field.label}
-              value={character.wealth[field.kind]}
-            />
-          ))}
-        </div>
+        <WealthFields character={character} showCoins={game.showCoins} />
       </section>
     </>
+  );
+}
+
+export function WealthFields({character, showCoins}: {
+  character: { id: string; wealth: CharacterWealth };
+  showCoins: boolean;
+}) {
+  const visibleFields = WEALTH_FIELDS.filter((field) => field.kind !== 'coins' || showCoins);
+  return (
+    <div className={`feed-wealth-editor__grid ${showCoins ? 'feed-wealth-editor__grid--coins' : ''}`}>
+      {visibleFields.map((field) => (
+        <WealthInput
+          key={field.kind}
+          characterId={character.id}
+          kind={field.kind}
+          label={field.label}
+          value={character.wealth[field.kind]}
+        />
+      ))}
+    </div>
   );
 }
 

@@ -10,6 +10,8 @@ export type ActionMenuItem = {
   id: string;
   label: string;
   icon?: ComponentChildren;
+  count?: string | number;
+  current?: boolean;
   disabled?: boolean;
   onSelect: () => void;
 };
@@ -126,7 +128,8 @@ export function ActionMenu({ ariaLabel, className = '', items, placement = 'bott
     >
       {items.map((item) => (
         <button
-          className={styles.item}
+          className={item.count != null ? `${styles.item} ${styles.counted}` : styles.item}
+          aria-current={item.current || undefined}
           disabled={item.disabled}
           key={item.id}
           role="menuitem"
@@ -138,7 +141,8 @@ export function ActionMenu({ ariaLabel, className = '', items, placement = 'bott
           }}
         >
           {item.icon && <span className={styles.icon} aria-hidden="true">{item.icon}</span>}
-          <span>{item.label}</span>
+          <span className={styles.label}>{item.label}</span>
+          {item.count != null && <span className={styles.count}>{item.count}</span>}
         </button>
       ))}
     </div>

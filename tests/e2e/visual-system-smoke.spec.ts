@@ -83,7 +83,7 @@ test.describe('dark glass visual system smoke', () => {
 
     await openGameLibrary(page);
     const modal = page.getByRole('dialog', { name: 'Библиотека игры' });
-    const nav = modal.getByRole('group', { name: 'Разделы библиотеки' });
+    const nav = modal.getByRole('group', { name: 'Разделы библиотеки', exact: true });
     const body = modal.getByLabel('Содержимое библиотеки');
 
     await expect(modal).toBeVisible();

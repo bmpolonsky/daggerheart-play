@@ -1,10 +1,12 @@
 /** @jsxImportSource preact */
+import { useStream } from '../core/hooks/useStream';
+import { PlayerRoomFinished } from '../ui/lobby/PlayerRoomFinished';
 import { useEffect } from 'preact/hooks';
-import { contentService, persistenceService, standaloneCompendium } from '../services/serviceRegistry';
+import { p2pSessionService, contentService, persistenceService, standaloneCompendium } from '../services/serviceRegistry';
 import { Suspense } from 'preact/compat';
 import { buildRoutedPlayerViewLocation, parseRoutedPlayerViewState } from '../ui/vtt/playerView/routedUiState';
 import type { ContentCollectionKey } from '../domain/content/types';
-import { appBasePath, currentRoutePathname, isCompendiumPath, routeNavigation, type NavigableRouteId, type RouteId } from './routing';
+import { playerLobbyPath, localPlayerMode, appBasePath, currentRoutePathname, isCompendiumPath, routeNavigation, type NavigableRouteId, type RouteId } from './routing';
 import { lazyRoute } from './lazyRoute';
 import { RoleEntry } from '../ui/lobby/RoleEntry';
 
@@ -44,7 +46,11 @@ export function AppRouteRenderer({ activeLocation, activeRoute, onNavigateRoute 
   // Player stores can outlive a transport. Never mount the local lobby over
   // them, including on browser Back. A fresh entry boot reads the local world.
   const path = currentRoutePathname();
-  const reboot = (activeRoute === 'entry' && persistenceService.isPlayerWorkspace)
+  const finished = useStream(p2pSessionService.finishedPlayer$);
+  const showFinish = path === playerLobbyPath && finished !== null;
+  const reboot = localPlayerMode !== (activeRoute === 'local-player')
+    || (finished !== null && !showFinish)
+    || (activeRoute === 'entry' && persistenceService.isPlayerWorkspace && !showFinish)
     || (standaloneCompendium && !isCompendiumPath(path));
   const reference = standaloneCompendium ? parseRoutedPlayerViewState(path, 'gm') : null;
   const collection = reference?.libraryCollection ?? 'rules';
@@ -55,6 +61,7 @@ export function AppRouteRenderer({ activeLocation, activeRoute, onNavigateRoute 
     }
   }, [reboot, collection]);
   if (reboot) return <RouteFallback />;
+  if (showFinish) return <PlayerRoomFinished hero={finished.hero} />;
   if (reference) {
     const select = (key: ContentCollectionKey, slug?: string | null) => {
       window.location.hash = buildRoutedPlayerViewLocation('gm', {
@@ -88,8 +95,8 @@ export function AppRouteRenderer({ activeLocation, activeRoute, onNavigateRoute 
       {(activeRoute === 'entry' || activeRoute === 'join') && (
         <RoleEntry key={activeLocation} basePath={basePath} onSelectRole={onNavigateRoute} />
       )}
-      {(activeRoute === 'game' || activeRoute === 'game-images') &&
-        <PlayerViewApp role={persistenceService.isPlayerWorkspace ? 'player' : undefined} onCloseGenerator={activeRoute === 'game-images' ? closeGenerator : undefined} />}
+      {(activeRoute === 'local-player' || activeRoute === 'game' || activeRoute === 'game-images') &&
+        <PlayerViewApp role={localPlayerMode || persistenceService.isPlayerWorkspace ? 'player' : undefined} onCloseGenerator={activeRoute === 'game-images' ? closeGenerator : undefined} />}
       {activeRoute === 'images' && <ImageGeneratorDialog standalone onClose={closeGenerator} />}
       {activeRoute === 'combat' && <CombatBuilderTool />}
       {activeRoute === 'cards' && <CardCreatorTool />}

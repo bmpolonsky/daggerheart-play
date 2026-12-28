@@ -619,7 +619,7 @@ export class PersistenceService {
     }, AUTO_PERSIST_DELAY_MS);
   }
 
-  private async flushPersistNow(): Promise<void> {
+  async flushPersistNow(): Promise<void> {
     if (typeof window === 'undefined') {
       return;
     }

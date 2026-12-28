@@ -39,6 +39,22 @@
   cursor: pointer;
 }
 
+/* The icon is optional. Keep every label out of its narrow track. */
+.label {
+  grid-column: 2;
+}
+
+.counted {
+  grid-template-columns: 18px minmax(max-content, 1fr) max-content;
+}
+
+.count {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--dh-gold-400);
+}
+
 .item:hover:not(:disabled),
 .item:focus-visible {
   outline: none;

@@ -9,13 +9,15 @@ import { domainCardRecallStressCost, planDomainCardMove, type DomainCardMoveCont
 import { domainLabel } from '../../../domain/rules/constants';
 import { automaticUsageTrackerCandidatesForCharacter, missingAutomaticUsageTrackerCandidates } from '../../../domain/rules/usageTrackers';
 import type { Character, DomainCardRecord } from '../../../domain/rules/types';
+import type { PlayerViewCharacterSummary } from '../../../domain/tabletop/playerView';
+import type { HandEntry } from '../../../domain/tabletop/abilityHand';
+import { isStoredWeapon } from '../../../domain/rules/weaponInventory';
+import { toastService } from '../../../services/ToastService';
+import { prefillCharacterRoll, prefillWeaponDamage } from './CharacterRollDialog';
+import { WealthFields } from './playerChrome/feedCards/WealthFeedCard';
+import { BeastformControls } from './BeastformControls';
 import type { TableFeedItem } from '../../../domain/tabletop/feed';
-import { characterService, gameService } from '../../../services/serviceRegistry';
-import { prefillCharacterRoll, prefillPreparedDiceRoll } from './CharacterRollDialog';
-import { runDomainCardMacroAction } from './domainCards/domainCardMacroActions';
-import type { PreparedDiceRoll } from '../../../services/CharacterRollService';
-import type { PlayerRollDraft } from './types';
-import { buildCharacterSummary } from '../../../domain/tabletop/playerView';
+import { characterService, contentService, gameService } from '../../../services/serviceRegistry';
 import { UsageTrackerControl } from '../../characters/UsageTrackerControl';
 import { ActionMenu, Badge, Button, Checkbox, ConfirmDialog, Dialog, IconButton, Notice, ResourcePips, RichChoicePicker, SectionHeader } from '../../components/common';
 import { PlayerContextPanel } from './PlayerContextPanel';
@@ -35,36 +37,57 @@ export function ContentPreviewPanel({ item, role, playerActorId, onClose, onEdit
   onClose: () => void;
   onEditHandout?: (handoutId: string) => void;
 }) {
-  const characters = useStream(characterService.characters$);
-  const previewKey = `${item.actor?.actorId ?? ''}/${item.card?.id ?? item.feature?.id ?? item.id}`;
-  const [resourceResult, setResourceResult] = useState<{ key: string; message: string; tone: 'success' | 'warning' } | null>(null);
-  const character = item.actor?.actorId ? characters.entities[item.actor.actorId] : null;
-  const card = item.card && character ? character.domainCards.find((candidate) => candidate.id === item.card?.id) : null;
-  const inventoryItem = item.kind === 'feature' && item.feature?.sourceLabel === 'Инвентарь'
-    ? character?.inventory.find((candidate) => candidate.id === item.feature?.id)
-    : null;
-  const trackerTarget = item.kind === 'feature' ? item.feature : item.kind === 'card' ? item.card : null;
-  const trackerKind = item.kind === 'card' ? 'card' : inventoryItem ? 'inventory' : item.feature?.sourceLabel === 'Броня' ? 'armor' : 'feature';
-  const trackers = trackerTarget && character?.usageTrackers?.filter((candidate) => (
+  return (
+    <PlayerContextPanel ariaLabel="Предпросмотр" closeLabel="Закрыть предпросмотр" onClose={onClose}>
+        <article className={`player-activity-event player-activity-event--${item.kind} player-activity-event--${item.tone} player-activity-event--ephemeral`}>
+          <FeedCard
+            actorId={playerActorId ?? null}
+            item={item}
+            waitingForResult={false}
+            role={role}
+            onRevealToPublic={() => undefined}
+            onHandoutPublish={onClose}
+          />
+          {role === 'gm' && item.kind === 'handout' && item.handout && (
+            <HandoutPreviewControls handoutId={item.handout.id} onClose={onClose} onEdit={onEditHandout} />
+          )}
+        </article>
+    </PlayerContextPanel>
+  );
+}
+
+export function CharacterCardControls({character, entry, hero, showCoins}: {
+  character: Character;
+  hero: PlayerViewCharacterSummary;
+  entry: HandEntry;
+  showCoins: boolean;
+}) {
+  const { beastforms } = useStream(contentService.content$);
+  const { weapon, inventory: inventoryItem, source, special } = entry;
+  const domain = 'inHand' in source ? source : null;
+  const card = domain ? character.domainCards.find((candidate) => candidate.id === domain.id) : null;
+  const trackerTarget = special === 'wealth' || special === 'beastform' ? null : source;
+  const trackerKind = domain ? 'card' : inventoryItem ? 'inventory' : special === 'armor' ? 'armor' : 'feature';
+  const trackers = trackerTarget && character.usageTrackers?.filter((candidate) => (
     candidate.targetKind === trackerKind && candidate.targetId === trackerTarget.id
   )) || [];
-  const trackerCandidates = character && trackerTarget
+  const trackerCandidates = trackerTarget
     ? automaticUsageTrackerCandidatesForCharacter(character, trackerKind, trackerTarget.id)
     : [];
   const missingTrackerCandidates = missingAutomaticUsageTrackerCandidates(trackers, trackerCandidates);
-  const hasDedicatedResource = Boolean(inventoryItem?.uses || (item.kind === 'card' && (item.card?.tokens.max ?? 0) > 0));
+  const hasDedicatedResource = Boolean(inventoryItem?.uses || ((domain?.tokens.max ?? 0) > 0));
   const showManualTrackerFallback = !hasDedicatedResource && trackers.length === 0 && trackerCandidates.length === 0;
-  const trackerControls = character && trackerTarget && (showManualTrackerFallback || trackers.length > 0 || missingTrackerCandidates.length > 0 || (item.kind === 'card' && (item.card?.tokens.max ?? 0) > 0)) ? (
+  const trackerControls = trackerTarget && (showManualTrackerFallback || trackers.length > 0 || missingTrackerCandidates.length > 0 || ((domain?.tokens.max ?? 0) > 0)) ? (
     <>
-      {item.kind === 'card' && item.card && item.card.tokens.max > 0 && (
+      {domain && domain.tokens.max > 0 && (
         <ResourcePips
-          current={Math.min(card?.tokens.value ?? item.card.tokens.value, item.card.tokens.max)}
-          max={item.card.tokens.max}
+          current={Math.min(card?.tokens.value ?? domain.tokens.value, domain.tokens.max)}
+          max={domain.tokens.max}
           tone="hope"
           variant="token"
-          label={`Жетоны карты ${item.card.name}`}
+          label={`Жетоны карты ${domain.name}`}
           showHeader={false}
-          onChange={(value) => characterService.updateDomainCardTokens(character.id, item.card!.id, value)}
+          onChange={(value) => characterService.updateDomainCardTokens(character.id, domain.id, value)}
         />
       )}
       {trackers.map((tracker) => (
@@ -91,7 +114,7 @@ export function ContentPreviewPanel({ item, role, playerActorId, onClose, onEdit
       ))}
       {showManualTrackerFallback && (
         <UsageTrackerControl
-          compact
+          compact={Boolean(weapon || domain || inventoryItem?.weapon || special === 'armor')}
           characterId={character.id}
           targetKind={trackerKind}
           targetId={trackerTarget.id}
@@ -101,56 +124,58 @@ export function ContentPreviewPanel({ item, role, playerActorId, onClose, onEdit
     </>
   ) : null;
 
+  if (special === 'wealth') return <WealthFields character={character} showCoins={showCoins} />;
+  if (special === 'beastform') return <BeastformControls character={hero} beastforms={beastforms} />;
   return (
-    <PlayerContextPanel ariaLabel="Предпросмотр" closeLabel="Закрыть предпросмотр" onClose={onClose}>
-        <article className={`player-activity-event player-activity-event--${item.kind} player-activity-event--${item.tone} player-activity-event--ephemeral`}>
-          <FeedCard
-            actorId={playerActorId ?? null}
-            item={item}
-            waitingForResult={false}
-            role={role}
-            onRevealToPublic={() => undefined}
-            onHandoutPublish={onClose}
-            onDomainCardMacro={character ? (source, macro) => runDomainCardMacroAction(source, macro, {
-              character: buildCharacterSummary(character),
-              role,
-              sourceLabel: item.feature?.sourceLabel,
-              openRollDraft: (draft) => prefillCharacterRoll(buildCharacterSummary(character), draft),
-              openDiceDraft: (draft) => prefillPreparedDiceRoll(character, draft, role),
-              onResourceResult: (result) => setResourceResult({ ...result, key: previewKey })
-            }) : undefined}
-          />
-          <>
-
-          {resourceResult?.key === previewKey && <Notice role="status" aria-live="polite" tone={resourceResult.tone}>{resourceResult.message}</Notice>}
-
-          {character && card && <DomainCardPreviewControls character={character} card={card} controls={trackerControls} />}
-          {character && inventoryItem && (inventoryItem.kind === 'consumable' || inventoryItem.uses) && (
-            <div className="player-content-preview__controls">
-              {inventoryItem.uses && (
-                <ResourcePips
-                  current={inventoryItem.uses.current}
-                  label="Осталось"
-                  max={inventoryItem.uses.max}
-                  tone="hope"
-                  variant="token"
-                  onChange={(value) => characterService.adjustInventoryUses(character.id, inventoryItem.id, value - inventoryItem.uses!.current)}
-                />
-              )}
-              <div className="player-content-preview__actions">
-                <Button variant="primary" size="sm" disabled={!canUseInventoryItem(inventoryItem)} onClick={() => characterService.useInventoryItem(character.id, inventoryItem.id)}>
-                  Использовать
-                </Button>
-              </div>
-            </div>
+    <>
+      {weapon && (
+        <div className="player-content-preview__actions">
+          <Button size="sm" variant="primary" onClick={() => prefillCharacterRoll(hero, {
+            kind: 'weapon', title: weapon.name, subtitle: weapon.range, trait: weapon.trait,
+            damageFormula: weapon.damageFormula, damageType: weapon.damageType
+          })}>Атака</Button>
+          <Button size="sm" onClick={() => prefillWeaponDamage(hero, weapon)}>Урон</Button>
+          {!weapon.id.startsWith('beastform:') && (
+            <Button size="sm" variant="ghost" aria-label={`Снять оружие ${weapon.name}`} onClick={() => {
+              const result = characterService.unequipWeapon(character.id, weapon.id);
+              if (!result.applied) toastService.show(result.message ?? 'Не удалось снять оружие.', 'error');
+            }}>Снять</Button>
           )}
-          {trackerControls && !card && <div className="player-content-preview__controls">{trackerControls}</div>}
-          {role === 'gm' && item.kind === 'handout' && item.handout && (
-            <HandoutPreviewControls handoutId={item.handout.id} onClose={onClose} onEdit={onEditHandout} />
+        </div>
+      )}
+      {inventoryItem && inventoryItem.weapon !== undefined && (
+        <Button size="sm" disabled={!isStoredWeapon(inventoryItem.weapon)} aria-label={`Надеть оружие ${inventoryItem.name}`} onClick={() => {
+          const result = characterService.equipInventoryWeapon(character.id, inventoryItem.id);
+          if (!result.applied) toastService.show(result.message ?? 'Не удалось надеть оружие.', 'error');
+        }}>Надеть оружие</Button>
+      )}
+      {special === 'armor' && (
+        <Button size="sm" onClick={() => characterService.setArmorEquipped(character.id, !hero.armor.equipped)}>
+          {hero.armor.equipped ? 'Снять броню' : 'Надеть броню'}
+        </Button>
+      )}
+      {card && <DomainCardPreviewControls character={character} card={card} controls={trackerControls} />}
+      {inventoryItem && (inventoryItem.kind === 'consumable' || inventoryItem.uses) && (
+        <div className="player-content-preview__controls">
+          {inventoryItem.uses && (
+            <ResourcePips
+              current={inventoryItem.uses.current}
+              label="Осталось"
+              max={inventoryItem.uses.max}
+              tone="hope"
+              variant="token"
+              onChange={(value) => characterService.adjustInventoryUses(character.id, inventoryItem.id, value - inventoryItem.uses!.current)}
+            />
           )}
-          </>
-        </article>
-    </PlayerContextPanel>
+          <div className="player-content-preview__actions">
+            <Button variant="primary" size="sm" disabled={!canUseInventoryItem(inventoryItem)} onClick={() => characterService.useInventoryItem(character.id, inventoryItem.id)}>
+              Использовать
+            </Button>
+          </div>
+        </div>
+      )}
+      {trackerControls && !card && <div className="player-content-preview__controls">{trackerControls}</div>}
+    </>
   );
 }
 

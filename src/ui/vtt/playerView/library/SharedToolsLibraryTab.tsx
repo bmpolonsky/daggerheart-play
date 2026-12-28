@@ -1,5 +1,6 @@
 /** @jsxImportSource preact */
 import { Plus, SlidersHorizontal } from 'lucide-react';
+import { localPlayerMode } from '../../../../app/routing';
 import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
 import type { ContentLibraryView } from '../../../../services/ContentService';
 import type { LibraryRuleEntry } from '../../../../domain/content/types';
@@ -49,7 +50,7 @@ export function SharedToolsLibraryTab({
     { value: 'core', label: 'Основная книга' },
     { value: 'hope-and-fear', label: 'Hope & Fear' },
     { value: 'void', label: 'The Void' },
-    ...(standalone ? [] : [{ value: 'homebrew', label: 'Свои' }])
+    ...(standalone || localPlayerMode ? [] : [{ value: 'homebrew', label: 'Свои' }])
   ], [standalone]);
   useEffect(() => {
     setEditorTarget((current) => current && current.collection !== libraryView.selectedCollection ? null : current);
