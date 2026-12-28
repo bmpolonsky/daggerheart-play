@@ -55,6 +55,8 @@ for (const interleave of ['switch-world', 'newer-save'] as const) {
       const writes = getTechnicalJournal().filter(event => event.area === 'persistence' && event.operation === 'write');
       // persistNow and the export's flush each attempt the conflicting write.
       assert.deepEqual(writes.map(event => event.phase), ['running', 'failed', 'running', 'failed']);
+      assert.deepEqual(writes.filter(event => event.phase === 'failed').map(event => event.errorCode),
+        ['storage_conflict', 'storage_conflict']);
       assert.ok(!JSON.stringify(writes).includes('Мир изменён'));
       const world = (await b.exportWorld(interleave === 'switch-world' ? worldB : worldA))!.world;
       const current = world.games[world.activeGameId!]!.state.game;

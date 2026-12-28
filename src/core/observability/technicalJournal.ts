@@ -8,7 +8,7 @@ const OPERATIONS = {
   media: ['acquire', 'publish']
 } as const;
 const PHASES = ['pending', 'running', 'succeeded', 'failed', 'timed-out', 'cancelled'] as const;
-const CODES = ['timeout', 'cancelled', 'network_error', 'auth_required', 'auth_failed', 'room_not_found', 'master_offline', 'room_in_use', 'participant_in_use', 'rate_limited', 'realtime_closed', 'realtime_error', 'server_error', 'operation_failed', 'storage_unavailable', 'quota_exceeded', 'invalid_data', 'media_denied', 'media_unavailable'] as const;
+const CODES = ['timeout', 'cancelled', 'network_error', 'auth_required', 'auth_failed', 'room_not_found', 'master_offline', 'room_in_use', 'participant_in_use', 'rate_limited', 'realtime_closed', 'realtime_error', 'server_error', 'operation_failed', 'storage_unavailable', 'quota_exceeded', 'storage_conflict', 'storage_aborted', 'invalid_data', 'media_denied', 'media_unavailable'] as const;
 type JournalArea = keyof typeof OPERATIONS;
 export type JournalInput = { [A in JournalArea]: { area: A; operation: (typeof OPERATIONS)[A][number]; phase: (typeof PHASES)[number]; attempt?: number; httpStatus?: number; durationMs?: number; errorCode?: (typeof CODES)[number] } }[JournalArea];
 export type TechnicalJournalEntry = JournalInput & { at: number; level: 'info' | 'warn' | 'error' };

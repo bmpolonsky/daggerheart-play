@@ -25,6 +25,23 @@ import { reportOperationalError } from '../core/observability/sentry';
 import { toastService } from './ToastService';
 import { unsavedGameContentSignature } from '../domain/game/unsavedGameContent';
 
+// Dexie preserves the underlying DOMException name. Never copy database or world details.
+function persistenceErrorCode(error: unknown) {
+  if (error instanceof GameDocumentConflictError) return 'storage_conflict';
+  switch ((error as { name?: unknown } | null)?.name) {
+    case 'QuotaExceededError': return 'quota_exceeded';
+    case 'AbortError':
+    case 'TransactionInactiveError': return 'storage_aborted';
+    case 'InvalidStateError':
+    case 'DatabaseClosedError':
+    case 'SecurityError':
+    case 'MissingAPIError': return 'storage_unavailable';
+    case 'DataError':
+    case 'DataCloneError': return 'invalid_data';
+    default: return 'operation_failed';
+  }
+}
+
 const LOCAL_STORAGE_SNAPSHOT_KEYS = ['daggerheart-play:v3:game:local'];
 const AUTO_PERSIST_DELAY_MS = 500;
 const PERSISTENCE_LOCK_NAME = 'daggerheart-play:game-document';
@@ -649,7 +666,7 @@ export class PersistenceService {
       recordTechnicalEvent({ area: 'persistence', operation: 'read', phase: 'succeeded', durationMs: Math.max(0, Date.now() - startedAt) });
       return true;
     } catch (error) {
-      recordTechnicalEvent({ area: 'persistence', operation: 'read', phase: 'failed', durationMs: Math.max(0, Date.now() - startedAt) });
+      recordTechnicalEvent({ area: 'persistence', operation: 'read', phase: 'failed', errorCode: persistenceErrorCode(error), durationMs: Math.max(0, Date.now() - startedAt) });
       reportOperationalError(error, { area: 'persistence', operation: 'hydrate-indexed-db' });
       console.warn('Failed to hydrate Daggerheart state from IndexedDB.', error);
       return false;
@@ -665,6 +682,7 @@ export class PersistenceService {
       return;
     }
     let committed = false;
+    let preflightConflict = false;
     const baseSignature = this.lastDocumentSignature;
     const baseContentSignature = this.lastSavedContentSignature;
     try {
@@ -679,6 +697,7 @@ export class PersistenceService {
         if (baseSignature !== null && stableJsonSignature(current) !== baseSignature
           && (!current || unsavedGameContentSignature(current) !== baseContentSignature)) {
           if (!this.hasUnsavedChanges()) return;
+          preflightConflict = true;
           throw new Error('Мир изменён в другой вкладке. Ваши изменения ещё не сохранены; оставьте эту вкладку открытой.');
         }
         this.ownPersistSignatures.add(signature);
@@ -703,7 +722,8 @@ export class PersistenceService {
       });
       recordTechnicalEvent({ area: 'persistence', operation: 'write', phase: committed ? 'succeeded' : 'cancelled', durationMs: Math.max(0, Date.now() - startedAt) });
     } catch (error) {
-      recordTechnicalEvent({ area: 'persistence', operation: 'write', phase: 'failed', durationMs: Math.max(0, Date.now() - startedAt) });
+      recordTechnicalEvent({ area: 'persistence', operation: 'write', phase: 'failed',
+        errorCode: preflightConflict ? 'storage_conflict' : persistenceErrorCode(error), durationMs: Math.max(0, Date.now() - startedAt) });
       if (error instanceof GameDocumentConflictError) {
         // The active context/data changed between the preflight read and the
         // guarded write. Do not compare a reverted draft with a stale baseline.

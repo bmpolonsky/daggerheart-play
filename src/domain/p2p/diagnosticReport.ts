@@ -145,6 +145,7 @@ export function technicalJournalOperationLabel(event: TechnicalJournalEntry): st
 export function technicalJournalErrorLabel(code: TechnicalJournalEntry['errorCode']): string | null {
   const labels: Record<string, string> = {
     operation_failed: 'Операция не выполнена', storage_unavailable: 'Хранилище недоступно',
+    storage_conflict: 'Сохранённый мир изменился', storage_aborted: 'Запись в хранилище прервана',
     quota_exceeded: 'Недостаточно места в хранилище', invalid_data: 'Некорректные данные',
     media_denied: 'Доступ к устройствам не разрешён', media_unavailable: 'Устройство недоступно'
   };
