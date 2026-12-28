@@ -33,6 +33,8 @@ export type DeterministicRelayMessage =
   | { type: 'envelope'; roomId: string; peerId: string; targetPeerId?: string; envelope: unknown }
   | { type: 'binary'; roomId: string; peerId: string; targetPeerId?: string; data: string; metadata: unknown };
 
+type DeliveredRelayMessage = DeterministicRelayMessage & { verifiedSourcePeerId: string };
+
 export interface IsolatedDeterministicP2PClient {
   context: BrowserContext;
   page: Page;
@@ -72,7 +74,12 @@ export async function createIsolatedDeterministicP2PRelay(
   }));
 
   for (const client of clients) {
+    let connection = 0;
     await client.page.exposeBinding('__DAGGERHEART_E2E_RELAY_SEND__', async (_source, message: DeterministicRelayMessage) => {
+      // The client label survives reload. Bind the verified source to one
+      // connection, independently of the sender claimed by each envelope.
+      if (message.type === 'join') connection++;
+      const verifiedSourcePeerId = `e2e:${client.peerId}:${connection}`;
       messages.push(message);
       if (options.beforeDelivery) await options.beforeDelivery(message);
       if (message.type === 'envelope' && message.envelope && typeof message.envelope === 'object') {
@@ -90,9 +97,9 @@ export async function createIsolatedDeterministicP2PRelay(
         if (recipient.page.isClosed()) return;
         await recipient.page.evaluate((incoming) => {
           (window as typeof window & {
-            __DAGGERHEART_E2E_RELAY_RECEIVE__?: (message: DeterministicRelayMessage) => void;
+            __DAGGERHEART_E2E_RELAY_RECEIVE__?: (message: DeliveredRelayMessage) => void;
           }).__DAGGERHEART_E2E_RELAY_RECEIVE__?.(incoming);
-        }, message).catch(() => undefined);
+        }, { ...message, verifiedSourcePeerId }).catch(() => undefined);
       }));
     });
     await installIsolatedDeterministicP2PTransport(client.page, client.peerId);
@@ -120,7 +127,7 @@ async function installIsolatedDeterministicP2PTransport(page: Page, peerId: stri
       const peerLeaveListeners = new Set<(peerId: string) => void>();
       const errorListeners = new Set<(message: string) => void>();
       let roomId = '';
-      const receive = (message: DeterministicRelayMessage) => {
+      const receive = (message: DeliveredRelayMessage) => {
         if (!message || message.peerId === localPeerId || message.roomId !== roomId) return;
         if (message.type === 'join') {
           peerJoinListeners.forEach((listener) => listener(message.peerId));
@@ -131,7 +138,7 @@ async function installIsolatedDeterministicP2PTransport(page: Page, peerId: stri
           return;
         }
         if (message.type === 'envelope') {
-          envelopeListeners.forEach((listener) => listener(message.envelope, { sourcePeerId: message.peerId, verifiedSourcePeerId: message.peerId }));
+          envelopeListeners.forEach((listener) => listener(message.envelope, { sourcePeerId: message.peerId, verifiedSourcePeerId: message.verifiedSourcePeerId }));
           return;
         }
         if (message.type === 'binary') {
