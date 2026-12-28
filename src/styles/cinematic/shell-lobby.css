@@ -234,16 +234,38 @@
   gap: 8px;
 }
 
+/* The invitation keeps the room header and enter action outside the scrolling roster. */
+.superapp-shell--join .role-entry {
+  height: 100dvh;
+  grid-template-rows: minmax(0, 1fr);
+  overflow: clip;
+}
+
+.role-entry__content--join {
+  max-height: 100%;
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
 .player-join-lobby {
   display: grid;
+  min-height: 0;
   grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
-  align-items: start;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.player-join-lobby__seats {
+  grid-template-rows: auto minmax(0, 1fr);
 }
 
 .player-join-lobby__seat-list {
   display: grid;
+  align-content: start;
   gap: 8px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  overflow-wrap: anywhere;
+  padding: 2px;
+  scroll-padding: 2px;
 }
 
 .player-join-lobby__seat-list .dh-choice-card strong {
@@ -285,10 +307,6 @@
   }
 
   .role-entry__invite-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .player-join-lobby {
     grid-template-columns: 1fr;
   }
 
@@ -502,6 +520,11 @@
     justify-items: center;
     padding: clamp(142px, 26dvh, 350px) var(--lobby-gutter) max(24px, env(safe-area-inset-bottom));
   }
+  .superapp-shell--join .role-entry {
+    padding-top: max(14dvh, 66px, calc(env(safe-area-inset-top) + 52px));
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .superapp-shell--join .role-entry__scene > img { filter: brightness(.55); }
   .role-entry__scene > img {
     width: 100%;
     height: min(76dvh, 100vw);
@@ -557,11 +580,17 @@
 }
 
 @media (max-width: 920px) {
-  html.dh-mobile-entry-scroll .superapp-shell--entry .role-entry,
-  html.dh-mobile-entry-scroll .superapp-shell--join .role-entry {
+  html.dh-mobile-entry-scroll .superapp-shell--entry .role-entry {
     height: auto;
     min-height: 100dvh;
     /* Clip decorative scenery without creating an inner scroll container. */
     overflow: clip;
+  }
+}
+
+@media (max-height: 480px) {
+  .role-entry__content--join .role-entry__brand {
+    font-size: 19px;
+    margin-bottom: 6px;
   }
 }
