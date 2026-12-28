@@ -225,45 +225,52 @@ export function CharacterEditor({
         {section === 'stats' && !editMode && <CharacterStatsSummary character={character} />}
         {section === 'stats' && editMode && (
           <section className="character-editor-section character-editor-section--stats" aria-label="Характеристики персонажа">
-            <div className="character-editor-stats-layout">
-              <TraitGrid character={character} draftKey={draftKey} />
-              <div className="character-editor-statline" aria-label="Пороги урона">
-                <InlineStat label="Ощутимый" value={effectiveStats.thresholds.major} />
-                <InlineStat label="Тяжелый" value={effectiveStats.thresholds.severe} />
-              </div>
-            </div>
-            <Checkbox
-              label="Броня надета"
-              className="character-editor-armor-toggle"
-              boxPosition="start"
-              checked={character.armor.equipped !== false}
-              onChange={(event) => characterService.setArmorEquipped(character.id, event.currentTarget.checked)}
-            />
-            <div className="grid-3 character-editor-combat-fields">
-              <NumberField label="Базовое уклонение" aria-label="Базовое уклонение" hint={`Итог: ${effectiveStats.evasion}`} title="Без бонусов брони и свойств." aria-description="Без бонусов брони и свойств; итог показан рядом с полем." value={character.evasion} onChange={(event) => characterService.updateEvasion(character.id, Number(event.currentTarget.value))} />
-              <NumberField label="Мастерство" value={character.proficiency} onChange={(event) => characterService.updateProficiency(character.id, Number(event.currentTarget.value))} />
-              {armorOptions.length > 0 ? (
-                <RichChoicePicker
-                  label={`Броня (${Math.max(0, effectiveStats.armorScore - character.armor.markedSlots)}/${effectiveStats.armorScore})`}
-                  value={selectedArmorId}
-                  placeholder={armorLabel(character.armor.name)}
-                  items={armorOptions.map((item) => ({
-                    id: item.id,
-                    title: item.name,
-                    subtitle: item.armorScore === null ? undefined : `Броня ${item.armorScore}`,
-                    description: item.featureText,
-                    imageUrl: item.imageUrl
-                  }))}
-                  onChange={(itemId) => {
-                    const item = armorOptions.find((candidate) => candidate.id === itemId);
-                    if (!item) { setArmorSelectionError('Выбранная броня больше недоступна в каталоге.'); return; }
-                    const result = characterService.replaceArmorFromEquipment(character.id, item);
-                    setArmorSelectionError(result.message ?? null);
-                  }}
+            <div className={editor.stats}>
+              <section>
+                <h4>Базовые значения</h4>
+                <TraitGrid character={character} draftKey={draftKey} />
+                <div className="grid-3 character-editor-combat-fields">
+                  <NumberField label="Базовое уклонение" aria-label="Базовое уклонение" hint={`Итог: ${effectiveStats.evasion}`} title="Без бонусов брони и свойств." aria-description="Без бонусов брони и свойств; итог показан рядом с полем." value={character.evasion} onChange={(event) => characterService.updateEvasion(character.id, Number(event.currentTarget.value))} />
+                  <NumberField label="Мастерство" value={character.proficiency} onChange={(event) => characterService.updateProficiency(character.id, Number(event.currentTarget.value))} />
+                </div>
+              </section>
+              <section>
+                <h4>Защита</h4>
+                <Checkbox
+                  label="Броня надета"
+                  className="character-editor-armor-toggle"
+                  boxPosition="start"
+                  checked={character.armor.equipped !== false}
+                  onChange={(event) => characterService.setArmorEquipped(character.id, event.currentTarget.checked)}
                 />
-              ) : <TextField label={`Броня (${Math.max(0, effectiveStats.armorScore - character.armor.markedSlots)}/${effectiveStats.armorScore})`} value={armorLabel(character.armor.name)} onChange={(event) => characterService.updateArmor(character.id, { name: event.currentTarget.value }, false)} />}
+                {armorOptions.length > 0 ? (
+                  <RichChoicePicker
+                    label={`Броня (${Math.max(0, effectiveStats.armorScore - character.armor.markedSlots)}/${effectiveStats.armorScore})`}
+                    value={selectedArmorId}
+                    placeholder={armorLabel(character.armor.name)}
+                    items={armorOptions.map((item) => ({
+                      id: item.id,
+                      title: item.name,
+                      subtitle: item.armorScore === null ? undefined : `Броня ${item.armorScore}`,
+                      description: item.featureText,
+                      imageUrl: item.imageUrl
+                    }))}
+                    onChange={(itemId) => {
+                      const item = armorOptions.find((candidate) => candidate.id === itemId);
+                      if (!item) { setArmorSelectionError('Выбранная броня больше недоступна в каталоге.'); return; }
+                      const result = characterService.replaceArmorFromEquipment(character.id, item);
+                      setArmorSelectionError(result.message ?? null);
+                    }}
+                  />
+                ) : <TextField label={`Броня (${Math.max(0, effectiveStats.armorScore - character.armor.markedSlots)}/${effectiveStats.armorScore})`} value={armorLabel(character.armor.name)} onChange={(event) => characterService.updateArmor(character.id, { name: event.currentTarget.value }, false)} />}
+                {armorSelectionError && <Notice tone="error" role="alert">{armorSelectionError}</Notice>}
+                <div className={`character-editor-statline ${editor.protection}`} aria-label="Пороги урона">
+                  <InlineStat label="Ощутимый" value={effectiveStats.thresholds.major} />
+                  <InlineStat label="Тяжелый" value={effectiveStats.thresholds.severe} />
+                  <InlineStat label="Уклонение" value={effectiveStats.evasion} />
+                </div>
+              </section>
             </div>
-            {armorSelectionError && <Notice tone="error" role="alert">{armorSelectionError}</Notice>}
             <details className="character-editor-advanced">
               <summary>Тонкая настройка брони и порогов</summary>
               <Notice tone="info">
@@ -594,28 +601,26 @@ function CharacterLoadoutSummary({ character }: { character: Character }) {
       <section tabIndex={-1} ref={weapons}>
         <SectionHeader title="Оружие" />
         {character.weapons.map((weapon) => (
-          <ListItem
-            key={weapon.id}
+          <div key={weapon.id} data-gear-row><ListItem
             title={weapon.name}
             subtitle={`${TRAIT_LABELS[weapon.trait]} — ${rangeLabel(weapon.range)} — Базовый урон: ${weapon.damageFormula}`}
-          />
+          /></div>
         ))}
       </section>
       <section tabIndex={-1} ref={cards}>
         <SectionHeader title="Карты доменов" />
         {character.domainCards.map((card) => (
-          <ListItem
-            key={card.id}
+          <div key={card.id} data-gear-row><ListItem
             title={card.name}
             subtitle={`${DOMAIN_LABELS[card.domain] ?? card.domain} — уровень ${card.level}`}
             value={card.inLoadout ? 'Рука' : 'Хранилище'}
-          />
+          /></div>
         ))}
       </section>
       <section tabIndex={-1} ref={inventory}>
         <SectionHeader title="Инвентарь" />
         {character.inventory.map((item) => (
-          <ListItem key={item.id} title={item.name} subtitle={cleanRulesText(storedWeaponInventoryText(item)) || undefined} value={item.quantity} />
+          <div key={item.id} data-gear-row><ListItem title={item.name} subtitle={cleanRulesText(storedWeaponInventoryText(item)) || undefined} value={item.quantity} /></div>
         ))}
       </section>
     </section>

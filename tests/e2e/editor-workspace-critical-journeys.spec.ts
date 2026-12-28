@@ -25,6 +25,20 @@ for (const width of [1366, 390]) {
     await open();
     await section(editor, 'Характеристики');
     const control = editor.locator('.trait-card select').first();
+    const allocated = editor.locator('.trait-card select');
+    const swapper = editor.getByRole('button', { name: /^Обменять значение/ });
+    const values = await allocated.evaluateAll(items => items.map(el => (el as HTMLSelectElement).value));
+    const a = values.indexOf('2');
+    const b = values.indexOf('-1');
+    const swap = async () => {
+      await swapper.nth(a).click();
+      await editor.locator('.trait-grid button').nth(b).click();
+    };
+    await swap();
+    await expect(allocated.nth(a)).toHaveValue('-1');
+    await expect(allocated.nth(b)).toHaveValue('2');
+    await swap();
+    await expect(allocated.nth(a)).toHaveValue('2');
     const original = await control.inputValue();
     await control.selectOption('');
     await expect(editor.getByRole('status')).toContainText('Черновик сохранён');
@@ -62,6 +76,18 @@ for (const width of [1366, 390]) {
     await expect(feature.getByLabel('Название')).toHaveValue('');
     await button(feature, 'Отмена').click();
     await section(editor, 'Снаряжение');
+    const find = editor.getByRole('searchbox', { name: 'Поиск по снаряжению' });
+    await find.fill('Инвентарь');
+    const found = editor.getByRole('region', { name: 'Найденное снаряжение' }).getByRole('button').first();
+    const title = await found.locator('.dh-list-item__title').innerText();
+    await find.press('Enter');
+    const summary = editor.locator('details[open] > summary').filter({ hasText: title });
+    await expect(summary).toBeFocused();
+    await expect(summary).toBeInViewport();
+    await expect(find).toHaveValue('');
+    await find.fill('Рука');
+    await editor.getByRole('region', { name: 'Найденное снаряжение' }).getByRole('button').first().click();
+    await expect(editor.locator('.domain-card-row:focus')).toContainText('Рука');
     const scroll = editor.locator('.character-editor-workspace');
     for (const size of [viewport, { width: 844, height: 390 }, { width: 360, height: 740 }]) {
       await page.setViewportSize(size);
