@@ -40,8 +40,9 @@ test('weapon moves to read-only inventory and back without losing editable attac
   await expect(editor.getByLabel('Название', { exact: true })).toHaveCount(0);
   await editor.getByRole('button', { name: `Надеть оружие ${name}`, exact: true }).click();
   await expect(editor.getByRole('button', { name: `Надеть оружие ${name}`, exact: true })).toHaveCount(0);
-  await expect(editor.getByRole('button', { name: `Снять оружие ${name}`, exact: true })).toHaveCount(1);
   const weaponEditor = editor.locator('details.character-editor-item').filter({ hasText: name });
+  await weaponEditor.locator('summary').click();
+  await expect(editor.getByRole('button', { name: `Снять оружие ${name}`, exact: true })).toHaveCount(1);
   await expect(weaponEditor.getByRole('combobox', { name: 'Характеристика', exact: true })).toHaveValue('finesse');
   await expect(weaponEditor.getByLabel('Урон', { exact: true })).toHaveValue('2d8+3');
   await expect(weaponEditor.getByRole('combobox', { name: 'Занятость', exact: true })).toHaveValue('one-handed');
@@ -118,5 +119,6 @@ test('stored weapon can be discarded directly while both hands are occupied', as
   await expect(remove).toHaveCount(1);
   await remove.click();
   await expect(editor.getByRole('button', { name: 'Надеть оружие QA Запасной клинок', exact: true })).toHaveCount(0);
+  await editor.locator('details.character-editor-item > summary').filter({ hasText: 'QA Двуручный лук' }).click();
   await expect(editor.getByRole('button', { name: 'Снять оружие QA Двуручный лук', exact: true })).toHaveCount(1);
 });

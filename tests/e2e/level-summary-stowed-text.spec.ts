@@ -56,12 +56,15 @@ for (const width of [525, 1180]) {
     const editor=library.getByLabel('Редактор персонажа');
     await editor.getByRole('button',{name:'Править',exact:true}).click();
     await selectWorkspaceOption(editor, 'Разделы листа персонажа', 'Снаряжение');
+    const weapon = editor.locator('details.character-editor-item > summary').filter({ hasText: 'QA Алебарда' });
+    await weapon.click();
     await editor.getByRole('button',{name:'Снять оружие QA Алебарда',exact:true}).click();
     const item=editor.locator('.dh-list-item').filter({has:page.getByRole('button',{name:'Надеть оружие QA Алебарда',exact:true})});
     await item.scrollIntoViewIfNeeded();
     if(!before){ const text=await item.innerText();expect(text.match(/личная гравировка/g)).toHaveLength(1);expect(text).not.toContain('**'); }
     await page.screenshot({path:info.outputPath(`stowed-weapon-${width}.png`)});
     await item.getByRole('button',{name:'Надеть оружие QA Алебарда',exact:true}).click();
+    await weapon.click();
     await expect(editor.getByLabel('Свойство',{exact:true})).toHaveValue(property);
     await editor.getByRole('button',{name:'Снять оружие QA Алебарда',exact:true}).click();
     await editor.getByRole('button',{name:'Удалить предмет QA Алебарда',exact:true}).click();
