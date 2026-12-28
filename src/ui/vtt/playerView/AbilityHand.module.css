@@ -332,12 +332,33 @@
 }
 .controls :global(.resource-title span) {
   color: var(--dh-text-body);
-  font-size: var(--dh-font-caption);
-  font-weight: 700;
+  font-size: var(--dh-font-meta);
+  font-weight: 400;
+  line-height: 1.1;
   text-transform: none;
   overflow-wrap: anywhere;
 }
-.controls :global(.resource-title strong) { color: var(--dh-text-secondary); }
+.controls :global(.resource-title strong) {
+  color: var(--dh-gold-400);
+  font-size: var(--dh-font-caption);
+  white-space: nowrap;
+}
+.controls :global(.dh-icon-button:not(:hover):not(:focus-visible):not(:disabled)) { color: var(--dh-text-secondary); }
+.controls .moveCard {
+  --dh-secondary-bg: var(--dh-gold-soft);
+  --dh-secondary-hover: color-mix(in srgb, var(--dh-chrome-accent) 25%, transparent);
+  color: var(--dh-gold-400);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .controls :global(.pip) {
+    transition: background-color 140ms, box-shadow 140ms, scale 120ms ease-out;
+  }
+  .controls :global(.pip:active) { scale: .9; }
+  .controls :global(.dh-button:active:not(:disabled)) { translate: 0 1px; }
+}
+@media (hover: hover) {
+  .controls :global(.pip:hover) { outline: 1px solid var(--dh-chrome-accent); outline-offset: 2px; }
+}
 .controls :global(.pips) { gap: 12px; padding: 6px; overflow: clip; }
 /* Preserve the token artwork and extend each diamond's hit area into the gap. */
 .controls :global(.pip) { position: relative; }

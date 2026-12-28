@@ -60,7 +60,7 @@ export function UsageTrackerControl({
               setSettingsOpen(true);
             }}
           >
-            <SlidersHorizontal size={13} aria-hidden="true" />
+            <SlidersHorizontal size={inline ? 15 : 13} aria-hidden="true" />
           </IconButton>
         ) : (
           <Button
@@ -68,13 +68,14 @@ export function UsageTrackerControl({
             variant="ghost"
             title={`Настроить трекер для «${targetName}»`}
             aria-label={`Настроить трекер ${targetName}`}
-            iconBefore={<SlidersHorizontal size={13} aria-hidden="true" />}
+            iconBefore={inline ? <Plus size={15} aria-hidden="true" /> : <SlidersHorizontal size={13} aria-hidden="true" />}
+            className={inline ? styles.add : undefined}
             onClick={(event) => {
               event.stopPropagation();
               setSettingsOpen(true);
             }}
           >
-            Добавить счётчик
+            {inline ? 'Счётчик' : 'Добавить счётчик'}
           </Button>
         )}
         {settingsOpen && (
@@ -109,7 +110,7 @@ export function UsageTrackerControl({
         </div>
       )}
       <IconButton size="xs" variant="ghost" title="Настроить трекер" aria-label={`Настроить трекер ${targetName}`} onClick={() => setSettingsOpen(true)}>
-        <SlidersHorizontal size={12} aria-hidden="true" />
+        <SlidersHorizontal size={inline ? 15 : 12} aria-hidden="true" />
       </IconButton>
       {settingsOpen && (
         <UsageTrackerDialog

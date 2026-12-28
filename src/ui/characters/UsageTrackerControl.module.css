@@ -31,6 +31,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+.add:global(.dh-button) {
+  color: var(--dh-text-secondary);
+  font-size: var(--dh-font-caption);
+  gap: 4px;
+}
+
 .root.inline {
   align-items: center;
   flex: 1 0 100%;
@@ -46,12 +52,28 @@
   min-width: 0;
 }
 
+/* Keep values in one column regardless of how many diamonds precede them.
+   Long tracks retain the labelled, wrapping layout. */
+.inline .track:not(:has(:global(.pip:nth-child(5)))) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 4ch;
+  grid-template-areas: "label pips count";
+  gap: 2px;
+  padding-inline-start: 5px;
+}
+
+.inline .track:not(:has(:global(.pip:nth-child(5)))) :global(.resource-title) { display: contents; }
+.inline .track :global(.resource-title span) { grid-area: label; padding-block: 3px; }
+.inline .track :global(.resource-title strong) { grid-area: count; text-align: center; }
+.inline .track :global(.pips) { grid-area: pips; }
+
 .inline .numeric > span {
   flex: 1;
   overflow-wrap: anywhere;
   color: var(--dh-text-body);
-  font-size: var(--dh-font-caption);
-  font-weight: 700;
+  font-size: var(--dh-font-meta);
+  font-weight: 400;
+  padding-inline-start: 5px;
   text-transform: none;
 }
 

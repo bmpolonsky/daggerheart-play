@@ -1,6 +1,6 @@
 /** @jsxImportSource preact */
 import { handoutDeletionNotice, handoutPresentation } from './handoutPresentation';
-import { ArrowDownToLine, ArrowUpFromLine, Ellipsis, Eye, EyeOff, LockKeyhole, Pencil, Trash2, X } from 'lucide-react';
+import { Archive, GalleryHorizontalEnd, Ellipsis, Eye, EyeOff, LockKeyhole, Pencil, Trash2, X } from 'lucide-react';
 import { useMemo, useState } from 'preact/hooks';
 import { useStream } from '../../../core/hooks/useStream';
 import { characterHandSize } from '../../../domain/rules/characterRuleModifiers';
@@ -103,6 +103,7 @@ export function CharacterCardControls({character, entry, hero, showCoins}: {
       ))}
       {missingTrackerCandidates.map(({ effect, tracker }) => (
         <UsageTrackerControl
+          inline
           key={tracker.id}
           characterId={character.id}
           targetKind={trackerKind}
@@ -147,7 +148,6 @@ export function CharacterCardControls({character, entry, hero, showCoins}: {
           {hero.armor.equipped ? 'Снять броню' : 'Надеть броню'}
         </Button>
       )}
-      {card && <DomainCardPreviewControls character={character} card={card} />}
       {inventoryItem && (inventoryItem.kind === 'consumable' || inventoryItem.uses) && (
         <>
           {inventoryItem.uses && (
@@ -167,13 +167,15 @@ export function CharacterCardControls({character, entry, hero, showCoins}: {
       )}
       {trackerTarget && showManualTrackerFallback && (
         <UsageTrackerControl
-          compact={Boolean(weapon || domain || inventoryItem?.weapon || inventoryItem?.kind === 'consumable' || special === 'armor')}
+          inline
+          compact={Boolean(weapon || inventoryItem?.weapon || inventoryItem?.kind === 'consumable' || special === 'armor')}
           characterId={character.id}
           targetKind={trackerKind}
           targetId={trackerTarget.id}
           targetName={trackerTarget.name}
         />
       )}
+      {card && <DomainCardPreviewControls character={character} card={card} />}
     </div>
   );
 }
@@ -212,12 +214,12 @@ function DomainCardPreviewControls({ character, card }: { character: Character; 
   return (
     <>
       {card.permanentlyVaulted ? <Badge>Навсегда в Хранилище</Badge> : inHand ? (
-        <Button size="sm" variant="secondary" iconBefore={<ArrowDownToLine size={14} aria-hidden="true" />} onClick={() => characterService.moveDomainCard(character.id, { cardId: card.id, to: 'vault', context: 'adventure' })}>
+        <Button size="sm" variant="secondary" className={styles.moveCard} iconBefore={<Archive size={16} aria-hidden="true" />} onClick={() => characterService.moveDomainCard(character.id, { cardId: card.id, to: 'vault', context: 'adventure' })}>
           В Хранилище
         </Button>
       ) : (
         <>
-          <Button size="sm" variant="secondary" iconBefore={<ArrowUpFromLine size={14} aria-hidden="true" />} onClick={beginRecall}>В Руку</Button>
+          <Button size="sm" variant="secondary" className={styles.moveCard} iconBefore={<GalleryHorizontalEnd size={16} aria-hidden="true" />} onClick={beginRecall}>В Руку</Button>
           <ActionMenu
             ariaLabel={`Другие действия карты ${card.name}`}
             items={[{ id: 'permanent', label: 'Убрать навсегда', icon: <LockKeyhole size={14} />, onSelect: () => setPermanentCandidate(true) }]}

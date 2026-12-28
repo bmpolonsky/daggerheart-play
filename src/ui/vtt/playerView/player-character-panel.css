@@ -898,6 +898,26 @@
   padding-inline: 6px;
 }
 
+.player-character-panel__card-heading .dh-button svg {
+  color: var(--dh-text-secondary);
+}
+
+.player-character-panel__card-heading .dh-button[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+  color: var(--dh-chrome-accent);
+}
+
+.player-character-panel__card-heading .dh-icon-button[aria-pressed="true"]:not(:disabled) {
+  color: var(--dh-chrome-accent);
+  --dh-secondary-bg: var(--dh-gold-soft);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .player-character-panel__card-heading .dh-button svg {
+    transition: transform 160ms ease-out, color 160ms;
+  }
+}
+
 .player-character-panel__cards #player-sheet-card-list:not([hidden]) {
   margin: 4px 4px 0;
   border-top: 1px solid var(--dh-border);

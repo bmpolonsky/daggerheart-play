@@ -5,7 +5,7 @@ import { useAssetUrl } from '../../components/common/useAssetUrl';
 import { AssetImage } from '../../components/common/AssetImage';
 import type { ComponentChildren, JSX } from "preact";
 import { useRef, useState } from "preact/hooks";
-import { ChevronDown, ChevronLeft, ChevronRight, Crosshair, Heart, MapPlus, PawPrint, Pencil, Shield, Swords, Trash2, Zap } from "lucide-react";
+import { ChevronLeft, ChevronRight, Crosshair, Heart, MapPlus, PawPrint, Pencil, Shield, Swords, Trash2, Zap } from "lucide-react";
 import { useStream } from "../../../core/hooks/useStream";
 import type { PlayerViewCharacterSummary } from "../../../domain/tabletop/playerView";
 import { defaultCharacterPortraitUrl } from "../../../domain/tabletop/defaultArt";
@@ -384,7 +384,7 @@ export function CharacterSheet({
             title={(
               <Button fullWidth size="sm" variant="ghost" onClick={cardList.toggle}
                 aria-expanded={cardList.expanded} aria-controls="player-sheet-card-list"
-                iconBefore={cardList.expanded ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}>
+                iconBefore={<ChevronRight size={17} aria-hidden="true" />}>
                 Карты и свойства
               </Button>
             )}
