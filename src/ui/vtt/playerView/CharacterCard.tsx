@@ -131,11 +131,11 @@ export function CardReader({ hero, entry, role, showCoins, pinned, pin, togglePi
 
 // Wrap between words. A word wider than its slot gets an ellipsis inside
 // that line. The reader and the accessible name always retain the full title.
-export function MiniTitle({ name, compact = false }: { name: string; compact?: boolean }) {
+function MiniTitle({ name }: { name: string }) {
   const parts = name.split(/(\s+)/);
   const longest = parts.reduce((length, part) => Math.max(length, part.length), 1);
   return (
-    <span aria-hidden="true" className={compact ? styles.spine : styles.caption} style={{ '--longest': longest }}>
+    <span aria-hidden="true" className={styles.caption} style={{ '--longest': longest }}>
       {parts.map((part, index) => index % 2 ? part : <span key={index}>{part}</span>)}
     </span>
   );

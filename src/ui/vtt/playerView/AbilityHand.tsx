@@ -8,7 +8,7 @@ import { ActionMenu, ChoiceCard, DraggableSurface, IconButton, ListItem, type Ac
 import { CharacterSheetDomainCards } from './CharacterSheetDomainCards';
 import { SheetSection } from './PlayerSheetControls';
 import { cardTraySize } from './cardTraySize';
-import { CardReader, CardFront, MiniTitle } from './CharacterCard';
+import { CardReader, CardFront } from './CharacterCard';
 import type { TableViewRole } from './types';
 import styles from './AbilityHand.module.css';
 
@@ -265,7 +265,7 @@ function CardTray({ visible, editing, setEdit, toggleShortcut, preferredWidth, s
   const landscape = space.width >= 560 && space.width <= 920 && space.height <= 540;
   const left = landscape ? Math.min(308, space.width - 264) + 12 : space.left;
   const free = space.width - left - space.right;
-  const { width, min, max, cardMin } = cardTraySize(entries.length, free, draft ?? preferredWidth);
+  const { width, min, max, cardWidth, gap } = cardTraySize(entries.length, free, draft ?? preferredWidth);
   const clamp = (value: number) => Math.round(Math.max(min, Math.min(value, max)));
   useLayoutEffect(() => {
     const row = strip.current;
@@ -299,7 +299,7 @@ function CardTray({ visible, editing, setEdit, toggleShortcut, preferredWidth, s
       title="Набор карт и Хранилище" aria-label="Набор карт и Хранилище"><ListFilter size={16} /></IconButton>}
   />;
   return (
-    <div className={styles.anchor} data-card-tray aria-hidden={!visible} inert={!visible} style={{ '--tray-width': width + 'px', '--card-min': cardMin + 'px' }}>
+    <div className={styles.anchor} data-card-tray aria-hidden={!visible} inert={!visible} style={{ '--tray-width': width + 'px', '--card-width': cardWidth + 'px', '--card-gap': gap + 'px' }}>
       <DraggableSurface reclampOnContentResize onPointerMoveCapture={(event) => {
         if (event.currentTarget.querySelector('header')?.hasPointerCapture(event.pointerId)) moved.current = true;
       }} onPointerDownCapture={(event) => {
@@ -360,7 +360,6 @@ function CardTray({ visible, editing, setEdit, toggleShortcut, preferredWidth, s
                 if (entry.visibilityKey && (!event.detail || !touchPreview.current)) toggleShortcut(entry);
               }}>
               <CardFront entry={entry} mini />
-              <MiniTitle name={entry.source.name} compact />
               {editing && entry.visibilityKey && <span aria-hidden="true" data-visibility className={styles.mark}>
                 {entry.hiddenFromTray ? <Plus size={14} /> : <Minus size={14} />}
               </span>}

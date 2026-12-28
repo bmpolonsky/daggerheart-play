@@ -63,10 +63,12 @@ test('the tray shrinks independently of its cards and clamps locally on narrow s
   for (const count of [13, 19]) {
     const auto = cardTraySize(count, 1100);
     assert.equal(auto.width, 780);
-    assert.ok(auto.cardMin * count <= auto.width - 45);
+    assert.equal(auto.cardWidth, 62);
+    assert.ok(auto.gap > 0);
+    assert.equal(cardTraySize(count, 320).cardWidth, auto.cardWidth);
     const narrow = cardTraySize(count, 1100, 280);
-    assert.equal(narrow.cardMin, auto.cardMin);
-    assert.ok(narrow.cardMin * count > narrow.width - 45);
+    assert.equal(narrow.cardWidth, auto.cardWidth);
+    assert.ok(narrow.cardWidth * count > narrow.width - 45);
   }
   assert.equal(cardTraySize(19, 320, 850).width, 296);
   assert.equal(cardTraySize(19, 1100, 850).width, 850);

@@ -23,6 +23,7 @@
   flex: 1;
   display: flex;
   align-items: center;
+  gap: var(--card-gap);
   min-width: 0;
   color: var(--dh-text-body);
   font-size: 13px;
@@ -56,8 +57,7 @@
 .row .target:global(.dh-choice-card) {
   display: block;
   position: relative;
-  flex: 1 0 var(--card-min);
-  container: slot / inline-size;
+  flex: 0 0 var(--card-width);
   overflow: clip;
   isolation: isolate;
   height: 92px;
@@ -66,8 +66,7 @@
   padding: 0;
   background: transparent;
 }
-.target[aria-pressed="false"] .mini { filter: grayscale(1) brightness(.53); }
-.target[aria-pressed="false"] .spine { background: var(--dh-glass-strong); color: var(--dh-text-secondary); }
+.target[aria-pressed="false"] .picture { filter: grayscale(1) brightness(.53); }
 .target .mark {
   position: absolute;
   z-index: 3;
@@ -100,12 +99,10 @@
   min-height: 0;
 }
 /* The dividers include white paper below the gold trim. */
-.face, .mini[data-layout="ancestry"] { background: #fff; }
+.face, .mini { background: #fff; }
 .mini {
-  background: #faf5eb;
   position: absolute;
-  inset: 0 auto 0 0;
-  width: 62px;
+  inset: 0;
   border-radius: 6px;
   box-shadow: -3px 0 7px #0009;
   pointer-events: none;
@@ -123,50 +120,20 @@
 .picture .art { width: 100%; height: 100%; object-fit: cover; object-position: 48% 32%; }
 .seal { position: absolute; color: #ffdd99; top: 4%; width: 100%; height: 86%; }
 .mini .picture { height: 60%; }
-.spine { display: none; }
-@container slot (width < 62px) {
-  .target .mini { background: #211f29; }
-  .target .mini:has(.art[data-backdrop="paper"]) { width: 100%; }
-  .target .picture { height: 100%; }
-  .target .caption, .target .divider { display: none; }
-  .target .seal { width: 52px; left: -16px; height: 32px; top: -3px; }
-  .target .spine {
-    position: absolute;
-    z-index: 2;
-    left: 2px;
-    bottom: 2px;
-    width: calc(100% - 3px);
-    color: #fff4d3;
-    text-overflow: ellipsis;
-    overflow: hidden;
-    pointer-events: none;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    writing-mode: horizontal-tb;
-    padding: 4px clamp(0px, 10cqw - 4px, 1px) 0;
-    /* Bottom padding would reveal part of a fourth line under the clamp. */
-    border-bottom: 3px solid transparent;
-    font: 700 clamp(7.5px, min(15cqw, 170cqw / var(--longest)), 9px)/1.12 "DH Overpass", sans-serif;
-    letter-spacing: -.035em;
-    text-align: center;
-    white-space: normal;
-    hyphens: none;
-    background: #0a0b15e6;
-  }
-  .target:global(.dh-is-selected) .spine, .target:focus-visible .spine { background: #ffda83; color: #201821; }
-}
-
 .caption {
   position: relative;
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  hyphens: none;
   padding: 7px 1px 0;
   text-align: center;
   font: 400 clamp(6px, 110cqw / var(--longest), 6.4px)/1.28 "DH Eveleth", sans-serif;
   letter-spacing: clamp(-.03em, (10 - var(--longest)) * .03em, 0em);
   white-space: normal;
 }
-.spine > span, .caption > span {
+.caption > span {
   display: inline-block;
   max-width: 100%;
   vertical-align: top;
@@ -178,7 +145,7 @@
 .picture .art[data-backdrop="paper"] {
   object-fit: contain;
   object-position: center;
-  background: var(--dh-paper-200);
+  background: #fff;
 }
 .ribbon, .recall, .divider { display: block; position: absolute; }
 .ribbon { width: 18%; left: 4%; top: -4cqw; }
@@ -195,11 +162,12 @@
 [data-dark="true"] .ribbon b, [data-dark="true"] .divider b { color: #261d24; }
 .mini .ribbon { width: 28%; left: 3%; top: -7cqw; }
 .mini .ribbon b { font-size: 9px; }
-.recall { right: 31%; width: 11%; top: 1%; }
+.recall { right: 2%; width: 11%; top: 4px; }
 .recall b { left: -12%; top: 31%; font-size: 4cqw; }
 .divider { width: 100%; bottom: 0; height: 0; }
 .divider img { position: absolute; width: 128%; max-width: none; top: 0; left: 50%; transform: translate(-50%, -50%); }
-.divider b { transform: translateY(-48%); font-size: 3.1cqw; }
+/* Center Eveleth capitals within the printed frames, independently of the artwork. */
+.divider b { transform: translateY(-30%); font-size: 3.1cqw; }
 [data-layout="class"] .divider b { font-size: 2.8cqw; text-shadow: 0 1px 2px #221925; }
 /* The community artwork includes the gold cartouche at (939, 174) on a 1200 × 271 image. */
 [data-layout="community"] .divider {
@@ -225,7 +193,8 @@
   left: auto;
   right: 11%;
   top: 4cqw;
-  padding: .8cqw 1.6cqw;
+  transform: translateY(-48%);
+  padding: 1.2cqw 1.6cqw .4cqw;
   color: #2c2320;
   font-size: 3cqw;
   border-radius: 1cqw;
@@ -309,6 +278,12 @@
   background: var(--dh-glass);
   box-shadow: 0 1px 4px #0005;
 }
+/* Leave the top-right recall symbol visible, even before the card is pinned. */
+.face:has(.recall) + .tools {
+  position: static;
+  order: -1;
+  align-self: flex-end;
+}
 .tools button[aria-pressed="true"] { color: var(--dh-chrome-accent); background: var(--dh-control-active); }
 .reader .actions {
   flex: none;
@@ -348,6 +323,9 @@
   .reader .face .picture { height: 58px; }
   .reader .ribbon { width: 11%; }
   .reader .actions { max-height: 66px; }
+  /* On short screens scroll the artwork with the rules, keeping controls reachable. */
+  .face:has(.recall) { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .face:has(.recall) .paper { flex: none; overflow: visible; }
 }
 
 @media (min-width: 560px) and (max-width: 920px) and (max-height: 540px) {

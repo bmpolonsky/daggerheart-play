@@ -14,6 +14,7 @@ test('the same character cards work from the GM list and map, including a sixth 
   // Only the local test import has this extra slot and charge counter.
   hero.inventory.push({ id: 'salve', name: 'Целебная мазь', quantity: 1, kind: 'consumable',
     text: 'Нанесите мазь на рану.', uses: { current: 2, max: 3 } });
+  hero.domainCards[0].recallCost = '1';
   hero.domainCards[0].text = 'Восстановите 1d4 Ран.';
   hero.domainCards[5].inLoadout = true;
   hero.domainCards[5].text = 'Совершите Бросок Заклинания против цели в Ближней дистанции.';
@@ -51,8 +52,15 @@ test('the same character cards work from the GM list and map, including a sixth 
   await expect(page.getByLabel('Разделы листа персонажа')).toHaveCount(0);
   await button('Заклинание 1').click();
   const pinnedBox = await reader.boundingBox();
+  const recall = reader.locator('img[src$="stress-cost.webp"]');
+  await expect(recall).toBeVisible();
+  const icon = await recall.boundingBox();
+  const tools = await reader.locator('header').boundingBox();
+  expect(pinnedBox!.x + pinnedBox!.width - icon!.x - icon!.width).toBeLessThan(10);
+  expect(tools!.y + tools!.height).toBeLessThanOrEqual(icon!.y);
   await button('Снять закрепление').click();
   await expect(reader).toHaveAttribute('data-pinned', 'false');
+  expect(await recall.boundingBox()).toEqual(icon);
   await button('Закрепить карту').press('Enter');
   await expect(reader).toHaveAttribute('data-pinned', 'true');
   await expect(reader).toContainText('Восстановите 1d4 Ран.');
@@ -76,10 +84,16 @@ test('the same character cards work from the GM list and map, including a sixth 
       const label = Array.from(button.querySelectorAll('span')).find((span) =>
         span.textContent === button.getAttribute('aria-label') && span.getClientRects().length > 0
       );
-      return { top: button.getBoundingClientRect().top, mode: label && getComputedStyle(label).writingMode };
+      const style = label && getComputedStyle(label);
+      return {
+        rect: button.getBoundingClientRect().toJSON(), mode: style?.writingMode, color: style?.color,
+        background: getComputedStyle(button.querySelector('[data-layout]')!).backgroundColor
+      };
     }));
-    expect(new Set(cards.map((card) => card.top)).size).toBe(1);
+    expect(new Set(cards.map((card) => card.rect.top)).size).toBe(1);
+    expect(cards.every(({ rect }, i) => rect.width === 62 && (!i || rect.left > cards[i - 1].rect.right))).toBe(true);
     expect(new Set(cards.map((card) => card.mode))).toEqual(new Set(['horizontal-tb']));
+    expect(cards.every((card) => card.background === 'rgb(255, 255, 255)' && card.color === 'rgb(32, 24, 33)')).toBe(true);
   };
   await expectHorizontalTray();
   await expect(hand.locator('[data-layout="domain"] img[src*="/banner/"]').first()).toBeVisible();
@@ -89,6 +103,7 @@ test('the same character cards work from the GM list and map, including a sixth 
   const autoWidth = await width.getAttribute('aria-valuenow');
   await width.press('Home');
   await expect(width).toHaveAttribute('aria-valuenow', '225');
+  await expectHorizontalTray();
   expect(await reader.boundingBox()).toEqual(pinnedBox);
   await miniatures.first().focus();
   await page.keyboard.press('End');
