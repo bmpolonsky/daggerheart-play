@@ -1,14 +1,15 @@
 /** @jsxImportSource preact */
-import { Check, Download, LogOut, FileUp, Users, X } from 'lucide-react';
+import { Check, Download, LogOut, FileUp, Trash2, Users, X } from 'lucide-react';
 import { openPlayerLobby, localPlayerTarget } from '../../../app/routing';
 import { useStream } from '../../../core/hooks/useStream';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Store } from '../../../core/store/Store';
 import { contentAccessForGame, normalizeContentAccess } from '../../../domain/content/access';
 import { exportHero, HERO_FILE_LIMIT, importHero } from '../../../domain/rules/localHeroFile';
+import type { LocalHero } from '../../../services/LocalPlayerService';
 import { localPlayers, characterService, gameService } from '../../../services/serviceRegistry';
 import { toastService } from '../../../services/ToastService';
-import { Button, Dialog, IconButton, ListItem, SelectField } from '../../components/common';
+import { Button, ConfirmDialog, Dialog, IconButton, ListItem, SelectField } from '../../components/common';
 import styles from './LocalPlayerTools.module.css';
 
 const opened = new Store(false);
@@ -63,13 +64,18 @@ function download(id: string) {
 
 export function LocalPlayersDialog({ onCreate, onSelected }: { onCreate(): void; onSelected(): void }) {
   const upload = useRef<HTMLInputElement>(null);
+  const [deleting, setDeleting] = useState<LocalHero | null>(null);
   const show = useStream(visible);
   const error = useStream(localPlayers.error$);
   const { entities, order, selectedId } = useStream(characterService.characters$);
   useEffect(() => {
-    const state = characterService.characters$.get();
-    if (!state.selectedId && state.order.length && localPlayerTarget().path === '/game') open();
-  }, []);
+    if (selectedId || localPlayerTarget().path !== '/game') return;
+    if (order.length) open();
+    else close();
+  }, [selectedId, order.length]);
+  useEffect(() => {
+    if (deleting && !entities[deleting.character.id]) setDeleting(null);
+  }, [entities, deleting]);
   async function load(file: File) {
     try {
       if (file.size > HERO_FILE_LIMIT) throw new Error();
@@ -93,6 +99,8 @@ export function LocalPlayersDialog({ onCreate, onSelected }: { onCreate(): void;
             onClick={() => { localPlayers.select(id); close(); onSelected(); }} />
           <IconButton variant="ghost" title="Скачать персонажа" aria-label={'Скачать ' + entities[id].name}
             onClick={() => download(id)}><Download size={16} /></IconButton>
+          <IconButton variant="danger" size="sm" title="Удалить персонажа" aria-label={'Удалить персонажа ' + entities[id].name}
+            onClick={() => setDeleting(localPlayers.hero(id))}><Trash2 size={16} /></IconButton>
         </div>)}
         <Button variant="primary" onClick={() => { close(); onCreate(); }}>Создать персонажа</Button>
         <Button iconBefore={<FileUp size={15} />} onClick={() => upload.current?.click()}>Импорт персонажа</Button>
@@ -105,5 +113,14 @@ export function LocalPlayersDialog({ onCreate, onSelected }: { onCreate(): void;
         <LocalLobbyButton />
       </div>
     </Dialog>}
+    {deleting && <ConfirmDialog
+      title={`Удалить персонажа «${deleting.character.name}»?`}
+      body="Из этого браузера будут удалены лист персонажа и его личный журнал. Отменить удаление нельзя. Скачанные файлы останутся у вас."
+      onCancel={() => setDeleting(null)}
+      onConfirm={() => {
+        setDeleting(null);
+        void localPlayers.deleteHero(deleting);
+      }}
+    />}
   </>;
 }

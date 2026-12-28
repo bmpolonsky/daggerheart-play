@@ -190,3 +190,118 @@ test('exit saves the journal and sheet before lobby, back, forward and a direct 
   await page.goto(link);
   await expect(sheet(page)).toContainText('4/6');
 });
+
+async function localRows(page: Page) {
+  return page.evaluate(() => new Promise<Record<string, string>>((resolve, reject) => {
+    const request = indexedDB.open('daggerheart-local-player');
+    request.onerror = reject;
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction(['heroes', 'journals']);
+      const rows: Record<string, string> = {};
+      for (const table of ['heroes', 'journals']) {
+        const cursor = tx.objectStore(table).openCursor();
+        cursor.onsuccess = () => {
+          const row = cursor.result;
+          if (!row) return;
+          rows[table + ':' + row.key] = JSON.stringify(row.value);
+          row.continue();
+        };
+      }
+      tx.onabort = reject;
+      tx.oncomplete = () => { db.close(); resolve(rows); };
+    };
+  }));
+}
+
+test('delete local heroes with their own journals, cancel, reload and restore a downloaded copy', async ({ page, context }) => {
+  await page.goto('/#/local-player');
+  const add = async (label: string) => {
+    await create(page, label);
+    const id = page.url().split('/').pop()!;
+    await page.getByLabel('Сообщение в чат').fill('Журнал ' + label);
+    await button(page, 'Отправить сообщение').click();
+    await expect.poll(async () => (await localRows(page))['journals:' + id]).toContain('Журнал ' + label);
+    await openMenu(page);
+    return id;
+  };
+  const confirm = (label: string) => page.getByRole('dialog', { name: 'Удалить персонажа «' + label + '»?' });
+  const ask = async (label: string) => {
+    await button(page, 'Удалить персонажа ' + label).click();
+    await expect(confirm(label)).toContainText('личный журнал');
+  };
+  const first = await add('Мира');
+  const download = page.waitForEvent('download');
+  await button(page, 'Скачать Мира').click();
+  const file = await (await download).path();
+  const second = await add('Кай');
+  const third = await add('Лея');
+  const expected = await localRows(page);
+  expect(Object.keys(expected)).toHaveLength(6);
+  const active = page.url();
+  const sibling = await context.newPage();
+  await sibling.goto(active);
+  await expect(sheet(sibling)).toContainText('Лея');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await ask('Мира');
+  await button(page, 'Отмена').click();
+  await expect(confirm('Мира')).toHaveCount(0);
+  expect(await localRows(page)).toEqual(expected);
+
+  const remove = async (label: string, id: string) => {
+    await ask(label);
+    await button(page, 'Удалить').click();
+    await expect(button(page, 'Удалить персонажа ' + label)).toHaveCount(0);
+    delete expected['heroes:' + id];
+    delete expected['journals:' + id];
+    await expect.poll(() => localRows(page)).toEqual(expected);
+  };
+  await remove('Мира', first);
+  await expect(page).toHaveURL(active);
+  await page.reload();
+  await expect(sheet(page)).toContainText('Лея');
+  await openMenu(page);
+  await remove('Лея', third);
+  for (const tab of [page, sibling]) {
+    await expect(tab).toHaveURL(/#\/local-player$/);
+    await expect(heroes(tab)).toBeVisible();
+    await expect(button(tab, 'Скачать Кай')).toBeVisible();
+    await expect(button(tab, 'Скачать Лея')).toHaveCount(0);
+  }
+  await heroes(page).getByRole('button', { name: /^Кай/ }).click();
+  await expect(sheet(page)).toContainText('Кай');
+  await openMenu(page);
+  await remove('Кай', second);
+  for (const tab of [page, sibling]) {
+    await expect(heroes(tab)).toHaveCount(0);
+    await expect(button(tab, 'Создать персонажа')).toBeVisible();
+    await expect(button(tab, 'Выбрать или импортировать')).toBeVisible();
+  }
+  await page.reload();
+  await expect(button(page, 'Создать персонажа')).toBeVisible();
+  expect(await localRows(page)).toEqual({});
+  await button(page, 'Выбрать или импортировать').click();
+  await heroes(page).locator('input[type=file]').setInputFiles(file);
+  await expect(sheet(page)).toContainText('Мира');
+  await expect.poll(async () => Object.keys(await localRows(page))).toEqual([expect.stringMatching(/^heroes:pc_/)]);
+  expect(page.url()).not.toContain(first);
+  await page.reload();
+  await expect(sheet(page)).toContainText('Мира');
+});
+
+test('delete confirmation cannot remove a hero updated in a second tab', async ({ page, context }) => {
+  await page.goto('/#/local-player');
+  await create(page, name);
+  await openMenu(page);
+  await button(page, 'Удалить персонажа ' + name).click();
+  const sibling = await context.newPage();
+  await sibling.goto(page.url());
+  await button(sibling, 'Надежда 4 из 6').click();
+  await expect(sheet(page)).toContainText('4/6');
+  await button(page, 'Удалить').click();
+  await expect(page.getByText(/Герой изменился/)).toBeVisible();
+  await page.reload();
+  await expect(sheet(page)).toContainText(name);
+  await expect(sheet(page)).toContainText('4/6');
+});

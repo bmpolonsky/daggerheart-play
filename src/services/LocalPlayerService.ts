@@ -42,6 +42,8 @@ export class LocalPlayerService {
 
   private db!: PlayerDatabase;
   private saved = new Map<string, SavedHero>();
+  // IDs are never reused. Ignore an older read finishing after a deletion.
+  private removed = new Set<string>();
   private pending = new Map<string, LocalHero>();
   private writing = new Set<string>();
   private writes = new Set<Promise<void>>();
@@ -67,11 +69,11 @@ export class LocalPlayerService {
       const { order } = charactersStore.get();
       const id = route.id ?? (order.length === 1 ? order[0] : null);
       this.select(id, route.path);
-      liveQuery(() => this.db.heroes.toArray()).subscribe({
-        next: rows => this.receive(rows), error: () => this.fail()
+      liveQuery(() => this.readRoster()).subscribe({
+        next: roster => this.receiveRoster(roster), error: () => this.fail()
       });
       window.addEventListener('pageshow', () => {
-        void this.db.heroes.toArray().then(rows => this.receive(rows)).catch(() => this.fail());
+        void this.readRoster().then(roster => this.receiveRoster(roster)).catch(() => this.fail());
       });
     } catch { this.fail(); }
     charactersStore.subscribe(state => {
@@ -89,13 +91,67 @@ export class LocalPlayerService {
     this.status.set('Не удалось записать или прочитать данные браузера. Скачайте копию героя перед выходом.');
   }
 
+  private async readRoster() {
+    // Only compare IDs already saved when the full read began. Other reads
+    // (e.g. after an edit conflict) return just a subset of the roster.
+    const known = [...this.saved.keys()];
+    return { known, rows: await this.db.heroes.toArray() };
+  }
+
+  private receiveRoster({ known, rows }: { known: string[]; rows: SavedHero[] }) {
+    const present = new Set(rows.map(row => row.character.id));
+    this.receive(rows);
+    for (const id of known) {
+      if (!present.has(id) && !this.pending.has(id)) this.forget(id);
+    }
+  }
+
+  private forget(id: string) {
+    if (this.removed.has(id)) return;
+    this.removed.add(id);
+    this.saved.delete(id);
+    this.pending.delete(id);
+    batchStoreUpdates(() => {
+      if (this.activeId === id) this.select(null);
+      charactersStore.update(state => {
+        const entities = { ...state.entities };
+        delete entities[id];
+        return { ...state, entities, order: state.order.filter(key => key !== id) };
+      });
+    });
+  }
+
+  async deleteHero(target: LocalHero) {
+    const id = target.character.id;
+    try {
+      if (!await this.finishSaving()) return;
+      const expected = this.saved.get(id);
+      const result = await this.db.transaction('rw', this.db.heroes, this.db.journals, async () => {
+        const current = await this.db.heroes.get(id);
+        if (!current) return 'missing';
+        if (expected?.character !== target.character || expected.access !== target.access ||
+            current.revision !== expected.revision || this.pending.has(id)) return 'changed';
+        await this.db.journals.delete(id);
+        await this.db.heroes.delete(id);
+        return 'deleted';
+      });
+      if (result === 'changed') {
+        toastService.show('Герой изменился. Проверьте лист и подтвердите удаление заново.', 'warning');
+        return;
+      }
+      this.forget(id);
+    } catch {
+      toastService.show('Не удалось удалить героя и журнал. Попробуйте ещё раз.', 'error');
+    }
+  }
+
   private receive(rows: SavedHero[]) {
     const state = charactersStore.get();
     const entities = { ...state.entities };
     let changed = false;
     for (const row of rows) {
       const id = row.character.id;
-      if (this.pending.has(id) || row.revision <= (this.saved.get(id)?.revision ?? 0)) continue;
+      if (this.removed.has(id) || this.pending.has(id) || row.revision <= (this.saved.get(id)?.revision ?? 0)) continue;
       this.saved.set(id, row);
       entities[id] = row.character;
       changed = true;
@@ -134,7 +190,7 @@ export class LocalPlayerService {
         const conflict = await this.db.transaction('rw', this.db.heroes, async () => {
           const latest = await this.db.heroes.get(id);
           if ((latest?.revision ?? 0) !== expected) {
-            if (!latest) throw new Error('Missing hero');
+            if (!latest) return 'deleted';
             // Resolve inside the same transaction. Neither concurrent edit is dropped.
             const other = this.pending.get(id)!;
             const copy: SavedHero = { ...other, revision: 1, character: {
@@ -146,6 +202,11 @@ export class LocalPlayerService {
           await this.db.heroes.put(next);
           return null;
         });
+        if (conflict === 'deleted') {
+          this.forget(id);
+          toastService.show('Герой удалён в другой вкладке. Изменения не сохранены.', 'warning');
+          return;
+        }
         if (conflict) {
           const additional = this.pending.get(id)!;
           this.pending.delete(id);
@@ -166,6 +227,7 @@ export class LocalPlayerService {
       // A liveQuery delivery may have raced a pending write.
       const latest = await this.db.heroes.get(id);
       if (latest) this.receive([latest]);
+      else this.forget(id);
     } catch { this.fail(); }
     finally {
       this.writing.delete(id);
@@ -212,7 +274,9 @@ export class LocalPlayerService {
     this.previousFeed = entries;
     if (!added.length && !updated.size) return;
     this.feedWrites++;
-    this.track(this.db.transaction('rw', this.db.journals, async () => {
+    this.track(this.db.transaction('rw', this.db.heroes, this.db.journals, async () => {
+      // A roll queued by another tab must not recreate a deleted journal.
+      if (hero !== 'free' && !(await this.db.heroes.where(':id').equals(hero).count())) return;
       const current = await this.db.journals.get(hero);
       await this.db.journals.put({ hero, entries: [...added, ...(current?.entries ?? []).map(e => updated.get(e.id) ?? e)].slice(0, 200) });
     }).catch(() => this.fail()).finally(() => {
