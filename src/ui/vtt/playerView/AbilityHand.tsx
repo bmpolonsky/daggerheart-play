@@ -83,7 +83,7 @@ export function useCharacterCards({ catalog, gameId, character, role, showCoins,
   // Inspection is temporary. Keep the pinned selection intact until editing ends.
   const [edit, setEdit] = useState<TrayEdit>(null);
   useLayoutEffect(() => { setEdit(null); }, [scope, open, sceneVisible]);
-  const inspecting = edit?.key && deck ? [...deck.features, ...deck.gear].find((entry) => entry.key === edit.key) : undefined;
+  const inspecting = edit?.key && deck ? [...deck.hand, ...deck.features, ...deck.gear].find((entry) => entry.key === edit.key) : undefined;
   const space = useTableSpace(activityOpen, panelOpen && !!character);
   const selected = selection?.scope === scope && deck
     ? Object.values(deck).flat().find((entry) => entry.key === selection.key) : undefined;
@@ -259,7 +259,8 @@ function CardTray({ visible, editing, setEdit, toggleShortcut, preferredWidth, s
     gear: deck.gear.filter((entry) => entry.visibilityKey && !entry.hiddenFromTray)
   };
   const all = [...shown.hand, ...shown.features, ...shown.gear];
-  const entries = editing ? options : filter === 'all' ? all : shown[filter];
+  // Active domains stay readable, but only personal shortcuts can be toggled.
+  const entries = editing ? [...deck.hand, ...options] : filter === 'all' ? all : shown[filter];
   // On short landscape phones the reader and the deck sit side by side.
   const landscape = space.width >= 560 && space.width <= 920 && space.height <= 540;
   const left = landscape ? Math.min(308, space.width - 264) + 12 : space.left;
@@ -335,9 +336,9 @@ function CardTray({ visible, editing, setEdit, toggleShortcut, preferredWidth, s
           {entries.map((entry) => (
             <ChoiceCard key={entry.key} className={styles.target} aria-label={entry.source.name}
               data-inspecting={editing && active?.key === entry.key || undefined}
-              aria-description={editing ? 'Показывать в колоде. Стрелка вверх открывает текст карты.' : entry.detail}
-              selected={active?.key === entry.key} aria-pressed={editing ? !entry.hiddenFromTray : undefined}
-              title={editing ? `${entry.hiddenFromTray ? 'Показать в колоде' : 'Скрыть из колоды'} — ${entry.source.name}` : undefined}
+              aria-description={editing && entry.visibilityKey ? 'Показывать в колоде. Стрелка вверх открывает текст карты.' : entry.detail}
+              selected={active?.key === entry.key} aria-pressed={editing && entry.visibilityKey ? !entry.hiddenFromTray : undefined}
+              title={editing && entry.visibilityKey ? `${entry.hiddenFromTray ? 'Показать в колоде' : 'Скрыть из колоды'} — ${entry.source.name}` : undefined}
               onPointerEnter={(event) => {
                 if (event.pointerType !== 'mouse' || fromDialog(event.relatedTarget)) return;
                 // WebKit can replay an enter with no related target after a dialog
@@ -356,11 +357,11 @@ function CardTray({ visible, editing, setEdit, toggleShortcut, preferredWidth, s
               onClick={(event) => {
                 if (!editing) return pin(entry);
                 preview(entry);
-                if (!event.detail || !touchPreview.current) toggleShortcut(entry);
+                if (entry.visibilityKey && (!event.detail || !touchPreview.current)) toggleShortcut(entry);
               }}>
               <CardFront entry={entry} mini />
               <MiniTitle name={entry.source.name} compact />
-              {editing && <span aria-hidden="true" data-visibility className={styles.mark}>
+              {editing && entry.visibilityKey && <span aria-hidden="true" data-visibility className={styles.mark}>
                 {entry.hiddenFromTray ? <Plus size={14} /> : <Minus size={14} />}
               </span>}
             </ChoiceCard>

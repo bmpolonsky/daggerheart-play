@@ -162,7 +162,18 @@ test('the same character cards work from the GM list and map, including a sixth 
   await expect(button('Убрать в инвентарь')).toHaveCount(0);
   await edit.click();
   await expectHorizontalTray();
-  await expect(trayButton('Заклинание 1')).toHaveCount(0);
+  for (let i = 0; i < 6; i++) {
+    const domain = miniatures.nth(i);
+    await expect(domain).toHaveAccessibleName('Заклинание ' + (i + 1));
+    await expect(domain.locator('[data-visibility]')).toHaveCount(0);
+    expect(await domain.getAttribute('aria-pressed')).toBeNull();
+  }
+  await expect(trayButton('Заклинание 7')).toHaveCount(0);
+  await trayButton('Заклинание 1').click();
+  await expect(reader).toContainText('Восстановите 1d4 Ран.');
+  await expect(reader.getByRole('button')).toHaveCount(1);
+  await expect(reader.getByRole('button', { name: 'Закрыть карту' })).toBeVisible();
+  await expect(reader.locator('.player-domain-card-macro')).toHaveCount(0);
   await trayButton('Факел').hover();
   await expect(reader).toHaveAttribute('aria-label', 'Факел');
   await expect(trayButton('Факел')).toHaveAttribute('aria-pressed', 'false');
@@ -227,6 +238,10 @@ test('the same character cards work from the GM list and map, including a sixth 
   await expectHorizontalTray();
   await edit.click();
   await expectHorizontalTray();
+  await expect(hand.getByRole('button', { name: /^Заклинание/ })).toHaveCount(5);
+  await trayButton('Заклинание 1').click();
+  await expect(reader).toContainText('Восстановите 1d4 Ран.');
+  await expect(reader.getByRole('button')).toHaveCount(1);
   await done.click();
   await expectHorizontalTray();
   await page.getByText('Лист', { exact: true }).first().click();

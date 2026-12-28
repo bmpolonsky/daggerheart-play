@@ -116,7 +116,7 @@ export function CardReader({ hero, entry, role, showCoins, pinned, pin, togglePi
         </IconButton>}
         <IconButton size="xs" variant="ghost" aria-label="Закрыть карту" title={toggleVisibility ? 'Закрыть карту' : 'Закрыть карту (Esc)'} onClick={close}><X size={16} /></IconButton>
       </header>
-      {toggleVisibility ? (
+      {toggleVisibility ? (entry.visibilityKey &&
         <Button variant="secondary" onClick={toggleVisibility}
           iconBefore={entry.hiddenFromTray ? <Plus size={16} /> : <Minus size={16} />}>
           {entry.hiddenFromTray ? 'Показать в колоде' : 'Скрыть из колоды'}
