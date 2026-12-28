@@ -279,10 +279,17 @@ test('the same local and connected hero have identical mobile sheet text and bou
 test('reload waits for the authoritative sheet without offering a new character', async ({ browser }) => {
   let resume!: () => void;
   const gate = new Promise<void>(resolve => { resume = resolve; });
+  let releaseBroadcasts!: () => void;
+  const broadcasts = new Promise<void>(resolve => { releaseBroadcasts = resolve; });
   let restoring = false;
   const relay = await createIsolatedDeterministicP2PRelay(browser, ['restore-gm', 'restore-player'], {
     beforeDelivery: message => {
-      if (restoring && (message.peerId === 'restore-gm' || message.type === 'join')) return gate;
+      if (!restoring) return;
+      // A broadcast queued by lobby presence can arrive before the new document
+      // connects. Require the rejoined seat to get its own snapshot without it.
+      if (message.peerId === 'restore-gm' && message.type === 'envelope' && !message.targetPeerId
+        && (message.envelope as { payload?: { kind?: string } }).payload?.kind === 'snapshot') return broadcasts;
+      if (message.type === 'join') return gate;
     }
   });
   const [gm, player] = relay.clients.map(client => client.page);
@@ -299,6 +306,7 @@ test('reload waits for the authoritative sheet without offering a new character'
     await button(player, 'Игрок').click();
     await join(player, code);
     await expect.poll(assignment).toEqual(expected);
+    const beforeReload = relay.messages.length;
     restoring = true;
     await player.reload();
     await expect.poll(() => relay.messages.filter(message =>
@@ -308,13 +316,17 @@ test('reload waits for the authoritative sheet without offering a new character'
     await expect(sheet).not.toContainText('Персонаж не назначен');
     await expect(button(player, 'Создать персонажа')).toHaveCount(0);
     expect(await assignment()).toEqual(expected);
-    restoring = false;
     resume();
     await expect(sheet).toContainText(filledCharacterName);
+    expect(relay.messages.slice(beforeReload)).toContainEqual(expect.objectContaining({
+      peerId: 'restore-gm', targetPeerId: 'e2e-seat-1',
+      envelope: expect.objectContaining({ payload: expect.objectContaining({ kind: 'snapshot' }) })
+    }));
     await expect.poll(assignment).toEqual(expected);
     await expect(sheet.getByRole('button', { name: 'Редактировать' })).toBeVisible();
   } finally {
     resume();
+    releaseBroadcasts();
     await relay.close();
   }
 });
