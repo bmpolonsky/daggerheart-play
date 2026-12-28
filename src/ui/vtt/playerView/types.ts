@@ -7,6 +7,7 @@ export type TableViewRole = 'player' | 'gm';
 export interface CharacterCardSections {
   mobile: boolean;
   deckButton: ComponentChildren;
+  inventory: ComponentChildren;
   expanded: boolean;
   toggle: () => void;
   content: ComponentChildren;

@@ -1,4 +1,4 @@
-.sheetList:not([hidden]) { display: grid; gap: 12px; min-width: 0; }
+.sheetList:not([hidden]) { display: grid; gap: 4px; min-width: 0; }
 .anchor { display: contents; }
 .anchor[aria-hidden="true"] .hand { visibility: hidden; }
 .hand:global(.dh-draggable-surface) {
@@ -294,16 +294,86 @@
   flex-wrap: wrap;
   border-radius: 10px;
   border: 1px solid var(--dh-border);
-  padding: 8px;
+  padding: 5px;
   background: var(--dh-glass-strong);
   box-shadow: var(--dh-shadow-soft);
   overflow: auto;
   overscroll-behavior: contain;
-  min-height: 52px;
+  min-height: 44px;
   max-height: min(170px, 25dvh);
 }
 .actions > * { min-width: 0; max-width: 100%; }
-.actions :global(.player-content-preview__controls), .actions :global(.player-content-preview__actions) { margin: 0; justify-content: center; }
+/* Short resource tracks share a row with their action. Named counters
+   use the full width, with the settings button on the same edge. */
+.controls {
+  flex: 1 0 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 4px;
+}
+.controls > :global(.dh-button) { flex: 1 0 auto; }
+.controls :global(.dh-icon-button) { min-height: 32px; min-width: 32px; }
+.controls :global(.resource-pips) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 4px;
+}
+.controls > :global(.resource-pips) { flex: 1 1 auto; justify-content: center; }
+.controls > :global(.resource-pips .resource-title) { flex: none; }
+.controls > :global(.resource-pips .resource-title span) { display: none; }
+.controls :global(.resource-title) {
+  flex: 1 1 min-content;
+  align-items: center;
+  gap: 5px;
+  padding-inline-start: 5px;
+}
+.controls :global(.resource-title span) {
+  color: var(--dh-text-body);
+  font-size: var(--dh-font-meta);
+  font-weight: 400;
+  line-height: 1.1;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+.controls :global(.resource-title strong) {
+  color: var(--dh-gold-400);
+  font-size: var(--dh-font-caption);
+  white-space: nowrap;
+}
+.controls :global(.dh-icon-button:not(:hover):not(:focus-visible):not(:disabled)) { color: var(--dh-text-secondary); }
+.controls .moveCard {
+  --dh-secondary-bg: var(--dh-gold-soft);
+  --dh-secondary-hover: color-mix(in srgb, var(--dh-chrome-accent) 25%, transparent);
+  color: var(--dh-gold-400);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .controls :global(.pip) {
+    transition: background-color 140ms, box-shadow 140ms, scale 120ms ease-out;
+  }
+  .controls :global(.pip:active) { scale: .9; }
+  .controls :global(.dh-button:active:not(:disabled)) { translate: 0 1px; }
+}
+@media (hover: hover) {
+  .controls :global(.pip:hover) { outline: 1px solid var(--dh-chrome-accent); outline-offset: 2px; }
+}
+.controls :global(.pips) { gap: 12px; padding: 6px; overflow: clip; }
+/* Preserve the token artwork and extend each diamond's hit area into the gap. */
+.controls :global(.pip) { position: relative; }
+.controls :global(.pip)::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  transform: rotate(-45deg);
+}
+@media (pointer: coarse), (max-width: 760px) {
+  .controls :global(.dh-button), .controls :global(.dh-icon-button) { min-height: var(--dh-action-size); }
+  .controls :global(.dh-icon-button) { min-width: var(--dh-action-size); }
+  .controls :global(.pips) { gap: 18px; padding: 9px; }
+  .controls :global(.pip)::after { inset: -8px; }
+}
 .actions :global(.feed-wealth-editor__grid) { flex: 1 0 100%; }
 @media (min-width: 921px) and (max-width: 1120px) {
   /* Panel controls wrap below the fear track. */
@@ -319,13 +389,16 @@
   }
   .tools button { min-width: 36px; min-height: 36px; }
 }
-@container reader (height < 280px) {
+@container reader (height < 360px) {
   .reader .face .picture { height: 58px; }
   .reader .ribbon { width: 11%; }
-  .reader .actions { max-height: 66px; }
+  .reader .actions { max-height: clamp(56px, 38cqh, 112px); }
   /* On short screens scroll the artwork with the rules, keeping controls reachable. */
-  .face:has(.recall) { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-  .face:has(.recall) .paper { flex: none; overflow: visible; }
+  .reader .face { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .reader .face .paper { flex: none; max-height: none; overflow: visible; }
+}
+@container reader (height < 260px) {
+  .reader .face:has(.recall) .picture { height: 48px; }
 }
 
 @media (min-width: 560px) and (max-width: 920px) and (max-height: 540px) {

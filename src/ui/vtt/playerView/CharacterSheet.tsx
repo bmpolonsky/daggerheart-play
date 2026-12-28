@@ -5,7 +5,7 @@ import { useAssetUrl } from '../../components/common/useAssetUrl';
 import { AssetImage } from '../../components/common/AssetImage';
 import type { ComponentChildren, JSX } from "preact";
 import { useRef, useState } from "preact/hooks";
-import { ChevronDown, ChevronLeft, ChevronRight, Crosshair, Heart, MapPlus, PawPrint, Pencil, Shield, Swords, Trash2, Zap } from "lucide-react";
+import { ChevronLeft, ChevronRight, Crosshair, Heart, MapPlus, PawPrint, Pencil, Shield, Swords, Trash2, Zap } from "lucide-react";
 import { useStream } from "../../../core/hooks/useStream";
 import type { PlayerViewCharacterSummary } from "../../../domain/tabletop/playerView";
 import { defaultCharacterPortraitUrl } from "../../../domain/tabletop/defaultArt";
@@ -18,7 +18,7 @@ import { CharacterRollDialog, prefillWeaponDamage } from "./CharacterRollDialog"
 import { PlayerSheetSectionRail, SheetSection, TrackRow } from "./PlayerSheetControls";
 import { StatusChips } from "./StatusChips";
 import type { CharacterCardSections, PlayerRollDraft, PlayerSheetSectionId, TableViewRole } from "./types";
-import { Button } from "../../components/common/Button";
+import { Button, SectionHeader, Surface } from "../../components/common";
 import { ChoiceCard } from "../../components/common/ChoiceCard";
 import { IconButton } from "../../components/common/IconButton";
 import { ListItem } from "../../components/common/ListItem";
@@ -378,15 +378,21 @@ export function CharacterSheet({
           <ListItem key={experience.id} title={experience.name} value={signed(experience.modifier)} density="compact" />
         ))}
       </SheetSection>
-        {cardList && <div className="player-character-panel__card-heading">
-          <Button fullWidth size="sm" variant="secondary" onClick={cardList.toggle}
-            aria-expanded={cardList.expanded} aria-controls="player-sheet-card-list"
-            iconBefore={cardList.expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}>
-            Карты и способности
-          </Button>
-          {cardList.deckButton}
-        </div>}
-        {cardList?.content}
+      {cardList && <>
+        <Surface className="player-character-panel__cards" tone="subtle" padding="none">
+          <SectionHeader className="player-character-panel__card-heading" actions={cardList.deckButton}
+            title={(
+              <Button fullWidth size="sm" variant="ghost" onClick={cardList.toggle}
+                aria-expanded={cardList.expanded} aria-controls="player-sheet-card-list"
+                iconBefore={<ChevronRight size={17} aria-hidden="true" />}>
+                Карты и свойства
+              </Button>
+            )}
+          />
+          {cardList.content}
+        </Surface>
+        {cardList.inventory}
+      </>}
       </aside>
     </div>
   );

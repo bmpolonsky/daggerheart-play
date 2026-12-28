@@ -175,6 +175,7 @@ export function useCharacterCards({ catalog, gameId, character, role, showCoins,
   const peek = (entry: HandEntry) => {
     if (!pinned) setSelection({ scope, key: entry.key, pinned: false });
   };
+  const pinFromSheet = (entry: HandEntry) => pin(entry, true);
   return {
     toggle: handToggle,
     list: {
@@ -188,7 +189,12 @@ export function useCharacterCards({ catalog, gameId, character, role, showCoins,
       </IconButton>,
       expanded,
       toggle: () => togglePreference(listPreference, expanded),
-      content: <CardList deck={deck} pin={(entry) => pin(entry, true)} hero={character} expanded={expanded} />
+      inventory: (
+        <SheetSection id="player-sheet-gear" title="Инвентарь">
+          {cardRows(deck.gear.filter((entry) => !entry.weapon), pinFromSheet)}
+        </SheetSection>
+      ),
+      content: <CardList deck={deck} pin={pinFromSheet} hero={character} expanded={expanded} />
     },
     hand: <>
       {/* Retain the dragged position while pinned, including collision handling. */}
@@ -205,25 +211,27 @@ export function useCharacterCards({ catalog, gameId, character, role, showCoins,
   };
 }
 
+function cardRows(entries: HandEntry[], pin: (entry: HandEntry) => void) {
+  return entries.map((entry) => (
+    <ListItem key={entry.key} title={entry.source.name} aria-label={entry.source.name}
+      subtitle={entry.detail}
+      density="compact" lines={2} onClick={() => pin(entry)} />
+  ));
+}
+
 function CardList({ deck, pin, hero, expanded }: {
   deck: Deck;
   pin: (entry: HandEntry) => void;
   hero: PlayerViewCharacterSummary;
   expanded: boolean;
 }) {
-  const rows = (entries: HandEntry[]) => entries.map((entry) => (
-    <ListItem key={entry.key} title={entry.source.name} aria-label={entry.source.name}
-      subtitle={entry.detail}
-      density="compact" lines={2} onClick={() => pin(entry)} />
-  ));
-  const items = deck.gear.filter((entry) => !entry.weapon);
-  return <>
+  return (
     <div id="player-sheet-card-list" className={styles.sheetList} hidden={!expanded}>
       {expanded && <>
         <SheetSection id="player-sheet-actions" title="Оружие" emptyLabel="Оружие не выбрано">
-          {rows(deck.gear.filter((entry) => entry.weapon))}
+          {cardRows(deck.gear.filter((entry) => entry.weapon), pin)}
         </SheetSection>
-        <SheetSection id="player-sheet-features" title="Свойства" emptyLabel="Нет свойств">{rows(deck.features)}</SheetSection>
+        <SheetSection id="player-sheet-features" title="Свойства" emptyLabel="Нет свойств">{cardRows(deck.features, pin)}</SheetSection>
         <SheetSection id="player-sheet-domain-cards" title="Карты доменов">
           <CharacterSheetDomainCards cards={hero.domainCards} handLimit={hero.handLimit} onPreview={(id) => {
             const entry = [...deck.hand, ...deck.vault].find((item) => item.source.id === id);
@@ -232,8 +240,7 @@ function CardList({ deck, pin, hero, expanded }: {
         </SheetSection>
       </>}
     </div>
-    <SheetSection id="player-sheet-gear" title="Инвентарь">{rows(items)}</SheetSection>
-  </>;
+  );
 }
 
 function CardTray({ visible, editing, setEdit, toggleShortcut, preferredWidth, saveWidth, deck, limit, space, active, peek, pin, clear }: {

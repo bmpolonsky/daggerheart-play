@@ -20,6 +20,7 @@ export function UsageTrackerControl({
   tracker,
   actor,
   compact = false,
+  inline = false,
   suggestedUsage,
   suggestedId,
   onlyWhenSuggested = false
@@ -31,6 +32,7 @@ export function UsageTrackerControl({
   tracker?: CharacterUsageTracker;
   actor?: CharacterChangeActor;
   compact?: boolean;
+  inline?: boolean;
   suggestedUsage?: FeatureUsageLimitEffect | null;
   suggestedId?: string;
   onlyWhenSuggested?: boolean;
@@ -58,7 +60,7 @@ export function UsageTrackerControl({
               setSettingsOpen(true);
             }}
           >
-            <SlidersHorizontal size={13} aria-hidden="true" />
+            <SlidersHorizontal size={inline ? 15 : 13} aria-hidden="true" />
           </IconButton>
         ) : (
           <Button
@@ -66,13 +68,14 @@ export function UsageTrackerControl({
             variant="ghost"
             title={`Настроить трекер для «${targetName}»`}
             aria-label={`Настроить трекер ${targetName}`}
-            iconBefore={<SlidersHorizontal size={13} aria-hidden="true" />}
+            iconBefore={inline ? <Plus size={15} aria-hidden="true" /> : <SlidersHorizontal size={13} aria-hidden="true" />}
+            className={inline ? styles.add : undefined}
             onClick={(event) => {
               event.stopPropagation();
               setSettingsOpen(true);
             }}
           >
-            Добавить счётчик
+            {inline ? 'Счётчик' : 'Добавить счётчик'}
           </Button>
         )}
         {settingsOpen && (
@@ -91,7 +94,7 @@ export function UsageTrackerControl({
   }
 
   return (
-    <div className={styles.root} onClick={(event) => event.stopPropagation()} aria-label={`${tracker.label}: ${tracker.current} из ${tracker.max}`}>
+    <div className={inline ? `${styles.root} ${styles.inline}` : styles.root} onClick={(event) => event.stopPropagation()} aria-label={`${tracker.label}: ${tracker.current} из ${tracker.max}`}>
       {tracker.max <= 12 ? (
         <ResourcePips className={styles.track} current={tracker.current} label={tracker.label} max={tracker.max} tone="hope" variant="token" showHeader={!compact} onChange={updateCurrent} />
       ) : (
@@ -107,7 +110,7 @@ export function UsageTrackerControl({
         </div>
       )}
       <IconButton size="xs" variant="ghost" title="Настроить трекер" aria-label={`Настроить трекер ${targetName}`} onClick={() => setSettingsOpen(true)}>
-        <SlidersHorizontal size={12} aria-hidden="true" />
+        <SlidersHorizontal size={inline ? 15 : 12} aria-hidden="true" />
       </IconButton>
       {settingsOpen && (
         <UsageTrackerDialog

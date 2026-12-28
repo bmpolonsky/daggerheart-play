@@ -41,7 +41,7 @@ test('the same character cards work from the GM list and map, including a sixth 
   const hand = page.getByRole('region', { name: 'Карты персонажа' });
   const trayButton = (name: string) => hand.getByRole('button', { name, exact: true });
   const sheet = page.getByLabel('Персонаж игрока', { exact: true });
-  const list = button('Карты и способности');
+  const list = button('Карты и свойства');
   const sheetPosition = () => sheet.evaluate((el) => [el.scrollTop, el.scrollHeight]);
   const reader = page.locator('article[data-hand]');
   const menu = async (name: RegExp) => {
@@ -265,4 +265,44 @@ test('the same character cards work from the GM list and map, including a sixth 
   await expect(reader).toHaveAttribute('aria-label', 'Деньги');
   await button('Закрыть карту').click();
   await expect(reader).toHaveCount(0);
+});
+
+test.describe('touch card controls', () => {
+  test.use({ hasTouch: true });
+
+  test('keeps named counters independent and the last action reachable on a short screen', async ({ page }) => {
+    const game = createPopulatedGameDocument();
+    const hero = game.files['data/characters.json'].entities['e2e-character-cadsuane'];
+    const card = hero.domainCards[0];
+    card.recallCost = '1';
+    card.text = 'Совершите Бросок Заклинания против цели в Ближней дистанции. '.repeat(8);
+    hero.usageTrackers = [
+      { id: 'short', targetId: card.id, targetKind: 'card', label: 'До отдыха', max: 2, current: 0, reset: 'short' },
+      { id: 'long', targetId: card.id, targetKind: 'card', label: 'До продолжительного отдыха', max: 20, current: 4, reset: 'long' }
+    ];
+    await page.goto('/');
+    const button = (name: string) => page.getByRole('button', { name, exact: true });
+    await button('Сменить').click();
+    const [file] = await Promise.all([page.waitForEvent('filechooser'), button('Импорт').click()]);
+    await file.setFiles({ name: 'counts.dhgame', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(game)) });
+    await expect(page.getByText('Мир импортирован: counts.dhgame')).toBeVisible();
+    await button('Закрыть миры').click();
+    await button('Открыть игру').click();
+    await page.getByRole('region', { name: 'Игровая сцена' }).getByRole('button', { name: filledCharacterName }).click();
+    await button('Открыть колоду').click();
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.getByText('Сцена', { exact: true }).first().tap();
+    const hand = page.getByRole('region', { name: 'Карты персонажа' });
+    const entry = hand.getByRole('button', { name: card.name, exact: true });
+    await entry.tap();
+    const actions = page.getByRole('region', { name: 'Действия карты' });
+    await expect(actions).toBeVisible();
+    expect(await actions.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await button('До отдыха 2 из 2').tap();
+    await button('Увеличить До продолжительного отдыха').tap();
+    await expect(actions.getByLabel('До отдыха: 2 из 2')).toHaveCount(1);
+    await expect(actions.getByLabel('До продолжительного отдыха: 5 из 20')).toHaveCount(1);
+    await button('В Хранилище').tap();
+    await expect(entry).toHaveCount(0);
+  });
 });

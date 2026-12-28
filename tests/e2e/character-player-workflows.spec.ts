@@ -82,7 +82,7 @@ async function importCharacterWorkflowFixture(gm: Page, configureCharacter?: (ch
 
 async function openCardSection(player: Page): Promise<Locator> {
   const sheet = player.getByLabel('Персонаж игрока');
-  const list = sheet.getByRole('button', { name: 'Карты и способности', exact: true });
+  const list = sheet.getByRole('button', { name: 'Карты и свойства', exact: true });
   if (await list.getAttribute('aria-expanded') !== 'true') await list.click();
   await expect(list).toHaveAttribute('aria-expanded', 'true');
   const zones = sheet.locator('.player-domain-card-zones');

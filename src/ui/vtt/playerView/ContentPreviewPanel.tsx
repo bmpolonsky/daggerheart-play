@@ -1,7 +1,6 @@
 /** @jsxImportSource preact */
 import { handoutDeletionNotice, handoutPresentation } from './handoutPresentation';
-import { ArrowDownToLine, ArrowUpFromLine, Ellipsis, Eye, EyeOff, LockKeyhole, Pencil, Trash2, X } from 'lucide-react';
-import type { ComponentChildren } from 'preact';
+import { Archive, GalleryHorizontalEnd, Ellipsis, Eye, EyeOff, LockKeyhole, Pencil, Trash2, X } from 'lucide-react';
 import { useMemo, useState } from 'preact/hooks';
 import { useStream } from '../../../core/hooks/useStream';
 import { characterHandSize } from '../../../domain/rules/characterRuleModifiers';
@@ -22,6 +21,7 @@ import { UsageTrackerControl } from '../../characters/UsageTrackerControl';
 import { ActionMenu, Badge, Button, Checkbox, ConfirmDialog, Dialog, IconButton, Notice, ResourcePips, RichChoicePicker, SectionHeader } from '../../components/common';
 import { PlayerContextPanel } from './PlayerContextPanel';
 import type { TableViewRole } from './types';
+import styles from './AbilityHand.module.css';
 import { FeedCard } from './playerChrome/feedCards/FeedCard';
 
 interface PendingRecall {
@@ -77,7 +77,7 @@ export function CharacterCardControls({character, entry, hero, showCoins}: {
   const missingTrackerCandidates = missingAutomaticUsageTrackerCandidates(trackers, trackerCandidates);
   const hasDedicatedResource = Boolean(inventoryItem?.uses || ((domain?.tokens.max ?? 0) > 0));
   const showManualTrackerFallback = !hasDedicatedResource && trackers.length === 0 && trackerCandidates.length === 0;
-  const trackerControls = trackerTarget && (showManualTrackerFallback || trackers.length > 0 || missingTrackerCandidates.length > 0 || ((domain?.tokens.max ?? 0) > 0)) ? (
+  const trackerControls = trackerTarget && !showManualTrackerFallback ? (
     <>
       {domain && domain.tokens.max > 0 && (
         <ResourcePips
@@ -92,6 +92,7 @@ export function CharacterCardControls({character, entry, hero, showCoins}: {
       )}
       {trackers.map((tracker) => (
         <UsageTrackerControl
+          inline
           key={tracker.id}
           characterId={character.id}
           targetKind={trackerKind}
@@ -102,6 +103,7 @@ export function CharacterCardControls({character, entry, hero, showCoins}: {
       ))}
       {missingTrackerCandidates.map(({ effect, tracker }) => (
         <UsageTrackerControl
+          inline
           key={tracker.id}
           characterId={character.id}
           targetKind={trackerKind}
@@ -112,24 +114,16 @@ export function CharacterCardControls({character, entry, hero, showCoins}: {
           onlyWhenSuggested
         />
       ))}
-      {showManualTrackerFallback && (
-        <UsageTrackerControl
-          compact={Boolean(weapon || domain || inventoryItem?.weapon || special === 'armor')}
-          characterId={character.id}
-          targetKind={trackerKind}
-          targetId={trackerTarget.id}
-          targetName={trackerTarget.name}
-        />
-      )}
     </>
   ) : null;
 
   if (special === 'wealth') return <WealthFields character={character} showCoins={showCoins} />;
   if (special === 'beastform') return <BeastformControls character={hero} beastforms={beastforms} />;
   return (
-    <>
+    <div className={styles.controls}>
+      {trackerControls}
       {weapon && (
-        <div className="player-content-preview__actions">
+        <>
           <Button size="sm" variant="primary" onClick={() => prefillCharacterRoll(hero, {
             kind: 'weapon', title: weapon.name, subtitle: weapon.range, trait: weapon.trait,
             damageFormula: weapon.damageFormula, damageType: weapon.damageType
@@ -141,7 +135,7 @@ export function CharacterCardControls({character, entry, hero, showCoins}: {
               if (!result.applied) toastService.show(result.message ?? 'Не удалось снять оружие.', 'error');
             }}>Снять</Button>
           )}
-        </div>
+        </>
       )}
       {inventoryItem && inventoryItem.weapon !== undefined && (
         <Button size="sm" disabled={!isStoredWeapon(inventoryItem.weapon)} aria-label={`Надеть оружие ${inventoryItem.name}`} onClick={() => {
@@ -154,9 +148,8 @@ export function CharacterCardControls({character, entry, hero, showCoins}: {
           {hero.armor.equipped ? 'Снять броню' : 'Надеть броню'}
         </Button>
       )}
-      {card && <DomainCardPreviewControls character={character} card={card} controls={trackerControls} />}
       {inventoryItem && (inventoryItem.kind === 'consumable' || inventoryItem.uses) && (
-        <div className="player-content-preview__controls">
+        <>
           {inventoryItem.uses && (
             <ResourcePips
               current={inventoryItem.uses.current}
@@ -167,19 +160,27 @@ export function CharacterCardControls({character, entry, hero, showCoins}: {
               onChange={(value) => characterService.adjustInventoryUses(character.id, inventoryItem.id, value - inventoryItem.uses!.current)}
             />
           )}
-          <div className="player-content-preview__actions">
-            <Button variant="primary" size="sm" disabled={!canUseInventoryItem(inventoryItem)} onClick={() => characterService.useInventoryItem(character.id, inventoryItem.id)}>
-              Использовать
-            </Button>
-          </div>
-        </div>
+          <Button variant="primary" size="sm" disabled={!canUseInventoryItem(inventoryItem)} onClick={() => characterService.useInventoryItem(character.id, inventoryItem.id)}>
+            Использовать
+          </Button>
+        </>
       )}
-      {trackerControls && !card && <div className="player-content-preview__controls">{trackerControls}</div>}
-    </>
+      {trackerTarget && showManualTrackerFallback && (
+        <UsageTrackerControl
+          inline
+          compact={Boolean(weapon || inventoryItem?.weapon || inventoryItem?.kind === 'consumable' || special === 'armor')}
+          characterId={character.id}
+          targetKind={trackerKind}
+          targetId={trackerTarget.id}
+          targetName={trackerTarget.name}
+        />
+      )}
+      {card && <DomainCardPreviewControls character={character} card={card} />}
+    </div>
   );
 }
 
-function DomainCardPreviewControls({ character, card, controls }: { character: Character; card: DomainCardRecord; controls?: ComponentChildren }) {
+function DomainCardPreviewControls({ character, card }: { character: Character; card: DomainCardRecord }) {
   const [pendingRecall, setPendingRecall] = useState<PendingRecall | null>(null);
   const [permanentCandidate, setPermanentCandidate] = useState(false);
   const hand = character.domainCards.filter((candidate) => Boolean(candidate.inLoadout) && !candidate.permanentlyVaulted);
@@ -212,25 +213,20 @@ function DomainCardPreviewControls({ character, card, controls }: { character: C
 
   return (
     <>
-      <div className="player-content-preview__controls">
-        {controls}
-        <div className="player-content-preview__actions">
-          {card.permanentlyVaulted ? <Badge>Навсегда в Хранилище</Badge> : inHand ? (
-            <Button size="sm" variant="secondary" iconBefore={<ArrowDownToLine size={14} aria-hidden="true" />} onClick={() => characterService.moveDomainCard(character.id, { cardId: card.id, to: 'vault', context: 'adventure' })}>
-              В Хранилище
-            </Button>
-          ) : (
-            <>
-              <Button size="sm" variant="secondary" iconBefore={<ArrowUpFromLine size={14} aria-hidden="true" />} onClick={beginRecall}>В Руку</Button>
-              <ActionMenu
-                ariaLabel={`Другие действия карты ${card.name}`}
-                items={[{ id: 'permanent', label: 'Убрать навсегда', icon: <LockKeyhole size={14} />, onSelect: () => setPermanentCandidate(true) }]}
-                renderTrigger={(props) => <IconButton {...props} size="sm" variant="ghost" title="Другие действия" aria-label={`Другие действия карты ${card.name}`}><Ellipsis size={15} /></IconButton>}
-              />
-            </>
-          )}
-        </div>
-      </div>
+      {card.permanentlyVaulted ? <Badge>Навсегда в Хранилище</Badge> : inHand ? (
+        <Button size="sm" variant="secondary" className={styles.moveCard} iconBefore={<Archive size={16} aria-hidden="true" />} onClick={() => characterService.moveDomainCard(character.id, { cardId: card.id, to: 'vault', context: 'adventure' })}>
+          В Хранилище
+        </Button>
+      ) : (
+        <>
+          <Button size="sm" variant="secondary" className={styles.moveCard} iconBefore={<GalleryHorizontalEnd size={16} aria-hidden="true" />} onClick={beginRecall}>В Руку</Button>
+          <ActionMenu
+            ariaLabel={`Другие действия карты ${card.name}`}
+            items={[{ id: 'permanent', label: 'Убрать навсегда', icon: <LockKeyhole size={14} />, onSelect: () => setPermanentCandidate(true) }]}
+            renderTrigger={(props) => <IconButton {...props} size="sm" variant="ghost" title="Другие действия" aria-label={`Другие действия карты ${card.name}`}><Ellipsis size={15} /></IconButton>}
+          />
+        </>
+      )}
       {pendingRecall && plan && (
         <Dialog className="player-domain-card-recall" aria-label={`Вернуть в Руку: ${card.name}`} onClose={() => setPendingRecall(null)}>
           <SectionHeader title={card.name} actions={<IconButton variant="ghost" size="sm" title="Закрыть" aria-label="Закрыть перемещение карты" onClick={() => setPendingRecall(null)}><X size={16} /></IconButton>} />

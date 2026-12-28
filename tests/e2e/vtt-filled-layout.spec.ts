@@ -88,7 +88,7 @@ test.describe('filled VTT layout regressions', () => {
     const desktopRosterItem = page.getByLabel('Участники сцены').locator('.player-roster__item').filter({ hasText: filledCharacterName }).first();
     await desktopRosterItem.click({ position: { x: 18, y: 28 } });
     const sheet = page.getByLabel('Персонаж игрока');
-    const cardList = sheet.getByRole('button', { name: 'Карты и способности', exact: true });
+    const cardList = sheet.getByRole('button', { name: 'Карты и свойства', exact: true });
     await expect(sheet.locator('.player-sheet-section')).toHaveCount(6);
     const hopePips = sheet.getByRole('group', { name: 'Надежда', exact: true }).getByRole('button');
     await expect(hopePips).toHaveCount(filledCharacterResources.hope.max);
