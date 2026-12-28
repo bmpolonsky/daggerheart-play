@@ -235,7 +235,7 @@ test('GM workspace keeps the same controls when a guest connects', async ({ brow
   } finally { await relay.close(); }
 });
 
-test('the same local and connected hero have identical mobile sheet text and bounds', async ({ browser, page: local }) => {
+test('the same local and connected hero have identical mobile sheet text and bounds', async ({ browser, browserName, page: local }) => {
   const relay = await createIsolatedDeterministicP2PRelay(browser, ['sheet-gm', 'sheet-player']);
   const [gm, player] = relay.clients.map(client => client.page);
   const sheet = (page: Page) => page.getByLabel('Персонаж игрока', { exact: true });
@@ -262,7 +262,17 @@ test('the same local and connected hero have identical mobile sheet text and bou
       await expect(button(page, 'Сцена')).toBeVisible();
     }
     await expect.poll(async () => sheet(local).innerText()).toBe(await sheet(player).innerText());
-    await expect.poll(async () => sheet(local).boundingBox()).toEqual(await sheet(player).boundingBox());
+    const { height, ...bounds } = (await sheet(player).boundingBox())!;
+
+    // WebKit can snap the connected sheet one layout unit below the local one.
+    // Keep the origin and width exact and require identical rendered bottom edges.
+    await expect(async () => {
+      const { height: localHeight, ...localBounds } = (await sheet(local).boundingBox())!;
+      expect(localBounds).toEqual(bounds);
+      expect(Math.abs(localHeight - height)).toBeLessThanOrEqual(browserName === 'webkit' ? 1 / 64 : 0);
+    }).toPass({ timeout: 5000 });
+    const edge = (page: Page) => sheet(page).evaluate(el => Math.round(el.getBoundingClientRect().bottom * devicePixelRatio));
+    expect(await edge(local)).toBe(await edge(player));
   } finally { await relay.close(); }
 });
 
