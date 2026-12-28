@@ -25,7 +25,7 @@ import { WorkspaceNav } from '../components/common/WorkspaceNav';
 import { Toolbar } from '../components/common/Toolbar';
 import { HeroSteps } from './builder/HeroSteps';
 import styles from './builder/HeroWorkspace.module.css';
-import { wizardDraftKey } from '../../services/WizardDraft';
+import { localLevelDraftKey, wizardDraftKey } from '../../services/WizardDraft';
 import { levelDraft, levelSteps as steps, type LevelUpStep } from './builder/levelDraft';
 import { useWizardDraft } from './builder/useWizardDraft';
 import { localPlayerMode } from '../../app/routing';
@@ -93,7 +93,9 @@ export function CharacterEditor({
   const [section, setSection] = useState<CharacterEditorSection>('resources');
   const game = useStream(gameService.game$);
   const includePlaytest = contentAccessForGame(game);
-  const draftKey = wizardDraftKey(localPlayerMode ? 'local-player' : game.id, actor ?? { id: role, role }, character.id);
+  const draftKey = localPlayerMode
+    ? localLevelDraftKey(character.id)
+    : wizardDraftKey(game.id, actor ?? { id: role, role }, character.id);
   const armorOptions = content?.equipment.filter((item) => item.type === 'armor') ?? [];
   const selectedArmorId = armorCatalogSelectionId(armorOptions, character.armor);
   const domains = content

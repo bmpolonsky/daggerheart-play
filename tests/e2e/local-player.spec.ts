@@ -308,3 +308,36 @@ test('delete confirmation cannot remove a hero updated in a second tab', async (
   await expect(sheet(page)).toContainText(name);
   await expect(sheet(page)).toContainText('4/6');
 });
+
+test('sheet and library share one level draft that is removed with its local hero', async ({ page, context }) => {
+  await enter(page);
+  await create(page, name);
+  await button(page, 'Редактировать').click();
+  await button(page, 'Новый уровень').click();
+  await button(page, 'Добавить: Добавить ячейку Ран').click();
+  await button(page, 'Добавить: Добавить ячейку Стресса').click();
+  await button(page, 'Дальше').click();
+  const experience = 'Следопыт Севера';
+  await page.getByLabel('Новый Опыт (+2)').fill(experience);
+  await page.reload();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: /Чат. Соединение/ }).click();
+  await button(page, 'Справочник').click();
+  const libraryTab = context.waitForEvent('page');
+  await button(page, 'Открыть в новой вкладке').click();
+  const library = await libraryTab;
+  await selectWorkspaceOption(library.getByRole('dialog', { name: 'Библиотека игры' }), 'Разделы библиотеки', 'Персонажи');
+  await button(library, 'Новый уровень').click();
+  await expect(library.getByLabel('Новый Опыт (+2)')).toHaveValue(experience);
+  await library.getByLabel('Новый Опыт (+2)').fill('Следопыт Юга');
+  await library.close();
+  const drafts = () => page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('dh:wizard:')));
+  expect(await drafts()).toHaveLength(1);
+  await button(page, 'Закрыть библиотеку').click();
+  await button(page, 'Лист').click();
+  await openMenu(page);
+  await button(page, 'Удалить персонажа ' + name).click();
+  await button(page, 'Удалить').click();
+  await expect(button(page, 'Удалить персонажа ' + name)).toHaveCount(0);
+  expect(await drafts()).toEqual([]);
+});

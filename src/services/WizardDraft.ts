@@ -4,6 +4,10 @@ export function wizardDraftKey(game: string, actor: Pick<CharacterChangeActor, '
   return 'dh:wizard:1:' + JSON.stringify([game, actor.role, actor.id, hero ?? null]);
 }
 
+export function localLevelDraftKey(hero: string) {
+  return wizardDraftKey('local-player', { role: 'player', id: 'local-player' }, hero);
+}
+
 // Store only form inputs. Readiness, derived stats, content and permissions
 // are always computed again from the live game, even after restoring a draft.
 export class WizardDraft<T> {
