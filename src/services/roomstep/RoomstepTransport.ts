@@ -130,7 +130,9 @@ export class RoomstepTransport implements P2PTransportAdapter {
       this.emit({ version: 2, id: revision, sentAt: now, channel: 'data', sender: { peerId: gm, role: 'gm' },
         payload: { id: revision, kind: 'snapshot', authorId: gm, createdAt: now, value: state } });
     }
-    if (!status.pending) {
+    // A delivery handler can synchronously enqueue a snapshot reply. Keep
+    // publishing locked until that revision is applied to the local board.
+    if (!client.status.pending) {
       this.publishing = false;
       this.flush();
     }
