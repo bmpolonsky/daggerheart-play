@@ -255,6 +255,18 @@ export class CharacterBuilderService {
         setExperienceOne: (next: string) => this.updateDraft({ experienceOne: next }),
         setExperienceTwo: (next: string) => this.updateDraft({ experienceTwo: next }),
         setTrait: (trait: TraitId, value: number | null) => this.setTrait(trait, value),
+        swapTraits: (from: TraitId, to: TraitId) => {
+          const current = this.draftStore.get();
+          const a = current.traits[from];
+          const b = current.traits[to];
+          if (a === undefined || b === undefined || a === b) return;
+          this.previousChoice = current;
+          this.draftStore.update(state => ({
+            ...state,
+            traits: { ...state.traits, [from]: b, [to]: a },
+            traitAnnouncement: `Значения «${TRAIT_LABELS[from]}» и «${TRAIT_LABELS[to]}» поменялись местами.`
+          }));
+        },
         quickStart: () => {
           this.previousChoice = this.draftStore.get();
           this.quickStart(catalog, content, classes, equipment, includePlaytest);

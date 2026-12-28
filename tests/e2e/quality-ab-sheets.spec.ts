@@ -195,8 +195,11 @@ test('create second hero preserves independent scene sheet context', async ({ pa
   observations.push({ action: 'mixed ancestry capability', available: await hasMixedAncestryMode(builder) });
   await snap(page, 'builder-ancestry', builder);
   await builder.getByRole('button', { name: 'Экипировка', exact: true }).click();
+  const slots = builder.getByRole('group', { name: 'Комплект' });
+  if (await slots.isVisible()) await slots.getByRole('button', { name: /^Оружие/ }).click();
   const oneHandedPrimary = builder.getByRole('group', { name: 'Шаг: Стартовая экипировка', exact: true }).getByRole('button').filter({ has: page.getByText('Палаш', { exact: true }) }).first();
   await optionalAction(oneHandedPrimary, 'select same one-handed primary for no-secondary comparison');
+  if (await slots.isVisible()) await optionalAction(slots.getByRole('button', { name: /^Вторая рука/ }), 'show secondary options');
   observations.push({ action: 'explicit no secondary capability', available: await builder.getByRole('button', { name: 'Без второго оружия', exact: true }).count() > 0 });
   await builder.getByRole('button', { name: 'Личность', exact: true }).click();
   await builder.getByLabel('Имя', { exact: true }).fill('QA Второй герой');

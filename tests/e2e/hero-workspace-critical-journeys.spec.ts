@@ -87,6 +87,11 @@ for (const width of [1366, 390]) test(`local creation and level drafts survive c
   await expect(level).toContainText('Уровень 2 → 3');
   await expect(level).toContainText('0 из 2 очков');
   await click(level,'Добавить: +1 к Уклонению');
+  await click(level,'Добавить: Дополнительная карта домена');
+  await click(level,'Дальше');
+  await expect(level.getByRole('button', { name: 'Обязательная карта домена', exact: true })).toBeVisible();
+  await click(level,'Назад');
+  await expect(level.getByRole('group', { name: 'Шаг: Улучшения' })).toBeVisible();
   await click(level,'Начать заново');
   await click(page.getByRole('dialog',{name:'Начать заново?'}),'Начать заново');
   await expect(level).toContainText('0 из 2 очков');
@@ -165,4 +170,62 @@ for (const width of [390, 1366]) test(`inspect choices without changing the hero
   await page.getByRole('button', { name: 'Создать персонажа', exact: true }).last().click();
   await expect(selected).toHaveCount(expected.length);
   expect((await selected.allTextContents()).sort()).toEqual(expected);
+});
+
+for (const width of [1366, 390]) test(`swap two traits, inspect gear by slot and preview advancement at ${width}`, async ({ page }) => {
+  await page.setViewportSize({ width, height: width < 500 ? 844 : 768 });
+  await page.goto('/');
+  const button = (name: string) => page.getByRole('button', { name, exact: true }).last().click();
+  await button('Игрок');
+  await button('Играть без комнаты');
+  await button('Создать персонажа');
+  const builder = page.getByRole('dialog', { name: 'Новый герой', exact: true });
+  const go = (name: string) => selectWorkspaceOption(builder, 'Шаги создания', name);
+  await click(builder, 'Случайный герой');
+  await go('Характеристики');
+  const stat = (name: string) => builder.getByRole('combobox', { name, exact: true });
+  const names = ['Проворность', 'Сила', 'Искусность', 'Инстинкт', 'Влияние', 'Знание'];
+  const values = await Promise.all(names.map(name => stat(name).inputValue()));
+  const a = names[values.indexOf('2')];
+  const b = names[values.indexOf('-1')];
+  const swap = async () => {
+    await click(builder, 'Обменять значение — ' + a);
+    await expect(stat(a)).toHaveValue('2');
+    await click(builder, 'Обменять значение — ' + b);
+    await expect(stat(a)).toHaveValue('-1');
+    await expect(stat(b)).toHaveValue('2');
+  };
+  await swap();
+  await click(builder, 'Отменить');
+  await expect(stat(a)).toHaveValue('2');
+  await swap();
+  await page.reload();
+  await button('Создать персонажа');
+  await expect(stat(b)).toHaveValue('2');
+  await go('Экипировка');
+  await builder.getByRole('button', { name: /^Оружие —/ }).click();
+  const search = builder.getByRole('searchbox', { name: 'Поиск оружия' });
+  for (const size of [{ width: 320, height: 640 }, { width: 844, height: 390 }, { width, height: width < 500 ? 844 : 768 }]) {
+    await page.setViewportSize(size);
+    const options = builder.getByRole('group', { name: 'Шаг: Стартовая экипировка' }).locator('.dh-choice-card');
+    await options.last().scrollIntoViewIfNeeded();
+    await expect(options.last()).toBeInViewport();
+    expect(await options.evaluateAll(items => items.filter(el => el.scrollHeight > el.clientHeight + 2 || el.scrollWidth > el.clientWidth + 2).length)).toBe(0);
+  }
+  await search.fill('Палаш');
+  await builder.getByRole('button', { name: /^Палаш/ }).click();
+  await builder.getByRole('button', { name: /^Вторая рука/ }).click();
+  await expect(search).toHaveValue('');
+  await click(builder, 'Без второго оружия');
+  await go('Итог');
+  await click(builder, 'Создать');
+  await button('Редактировать');
+  await button('Новый уровень');
+  const level = page.getByRole('dialog', { name: 'Повышение уровня' });
+  const preview = level.getByRole('group', { name: 'Базовые показатели после повышения' });
+  const baseline = await preview.innerText();
+  await click(level, 'Добавить: Добавить ячейку Ран');
+  await expect(preview).toContainText('→');
+  await click(level, 'Убрать: Добавить ячейку Ран');
+  expect(await preview.innerText()).toEqual(baseline);
 });

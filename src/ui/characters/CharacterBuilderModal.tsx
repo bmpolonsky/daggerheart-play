@@ -34,7 +34,8 @@ import { BuilderChoiceDetail } from './builder/BuilderChoiceDetail';
 import { AncestrySelectionStep } from './builder/AncestrySelectionStep';
 import traitStyles from './builder/TraitDistribution.module.css';
 import ancestryStyles from './builder/AncestrySelectionStep.module.css';
-import { EditableBuilderStat } from './builder/EditableBuilderStat';
+import { TraitSelection } from './builder/TraitSelection';
+import { StartingGear } from './builder/StartingGear';
 import { builderTraitValue, domainLabel, initials } from './builder/formatting';
 import { BUILDER_TRAIT_IDS } from './builder/traits';
 import { useCharacterBuilder } from './useCharacterBuilder';
@@ -276,20 +277,7 @@ export function CharacterBuilderModal({
               </section>
             )}
 
-            {step === 'traits' && (
-              <section className="cinematic-builder-step" role="group" aria-label="Шаг: Характеристики">
-                <header className="cinematic-builder-step-head">
-                  <h3 className="cinematic-builder-title">Характеристики</h3>
-                  <p className={traitStyles.explanation}>Распределите +2, +1, +1, 0, 0 и −1. Если значение уже занято, освободится одна другая характеристика.</p>
-                  <p className={traitStyles.announcement} role="status" aria-live="polite" aria-atomic="true">{fields.traitAnnouncement}</p>
-                </header>
-                <div className="dh-stat-grid cinematic-builder-choice-area dh-scroll">
-                  {BUILDER_TRAIT_IDS.map((trait) => (
-                    <EditableBuilderStat key={trait} label={TRAIT_LABELS[trait]} trait={trait} cleared={fields.clearedTraits.includes(trait)} values={fields.traits} onChange={(value) => handlers.setTrait(trait, value)} />
-                  ))}
-                </div>
-              </section>
-            )}
+            {step === 'traits' && <TraitSelection fields={fields} handlers={handlers} />}
 
             {step === 'identity' && (
               <section className="cinematic-builder-step" role="group" aria-label="Шаг: Личность">
@@ -358,73 +346,27 @@ export function CharacterBuilderModal({
             )}
 
             {step === 'equipment' && (
-              <section className="cinematic-builder-step" role="group" aria-label="Шаг: Стартовая экипировка">
-                <header className="cinematic-builder-step-head">
-                  <h3 className="cinematic-builder-title">Стартовая экипировка</h3>
-                  <p className="cinematic-builder-copy">Выберите броню, оружие и стартовые предметы. Модификаторы применяются в итоговом листе автоматически.</p>
-                </header>
-                <div className="dh-equipment-grid cinematic-builder-choice-area dh-scroll">
-                  <div className="dh-equipment-row">
-                    <SelectField label="Предмет класса" value={fields.classItem || options.classItems[0]} onChange={(event) => handlers.selectClassItem(event.currentTarget.value)}>
-                      {options.classItems.map((item) => <option key={item} value={item}>{item}</option>)}
-                    </SelectField>
-                    <RichChoicePicker
-                      label="Расходник"
-                      value={fields.consumableId}
-                      placeholder="Выберите расходник"
-                      items={options.consumables.map((item) => ({
-                        id: item.id,
-                        title: item.name,
-                        subtitle: item.uses ? `${item.uses} использование` : undefined,
-                        description: cleanRulesText(item.text),
-                        imageUrl: item.imageUrl
-                      }))}
-                      onChange={handlers.selectConsumable}
-                    />
-                  </div>
-                  <div className="dh-equipment-column">
-                    <h4 className="cinematic-panel-title">Броня</h4>
-                    <div className="dh-choice-grid dh-choice-grid--equipment">
-                      {options.armor.map((armor) => (
-                        <ChoiceCard selected={fields.armorId === armor.id} key={armor.id} type="button" onClick={() => handlers.selectArmor(armor.id)}>
-                          <strong className="cinematic-card-title">{armor.name}</strong>
-                          <span className="cinematic-card-meta">Пороги {armor.baseMajor}/{armor.baseSevere} — Броня {armor.score}</span>
-                          {armor.feature && <span className="cinematic-card-body">{cleanRulesText(armor.feature)}</span>}
-                        </ChoiceCard>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="dh-equipment-column">
-                    <h4 className="cinematic-panel-title">Оружие</h4>
-                    <div className="dh-choice-grid dh-choice-grid--equipment">
-                      {options.primaryWeapons.map((weapon) => (
-                        <ChoiceCard selected={fields.primaryWeaponId === weapon.id} key={weapon.id} type="button" onClick={() => handlers.selectPrimaryWeapon(weapon.id)}>
-                          <strong className="cinematic-card-title">{weapon.name}</strong>
-                          <span className="cinematic-card-meta">{TRAIT_LABELS[weapon.trait]} — {weapon.range} — {weapon.damageFormula}</span>
-                          <span className="cinematic-card-body">{cleanRulesText(`${weapon.burden === 'two-handed' ? 'Двуручное' : 'Одноручное'}${weapon.feature ? ` — ${weapon.feature}` : ''}`)}</span>
-                        </ChoiceCard>
-                      ))}
-                    </div>
-                  </div>
-                  {options.showSecondaryWeapon && (
-                    <div className="dh-equipment-column">
-                      <h4 className="cinematic-panel-title">Вторая рука</h4>
-                      <div className="dh-choice-grid dh-choice-grid--equipment">
-                        <ChoiceCard selected={fields.secondaryWeaponId === null} type="button" onClick={() => handlers.selectSecondaryWeapon(null)}>
-                          <strong className="cinematic-card-title">Без второго оружия</strong>
-                        </ChoiceCard>
-                        {options.secondaryWeapons.map((weapon) => (
-                          <ChoiceCard selected={fields.secondaryWeaponId === weapon.id} key={weapon.id} type="button" onClick={() => handlers.selectSecondaryWeapon(weapon.id)}>
-                            <strong className="cinematic-card-title">{weapon.name}</strong>
-                            <span className="cinematic-card-meta">{TRAIT_LABELS[weapon.trait]} — {weapon.range} — {weapon.damageFormula}</span>
-                            {weapon.feature && <span className="cinematic-card-body">{cleanRulesText(weapon.feature)}</span>}
-                          </ChoiceCard>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+              <StartingGear fields={fields} handlers={handlers} options={options}
+                armor={selectedArmor?.name} primary={selectedPrimaryWeapon?.name} secondary={selectedSecondaryWeapon?.name}>
+                <div className="dh-equipment-row">
+                  <SelectField label="Предмет класса" value={fields.classItem || options.classItems[0]} onChange={(event) => handlers.selectClassItem(event.currentTarget.value)}>
+                    {options.classItems.map((item) => <option key={item} value={item}>{item}</option>)}
+                  </SelectField>
+                  <RichChoicePicker
+                    label="Расходник"
+                    value={fields.consumableId}
+                    placeholder="Выберите расходник"
+                    items={options.consumables.map((item) => ({
+                      id: item.id,
+                      title: item.name,
+                      subtitle: item.uses ? `${item.uses} использование` : undefined,
+                      description: cleanRulesText(item.text),
+                      imageUrl: item.imageUrl
+                    }))}
+                    onChange={handlers.selectConsumable}
+                  />
                 </div>
-              </section>
+              </StartingGear>
             )}
 
             {step === 'cards' && (
