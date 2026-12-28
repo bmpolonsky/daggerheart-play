@@ -1,4 +1,5 @@
 /** @jsxImportSource preact */
+import { ImportHero } from '../HeroTransfer';
 import { type ContentAccessInput } from '../../../../domain/content/access';
 import { useEffect, useState } from 'preact/hooks';
 import { ChevronDown, ChevronLeft, MinusCircle, Plus, UserRound } from 'lucide-react';
@@ -68,6 +69,7 @@ export function SharedToolsCharactersTab({
         narrowDetailOpen={editorOpen}
         list={<nav className="player-tools-character-roster" aria-label="Ростер персонажей">
       <SectionHeader title="Персонажи" actions={<Toolbar aria-label="Действия с персонажами">
+        <ImportHero onAdded={id => { setQuery(''); openCharacter(id); }} />
         <Button aria-label="Создать героя" title="Создать героя" size="action" type="button" iconBefore={<Plus size={15} aria-hidden="true" />} onClick={onCharacterBuilderOpen}>
           <span className="create-hero-label">Создать героя</span>
         </Button>

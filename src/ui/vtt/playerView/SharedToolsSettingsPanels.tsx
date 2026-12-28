@@ -6,7 +6,7 @@ import { contentAccessForGame, normalizeContentAccess } from '../../../domain/co
 import { Copy, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'preact/hooks';
 import { useStream } from '../../../core/hooks/useStream';
-import { inferBasePathFromWorkspacePath, parsePlayerSessionLocation } from '../../../domain/p2p/sessionLinks';
+import { buildHeroPreparationUrl, inferBasePathFromWorkspacePath, parsePlayerSessionLocation } from '../../../domain/p2p/sessionLinks';
 import type { P2PSessionState } from '../../../services/P2PSessionService';
 import type { Character, GameState } from '../../../domain/rules/types';
 import type { TableParticipant } from '../../../domain/tabletop/types';
@@ -126,6 +126,7 @@ export function SharedToolsConnectionSettingsPanel({
   } = useStream(p2pSessionService.session$);
   const [playerRoomId, setPlayerRoomId] = useState(() => initialPlayerRoomId());
   const settingsInviteContext = currentSettingsInviteContext();
+  const preparationLink = buildHeroPreparationUrl(settingsInviteContext);
   const displayedInviteLink = role === 'gm' && p2pConnected ? p2pSessionService.previewInviteUrl(settingsInviteContext) : '';
   const syncRoomId = role === 'gm' ? p2pSessionService.getGmRoomId() : playerRoomId;
   const canDisconnectP2P = p2pConnected && role !== 'gm';
@@ -168,6 +169,15 @@ export function SharedToolsConnectionSettingsPanel({
       {p2pStatus !== 'disconnected' && p2pMessage && <p className="player-tools-status" role="status">{p2pMessage}</p>}
       {role === 'gm' && (
         <div className="player-tools-invite">
+          <strong>Подготовка героев</strong>
+          <small>Игроки смогут создать героев заранее, даже если комната закрыта.</small>
+          <div className="player-tools-invite-link">
+            <TextControl readOnly aria-label="Ссылка для создания героя" value={preparationLink} />
+            <IconButton aria-label="Копировать ссылку для создания героя" title="Копировать ссылку для создания героя"
+              onClick={() => void gmLobbyService.copyInvite(preparationLink, {
+                copied: 'Ссылка для создания героя скопирована.', manual: 'Скопируйте ссылку для создания героя вручную.'
+              })}><Copy size={18} aria-hidden="true" /></IconButton>
+          </div>
           {!p2pConnected ? (
             <div className="player-tools-actions">
               <Button variant="primary" size="sm" type="button" disabled={p2pStatus === 'connecting'} onClick={() => void createInvite()}>

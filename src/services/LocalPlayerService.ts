@@ -41,6 +41,13 @@ export class LocalPlayerService {
     } finally { db.close(); }
   }
 
+  // Read only on an explicit choice. Never attach the local store subscriptions to a room.
+  async listForTransfer(): Promise<LocalHero[]> {
+    const db = new PlayerDatabase();
+    try { return await db.heroes.toArray(); }
+    finally { db.close(); }
+  }
+
   private db!: PlayerDatabase;
   private saved = new Map<string, SavedHero>();
   // IDs are never reused. Ignore an older read finishing after a deletion.

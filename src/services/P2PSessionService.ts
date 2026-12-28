@@ -1,3 +1,4 @@
+import { HeroTransferService } from './HeroTransferService';
 import { createdHeroId, creationDraftKey, PlayerHeroCreation } from './p2p/PlayerHeroCreation';
 import { hashRouteLocation, localPlayerMode, playerLobbyPath, routeFromLocation } from '../app/routing';
 import { contentAccessForGame } from '../domain/content/access';
@@ -235,6 +236,7 @@ export class P2PSessionService {
     P2P_CHARACTER_OUTBOX_STORAGE.storeName
   );
   private playerCharacterOutboxQueue: Promise<void> = Promise.resolve();
+  readonly transfers: HeroTransferService;
   private readonly playerCreation = new PlayerHeroCreation();
   readonly playerCreation$ = this.playerCreation.status$;
   private processedPlayerCharacterCreateIds = new Set<string>();
@@ -270,6 +272,12 @@ export class P2PSessionService {
     private supabaseAssetService?: SupabaseAssetService,
     private beforePlayerReset?: () => Promise<void>
   ) {
+    this.transfers = new HeroTransferService(syncService, sceneTableService, characterService,
+      () => this.sessionStore.get(), () => this.creationScope(), () => this.activeRoomConnection?.gmPeerId() ?? null,
+      peer => {
+        const session = this.sessionStore.get();
+        return session.role === 'gm' && session.connected && !!this.activeRoomConnection?.peers().includes(peer);
+      }, () => { void this.publishSnapshot(); });
     this.assetTransferService = new P2PAssetTransferService(
       syncService,
       assetService,
@@ -711,6 +719,7 @@ export class P2PSessionService {
             ...(this.hasDirectGmSnapshot ? { status: 'connected' as const } : {}),
             message: 'Данные игры получены.'
           });
+          this.transfers.reconcile((event.value as { heroOffersV1?: boolean }).heroOffersV1 === true);
           this.recoverPlayerCreation(state);
         } finally {
           this.suppressPlayerStoreForwarding = false;
@@ -844,6 +853,7 @@ export class P2PSessionService {
   }
 
   async stop(options: { forgetSession?: boolean } = {}): Promise<void> {
+    this.transfers.reset(options.forgetSession !== false);
     this.foregroundResumeGeneration += 1;
     this.foregroundRefresh = null;
     this.clearCanonicalCharacterConfirmation();
@@ -1155,6 +1165,7 @@ export class P2PSessionService {
   }
 
   private bindSessionCapabilitiesSync(): void {
+    this.subscriptions.add(this.transfers.bind());
     this.subscriptions.add(this.syncService.subscribeSessionCapabilities((message, _event, context) => {
       this.receiveSessionCapabilities(message, context);
     }));
@@ -1302,6 +1313,7 @@ export class P2PSessionService {
   }
 
   private recoverPlayerCreation(snapshot?: PersistedState) {
+    if (!snapshot) this.transfers.reconcile();
     const scope = this.creationScope();
     if (!scope) return;
     const table = snapshot?.sceneTable ?? this.sceneTableService.sceneTable$.get();
