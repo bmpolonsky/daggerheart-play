@@ -1,72 +1,47 @@
 /** @jsxImportSource preact */
-import { isStoredWeapon } from '../../../domain/rules/weaponInventory';
-import { storedWeaponPresentation } from '../../../domain/rules/storedWeaponPresentation';
-import { toastService } from '../../../services/ToastService';
 import { useAssetUrl } from '../../components/common/useAssetUrl';
 import { AssetImage } from '../../components/common/AssetImage';
 import type { ComponentChildren, JSX } from "preact";
-import { useMemo, useRef, useState } from "preact/hooks";
-import { ChevronLeft, Crosshair, Heart, MapPlus, PawPrint, Pencil, Shield, Swords, Trash2, Zap } from "lucide-react";
+import { useRef, useState } from "preact/hooks";
+import { ChevronDown, ChevronLeft, ChevronRight, Crosshair, Heart, MapPlus, PawPrint, Pencil, Shield, Swords, Trash2, Zap } from "lucide-react";
 import { useStream } from "../../../core/hooks/useStream";
-import type { LibraryBeastform } from "../../../domain/content/types";
-import { groupPlayerViewFeatures, type PlayerViewCharacterSummary } from "../../../domain/tabletop/playerView";
-import type { TableFeedFeaturePreview } from "../../../domain/tabletop/feed";
+import type { PlayerViewCharacterSummary } from "../../../domain/tabletop/playerView";
 import { defaultCharacterPortraitUrl } from "../../../domain/tabletop/defaultArt";
 import { companionDamageFormula } from "../../../domain/rules/rangerCompanion";
 import { CORE_STATUS_TAGS, ActorStatus, normalizeStatusTag } from "../../../domain/rules/statuses";
 import type { TraitId } from "../../../domain/rules/types";
-import { formatWealthSummary } from "../../../domain/rules/wealthPresentation";
-import { gameService, characterService, feedService, sceneTableService } from "../../../services/serviceRegistry";
+import { characterService, sceneTableService } from "../../../services/serviceRegistry";
 import { compactDamageTypeLabel, cssImageUrl, signed } from "./helpers";
-import { CharacterSheetDomainCards } from "./CharacterSheetDomainCards";
-import type { PlayerViewDomainCard } from "./domainCards/types";
 import { CharacterRollDialog, prefillWeaponDamage } from "./CharacterRollDialog";
 import { PlayerSheetSectionRail, SheetSection, TrackRow } from "./PlayerSheetControls";
 import { StatusChips } from "./StatusChips";
-import type { PlayerRollDraft, PlayerSheetSectionId, TableViewRole } from "./types";
+import type { CharacterCardSections, PlayerRollDraft, PlayerSheetSectionId, TableViewRole } from "./types";
 import { Button } from "../../components/common/Button";
-import { Badge } from "../../components/common/Badge";
 import { ChoiceCard } from "../../components/common/ChoiceCard";
 import { IconButton } from "../../components/common/IconButton";
 import { ListItem } from "../../components/common/ListItem";
 import { ResourcePips } from "../../components/common/ResourcePips";
 import { PLAYER_SHEET_SECTIONS } from "./constants";
-import { UsageTrackerControl } from "../../characters/UsageTrackerControl";
-import { analyzeFeatureRules } from "../../../domain/rules/featureEffects";
-import { SheetFeatureSection } from "./SheetContent";
-import { ruleEffectApplicationLabel, uniqueRuleEffectMessages } from "../../components/common/RuleEffectText";
 import { CompanionEditorDialog } from "./CompanionEditorDialog";
 import { CompendiumRuleTerm } from "./CompendiumRuleTerm";
 
 export function CharacterSheet({
   character,
-  beastforms = [],
+  cardList,
   role,
   navigation,
-  showRuleEffects = false,
   showBackButton = false,
   onBack,
-  onDomainCardPreview,
-  onFeaturePreview,
-  onWealthEdit,
-  onBeastformEdit,
   onEdit
 }: {
   character: PlayerViewCharacterSummary;
-  beastforms?: LibraryBeastform[];
+  cardList?: CharacterCardSections;
   role: TableViewRole;
   navigation?: ComponentChildren;
-  /** Full rule audit belongs to the library sheet, not the compact table-side panel. */
-  showRuleEffects?: boolean;
   showBackButton?: boolean;
   onBack?: () => void;
-  onDomainCardPreview?: (character: PlayerViewCharacterSummary, card: PlayerViewDomainCard) => void;
-  onFeaturePreview?: (character: PlayerViewCharacterSummary, feature: TableFeedFeaturePreview) => void;
-  onWealthEdit?: (character: PlayerViewCharacterSummary) => void;
-  onBeastformEdit?: (character: PlayerViewCharacterSummary) => void;
   onEdit?: () => void;
 }) {
-  const game = useStream(gameService.game$);
   const sceneTable = useStream(sceneTableService.sceneTable$);
   const [activeSheetSection, setActiveSheetSection] = useState<PlayerSheetSectionId>('overview');
   const sheetRef = useRef<HTMLElement | null>(null);
@@ -80,23 +55,6 @@ export function CharacterSheet({
     });
   };
   const [companionEditorOpen, setCompanionEditorOpen] = useState(false);
-  const featureGroups = useMemo(() => groupPlayerViewFeatures(character.features), [character.features]);
-  const featureRuleEffects = useMemo(() => character.features.flatMap((feature) => (
-    uniqueRuleEffectMessages(analyzeFeatureRules(feature.text).effects).map((effect) => ({ feature, effect }))
-  )), [character.features]);
-  const canUseBeastform = character.className === 'Druid' || character.features.some((feature) => /зверин|beastform|beast form/i.test(`${feature.name}\n${feature.text}`));
-  const sheetFeatureGroups = canUseBeastform && !featureGroups.some(group => group.id === 'class')
-    ? [{id: 'class', label: 'Класс', features: []}, ...featureGroups]
-    : featureGroups;
-  const beastformEntry = canUseBeastform ? <ListItem
-    aria-label="Управление звериной формой"
-    aria-description={character.activeBeastform ? `Активна: ${character.activeBeastform.name}` : 'Не активна'}
-    title="Звериная форма"
-    subtitle={character.activeBeastform ? `Активна: ${character.activeBeastform.name}` : 'Не активна'}
-    lines={2}
-    density="compact"
-    onClick={() => onBeastformEdit?.(character)}
-  /> : null;
   const canUseCompanion = character.className === 'Ranger' && (
     /зверин|beastbound|beast bound/i.test(character.subtitle) ||
     character.features.some((feature) => /компаньон|companion|зверин/i.test(`${feature.name}\n${feature.text}`))
@@ -107,11 +65,6 @@ export function CharacterSheet({
   const heroStyle = {
     '--player-character-portrait': `url("${cssImageUrl(portraitUrl)}")`
   } as JSX.CSSProperties;
-  const publishDomainCard = (cardId: string) => {
-    const card = character.domainCards.find((item) => item.id === cardId);
-    if (!card) return;
-    onDomainCardPreview?.(character, card);
-  };
   const setHpSlots = (next: number) => characterService.markSlots(character.id, 'hp', next - character.hp.marked);
   const addStatus = (name: string) => {
     if (normalizeStatusTag(name) === ActorStatus.Defeated) {
@@ -128,7 +81,7 @@ export function CharacterSheet({
     }
     characterService.removeCondition(character.id, conditionId);
   };
-  const selectSheetSection = (sectionId: PlayerSheetSectionId) => {
+  const scrollToSection = (sectionId: PlayerSheetSectionId) => {
     setActiveSheetSection(sectionId);
     const targetId = PLAYER_SHEET_SECTIONS.find((section) => section.id === sectionId)?.target;
     const sheet = sheetRef.current;
@@ -139,6 +92,14 @@ export function CharacterSheet({
       top: sheet.scrollTop + target.getBoundingClientRect().top - sheet.getBoundingClientRect().top
     });
   };
+  const selectSheetSection = (sectionId: PlayerSheetSectionId) => {
+    if (cardList && !cardList.expanded && ['actions', 'features', 'cards'].includes(sectionId)) {
+      cardList.toggle();
+      requestAnimationFrame(() => scrollToSection(sectionId));
+    } else {
+      scrollToSection(sectionId);
+    }
+  };
   const trackVisibleSection = (event: Event) => {
     const sheet = event.currentTarget as HTMLElement;
     const threshold = sheet.getBoundingClientRect().top + Math.min(110, sheet.clientHeight * 0.22);
@@ -147,13 +108,17 @@ export function CharacterSheet({
       const target = sheet.querySelector<HTMLElement>(`#${section.target}`);
       if (target && target.getBoundingClientRect().top <= threshold) nextSection = section.id;
     });
+    // The compact inventory can be too short to scroll its heading to the top.
+    if (cardList && sheet.scrollTop > 0 && sheet.scrollTop + sheet.clientHeight >= sheet.scrollHeight - 1) {
+      nextSection = 'gear';
+    }
     setActiveSheetSection((current) => current === nextSection ? current : nextSection);
   };
   return (
     <div className="player-character-panel-shell">
       {navigation}
-      <PlayerSheetSectionRail activeSheetSection={activeSheetSection} onSelect={selectSheetSection} />
-      <aside ref={sheetRef} className="player-character-panel" aria-label="Персонаж игрока" data-vtt-side-panel onScroll={trackVisibleSection}>
+      {cardList?.mobile && <PlayerSheetSectionRail activeSheetSection={activeSheetSection} onSelect={selectSheetSection} />}
+      <aside ref={sheetRef} className="player-character-panel" aria-label="Персонаж игрока" data-vtt-side-panel onScroll={cardList?.mobile ? trackVisibleSection : undefined}>
         <header className="player-character-panel__hero" style={heroStyle}>
           {showBackButton && (
             <IconButton className="player-character-panel__back" variant="ghost" size="sm" type="button" title="К ростеру" aria-label="К ростеру" onClick={onBack}>
@@ -410,187 +375,16 @@ export function CharacterSheet({
           <ListItem key={experience.id} title={experience.name} value={signed(experience.modifier)} density="compact" />
         ))}
       </SheetSection>
-      <SheetSection id="player-sheet-actions" title="Оружие" emptyLabel="Оружие не выбрано">
-        {character.weapons.map((weapon) => (
-          <ListItem
-            key={weapon.id}
-            title={weapon.name}
-            className="player-sheet-weapon-row"
-            subtitle={`${weapon.traitLabel} / ${weapon.range} / ${weapon.damage} ${compactDamageTypeLabel(weapon.damageType)}`}
-            tone="featured"
-            rightAccessory={<span className="player-sheet-weapon-actions">
-              <Button size="xs" variant="ghost" onClick={(event) => { event.stopPropagation(); setRollDraft({ kind: 'weapon', title: weapon.name, subtitle: weapon.range, trait: weapon.trait, damageFormula: weapon.damageFormula, damageType: weapon.damageType }); }}>Атака</Button>
-              <Button size="xs" variant="ghost" onClick={(event) => { event.stopPropagation(); prefillWeaponDamage(character, weapon); }}>Урон</Button>
-              {!weapon.id.startsWith('beastform:') && <Button size="xs" variant="ghost" aria-label={`Снять оружие ${weapon.name}`} onClick={(event) => {
-              event.stopPropagation();
-              const result = characterService.unequipWeapon(character.id, weapon.id);
-              if (!result.applied) toastService.show(result.message ?? 'Не удалось снять оружие.', 'error');
-            }}>Снять</Button>}</span>}
-            onClick={() => onFeaturePreview?.(character, {
-              id: weapon.id,
-              sourceId: weapon.sourceId,
-              slug: weapon.sourceSlug,
-              collection: weapon.id.startsWith('beastform:') ? 'beastform' : 'equipment',
-              weaponFormula: weapon.damageFormula,
-              name: weapon.name,
-              subtitle: `${weapon.traitLabel} / ${weapon.range} / ${weapon.damage} ${compactDamageTypeLabel(weapon.damageType)}`,
-              text: weapon.featureText ?? weapon.notes ?? '',
-              sourceLabel: 'Оружие'
-            })}
-          />
-        ))}
-      </SheetSection>
-      {showRuleEffects && beastformEntry && <SheetSection title="Классовые способности">{beastformEntry}</SheetSection>}
-      {showRuleEffects ? (
-        <SheetFeatureSection
-          id="player-sheet-features"
-          title="Свойства"
-          emptyLabel="Свойства появятся после заполнения листа"
-          features={character.features}
-          macroActor={character}
-          highlightRuleEffects
-          rightAccessory={(feature) => {
-            const trackers = character.usageTrackers.filter((item) => item.targetKind === 'feature' && item.targetId === feature.id);
-            return trackers.length > 0 ? <>{trackers.map((tracker) => (
-              <UsageTrackerControl
-                key={tracker.id}
-                compact
-                characterId={character.id}
-                targetKind="feature"
-                targetId={feature.id}
-                targetName={feature.name || 'Особенность'}
-                tracker={tracker}
-              />
-            ))}</> : null;
-          }}
-        />
-      ) : (
-        <SheetSection id="player-sheet-features" title="Свойства" emptyLabel="Свойства появятся после заполнения листа">
-          {sheetFeatureGroups.map((group) => (
-            <section className="player-sheet-feature-group" aria-label={`Свойства: ${group.label}`} key={group.id}>
-              <h4>{group.label}</h4>
-              {group.id === 'class' && beastformEntry}
-              {group.features.map((feature) => {
-                return (
-                  <ListItem
-                    aria-label={feature.name}
-                    density="compact"
-                    key={feature.id}
-                    title={<span className="player-sheet-feature-title">{canUseBeastform && group.id === 'class' && /^(звериная форма|beastform|beast form)$/i.test(feature.name.trim()) ? 'Правила звериной формы' : feature.name}{feature.subtitle && <Badge size="xs">{feature.subtitle}</Badge>}</span>}
-                    onClick={() => onFeaturePreview?.(character, feature)}
-                  />
-                );
-              })}
-            </section>
-          ))}
-        </SheetSection>
-      )}
-      {showRuleEffects && (
-        <SheetSection title="Эффекты правил" emptyLabel="Распознанных эффектов нет">
-          {featureRuleEffects.map(({ feature, effect }) => (
-            <ListItem
-              key={`${feature.id}:${effect.id}`}
-              title={feature.name}
-              subtitle={effect.summary}
-              value={ruleEffectApplicationLabel(effect)}
-              density="compact"
-            />
-          ))}
-        </SheetSection>
-      )}
-      <SheetSection id="player-sheet-domain-cards" title="Карты доменов" emptyLabel="Карты доменов не подготовлены">
-        <CharacterSheetDomainCards
-          cards={character.domainCards}
-          handLimit={character.handLimit}
-          onPreview={publishDomainCard}
-        />
-      </SheetSection>
-      <SheetSection id="player-sheet-gear" title="Инвентарь">
-        <ListItem
-          title="Деньги"
-          subtitle={formatWealthSummary(character.wealth, { showCoins: game.showCoins })}
-          lines={2}
-          onClick={() => onWealthEdit?.(character)}
-        />
-        <ListItem
-          title={character.armor.name || 'Броня'}
-          rightAccessory={<Button size="xs" variant="ghost" onClick={() => characterService.setArmorEquipped(character.id, !character.armor.equipped)}>{character.armor.equipped ? 'Снять броню' : 'Надеть броню'}</Button>}
-          subtitle={character.armor.equipped ? `Пороги ${character.thresholds.major} / ${character.thresholds.severe} — показатель ${character.armor.score}` : 'Не надета'}
-          lines={2}
-          onClick={() => onFeaturePreview?.(character, {
-              id: 'armor',
-              name: character.armor.name || 'Броня',
-              subtitle: character.armor.equipped ? `Пороги ${character.thresholds.major} / ${character.thresholds.severe} — показатель ${character.armor.score}` : 'Не надета',
-              text: character.armor.feature,
-              sourceLabel: 'Броня'
-            })}
-        />
-        {character.inventory.filter((item) => item.kind === 'consumable').map((item) => {
-          return (
-            <ListItem
-              className="player-sheet-inventory-row"
-              density="compact"
-              key={item.id}
-              title={item.name}
-              subtitle={inventoryQuantityLabel(item)}
-              lines={2}
-              onClick={() => onFeaturePreview?.(character, {
-                id: item.id,
-                name: item.name,
-                subtitle: inventoryQuantityLabel(item),
-                text: item.text ?? '',
-                sourceLabel: 'Инвентарь'
-              })}
-            />
-          );
-        })}
-        {character.inventory.filter((item) => item.kind !== 'consumable').map((item) => {
-          const storedWeapon = storedWeaponPresentation(item);
-          const quantityLabel = item.weapon !== undefined && !isStoredWeapon(item.weapon)
-            ? 'Данные оружия неполны. Предмет сохранён, но надеть его нельзя.'
-            : inventoryQuantityLabel(item);
-          return (
-            <ListItem
-              className="player-sheet-inventory-row"
-              key={item.id}
-              title={item.name}
-              subtitle={quantityLabel}
-              density={quantityLabel ? 'regular' : 'compact'}
-              lines={quantityLabel ? 2 : 1}
-              rightAccessory={item.weapon !== undefined ? <Button size="xs" variant="ghost" disabled={!isStoredWeapon(item.weapon)} aria-label={`Надеть оружие ${item.name}`} onClick={() => {
-                const result = characterService.equipInventoryWeapon(character.id, item.id);
-                if (!result.applied) toastService.show(result.message ?? 'Не удалось надеть оружие.', 'error');
-              }}>Надеть оружие</Button> : undefined}
-              onClick={() => onFeaturePreview?.(character, {
-                  id: item.id,
-                  sourceId: storedWeapon?.sourceId ?? item.sourceId,
-                  slug: storedWeapon?.sourceSlug,
-                  collection: 'equipment',
-                  weaponFormula: storedWeapon?.baseDamageFormula,
-                  name: item.name,
-                  subtitle: storedWeapon ? `Снятое оружие / Базовый урон ${storedWeapon.baseDamageFormula}` : quantityLabel,
-                  text: storedWeapon?.description ?? item.text ?? '',
-                  sourceLabel: 'Инвентарь'
-                })}
-            />
-          );
-        })}
-      </SheetSection>
+        {cardList && <div className="player-character-panel__card-heading">
+          <Button fullWidth size="sm" variant="secondary" onClick={cardList.toggle}
+            aria-expanded={cardList.expanded} aria-controls="player-sheet-card-list"
+            iconBefore={cardList.expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}>
+            Карты и способности
+          </Button>
+          {cardList.deckButton}
+        </div>}
+        {cardList?.content}
       </aside>
     </div>
   );
-}
-
-function inventoryQuantityLabel(item: PlayerViewCharacterSummary['inventory'][number]): string {
-  const parts = [];
-  if (item.quantity > 1) parts.push(`x${item.quantity}`);
-  const usesLabel = inventoryUsesLabel(item);
-  if (usesLabel) parts.push(usesLabel);
-  return parts.join(' — ');
-}
-
-function inventoryUsesLabel(item: PlayerViewCharacterSummary['inventory'][number]): string {
-  if (!item.uses) return '';
-  if (item.uses.max <= 1 && item.uses.current === item.uses.max) return '';
-  return `${item.uses.current}/${item.uses.max}`;
 }

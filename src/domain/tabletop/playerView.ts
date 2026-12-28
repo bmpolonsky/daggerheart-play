@@ -55,12 +55,12 @@ export interface PlayerViewCharacterSummary {
   companion: CharacterCompanionState | null;
   traits: Array<{ id: TraitId; label: string; value: number }>;
   experiences: Array<{ id: string; name: string; modifier: number }>;
-  weapons: Array<{ id: string; sourceId?: string | number; sourceSlug?: string; featureText?: string; notes?: string; name: string; trait: TraitId; traitLabel: string; range: string; damage: string; damageFormula: string; damageType: string }>;
+  weapons: Array<{ id: string; sourceId?: string | number; sourceSlug?: string; featureText?: string; notes?: string; name: string; trait: TraitId; traitLabel: string; range: string; damage: string; damageFormula: string; damageType: Character['weapons'][number]['damageType'] }>;
   domainCards: PlayerViewDomainCardSummary[];
   loadoutCards: PlayerViewDomainCardSummary[];
   handLimit: number;
   usageTrackers: NonNullable<Character['usageTrackers']>;
-  features: Array<{ id: string; name: string; subtitle: string; sourceLabel: string; text: string; sourceId?: string | number; featureId?: string | number; collection?: string; slug?: string }>;
+  features: Array<{ id: string; name: string; imageUrl?: string; originName?: string; subtitle: string; sourceLabel: string; text: string; sourceId?: string | number; featureId?: string | number; collection?: string; slug?: string }>;
   inventory: CharacterInventoryItem[];
   wealth: CharacterWealth;
   conditions: Array<{ id: string; name: string; notes: string; removalCondition?: string }>;
@@ -101,6 +101,7 @@ export interface PlayerViewDomainCardSummary {
   name: string;
   domain: string;
   domainLabel: string;
+  cardType?: string;
   level: number;
   cost: string;
   recallCost: string;
@@ -433,6 +434,7 @@ export function buildCharacterSummary(character: Character): PlayerViewCharacter
       name: card.name,
       domain: card.domain,
       domainLabel: domainLabel(card.domain),
+      cardType: card.cardType,
       level: card.level,
       cost: card.cost?.trim() ?? '',
       recallCost: card.recallCost?.trim() ?? '',
@@ -501,14 +503,21 @@ export function buildCharacterSummary(character: Character): PlayerViewCharacter
     usageTrackers: (character.usageTrackers ?? []).map((tracker) => ({ ...tracker })),
     features: character.sheetCards
       .filter(isCharacterFeatureSheetCard)
-      .map((card) => ({
-        id: card.id,
-        ...contextualFeatureOrigin(card),
-        name: card.name,
-        subtitle: characterSheetCardSubtitle(card),
-        sourceLabel: characterSheetCardSourceLabel(card),
-        text: cleanMarkdownText(card.text ?? '', { emphasizeLinks: true })
-      })),
+      .map((card) => {
+        const parent = card.sourceId != null
+          ? character.sheetCards.find((item) => item.sourceId === card.sourceId && card.kind === `${item.kind}Feature`)
+          : undefined;
+        return {
+          id: card.id,
+          ...contextualFeatureOrigin(card),
+          imageUrl: card.imageUrl || parent?.imageUrl || undefined,
+          originName: parent?.name || (card.kind === 'classFeature' ? characterClassLabel(character) : undefined),
+          name: card.name,
+          subtitle: characterSheetCardSubtitle(card),
+          sourceLabel: characterSheetCardSourceLabel(card),
+          text: cleanMarkdownText(card.text ?? '', { emphasizeLinks: true })
+        };
+      }),
     inventory: character.inventory.map((item) => ({
       ...item,
       text: cleanMarkdownText(item.text ?? '', { emphasizeLinks: true }),

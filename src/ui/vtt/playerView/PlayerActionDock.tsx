@@ -1,4 +1,5 @@
 /** @jsxImportSource preact */
+import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useState } from 'preact/hooks';
 import { useStream } from '../../../core/hooks/useStream';
 import type { PlayerViewCharacterSummary } from '../../../domain/tabletop/playerView';
@@ -15,6 +16,7 @@ import type { PlayerRollDraft, TableViewRole } from './types';
 const rollService = new CharacterRollService({ dice: diceService, session: p2pSessionService, autoApplyConsequences: () => gameService.game$.get().autoApplyRollConsequences });
 
 interface PlayerActionDockProps {
+  handToggle?: ComponentChildren;
   actorOptions: RollActorOption[];
   rollCharacters: Record<string, PlayerViewCharacterSummary>;
   displayedCharacter: PlayerViewCharacterSummary | null;
@@ -26,6 +28,7 @@ interface PlayerActionDockProps {
 }
 
 export function PlayerActionDock({
+  handToggle,
   actorOptions,
   rollCharacters,
   displayedCharacter,
@@ -70,6 +73,7 @@ export function PlayerActionDock({
   return (
     <>
     <MiniDiceLauncher
+      handToggle={handToggle}
       actorName={draftState.draft?.actor.name ?? actingActor.name}
       selectedActorKind={actingActor.kind === 'character' || actingActor.kind === 'adversary' ? actingActor.kind : null}
       openRequest={draftState.openRequest}

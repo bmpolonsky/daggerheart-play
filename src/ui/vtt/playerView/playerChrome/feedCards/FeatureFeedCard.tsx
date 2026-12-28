@@ -26,27 +26,35 @@ export function FeatureFeedCard({
       </>
     );
   }
-  const analysis = analyzeFeatureRules(feature.text);
-  const previewCard = toFeaturePreviewCard(feature, analysis.text);
-  const hasText = Boolean(analysis.text.trim());
   return (
     <>
       <FeedCardHeader item={item} label={item.kicker} />
       <div className="feed-feature-card">
         <strong>{feature.name}</strong>
         {feature.subtitle && <span>{feature.subtitle}</span>}
-        {hasText && (
-          <p>
-            <RulesMacroText
-              text={analysis.text}
-              macros={previewCard.macros}
-              effects={analysis.effects}
-              onMacro={onMacro ? (macro) => onMacro(previewCard, macro) : undefined}
-            />
-          </p>
-        )}
+        <FeatureRules feature={feature} onMacro={onMacro} />
       </div>
     </>
+  );
+}
+
+export function FeatureRules({feature, onMacro}: {
+  feature: NonNullable<TableFeedItem['feature']>;
+  onMacro?: (card: PlayerViewDomainCard, macro: PlayerViewDomainCardMacro) => void;
+}) {
+  const analysis = analyzeFeatureRules(feature.text);
+  const previewCard = toFeaturePreviewCard(feature, analysis.text);
+  const hasText = Boolean(analysis.text.trim());
+  if (!hasText) return null;
+  return (
+    <p>
+      <RulesMacroText
+        text={analysis.text}
+        macros={previewCard.macros}
+        effects={analysis.effects}
+        onMacro={onMacro ? (macro) => onMacro(previewCard, macro) : undefined}
+      />
+    </p>
   );
 }
 

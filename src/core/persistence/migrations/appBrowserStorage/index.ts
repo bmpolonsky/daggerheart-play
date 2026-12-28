@@ -69,9 +69,21 @@ function parseLocalStorageState(value: unknown): AppLocalStorageState | null {
         && preferences.bardOutput.volume >= 0 && preferences.bardOutput.volume <= 1
         && typeof preferences.bardOutput.muted === 'boolean'
         ? { volume: preferences.bardOutput.volume, muted: preferences.bardOutput.muted } : undefined,
+      gearCardVisibility: isGearCardVisibility(preferences.gearCardVisibility) ? preferences.gearCardVisibility : undefined,
+      cardTrayWidth: typeof preferences.cardTrayWidth === 'number' && Number.isFinite(preferences.cardTrayWidth)
+        ? preferences.cardTrayWidth : undefined,
+      playerCardList: typeof preferences.playerCardList === 'boolean' ? preferences.playerCardList : undefined,
+      gmCardList: typeof preferences.gmCardList === 'boolean' ? preferences.gmCardList : undefined,
+      playerCardHand: typeof preferences.playerCardHand === 'boolean' ? preferences.playerCardHand : undefined,
+      gmCardHand: typeof preferences.gmCardHand === 'boolean' ? preferences.gmCardHand : undefined,
       privateRolls: typeof preferences.privateRolls === 'boolean' ? preferences.privateRolls : undefined
     } : undefined
   };
+}
+
+function isGearCardVisibility(value: unknown): value is Record<string, Record<string, boolean>> {
+  return isRecord(value) && Object.values(value).every((scope) =>
+    isRecord(scope) && Object.values(scope).every((visible) => typeof visible === 'boolean'));
 }
 
 function parseSessionStorageState(value: unknown): AppSessionStorageState | null {

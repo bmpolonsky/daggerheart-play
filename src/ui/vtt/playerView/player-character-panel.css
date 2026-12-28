@@ -881,6 +881,13 @@
   object-fit: cover;
 }
 
+.player-character-panel__card-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+
 .player-character-panel__section-rail {
   position: absolute;
   top: 86px;
@@ -2048,7 +2055,7 @@
     min-width: 0;
     height: 28px;
     min-height: 28px;
-    padding: 0 9px;
+    padding: 0 clamp(4px, 10vw - 28px, 9px);
     border-radius: 8px;
   }
 
@@ -2085,6 +2092,15 @@
 
   .player-roll-confirm {
     width: min(330px, calc(100vw - 24px));
+  }
+}
+
+@media (max-width: 540px) {
+  .player-character-panel__section-rail {
+    grid-auto-flow: row;
+    grid-template-columns: auto auto auto;
+    justify-content: stretch;
+    height: 69px;
   }
 }
 

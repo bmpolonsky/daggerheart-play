@@ -32,6 +32,7 @@ export type MiniDiceTrayBonusMode = 'duality' | 'd20' | 'mixed';
 type MiniDualityRollOptions = ActionComposerRollOptions & { manualModifier?: number };
 
 type MiniDiceLauncherProps = {
+  handToggle?: ComponentChildren;
   composer?: ComponentChildren;
   openRequest?: number;
   onOpenTray?: () => void;
@@ -52,7 +53,7 @@ type MiniDiceLauncherProps = {
   onDualityRoll?: (roll: { rollType: PlayerRollType; trait?: TraitId | null; options: MiniDualityRollOptions; publication?: RollPublication }) => void;
 };
 
-export function MiniDiceLauncher({ composer, openRequest = 0, onOpenTray, actorName, actorControl, onOpenCharacterRoll, selectedActorKind = null, role, onSearch, activationRaised = false, activationRequestCount = 0, canRequestActivation = false, rollPending = false, rollDisabled = false, onActivationToggle, onRosterOpen, onRoll, onDualityRoll }: MiniDiceLauncherProps) {
+export function MiniDiceLauncher({ handToggle, composer, openRequest = 0, onOpenTray, actorName, actorControl, onOpenCharacterRoll, selectedActorKind = null, role, onSearch, activationRaised = false, activationRequestCount = 0, canRequestActivation = false, rollPending = false, rollDisabled = false, onActivationToggle, onRosterOpen, onRoll, onDualityRoll }: MiniDiceLauncherProps) {
   const launcherMode = resolveMiniDiceLauncherMode({ role, selectedActorKind });
   const [open, setOpen] = useState(false);
   const [dismissed, setDismissed] = useState(false);
@@ -175,6 +176,7 @@ export function MiniDiceLauncher({ composer, openRequest = 0, onOpenTray, actorN
         >
           <Search size={17} aria-hidden="true" />
         </IconButton>
+        {handToggle}
       </div>
       <IconButton
         className={`mini-dice-launcher__quick mini-dice-launcher__quick--${launcherMode}`}

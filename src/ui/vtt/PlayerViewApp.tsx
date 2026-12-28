@@ -9,10 +9,9 @@ import { useStream } from '../../core/hooks/useStream';
 import {
   buildCharacterSummary,
   buildPlayerViewModel,
-  type PlayerViewCharacterSummary
 } from '../../domain/tabletop/playerView';
 import { buildRollActorOptions } from '../../domain/tabletop/rollActorContext';
-import { buildCharacterFeaturePreviewFeedItem, buildDomainCardPreviewFeedItem, buildHandoutDraftFeedItem, buildWealthEditorFeedItem, buildBeastformEditorFeedItem, type TableFeedFeaturePreview, type TableFeedItem } from '../../domain/tabletop/feed';
+import { buildHandoutDraftFeedItem, type TableFeedItem } from '../../domain/tabletop/feed';
 import { latestVisibleRollLogEntry } from '../../domain/tabletop/rollPublication';
 import { readStoredPlayerSeatId, writeStoredPlayerSeatId } from '../../domain/p2p/sessionLinks';
 import { readWorkspaceRole } from '../../services/p2p/P2PSessionPersistence';
@@ -34,6 +33,7 @@ import { PlayerScene } from './playerView/PlayerScene';
 import { SharedToolsModal } from './playerView/SharedToolsModal';
 import { QuickToolsRail } from './playerView/QuickToolsRail';
 import { SceneAudioRuntime } from './playerView/SceneAudioRuntime';
+import { useCharacterCards } from './playerView/AbilityHand';
 import { PlayerActionDock } from './playerView/PlayerActionDock';
 import { PlayerConnectionStatus } from './playerView/PlayerConnectionStatus';
 import { PlayerSessionRuntime } from './playerView/PlayerSessionRuntime';
@@ -52,8 +52,7 @@ import {
 import { playerViewUiActions } from './playerView/playerViewUiState';
 import { standardTrack } from '../../domain/audio/standardTracks';
 import { incomingBard, shareBard } from '../../stores/roomBard';
-import type { Character, DaggerheartClass, DomainCardRecord, DomainName, EncounterEnvironment } from '../../domain/rules/types';
-import type { PlayerViewDomainCard } from './playerView/domainCards/types';
+import type { Character, DaggerheartClass, EncounterEnvironment } from '../../domain/rules/types';
 import type { PlayerMobileLayer, PlayerViewedActor, SharedToolsTab, TableViewRole } from './playerView/types';
 import type { SceneAddTarget } from './playerView/SceneAddMenu';
 import { TabButton, Tabs } from '../components/common/Tabs';
@@ -377,56 +376,11 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
       openActor({ kind: 'character', actorId: character.id });
     }
   }, [openActor, role, selectedPlayerName, selectedPlayerSeatId]);
-  const previewDomainCard = useCallback((character: PlayerViewCharacterSummary, card: PlayerViewDomainCard) => {
-    setContentPreviewItem(buildDomainCardPreviewFeedItem({
-      id: `ephemeral-card-${character.id}`,
-      createdAt: nowIso(),
-      authorName: character.name,
-      card: toDomainCardRecord(card),
-      actor: {
-        actorId: character.id,
-        actorName: character.name,
-        actorType: 'character'
-      }
-    }));
-  }, []);
-  const previewCharacterFeature = useCallback((character: PlayerViewCharacterSummary, feature: TableFeedFeaturePreview) => {
-    setContentPreviewItem(buildCharacterFeaturePreviewFeedItem({
-      id: `ephemeral-feature-${character.id}-${feature.id}`,
-      createdAt: nowIso(),
-      authorName: character.name,
-      feature: { ...feature },
-      actor: {
-        actorId: character.id,
-        actorName: character.name,
-        actorType: 'character'
-      }
-    }));
-  }, []);
   const previewHandout = useCallback((handout: Parameters<typeof buildHandoutDraftFeedItem>[0]['handout']) => {
     setContentPreviewItem(buildHandoutDraftFeedItem({
       id: `ephemeral-handout-${handout.id}`,
       createdAt: nowIso(),
       handout
-    }));
-  }, []);
-  const editCharacterWealth = useCallback((character: PlayerViewCharacterSummary) => {
-    setContentPreviewItem(buildWealthEditorFeedItem({
-      id: `ephemeral-wealth-${character.id}`,
-      createdAt: nowIso(),
-      authorName: character.name,
-      characterId: character.id,
-      actor: {
-        actorId: character.id,
-        actorName: character.name,
-        actorType: 'character'
-      }
-    }));
-  }, []);
-  const editBeastform = useCallback((character: PlayerViewCharacterSummary) => {
-    setContentPreviewItem(buildBeastformEditorFeedItem({
-      id: `ephemeral-beastform-${character.id}`, createdAt: nowIso(), authorName: character.name, characterId: character.id,
-      actor: {actorId: character.id, actorName: character.name, actorType: 'character'}
     }));
   }, []);
   const needsSeatSelection = role === 'player' && playerSeats.length > 0 && !selectedPlayerSeat;
@@ -479,6 +433,15 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
     }
   };
 
+  const cards = useCharacterCards({
+    character: needsSeatSelection ? null : displayedCharacter,
+    gameId: game.id, role, showCoins: game.showCoins, panelOpen, activityOpen,
+    showScene: () => selectMobileLayer('scene'),
+    sceneVisible: desktopLayout || mobileLayer === 'scene',
+    sheetVisible: desktopLayout ? panelOpen : mobileLayer === 'sheet',
+    scope: JSON.stringify([game.id, role, sessionRoomId, displayedCharacter?.id]),
+    hidden: Boolean(contentPreviewItem)
+  });
   const rootClassName = [
     'player-view',
     `player-view--${role}`,
@@ -583,7 +546,9 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
             onSelect={selectPlayerSeat}
           />
         )}
+        {cards.hand}
         <PlayerActionDock
+          handToggle={cards.toggle}
           onSearch={() => setSearchOpen(true)}
           key={`${game.id}:${role}:${sessionRoomId ?? 'local'}`}
           actorOptions={rollActorOptions}
@@ -612,8 +577,7 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
             sceneId={model.scene.id}
             sceneTable={sceneTable}
             onClearActivationRequest={(request) => void p2pSessionService.clearRaisedHand(request)}
-            onDomainCardPreview={previewDomainCard}
-            onFeaturePreview={previewCharacterFeature}
+            cardList={cards.list}
             onHandoutPreview={previewHandout}
             onPreviewScene={previewScene}
             onOpenChronicle={() => { setActivityOpen(true); setMobileLayer('feed'); }}
@@ -621,8 +585,6 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
             onCreateCharacter={role === 'gm' ? () => setPlayerCharacterBuilderOpen(true) : undefined}
             onCreateHandout={role === 'gm' ? createHandout : undefined}
             onOpenPlayersSettings={role === 'gm' ? () => changeSettingsSection('players') : undefined}
-            onWealthEdit={editCharacterWealth}
-            onBeastformEdit={editBeastform}
             onEditCharacter={displayedCharacter ? () => setEditingCharacterId(displayedCharacter.id) : undefined}
             onOpenTool={openTool}
             onEmptyAction={role === 'player' ? () => setPlayerCharacterBuilderOpen(true) : undefined}
@@ -707,23 +669,6 @@ function defaultActivityPanelOpen(): boolean {
 
 function defaultDetailPanelOpen(): boolean {
   return isDesktopLayout();
-}
-
-function toDomainCardRecord(card: PlayerViewDomainCard): DomainCardRecord {
-  return {
-    id: card.id,
-    sourceId: card.sourceId,
-    name: card.name,
-    domain: card.domain as DomainName,
-    level: card.level,
-    cost: card.cost || undefined,
-    recallCost: card.recallCost || undefined,
-    text: card.text,
-    inLoadout: card.inHand,
-    permanentlyVaulted: card.permanentlyVaulted,
-    imageUrl: card.imageUrl || null,
-    tokens: card.tokens
-  };
 }
 
 function resolveEnvironmentDisplay(

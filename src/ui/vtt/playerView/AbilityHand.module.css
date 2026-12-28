@@ -1,0 +1,353 @@
+.sheetList:not([hidden]) { display: grid; gap: 12px; min-width: 0; }
+.anchor { display: contents; }
+.anchor[aria-hidden="true"] .hand { visibility: hidden; }
+.hand:global(.dh-draggable-surface) {
+  --dh-draggable-z-index: 200;
+  width: var(--tray-width);
+  overflow: visible;
+  height: 104px;
+  grid-template: 1fr / 30px minmax(0, 1fr);
+  gap: 3px;
+  padding: 5px;
+  border-radius: 12px;
+  background: var(--dh-glass);
+  border: 1px solid var(--dh-border);
+  box-shadow: var(--dh-shadow-soft);
+  user-select: none;
+}
+.hand > header { flex-direction: column; gap: 2px; }
+.hand > header > span:last-child { flex-direction: column; gap: 3px; min-height: 51px; }
+.hand > header > span:first-child { flex: 1; justify-content: center; width: 100%; }
+.hand > div { display: flex; overflow: visible; gap: 3px; }
+.row {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  color: var(--dh-text-body);
+  font-size: 13px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pinch-zoom;
+}
+.resize {
+  position: absolute;
+  right: -9px;
+  bottom: -9px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  cursor: ew-resize;
+  touch-action: none;
+  border-radius: 50%;
+}
+.resize::after {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 0 0 7px;
+  border-right: 3px double var(--dh-chrome-accent);
+  border-bottom: 3px double var(--dh-chrome-accent);
+}
+.resize:hover, .resize:focus-visible, .resize:active { background: var(--dh-control-active); box-shadow: var(--dh-focus); }
+.row .target:global(.dh-choice-card) {
+  display: block;
+  position: relative;
+  flex: 1 0 var(--card-min);
+  container: slot / inline-size;
+  overflow: clip;
+  isolation: isolate;
+  height: 92px;
+  border: 0;
+  border-radius: 6px;
+  padding: 0;
+  background: transparent;
+}
+.target[aria-pressed="false"] .mini { filter: grayscale(1) brightness(.53); }
+.target[aria-pressed="false"] .spine { background: var(--dh-glass-strong); color: var(--dh-text-secondary); }
+.target .mark {
+  position: absolute;
+  z-index: 3;
+  top: 3px;
+  right: 3px;
+  width: 19px;
+  height: 19px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--dh-text-heading);
+  background: var(--dh-glass-strong);
+  border: 1px solid var(--dh-text-secondary);
+}
+.target[aria-pressed="false"] .mark { background: var(--dh-primary-bg); color: var(--dh-primary-color); }
+.row .target:focus-visible { outline: 2px solid var(--dh-chrome-accent); outline-offset: -2px; }
+.mini, .face {
+  box-sizing: border-box;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #d9b778;
+  overflow: hidden;
+  border-radius: 12px;
+  box-shadow: 0 6px 26px #0009;
+  color: #201821;
+  font-family: "DH Overpass", sans-serif;
+  min-height: 0;
+}
+/* The dividers include white paper below the gold trim. */
+.face, .mini[data-layout="ancestry"] { background: #fff; }
+.mini {
+  background: #faf5eb;
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 62px;
+  border-radius: 6px;
+  box-shadow: -3px 0 7px #0009;
+  pointer-events: none;
+}
+.target:global(.dh-is-selected) .mini, .target:focus-visible .mini {
+  border-color: #ffffbe;
+  outline: 2px solid #ffdd8c;
+  z-index: 1;
+  outline-offset: -2px;
+}
+.picture { position: relative; flex: none; height: 100%; background: radial-gradient(ellipse, #663e30, #20172b 85%); }
+[data-kind="wealth"] .picture { background: radial-gradient(ellipse, #b57932, #291c25 85%); }
+[data-kind="armor"] .picture, [data-kind="Инвентарь"] .picture { background: radial-gradient(ellipse, #315564, #0e1721 85%); }
+[data-kind="Расходник"] .picture { background: radial-gradient(ellipse, #786480, #2b1933 85%); }
+.picture .art { width: 100%; height: 100%; object-fit: cover; object-position: 48% 32%; }
+.seal { position: absolute; color: #ffdd99; top: 4%; width: 100%; height: 86%; }
+.mini .picture { height: 60%; }
+.spine { display: none; }
+@container slot (width < 62px) {
+  .target .mini { background: #211f29; }
+  .target .picture { height: 100%; }
+  .target .caption, .target .divider { display: none; }
+  .target .seal { width: 52px; left: -16px; height: 32px; top: -3px; }
+  .target .spine {
+    display: block;
+    position: absolute;
+    z-index: 2;
+    left: 2px;
+    bottom: 2px;
+    width: calc(100% - 3px);
+    height: 66px;
+    padding: 3px 0;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    text-align: left;
+    background: linear-gradient(90deg,#0809148f,#090916df);
+    color: #fff4d3;
+    font: bold 10px/calc(100cqw - 3px) "DH Overpass", sans-serif;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .row[data-wrap-labels] .spine {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    writing-mode: horizontal-tb;
+    transform: none;
+    height: auto;
+    padding: 4px clamp(0px, 10cqw - 4px, 1px) 0;
+    /* Bottom padding would reveal part of a fourth line under the clamp. */
+    border-bottom: 3px solid transparent;
+    font: 700 clamp(8px, 15cqw, 9px)/1.12 "DH Overpass", sans-serif;
+    letter-spacing: -.035em;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+    hyphenate-limit-chars: 7 3 3;
+    background: #0a0b15e6;
+  }
+  .target:global(.dh-is-selected) .spine, .target:focus-visible .spine { background: #ffda83; color: #201821; }
+}
+
+.caption {
+  position: relative;
+  display: block;
+  padding: 7px 2px 0;
+  text-align: center;
+  font: 400 6.4px/1.28 "DH Eveleth", sans-serif;
+  overflow-wrap: anywhere;
+}
+.mini .art { object-position: 42% 25%; }
+.ribbon, .recall, .divider { display: block; position: absolute; }
+.ribbon { width: 18%; left: 4%; top: -4cqw; }
+.ribbon img, .recall img { width: 100%; }
+.ribbon b, .recall b, .divider b {
+  position: absolute;
+  text-align: center;
+  color: white;
+  top: 23%;
+  width: 100%;
+  left: 0;
+  font: 400 6cqw/1 "DH Eveleth", sans-serif;
+}
+[data-dark="true"] .ribbon b, [data-dark="true"] .divider b { color: #261d24; }
+.mini .ribbon { width: 28%; left: 3%; top: -7cqw; }
+.mini .ribbon b { font-size: 9px; }
+.recall { right: 31%; width: 11%; top: 1%; }
+.recall b { left: -12%; top: 31%; font-size: 4cqw; }
+.divider { width: 100%; bottom: 0; height: 0; }
+.divider img { position: absolute; width: 128%; max-width: none; top: 0; left: 50%; transform: translate(-50%, -50%); }
+.divider b { transform: translateY(-48%); font-size: 3.1cqw; }
+[data-layout="class"] .divider b { font-size: 2.8cqw; text-shadow: 0 1px 2px #221925; }
+/* The community artwork includes the gold cartouche at (939, 174) on a 1200 × 271 image. */
+[data-layout="community"] .divider {
+  height: auto;
+  aspect-ratio: 1200 / 271;
+  transform: translateY(4%);
+}
+[data-layout="community"] .divider img { width: 100%; transform: translateX(-50%); }
+[data-layout="community"] .divider b {
+  width: 25%;
+  left: 65.75%;
+  top: 64.2%;
+  color: #2c2320;
+  font: 800 3.2cqw/1 "DH Overpass", sans-serif;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: translateY(-46%);
+}
+[data-layout="ancestry"] .divider img { width: 100%; transform: translate(-50%, -18%); }
+[data-layout="ancestry"] .divider b {
+  width: auto;
+  left: auto;
+  right: 11%;
+  top: 4cqw;
+  padding: .8cqw 1.6cqw;
+  color: #2c2320;
+  font-size: 3cqw;
+  border-radius: 1cqw;
+  background: linear-gradient(100deg, #ffedb1, #f7d57d);
+}
+.reader {
+  /* Keep the reading area fixed even with the deck tucked away. */
+  --min-art: 66px;
+  --bottom: 211px;
+  container: reader / size;
+  --top-clearance: 76px;
+  position: fixed;
+  z-index: 201;
+  bottom: var(--bottom);
+  right: max(var(--rail) + 12px, 14vw);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(308px, 100vw - 24px);
+  height: min(489px, 100dvh - var(--bottom) - var(--top-clearance));
+}
+.reader .face { flex: 1; }
+.reader .face:focus-within { outline: 1px solid #e5c080; }
+/* Keep the printed label below the pin and close buttons, including touch targets. */
+.reader [data-layout="community"] .picture { min-height: var(--min-art); }
+.reader .picture { height: clamp(72px, 35%, 154px); }
+@media (min-height: 675px) {
+  .reader [data-brief="true"] .picture { height: 51%; }
+  .reader [data-brief="true"] .picture:has(.seal) { height: 63%; }
+  .reader [data-brief="true"] .detail { font-size: 14px; }
+}
+.reader .picture:has(.seal) .seal { height: 83%; }
+.reader .face .picture { overflow: visible; }
+.paper {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #9c7654 transparent;
+  overflow-wrap: anywhere;
+  position: relative;
+  margin-top: 6cqw;
+  padding: 0 15px 12px;
+  font-size: 14px;
+  line-height: 1.32;
+  color: #261d24;
+}
+[data-layout="community"] .paper { margin-top: 4cqw; }
+/* Allocate space for the actual wrapped rules and stats before scrolling.
+   A weapon can shrink its illustration to the compact header height. */
+.face:has(.stats) .picture { flex-shrink: 1; }
+.face:has(.stats) .paper { flex: 1 0 auto; max-height: calc(100% - var(--min-art) - 4cqw); }
+[data-layout="ancestry"] .paper { margin-top: 10cqw; }
+.paper h3 { font: 400 17px/1.16 "DH Eveleth", sans-serif; text-align: center; color: inherit; margin: 0; }
+.detail { font-size: 12px; font-weight: bold; text-align: center; color: #694d2b; margin-top: 4px; }
+.stats {
+  display: flex;
+  justify-content: space-around;
+  gap: 4px;
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid #d3b77c;
+  text-align: center;
+}
+.stats dt { font-size: 11px; color: #77532b; }
+.stats dd { font-size: 13px; font-weight: 800; margin: 3px 0 0; }
+.paper p { margin: 10px 0 0; white-space: pre-line; }
+.paper :global(.player-domain-card-macro) { color: #854013; }
+.paper :global(.player-domain-card-macro):hover { color: #301d11; background: #f6d994; }
+.paper :global(.player-domain-card-reference) { color: #432025; }
+.tools {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--dh-glass);
+  box-shadow: 0 1px 4px #0005;
+}
+.tools button[aria-pressed="true"] { color: var(--dh-chrome-accent); background: var(--dh-control-active); }
+.reader .actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  justify-content: space-evenly;
+  flex-wrap: wrap;
+  border-radius: 10px;
+  border: 1px solid var(--dh-border);
+  padding: 8px;
+  background: var(--dh-glass-strong);
+  box-shadow: var(--dh-shadow-soft);
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 52px;
+  max-height: min(170px, 25dvh);
+}
+.actions > * { min-width: 0; max-width: 100%; }
+.actions :global(.player-content-preview__controls), .actions :global(.player-content-preview__actions) { margin: 0; justify-content: center; }
+.actions :global(.feed-wealth-editor__grid) { flex: 1 0 100%; }
+@media (min-width: 921px) and (max-width: 1120px) {
+  /* Panel controls wrap below the fear track. */
+  .reader { --top-clearance: 108px; }
+}
+@media (max-width: 920px) {
+  .reader { --min-art: 78px; --top-clearance: 15px; right: max(12px, 50vw - 154px); --bottom: 77px; }
+  /* Mobile sheet floats at +90 above the scene. Keep its reader below the dice launcher. */
+  :global(.player-view--mobile-sheet) .reader { z-index: calc(var(--dh-z-floating, 220) + 91); }
+  :global(.player-view--mobile-scene) .reader { --bottom: 265px; }
+  :global(.player-view--mobile-scene.player-view--gm) .reader {
+    --top-clearance: clamp(12px, 100dvh - var(--bottom) - 170px, 64px);
+  }
+  .tools button { min-width: 36px; min-height: 36px; }
+}
+@container reader (height < 280px) {
+  .reader .face .picture { height: 58px; }
+  .reader .ribbon { width: 11%; }
+  .reader .actions { max-height: 66px; }
+}
+
+@media (min-width: 560px) and (max-width: 920px) and (max-height: 540px) {
+  :global(.player-view--mobile-scene) .reader { --bottom: 155px; left: 12px; right: auto; width: min(308px, 100vw - 264px); }
+}
