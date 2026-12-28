@@ -52,6 +52,7 @@ for (const width of [525, 1180]) {
     await expect(detail).toHaveCount(0);
     await expect(search).toHaveValue('QA броня');
 
+    await library.getByRole('button', { name: /^Фильтры/ }).click();
     const ownMaterials = library.getByLabel('Источник материалов').getByRole('button', { name: 'Свои', exact: true });
     await ownMaterials.click();
     await expect(detail).toBeVisible();

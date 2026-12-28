@@ -14,6 +14,7 @@ async function openAncestryLibrary(page: Page) {
 test('saving outside search and source filters keeps both filters and the saved entry focused', async ({ page }) => {
   const workspace = await openAncestryLibrary(page);
   const search = workspace.getByLabel('Поиск по справочнику');
+  await workspace.getByRole('button', { name: /^Фильтры/ }).click();
   const coreFilter = workspace.getByLabel('Источник материалов').getByRole('button', { name: 'Основная книга', exact: true });
   await coreFilter.click();
   await search.fill('неподходящий-поиск-qa');
@@ -44,6 +45,7 @@ test('properties-only material gets readable preview and narrow HTML cleanup in 
   await editor.getByRole('button', { name: 'Сохранить', exact: true }).click();
   await expect(editor).toContainText('Материал сохранён.');
   await editor.getByRole('button', { name: 'Отмена', exact: true }).click();
+  await workspace.getByRole('button', { name: 'Плитка', exact: true }).click();
   const card = workspace.locator('.player-library-card').filter({ hasText: 'Свойства без описания QA' });
   await expect(card).toContainText('Раны < 3 & Стресс ≥ 2.');
   await expect(card).not.toContainText('Без описания.');

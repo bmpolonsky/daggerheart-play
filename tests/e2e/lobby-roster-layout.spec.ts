@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { resolve } from 'node:path';
 import { openGmGame } from './game-route-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 import { readStoredGameState } from './persistence-helpers';
 
 for (const viewport of [
@@ -15,8 +15,8 @@ for (const viewport of [
     await page.setViewportSize(viewport);
     await openGmGame(page);
     const library = await openGameLibrary(page);
-    await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Настройки', exact: true }).click();
-    await library.getByLabel('Разделы настроек').getByRole('button', { name: 'Миры', exact: true }).click();
+    await selectWorkspaceOption(library, 'Разделы библиотеки', 'Настройки');
+    await selectWorkspaceOption(library, 'Разделы настроек', 'Миры');
     await library.locator('input[type="file"][accept*=".dhworld"]').setInputFiles(resolve('tests/fixtures/qa-world/synthetic-coverage-world.dhworld'));
     await expect(library.getByText('Мир импортирован: synthetic-coverage-world.dhworld', { exact: true })).toBeVisible();
     await page.goto('/');

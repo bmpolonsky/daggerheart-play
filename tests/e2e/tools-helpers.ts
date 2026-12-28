@@ -24,6 +24,15 @@ export async function openGameLibrary(page: Page): Promise<Locator> {
   return dialog;
 }
 
+export async function selectWorkspaceOption(library: Locator, group: string, name: string) {
+  const narrow = library.getByRole('combobox', { name: group, exact: true });
+  if (await narrow.isVisible()) {
+    await narrow.selectOption({ label: name });
+  } else {
+    await library.getByRole('group', { name: group, exact: true }).getByRole('button', { name, exact: true }).click();
+  }
+}
+
 export function currentGameRow(library: Locator) {
   return library.getByLabel(/^Игры мира /).locator('.dh-list-item').filter({ hasText: 'Текущая' });
 }

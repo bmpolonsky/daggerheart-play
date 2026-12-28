@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createIsolatedDeterministicP2PRelay, installDeterministicP2PTransport, openSharedGmGame } from './game-route-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 
 for (const width of [1440, 390]) {
   test(`received empty player roster is not loading and a new seat appears at ${width}px`, async ({ browser }, info) => {
@@ -20,8 +20,8 @@ for (const width of [1440, 390]) {
       expect(await lobby.getByLabel('Игроки комнаты').evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
       await player.screenshot({ path: info.outputPath('empty-roster.png') });
       const library = await openGameLibrary(gm);
-      await library.getByRole('button', { name: 'Настройки', exact: true }).click();
-      await library.getByLabel('Разделы настроек').getByRole('button', { name: 'Игроки', exact: true }).click();
+      await selectWorkspaceOption(library, 'Разделы библиотеки', 'Настройки');
+      await selectWorkspaceOption(library, 'Разделы настроек', 'Игроки');
       await library.getByRole('button', { name: 'Добавить игрока', exact: true }).click();
       await expect(lobby.getByRole('button', { name: /Игрок 1.*Персонаж не назначен/ })).toBeVisible();
       await expect(lobby.getByText('Места игроков пока не созданы', { exact: true })).toHaveCount(0);
@@ -66,8 +66,8 @@ test('long player roster scrolls between the header and enter action', async ({ 
   try {
     await openSharedGmGame(gm, 'ROSTER');
     const library = await openGameLibrary(gm);
-    await library.getByRole('button', { name: 'Настройки', exact: true }).click();
-    await library.getByLabel('Разделы настроек').getByRole('button', { name: 'Игроки', exact: true }).click();
+    await selectWorkspaceOption(library, 'Разделы библиотеки', 'Настройки');
+    await selectWorkspaceOption(library, 'Разделы настроек', 'Игроки');
     const add = library.getByRole('button', { name: 'Добавить игрока', exact: true });
     for (let i = 0; i < 28; i++) await add.click();
     await player.goto('/#/join/ROSTER');

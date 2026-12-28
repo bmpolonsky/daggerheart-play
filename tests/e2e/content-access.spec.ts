@@ -39,6 +39,7 @@ test('material select persists all three modes and keeps reference source filter
     await expect(choices.getByRole('button', { name: /Ведьма/ })).toHaveCount(mode === 'core' ? 0 : 1);
     await builder.getByRole('button', { name: 'Закрыть', exact: true }).click();
     await page.goto('/#/library/compendium/classes');
+    await workspace.getByRole('button', { name: /^Фильтры/ }).click();
     await workspace.getByRole('group', { name: 'Источник материалов' }).getByRole('button', { name: 'Hope & Fear', exact: true }).click();
     await expect(workspace.locator('.player-library-card')).toHaveCount(4);
     await page.goto('/#/library/settings/game');

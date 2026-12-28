@@ -9,6 +9,7 @@ for (const width of [1440, 390, 320]) {
     await installDeterministicP2PTransport(page);
     await page.goto('/#/library/compendium/classes');
     const workspace = page.getByRole('dialog', { name: 'Библиотека игры' });
+    await workspace.getByRole('button', { name: /^Фильтры/ }).click();
     const sources = workspace.getByRole('group', { name: 'Источник материалов' });
     if (width === 1440) {
       await sources.getByRole('button', { name: 'Основная книга', exact: true }).click();
@@ -28,7 +29,7 @@ for (const width of [1440, 390, 320]) {
     await page.goto('/#/library/compendium/domain-cards');
     const cards = workspace.locator('.player-library-card');
     await expect(cards).toHaveCount(contract.hfCards);
-    await expect(cards.filter({ hasText: 'Ужас — Уровень' })).toHaveCount(contract.hfCards);
+    await expect(cards.filter({ has: page.getByText('Ужас', { exact: true }) }).filter({ hasText: /Уровень\s*\d+/ })).toHaveCount(contract.hfCards);
     if (contract.restricted) {
       await expect(workspace.locator('.player-library-source-notice')).toBeVisible();
       await expect(workspace.getByText('Ничего не найдено.', { exact: true })).toBeVisible();
