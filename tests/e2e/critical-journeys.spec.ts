@@ -464,9 +464,9 @@ test.describe('critical persisted journeys', () => {
 
     const builder = page.getByRole('dialog', { name: 'Новый герой' });
     await builder.getByRole('button', { name: 'Случайный герой' }).click();
-    await builder.getByRole('button', { name: 'Личность' }).click();
+    await selectWorkspaceOption(builder, 'Шаги создания', 'Личность');
     await builder.getByLabel('Имя').fill('Эхо Северного ветра');
-    await builder.getByRole('button', { name: 'Итог' }).click();
+    await selectWorkspaceOption(builder, 'Шаги создания', 'Итог');
     await builder.getByRole('button', { name: 'Создать', exact: true }).click();
     await expect(builder).toHaveCount(0);
 

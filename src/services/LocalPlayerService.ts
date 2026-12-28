@@ -1,3 +1,4 @@
+import { wizardDraftKey } from './WizardDraft';
 import { roomHeroCopy } from '../domain/rules/localHeroFile';
 import type { CharacterService } from './CharacterService';
 import Dexie, { liveQuery, type Table } from 'dexie';
@@ -109,6 +110,9 @@ export class LocalPlayerService {
   private forget(id: string) {
     if (this.removed.has(id)) return;
     this.removed.add(id);
+    try {
+      localStorage.removeItem(wizardDraftKey('local-player', { role: 'player', id: 'local-player' }, id));
+    } catch { /* Optional browser storage may be unavailable. */ }
     this.saved.delete(id);
     this.pending.delete(id);
     batchStoreUpdates(() => {

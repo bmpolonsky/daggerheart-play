@@ -14,7 +14,8 @@ test('summary distinguishes final step, valid readiness and unassigned base trai
   const step = builder.getByRole('group', { name: 'Шаг: Итог', exact: true });
   await expect(step.getByRole('heading', { name: 'Готово к сцене', exact: true })).toBeVisible();
   await expect(builder.getByRole('button', { name: 'Создать', exact: true })).toBeEnabled();
-  await expect(builder.getByText('Итог — Шаг 11 из 11', { exact: true })).toBeVisible();
+  await expect(builder.getByText('Шаг 11 из 11', { exact: true })).toBeVisible();
+  await expect(builder.getByRole('button', { name: 'Итог', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(builder).not.toContainText('100%');
   const validSummary = await step.locator('.cinematic-builder-loadout-summary').innerText();
   await page.screenshot({ path: test.info().outputPath('builder-summary-valid.png') });

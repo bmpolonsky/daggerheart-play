@@ -21,6 +21,7 @@ import { diceAnimationContextKey, shouldAnimateInitialDiceRoll } from '../../dom
 import { nowIso } from '../../core/utils/date';
 import { normalizeSceneBackgroundFraming, sceneBackgroundTransform } from '../../domain/tabletop/sceneBackground';
 import { localPlayers, bardService, gameService, characterService, contentService, encounterService, feedService, p2pSessionService, rollLogService, sceneTableService } from '../../services/serviceRegistry';
+import { wizardDraftKey } from '../../services/WizardDraft';
 import { CharacterBuilderModal } from '../characters/CharacterBuilderModal';
 import { CharacterEditor } from '../characters/CharacterEditor';
 import { PlayerTopBar, PlayerLeftRail, PlayerSeatPicker } from './playerView/PlayerChrome';
@@ -384,11 +385,10 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
       return;
     }
     if (role === 'player' && p2pSessionService.isConnectedPlayerSession()) {
-      void p2pSessionService.submitPlayerCharacterCreate({
+      return p2pSessionService.submitPlayerCharacterCreate({
         draft: input,
         participantName: selectedPlayerName ?? input.playerName ?? input.name
       });
-      return;
     }
     const character = characterService.createCharacter({
       ...input,
@@ -668,6 +668,7 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
       )}
       {playerCharacterBuilderOpen && (
         <CharacterBuilderModal
+          draftKey={wizardDraftKey(localPlayerMode ? 'local-player' : game.id, mutationActor)}
           content={content.generic}
           classes={content.classes}
           equipment={content.equipment}

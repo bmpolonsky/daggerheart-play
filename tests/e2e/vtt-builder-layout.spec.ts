@@ -28,7 +28,7 @@ test.describe('character builder composition', () => {
 
     await expect(choiceDetail).toBeVisible();
     await expectInsideViewport(page, builder);
-    await expectAbove(nav, panel, 4);
+    await expectLeftOf(nav, panel, 0);
     await expectAbove(stage, workspace, 4);
     await expectAbove(workspace, actions, 4);
     await expectLeftOf(choiceArea, choiceDetail, 4);
@@ -45,8 +45,10 @@ test.describe('character builder composition', () => {
     const choiceDetail = builder.getByLabel('Описание выбора');
 
     await builder.getByRole('button', { name: 'Случайный герой' }).click();
-    await builder.getByRole('button', { name: 'Карты' }).click();
+    await selectWorkspaceOption(builder, 'Шаги создания', 'Карты');
     const choiceArea = builder.getByRole('group', { name: 'Шаг: Стартовые карты доменов' });
+    await expect(choiceArea).toBeVisible();
+    await choiceArea.getByRole('button', { name: /^Описание карты/ }).first().click();
     await expect(choiceDetail).toBeVisible();
     await expectInsideViewport(page, builder);
     await expectInsideViewport(page, choiceDetail);
@@ -69,7 +71,7 @@ test.describe('character builder composition', () => {
     const builder = page.getByRole('dialog', { name: 'Новый герой' });
     const stageImage = builder.getByLabel('Сводка героя').locator('.cinematic-builder-stage-art img');
     const initialStageImageUrl = await stageImage.getAttribute('src');
-    await builder.getByRole('button', { name: 'Родословная', exact: true }).click();
+    await selectWorkspaceOption(builder, 'Шаги создания', 'Родословная');
     const choiceDetail = builder.getByRole('region', { name: 'Свойства выбранной родословной', exact: true });
     const ancestryStep = builder.getByRole('group', { name: 'Шаг: Родословная' });
     const firstCard = ancestryStep.getByRole('button').filter({ has: page.locator('img') }).first();
@@ -95,7 +97,7 @@ test.describe('character builder composition', () => {
 
     const builder = page.getByRole('dialog', { name: 'Новый герой' });
     await builder.getByRole('group', { name: 'Шаг: Класс' }).getByRole('button').filter({ hasText: 'Волшебник' }).click();
-    await builder.getByRole('button', { name: 'Подкласс' }).click();
+    await selectWorkspaceOption(builder, 'Шаги создания', 'Подкласс');
     const subclassStep = builder.getByRole('group', { name: 'Шаг: Подкласс' });
     await subclassStep.getByRole('button').filter({ hasText: 'Школа знаний' }).click();
 
@@ -104,7 +106,7 @@ test.describe('character builder composition', () => {
     await expect(detail).toContainText('Заклинание: Знание');
     await expectInsideViewport(page, detail);
 
-    await builder.getByRole('button', { name: 'Карты' }).click();
+    await selectWorkspaceOption(builder, 'Шаги создания', 'Карты');
     await expect(builder.getByRole('group', { name: 'Шаг: Стартовые карты доменов' })).toContainText('Выберите 3 карты первого уровня');
   });
 
@@ -115,7 +117,7 @@ test.describe('character builder composition', () => {
     const builder = page.getByRole('dialog', { name: 'Новый герой' });
     await builder.getByRole('button', { name: 'Случайный герой' }).click();
     for (const stepLabel of ['Подкласс', 'Экипировка', 'Карты']) {
-      await builder.getByRole('button', { name: stepLabel }).click();
+      await selectWorkspaceOption(builder, 'Шаги создания', stepLabel);
       const choiceArea = builder.getByRole('group', { name: `Шаг: ${stepLabel === 'Экипировка' ? 'Стартовая экипировка' : stepLabel === 'Карты' ? 'Стартовые карты доменов' : stepLabel}` });
       const choiceDetail = builder.getByLabel('Описание выбора');
       if (await choiceDetail.isVisible()) {

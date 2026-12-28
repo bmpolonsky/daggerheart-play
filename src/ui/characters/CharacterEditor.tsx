@@ -4,7 +4,7 @@ import { AssetImage } from '../components/common/AssetImage';
 import { assetIdFromReference, worldAssetImageSource } from '../../domain/game/assetReferences';
 import { p2pSessionService } from '../../services/serviceRegistry';
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
-import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { Avatar } from '../components/common/Avatar';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
@@ -23,7 +23,12 @@ import { RichChoicePicker, type RichChoicePickerItem } from '../components/commo
 import { SectionHeader } from '../components/common/SectionHeader';
 import { WorkspaceNav } from '../components/common/WorkspaceNav';
 import { Toolbar } from '../components/common/Toolbar';
-import { WizardStepButton } from '../components/common/WizardStepButton';
+import { HeroSteps } from './builder/HeroSteps';
+import styles from './builder/HeroWorkspace.module.css';
+import { wizardDraftKey } from '../../services/WizardDraft';
+import { levelDraft, levelSteps as steps, type LevelUpStep } from './builder/levelDraft';
+import { useWizardDraft } from './builder/useWizardDraft';
+import { localPlayerMode } from '../../app/routing';
 import { CLASS_DOMAINS, CLASS_LABELS, DAGGERHEART_CLASSES, DOMAIN_LABELS, PLAYTEST_CLASSES, TRAIT_LABELS, characterClassLabel } from '../../domain/rules/constants';
 import type { ContentState, GenericLibraryItem, LibraryEquipmentItem } from '../../domain/content/types';
 import {
@@ -46,7 +51,7 @@ import {
   levelUpDomainCardCount,
   type CharacterRuleModifier
 } from '../../domain/rules/characterRuleModifiers';
-import { advancementChoiceLabel, buildCharacterLevelUpPlan, CHARACTER_ADVANCEMENT_CHOICES, remainingAdvancementChoiceUses, type CharacterAdvancementChoiceId, type CharacterAdvancementSelection, type CharacterLevelUpApplicationInput, type CharacterLevelUpIssueCode } from '../../domain/rules/levelUp';
+import { characterLevelRank, advancementChoiceLabel, buildCharacterLevelUpPlan, CHARACTER_ADVANCEMENT_CHOICES, remainingAdvancementChoiceUses, type CharacterAdvancementChoiceId, type CharacterAdvancementSelection, type CharacterLevelUpApplicationInput, type CharacterLevelUpIssueCode } from '../../domain/rules/levelUp';
 import type { Character, CharacterChangeActor, CharacterSheetCard, DaggerheartClass, DomainName, TraitId } from '../../domain/rules/types';
 import { characterService, gameService, tabletopService } from '../../services/serviceRegistry';
 import { useStream } from '../../core/hooks/useStream';
@@ -81,12 +86,14 @@ export function CharacterEditor({
   actor?: CharacterChangeActor;
 }) {
   const [levelUpOpen, setLevelUpOpen] = useState(false);
+  const [draftVersion, setDraftVersion] = useState(0);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [armorSelectionError, setArmorSelectionError] = useState<string | null>(null);
   const [section, setSection] = useState<CharacterEditorSection>('resources');
   const game = useStream(gameService.game$);
   const includePlaytest = contentAccessForGame(game);
+  const draftKey = wizardDraftKey(localPlayerMode ? 'local-player' : game.id, actor ?? { id: role, role }, character.id);
   const armorOptions = content?.equipment.filter((item) => item.type === 'armor') ?? [];
   const selectedArmorId = armorCatalogSelectionId(armorOptions, character.armor);
   const domains = content
@@ -165,7 +172,7 @@ export function CharacterEditor({
         />
       )}
 
-      {levelUpOpen && <LevelUpPanel character={character} content={content} domains={domains} includePlaytest={includePlaytest} role={role} actor={actor} onClose={() => setLevelUpOpen(false)} />}
+      {levelUpOpen && <LevelUpPanel key={draftKey + ':' + character.level + ':' + draftVersion} draftKey={draftKey} onReset={() => setDraftVersion(v => v + 1)} character={character} content={content} domains={domains} includePlaytest={includePlaytest} role={role} actor={actor} onClose={() => setLevelUpOpen(false)} />}
 
       {editMode && role === 'player' && (
         <Notice tone="warning">
@@ -547,7 +554,7 @@ function CharacterLoadoutSummary({ character }: { character: Character }) {
 }
 
 function LevelUpPanel({
-  character,
+  draftKey, onReset, character,
   content,
   domains,
   includePlaytest,
@@ -555,6 +562,8 @@ function LevelUpPanel({
   actor,
   onClose
 }: {
+  draftKey: string;
+  onReset: () => void;
   character: Character;
   content?: ContentState;
   domains: DomainName[];
@@ -565,27 +574,30 @@ function LevelUpPanel({
 }) {
   const nextLevel = Math.min(10, character.level + 1);
   const targetLevel = nextLevel;
-  const steps = [
-    { id: 'choices', label: 'Улучшения' },
-    { id: 'details', label: 'Выборы' },
-    { id: 'cards', label: 'Карты' },
-    { id: 'review', label: 'Проверка' }
-  ] as const;
-  type LevelUpStep = typeof steps[number]['id'];
-  const [step, setStep] = useState<LevelUpStep>('choices');
-  const [selections, setSelections] = useState<CharacterAdvancementSelection[]>([]);
-  const [sourceRank, setSourceRank] = useState<2 | 3 | 4>(nextLevel >= 8 ? 4 : nextLevel >= 5 ? 3 : 2);
-  const [newExperienceName, setNewExperienceName] = useState('');
-  const [experienceIncreaseIds, setExperienceIncreaseIds] = useState<string[]>([]);
-  const [selectedDomainCardIds, setSelectedDomainCardIds] = useState<string[]>([]);
-  const [domainCardHandReplacements, setDomainCardHandReplacements] = useState<Record<string, string>>({});
-  const [exchangeOutCardId, setExchangeOutCardId] = useState('');
-  const [exchangeInCardId, setExchangeInCardId] = useState('');
-  const [multiclassClass, setMulticlassClass] = useState<DaggerheartClass | ''>('');
-  const [multiclassDomain, setMulticlassDomain] = useState<DomainName | ''>('');
-  const [multiclassSubclassId, setMulticlassSubclassId] = useState('');
-  const [selectedTraits, setSelectedTraits] = useState<TraitId[]>([]);
-  const [notes, setNotes] = useState('');
+  const [slot] = useState(() => levelDraft(draftKey, targetLevel, character.className));
+  const [discard, setDiscard] = useState(false);
+  const [step, setStep] = useState(slot.initial.step);
+  const [selections, setSelections] = useState(slot.initial.selections);
+  const [sourceRank, setSourceRank] = useState(slot.initial.sourceRank);
+  const [newExperienceName, setNewExperienceName] = useState(slot.initial.newExperienceName);
+  const [experienceIncreaseIds, setExperienceIncreaseIds] = useState(slot.initial.experienceIncreaseIds);
+  const [selectedDomainCardIds, setSelectedDomainCardIds] = useState(slot.initial.selectedDomainCardIds);
+  const [domainCardHandReplacements, setDomainCardHandReplacements] = useState(slot.initial.domainCardHandReplacements);
+  const [exchangeOutCardId, setExchangeOutCardId] = useState(slot.initial.exchangeOutCardId);
+  const [exchangeInCardId, setExchangeInCardId] = useState(slot.initial.exchangeInCardId);
+  const [multiclassClass, setMulticlassClass] = useState(slot.initial.multiclassClass);
+  const [multiclassDomain, setMulticlassDomain] = useState(slot.initial.multiclassDomain);
+  const [multiclassSubclassId, setMulticlassSubclassId] = useState(slot.initial.multiclassSubclassId);
+  const [selectedTraits, setSelectedTraits] = useState(slot.initial.selectedTraits);
+  const [notes, setNotes] = useState(slot.initial.notes);
+  const saved = useWizardDraft(slot, {
+    target: targetLevel, heroClass: character.className,
+    step, selections, sourceRank, newExperienceName, experienceIncreaseIds, selectedDomainCardIds,
+    domainCardHandReplacements, exchangeOutCardId, exchangeInCardId, multiclassClass, multiclassDomain,
+    multiclassSubclassId, selectedTraits, notes
+  }, step !== 'choices' || sourceRank !== characterLevelRank(targetLevel) || selections.length > 0 || !!notes ||
+    !!newExperienceName || selectedDomainCardIds.some(Boolean) || !!exchangeOutCardId);
+  const close = () => saved.error ? setDiscard(true) : onClose();
   const [applyIssues, setApplyIssues] = useState<string[]>([]);
   const choices = selections.map((selection) => selection.choice);
   const allowedContent = content ? filterBuilderContent(content.generic, includePlaytest) : null;
@@ -733,7 +745,11 @@ function LevelUpPanel({
     if (plan.requiredNewExperiences === 0) setNewExperienceName('');
   }, [plan.requiredNewExperiences]);
 
+  // Restoring the wizard must not clear the first card on initial mount.
+  const previousMulticlass = useRef(isMulticlass);
   useEffect(() => {
+    if (previousMulticlass.current === isMulticlass) return;
+    previousMulticlass.current = isMulticlass;
     if (!isMulticlass) {
       setMulticlassClass('');
       setMulticlassDomain('');
@@ -763,6 +779,7 @@ function LevelUpPanel({
   const applyLevelUp = () => {
     const result = characterService.applyLevelUpDetailed(character.id, applicationInput);
     if (result.applied) {
+      saved.clear();
       onClose();
       return;
     }
@@ -794,55 +811,36 @@ function LevelUpPanel({
   };
 
   return (
-    <Dialog aria-label="Повышение уровня" className="cinematic-builder character-level-up-wizard" onClose={onClose}>
-        <nav className="cinematic-builder-nav" aria-label="Шаги повышения уровня">
-          <div className="cinematic-builder-header">
-            <h2 className="cinematic-builder-title">Повышение уровня</h2>
-            <IconButton variant="ghost" type="button" onClick={onClose} aria-label="Закрыть">
-              <X size={18} aria-hidden="true" />
-            </IconButton>
-          </div>
-          <div className="cinematic-builder-stepper">
-            {steps.map((item, index) => (
-              <WizardStepButton
-                key={item.id}
-                active={step === item.id}
-                index={index + 1}
-                label={item.label}
-                onClick={() => {
-                  if (index <= currentStepIndex) {
-                    setApplyIssues([]);
-                    setStep(item.id);
-                  } else if (index === currentStepIndex + 1) {
-                    goNext();
-                  }
-                }}
-              />
-            ))}
-          </div>
-        </nav>
-
+    <Dialog aria-label="Повышение уровня" className={`cinematic-builder character-level-up-wizard ${styles.shell}`} onClose={close}>
+        <HeroSteps current={step} level steps={steps} onClose={close}
+          status={saved.status} error={saved.error}
+          onReset={() => { if (saved.clear()) onReset(); }}
+          onStep={next => {
+            if (steps.findIndex(item => item.id === next) <= currentStepIndex) {
+              setApplyIssues([]);
+              setStep(next);
+            } else goNext();
+          }} />
+        {discard && <ConfirmDialog title="Выйти без сохранения?" body="Не удалось сохранить черновик повышения." confirmLabel="Выйти" onCancel={() => setDiscard(false)} onConfirm={onClose} />}
         <div className="cinematic-builder-panel dh-scroll" role="region" aria-label="Шаг повышения уровня">
           <header className="cinematic-builder-stage" aria-label="Сводка повышения уровня">
             <div className="cinematic-builder-stage-art">
               {character.portraitUrl ? <AssetImage src={character.portraitUrl} alt="" /> : <span>{character.name.slice(0, 2).toUpperCase()}</span>}
             </div>
             <div className="cinematic-builder-stage-copy">
-              <span className="cinematic-card-meta">Шаг {currentStepIndex + 1} из {steps.length}</span>
               <strong>{character.name}</strong>
               <p>{`Уровень ${character.level} → ${targetLevel} — ${plan.rankLabel}`}</p>
             </div>
           </header>
 
-          <div className="cinematic-builder-workspace character-level-up-wizard__workspace" role="region" aria-label="Выборы повышения уровня">
+          <div key={step} className="cinematic-builder-workspace character-level-up-wizard__workspace" role="region" aria-label="Выборы повышения уровня">
             {step === 'choices' && (
               <section className="cinematic-builder-step" role="group" aria-label="Шаг: Улучшения">
                 <header className="cinematic-builder-step-head">
                   <h3 className="cinematic-builder-title">Улучшения</h3>
-                  <p className="cinematic-builder-copy">Выберите улучшения на {plan.requiredAdvancementChoices} очка.</p>
                 </header>
                 <Notice tone={selectedChoiceCost === plan.requiredAdvancementChoices ? 'success' : 'info'}>
-                  {selectedChoiceCost} из {plan.requiredAdvancementChoices} очков
+                  {selectedChoiceCost} из {plan.requiredAdvancementChoices} очков — осталось {plan.requiredAdvancementChoices - selectedChoiceCost}
                 </Notice>
                 {availableSourceRanks.length > 1 && (
                   <SelectField
@@ -864,14 +862,15 @@ function LevelUpPanel({
                     return (
                       <ListItem
                         key={choice.id}
+                        lines={2} density="compact"
                         title={choice.label}
                         subtitle={`Стоимость: ${choice.cost} — ${remaining > 0 ? `осталось отметок: ${remaining}` : 'отметки закончились'}`}
-                        value={count > 0 ? `×${count}` : undefined}
                         rightAccessory={(
                           <Toolbar aria-label={`Количество: ${choice.label}`}>
-                            <Button size="xs" type="button" disabled={count === 0} onClick={() => removeChoice(choice.id)} aria-label={`Убрать: ${choice.label}`}>−</Button>
+                            {count > 0 && <strong>×{count}</strong>}
+                            <Button size="action" type="button" disabled={count === 0} onClick={() => removeChoice(choice.id)} aria-label={`Убрать: ${choice.label}`}>−</Button>
                             <Button
-                              size="xs"
+                              size="action"
                               type="button"
                               disabled={remaining === 0 || selectedChoiceCost + choice.cost > plan.requiredAdvancementChoices}
                               onClick={() => addChoice(choice.id)}
@@ -897,7 +896,7 @@ function LevelUpPanel({
                     Автоматически: {plan.rankAchievements.filter((item) => !item.includes('Новый Опыт')).join(' — ')}
                   </Notice>
                 )}
-                {plan.requiredNewExperiences > 0 && <TextField label="Новый Опыт (+2)" value={newExperienceName} onChange={(event) => setNewExperienceName(event.currentTarget.value)} />}
+                {plan.requiredNewExperiences > 0 && <TextField label="Новый Опыт (+2)" value={newExperienceName} onInput={(event) => setNewExperienceName(event.currentTarget.value)} />}
                 {plan.requiredExperienceIncreases > 0 && Array.from({ length: plan.requiredExperienceIncreases }, (_, index) => (
                   <SelectField
                     key={`experience-${index}`}
@@ -1100,7 +1099,7 @@ function LevelUpPanel({
                     <ListItem title="Карта подкласса" subtitle={[...multiclassFoundationCards, ...subclassUpgradeCards].map((card) => card.name).join(' — ')} />
                   )}
                 </div>
-                <TextAreaField label="Заметка (необязательно)" value={notes} rows={3} onChange={(event) => setNotes(event.currentTarget.value)} />
+                <TextAreaField label="Заметка (необязательно)" value={notes} rows={3} onInput={(event) => setNotes(event.currentTarget.value)} />
               </section>
             )}
           </div>

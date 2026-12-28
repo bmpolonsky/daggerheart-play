@@ -17,7 +17,7 @@ async function ancestryWizard(page: Page, baseURL?: string) {
   await selectWorkspaceOption(library, 'Разделы библиотеки', 'Персонажи');
   await library.getByRole('button', { name: 'Создать героя', exact: true }).click();
   const wizard = page.getByRole('dialog', { name: 'Новый герой', exact: true });
-  await wizard.getByRole('button', { name: 'Родословная', exact: true }).click();
+  await selectWorkspaceOption(wizard, 'Шаги создания', 'Родословная');
   return wizard;
 }
 
@@ -81,11 +81,11 @@ test('mixed ancestry retains invalid pair until corrected and saves either expli
   ] as const) {
     const wizard = await ancestryWizard(page, baseURL);
     await wizard.getByRole('button', { name: 'Случайный герой', exact: true }).click();
-    await wizard.getByRole('button', { name: 'Личность', exact: true }).click();
+    await selectWorkspaceOption(wizard, 'Шаги создания', 'Личность');
     const heroName = `QA ${firstName} ${secondName}`;
     await wizard.getByLabel('Имя', { exact: true }).fill(heroName);
     await wizard.getByLabel('Имя', { exact: true }).blur();
-    await wizard.getByRole('button', { name: 'Родословная', exact: true }).click();
+    await selectWorkspaceOption(wizard, 'Шаги создания', 'Родословная');
     const step = wizard.getByRole('group', { name: 'Шаг: Родословная', exact: true });
     await chooseMixedAncestryMode(step);
     await chooseAncestryFeature(page, step, 0, firstName);
@@ -95,13 +95,13 @@ test('mixed ancestry retains invalid pair until corrected and saves either expli
       await expect(step.getByRole('group', { name: label, exact: true }).getByRole('button').filter({ has: page.getByText(firstName, { exact: true }) })).toHaveAttribute('aria-pressed', 'true');
     }
     await capture(page, wizard, `invalid-${firstName}`);
-    await wizard.getByRole('button', { name: 'Итог', exact: true }).click();
+    await selectWorkspaceOption(wizard, 'Шаги создания', 'Итог');
     await expect(wizard.getByRole('button', { name: 'Создать', exact: true })).toBeDisabled();
-    await wizard.getByRole('button', { name: 'Родословная', exact: true }).click();
+    await selectWorkspaceOption(wizard, 'Шаги создания', 'Родословная');
     await chooseAncestryFeature(page, step, 1, secondName);
     await expect(step.getByRole('alert')).toHaveCount(0);
     await capture(page, wizard, `valid-${firstName}`);
-    await wizard.getByRole('button', { name: 'Итог', exact: true }).click();
+    await selectWorkspaceOption(wizard, 'Шаги создания', 'Итог');
     await wizard.getByRole('button', { name: 'Создать', exact: true }).click();
     await expect(wizard).toHaveCount(0);
     const library = page.getByRole('dialog', { name: 'Библиотека игры', exact: true });

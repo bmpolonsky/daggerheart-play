@@ -2,7 +2,7 @@ import { cleanLibraryHtmlText } from '../../domain/content/libraryPresentation';
 import { type ContentAccessInput } from '../../domain/content/access';
 import { assetIdFromReference, worldAssetImageSource } from '../../domain/game/assetReferences';
 import { p2pSessionService } from '../../services/serviceRegistry';
-import { Sparkles, X } from 'lucide-react';
+import { Sparkles, Eye, Undo2 } from 'lucide-react';
 import { useState } from 'preact/hooks';
 import { clamp } from '../../core/utils/clamp';
 import type { ContentState, LibraryEquipmentItem } from '../../domain/content/types';
@@ -24,7 +24,11 @@ import { IconButton } from '../components/common/IconButton';
 import { Notice } from '../components/common/Notice';
 import { ImageFilePicker } from '../components/common/ImageFilePicker';
 import { RichChoicePicker } from '../components/common/RichChoicePicker';
-import { WizardStepButton } from '../components/common/WizardStepButton';
+import { ConfirmDialog, SearchField } from '../components/common';
+import { HeroSteps } from './builder/HeroSteps';
+import { builderIssueStep } from './builder/summaryPresentation';
+import styles from './builder/HeroWorkspace.module.css';
+import type { BuilderStep } from '../../domain/characterBuilder/flow';
 import { BuilderSummary } from './builder/BuilderSummary';
 import { BuilderChoiceDetail } from './builder/BuilderChoiceDetail';
 import { AncestrySelectionStep } from './builder/AncestrySelectionStep';
@@ -36,6 +40,7 @@ import { BUILDER_TRAIT_IDS } from './builder/traits';
 import { useCharacterBuilder } from './useCharacterBuilder';
 
 export function CharacterBuilderModal({
+  draftKey,
   content,
   classes,
   equipment,
@@ -44,15 +49,16 @@ export function CharacterBuilderModal({
   onCancel,
   onCreate
 }: {
+  draftKey: string;
   content: ContentState['generic'];
   classes: ContentState['classes'];
   equipment: LibraryEquipmentItem[];
   includePlaytest?: ContentAccessInput;
   allowWorldAssets?: boolean;
   onCancel: () => void;
-  onCreate: (input: Partial<Character> & { className?: DaggerheartClass }) => void;
+  onCreate: (input: Partial<Character> & { className?: DaggerheartClass }) => void | boolean | Promise<boolean>;
 }) {
-  const builder = useCharacterBuilder({ content, classes, equipment, includePlaytest });
+  const builder = useCharacterBuilder({ draftKey, content, classes, equipment, includePlaytest });
   const { step, steps, fields, options, result: builderResult, selections, handlers } = builder;
   const selectedAncestry = selections.ancestry;
   const selectedCommunity = selections.community;
@@ -64,15 +70,22 @@ export function CharacterBuilderModal({
   const selectedSecondaryWeapon = fields.secondaryWeaponId === null ? null : options.secondaryWeapons.find((item) => item.id === fields.secondaryWeaponId || item.slug === fields.secondaryWeaponId) ?? options.secondaryWeapons[0] ?? null;
   const selectedConsumable = options.consumables.find((item) => item.id === fields.consumableId || item.slug === fields.consumableId) ?? options.consumables[0] ?? null;
   const stagePortraitUrl = builderResult.draft.portraitUrl || selectedClassOption?.imageUrl || '';
+  const [query, setQuery] = useState('');
+  const [fromSummary, setFromSummary] = useState(false);
+  const [reading, setReading] = useState('');
+  const [pending, setPending] = useState<{ title: string; body: string; apply: () => void } | null>(null);
+  const [discard, setDiscard] = useState(false);
+  const readingClass = step === 'class' && options.classOptions.find(item => item.id === reading);
+  const readingCard = step === 'cards' && options.availableDomainCards.find(item => item.id === reading);
   const choicePreview = buildCharacterBuilderChoicePreview({
     step,
-    selectedClass: selectedClassOption,
+    selectedClass: readingClass || selectedClassOption,
     selectedAncestry: selectedAncestry ?? undefined,
     selectedCommunity: selectedCommunity ?? undefined,
     selectedSubclass: selectedSubclass ?? undefined,
     selectedCards,
     availableDomainCards: options.availableDomainCards,
-    selectedCardIds: fields.selectedCardIds,
+    selectedCardIds: readingCard ? [readingCard.id] : fields.selectedCardIds,
     requiredDomainCardCount: options.requiredDomainCardCount,
     selectedArmor,
     selectedPrimaryWeapon,
@@ -82,41 +95,66 @@ export function CharacterBuilderModal({
   });
   const choicePreviewKey = choicePreview ? `${step}:${choicePreview.kicker}:${choicePreview.title}:${choicePreview.subtitle ?? ''}` : '';
   const [hiddenChoicePreviewKey, setHiddenChoicePreviewKey] = useState('');
-  const visibleChoicePreview = step !== 'ancestry' && choicePreview && hiddenChoicePreviewKey !== choicePreviewKey ? choicePreview : null;
+  const visibleChoicePreview = step !== 'ancestry' && choicePreview && (reading || hiddenChoicePreviewKey !== choicePreviewKey) ? choicePreview : null;
+  const closeDetail = () => {
+    setReading('');
+    setHiddenChoicePreviewKey(choicePreviewKey);
+  };
+  const navigate = (next: BuilderStep, summary = false) => {
+    setReading('');
+    setHiddenChoicePreviewKey('');
+    setFromSummary(summary);
+    handlers.goToStep(next);
+  };
+  const selectClass = (id: string, name: string) => {
+    if (id === selectedClassOption?.id) { setReading(id); return; }
+    const apply = () => { handlers.selectClass(id); setQuery(''); setReading(''); setHiddenChoicePreviewKey(''); };
+    if (!builder.classLosses) apply();
+    else setPending({ title: 'Сменить класс на «' + name + '»?', body: 'Придётся выбрать заново — ' + builder.classLosses + '. Смену можно отменить до следующей правки.', apply });
+  };
+  const quickStart = () => {
+    const apply = () => { handlers.quickStart(); setQuery(''); setReading(''); setHiddenChoicePreviewKey(''); };
+    if (builder.randomReplacesChoices) {
+      setPending({ title: 'Собрать случайного героя?', body: 'Изменятся класс, происхождение, характеристики, экипировка и карты. Ответы на вопросы класса будут сброшены.', apply });
+    } else apply();
+  };
+  const close = () => builder.saved.error ? setDiscard(true) : onCancel();
+  const classOptions = options.classOptions.filter(item => [item.name, ...item.domains.map(domainLabel)].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
   const currentStepIndex = steps.findIndex((item) => item.id === step);
-  const progress = Math.round(((currentStepIndex + 1) / steps.length) * 100);
+
   const blockingIssues = builder.issues.filter((issue) => issue.severity === 'blocking');
   const warningIssues = builder.issues.filter((issue) => issue.severity === 'warning');
   const effectiveArmorEvasion = clamp((builderResult.draft.evasion ?? 0) + (selectedArmor?.evasionModifier ?? 0), 0, 99);
   const createFromWizard = () => {
     if (!builder.canCreate) return;
-    onCreate(builderResult.draft);
+    const created = onCreate(builderResult.draft);
+    if (created instanceof Promise) void created.then(ok => { if (ok) builder.saved.clear(); });
+    else if (created !== false) builder.saved.clear();
+  };
+  const selectCard = (id: string) => {
+    const apply = () => {
+      handlers.toggleCard(id);
+      setReading('');
+      setHiddenChoicePreviewKey('');
+    };
+    if (!fields.selectedCardIds.includes(id) && fields.selectedCardIds.length >= options.requiredDomainCardCount) {
+      const first = selectedCards.find(card => card.id === fields.selectedCardIds[0]);
+      setPending({ title: 'Заменить карту?', body: 'Новая карта займёт место ' + (first ? '«' + first.name + '»' : 'первой выбранной карты') + '.', apply });
+    } else apply();
   };
   const handlePortraitUpload = async (file: File) => {
     handlers.setPortraitUrl(await p2pSessionService.savePortraitFile(file));
   };
 
   return (
-    <Dialog aria-label="Новый герой" className={`cinematic-builder ${step === 'ancestry' ? ancestryStyles.ancestryWizard : step === 'traits' ? traitStyles.traitsWizard : ''}`} onClose={onCancel}>
-        <nav className="cinematic-builder-nav" aria-label="Шаги создания">
-          <div className="cinematic-builder-header">
-            <h2 className="cinematic-builder-title">Новый герой</h2>
-            <IconButton variant="ghost" type="button" onClick={onCancel} aria-label="Закрыть">
-              <X size={18} aria-hidden="true" />
-            </IconButton>
-          </div>
-          <div className="cinematic-builder-stepper">
-            {steps.map((item, index) => (
-              <WizardStepButton
-                key={item.id}
-                active={step === item.id}
-                index={index + 1}
-                label={item.label}
-                onClick={() => handlers.goToStep(item.id)}
-              />
-            ))}
-          </div>
-        </nav>
+    <Dialog aria-label="Новый герой" className={`cinematic-builder ${styles.shell} ${styles.full} ${step === 'ancestry' ? ancestryStyles.ancestryWizard : step === 'traits' ? traitStyles.traitsWizard : ''}`} onClose={close}>
+        <HeroSteps current={step} steps={steps} onStep={navigate} onClose={close}
+          issues={blockingIssues.map(issue => builderIssueStep(issue.id))}
+          error={builder.saved.error} status={builder.saved.status}
+          onReset={() => { setReading(''); setQuery(''); setHiddenChoicePreviewKey(''); setFromSummary(false); builder.reset(); }} />
+        {pending && <ConfirmDialog title={pending.title} body={pending.body} confirmLabel="Продолжить" destructive={false}
+          onCancel={() => setPending(null)} onConfirm={() => { pending.apply(); setPending(null); }} />}
+        {discard && <ConfirmDialog title="Закрыть без сохранения?" body="Последние изменения черновика не сохранены." confirmLabel="Закрыть" onCancel={() => setDiscard(false)} onConfirm={onCancel} />}
 
         <div className="cinematic-builder-panel dh-scroll" role="region" aria-label="Шаг создания героя">
           <header className="cinematic-builder-stage" aria-label="Сводка героя">
@@ -124,43 +162,41 @@ export function CharacterBuilderModal({
               {stagePortraitUrl ? <AssetImage src={stagePortraitUrl} alt="" /> : <span>{initials(selectedClassOption?.name ?? CLASS_LABELS[fields.className])}</span>}
             </div>
             <div className="cinematic-builder-stage-copy">
-              <span className="cinematic-card-meta">{steps[currentStepIndex]?.label ?? 'Создание'} — Шаг {currentStepIndex + 1} из {steps.length}</span>
-              <strong>{selectedClassOption?.name ?? CLASS_LABELS[fields.className]}</strong>
-              <p>
-                {[builderResult.draft.ancestry, selectedCommunity?.name, selectedSubclass?.name].filter(Boolean).join(' / ') ||
-                  options.classDomains.map(domainLabel).join(' + ')}
-              </p>
-              {step !== 'loadout' && <div className="cinematic-builder-progress" aria-label={`Положение: шаг ${currentStepIndex + 1} из ${steps.length}`}>
-                <span style={{ width: `${progress}%` }} />
-              </div>}
+              <strong>{fields.name === 'Новый герой' ? selectedClassOption?.name : fields.name || 'Новый герой'}</strong>
+              <p>{[fields.name !== 'Новый герой' && selectedClassOption?.name, builderResult.draft.ancestry, selectedCommunity?.name, selectedSubclass?.name].filter(Boolean).join(' / ') || options.classDomains.map(domainLabel).join(' + ')}</p>
             </div>
-            <Button className="cinematic-builder-quickstart" variant="primary" type="button" iconBefore={<Sparkles size={16} aria-hidden="true" />} onClick={handlers.quickStart}>
-              Случайный герой
+            {builder.canUndo && <Button variant="ghost" size="sm" iconBefore={<Undo2 size={16} />} onClick={() => { setReading(''); handlers.undo(); }}>Отменить</Button>}
+            <Button className={styles.random} variant="secondary" aria-label="Случайный герой" title="Случайный герой" iconBefore={<Sparkles size={16} aria-hidden="true" />} onClick={quickStart}>
+              <span>Случайный герой</span>
             </Button>
           </header>
 
-          <div className={`cinematic-builder-workspace ${visibleChoicePreview ? 'dh-has-choice-detail' : ''}`} role="region" aria-label="Выборы создания героя">
+          <div key={step} className={`cinematic-builder-workspace ${reading ? styles.reading : styles.listFirst} ${visibleChoicePreview ? 'dh-has-choice-detail' : ''}`} role="region" aria-label="Выборы создания героя">
             {step === 'class' && (
               <section className="cinematic-builder-step" role="group" aria-label="Шаг: Класс">
                 <header className="cinematic-builder-step-head">
                   <h3 className="cinematic-builder-title">Выберите класс</h3>
-                  <p className="cinematic-builder-copy">Класс задаёт стартовые значения, два домена и список доступных подклассов.</p>
+                  <SearchField aria-label="Поиск класса" placeholder="Класс или домен" value={query} onInput={e => setQuery(e.currentTarget.value)} />
                 </header>
                 <div className="dh-choice-grid cinematic-builder-choice-area dh-scroll">
-                  {options.classOptions.map((item) => (
-                    <ChoiceCard
-                      layout="class"
-                      mediaFallback={item.imageUrl ? undefined : initials(item.name)}
-                      selected={selectedClassOption?.id === item.id}
-                      key={item.id}
-                      type="button"
-                      onClick={() => handlers.selectClass(item.id)}
-                    >
-                      {item.imageUrl && <AssetImage src={item.imageUrl} alt="" />}
-                      <strong className="cinematic-card-title">{item.name}</strong>
-                      <span className="cinematic-card-meta">{item.domains.map(domainLabel).join(' + ')}</span>
-                      {item.body && <span className="cinematic-card-body">{cleanRulesText(item.body)}</span>}
-                    </ChoiceCard>
+                  {!classOptions.length && <Notice>Класс не найден. Попробуйте другое название или домен.</Notice>}
+                  {classOptions.map((item) => (
+                    <div className={styles.option} key={item.id}>
+                      <ChoiceCard
+                        layout="class"
+                        mediaFallback={item.imageUrl ? undefined : initials(item.name)}
+                        selected={selectedClassOption?.id === item.id}
+                        type="button"
+                        aria-pressed={selectedClassOption?.id === item.id}
+                        onClick={() => selectClass(item.id, item.name)}
+                      >
+                        {item.imageUrl && <AssetImage src={item.imageUrl} alt="" />}
+                        <strong className="cinematic-card-title">{item.name}</strong>
+                        <span className="cinematic-card-meta">{item.domains.map(domainLabel).join(' + ')}</span>
+                        {item.evasion != null && item.hp != null && <span className={`cinematic-card-body ${styles.stats}`}><span>Уклонение {item.evasion}</span> <span>Раны {item.hp}</span></span>}
+                      </ChoiceCard>
+                      <IconButton variant="ghost" aria-label={`Описание класса «${item.name}»`} title="Посмотреть класс" onClick={() => setReading(item.id)}><Eye size={17} /></IconButton>
+                    </div>
                   ))}
                 </div>
               </section>
@@ -190,7 +226,7 @@ export function CharacterBuilderModal({
                       selected={selectedCommunity?.id === item.id}
                       key={item.id}
                       type="button"
-                      onClick={() => handlers.selectCommunity(item.id)}
+                      onClick={() => { handlers.selectCommunity(item.id); setHiddenChoicePreviewKey(''); }}
                     >
                       {item.imageUrl && <AssetImage src={item.imageUrl} alt="" />}
                       <strong className="cinematic-card-title">{item.name}</strong>
@@ -214,7 +250,7 @@ export function CharacterBuilderModal({
                       selected={selectedSubclass?.id === item.id}
                       key={item.id}
                       type="button"
-                      onClick={() => handlers.selectSubclass(item.id)}
+                      onClick={() => { handlers.selectSubclass(item.id); setHiddenChoicePreviewKey(''); }}
                     >
                       {item.imageUrl && <AssetImage src={item.imageUrl} alt="" />}
                       <strong className="cinematic-card-title">{item.name}</strong>
@@ -247,8 +283,8 @@ export function CharacterBuilderModal({
                   <h3 className="cinematic-builder-title">Личность</h3>
                 </header>
                 <div className="cinematic-builder-form cinematic-builder-identity-form cinematic-builder-choice-area dh-scroll">
-                  <TextField className="character-builder-name-field" label="Имя" value={fields.name} onChange={(event) => handlers.setName(event.currentTarget.value)} />
-                  <TextField className="character-builder-pronouns-field" label="Местоимения" value={fields.pronouns} onChange={(event) => handlers.setPronouns(event.currentTarget.value)} />
+                  <TextField className="character-builder-name-field" label="Имя" value={fields.name} onInput={(event) => handlers.setName(event.currentTarget.value)} />
+                  <TextField className="character-builder-pronouns-field" label="Местоимения" value={fields.pronouns} onInput={(event) => handlers.setPronouns(event.currentTarget.value)} />
                   <ImageFilePicker
                     className="character-builder-portrait-picker"
                     label="Портрет"
@@ -260,9 +296,9 @@ export function CharacterBuilderModal({
                     onAssetSelect={allowWorldAssets ? (asset) => handlers.setPortraitUrl(worldAssetImageSource(asset)) : undefined}
                     onClear={() => handlers.setPortraitUrl('')}
                   />
-                  <TextAreaField className="character-builder-appearance-field" label="Внешность" value={fields.appearance} onChange={(event) => handlers.setAppearance(event.currentTarget.value)} />
-                  <TextField className="character-builder-experience-one-field" label="Опыт 1" value={fields.experienceOne} onChange={(event) => handlers.setExperienceOne(event.currentTarget.value)} />
-                  <TextField className="character-builder-experience-two-field" label="Опыт 2" value={fields.experienceTwo} onChange={(event) => handlers.setExperienceTwo(event.currentTarget.value)} />
+                  <TextAreaField className="character-builder-appearance-field" label="Внешность" value={fields.appearance} onInput={(event) => handlers.setAppearance(event.currentTarget.value)} />
+                  <TextField className="character-builder-experience-one-field" label="Опыт 1" value={fields.experienceOne} onInput={(event) => handlers.setExperienceOne(event.currentTarget.value)} />
+                  <TextField className="character-builder-experience-two-field" label="Опыт 2" value={fields.experienceTwo} onInput={(event) => handlers.setExperienceTwo(event.currentTarget.value)} />
                 </div>
               </section>
             )}
@@ -274,13 +310,13 @@ export function CharacterBuilderModal({
                   <p className="cinematic-builder-copy">Вопросы берутся из выбранного класса и сохраняются в лист персонажа.</p>
                 </header>
                 <div className="cinematic-builder-form cinematic-builder-choice-area dh-scroll">
-                  <TextAreaField className="dh-label--wide" label="Краткая предыстория" value={fields.backstory} onChange={(event) => handlers.setBackstory(event.currentTarget.value)} />
+                  <TextAreaField className="dh-label--wide" label="Краткая предыстория" value={fields.backstory} onInput={(event) => handlers.setBackstory(event.currentTarget.value)} />
                   <div className="cinematic-card-list dh-label--wide">
                     {options.backgroundQuestions.map((question, index) => (
                       <section className="cinematic-builder-question" key={question}>
                         <span className="cinematic-card-meta">Вопрос {index + 1}</span>
                         <strong className="cinematic-card-title">{question}</strong>
-                        <TextAreaField label="Ответ" value={fields.backgroundAnswers[index] ?? ''} onChange={(event) => handlers.setBackgroundAnswer(index, event.currentTarget.value)} />
+                        <TextAreaField label="Ответ" value={fields.backgroundAnswers[index] ?? ''} onInput={(event) => handlers.setBackgroundAnswer(index, event.currentTarget.value)} />
                       </section>
                     ))}
                   </div>
@@ -299,8 +335,8 @@ export function CharacterBuilderModal({
                     <section className="cinematic-builder-question" key={question}>
                       <span className="cinematic-card-meta">Связь {index + 1}</span>
                       <strong className="cinematic-card-title">{question}</strong>
-                      <TextField label="Персонаж" value={fields.connectionAnswers[index]?.targetName ?? ''} onChange={(event) => handlers.setConnectionTarget(index, event.currentTarget.value)} />
-                      <TextAreaField label="Ответ" value={fields.connectionAnswers[index]?.answer ?? ''} onChange={(event) => handlers.setConnectionAnswer(index, event.currentTarget.value)} />
+                      <TextField label="Персонаж" value={fields.connectionAnswers[index]?.targetName ?? ''} onInput={(event) => handlers.setConnectionTarget(index, event.currentTarget.value)} />
+                      <TextAreaField label="Ответ" value={fields.connectionAnswers[index]?.answer ?? ''} onInput={(event) => handlers.setConnectionAnswer(index, event.currentTarget.value)} />
                     </section>
                   ))}
                 </div>
@@ -381,26 +417,29 @@ export function CharacterBuilderModal({
               <section className="cinematic-builder-step" role="group" aria-label="Шаг: Стартовые карты доменов">
                 <header className="cinematic-builder-step-head">
                   <h3 className="cinematic-builder-title">Стартовые карты доменов</h3>
-                  <p className="cinematic-builder-copy">Выберите {options.requiredDomainCardCount} {domainCardCountLabel(options.requiredDomainCardCount)} первого уровня. Доступные домены: {options.availableCardDomains.map(domainLabel).join(' + ') || 'нет'}.</p>
+                  <p className="cinematic-builder-copy" role="status">Выбрано {fields.selectedCardIds.length} из {options.requiredDomainCardCount}. Выберите {options.requiredDomainCardCount} {domainCardCountLabel(options.requiredDomainCardCount)} первого уровня. Доступные домены: {options.availableCardDomains.map(domainLabel).join(' + ') || 'нет'}.</p>
                   {options.restrictedCardDomains.length > 0 && (
                     <Notice>Стартовые карты исключены выбранными материалами: {options.restrictedCardDomains.map(domainLabel).join(', ')}. Проверьте «Доступные материалы» в настройках игры.</Notice>
                   )}
                 </header>
                 <div className="dh-choice-grid dh-choice-grid--cards cinematic-builder-choice-area dh-scroll">
                   {options.availableDomainCards.map((item) => (
-                    <ChoiceCard
-                      layout="domain"
-                      mediaFallback={item.imageUrl ? undefined : initials(item.name)}
-                      selected={fields.selectedCardIds.includes(item.id)}
-                      key={item.id}
-                      type="button"
-                      onClick={() => handlers.toggleCard(item.id)}
-                    >
-                      {item.imageUrl && <AssetImage src={item.imageUrl} alt="" />}
-                      <span className="cinematic-card-meta">{item.subtitle}</span>
-                      <strong className="cinematic-card-title">{item.name}</strong>
-                      <span className="cinematic-card-body">{cleanLibraryHtmlText(firstFeatureText(item) || cleanRulesText(item.body))}</span>
-                    </ChoiceCard>
+                    <div className={styles.option} key={item.id}>
+                      <ChoiceCard
+                        layout="domain"
+                        mediaFallback={item.imageUrl ? undefined : initials(item.name)}
+                        selected={fields.selectedCardIds.includes(item.id)}
+                        type="button"
+                        aria-pressed={fields.selectedCardIds.includes(item.id)}
+                        onClick={() => selectCard(item.id)}
+                      >
+                        {item.imageUrl && <AssetImage src={item.imageUrl} alt="" />}
+                        <span className="cinematic-card-meta">{item.subtitle}</span>
+                        <strong className="cinematic-card-title">{item.name}</strong>
+                        <span className="cinematic-card-body">{cleanLibraryHtmlText(firstFeatureText(item) || cleanRulesText(item.body))}</span>
+                      </ChoiceCard>
+                      <IconButton variant="ghost" aria-label={`Описание карты «${item.name}»`} title="Посмотреть карту" onClick={() => setReading(item.id)}><Eye size={17} /></IconButton>
+                    </div>
                   ))}
                 </div>
               </section>
@@ -426,7 +465,7 @@ export function CharacterBuilderModal({
                     wealth={formatWealthSummary(builderResult.draft.wealth)}
                     blockingIssues={blockingIssues}
                     warnings={[...builderResult.warnings, ...warningIssues.map(issue => issue.message)]}
-                    onGoToStep={handlers.goToStep}
+                    onGoToStep={next => navigate(next, true)}
                   />
                 </div>
               </section>
@@ -435,15 +474,24 @@ export function CharacterBuilderModal({
             {visibleChoicePreview && (
               <BuilderChoiceDetail
                 preview={visibleChoicePreview}
-                onClose={() => setHiddenChoicePreviewKey(choicePreviewKey)}
+                onClose={closeDetail}
               />
             )}
           </div>
 
           <div className="cinematic-builder-actions" role="toolbar" aria-label="Действия создания героя">
-            <Button type="button" onClick={handlers.goBack}>Назад</Button>
-            {step !== 'loadout' ? (
-              <Button variant="primary" type="button" onClick={handlers.goNext}>Дальше</Button>
+            <Button type="button" disabled={!currentStepIndex && !reading} onClick={() => reading ? closeDetail() : navigate(steps[currentStepIndex - 1].id)}>{reading ? 'К списку' : 'Назад'}</Button>
+            {!reading && choicePreview && ['equipment', 'community', 'subclass'].includes(step) &&
+              <IconButton className={visibleChoicePreview ? styles.more : undefined} aria-label="Прочитать описание" title="Прочитать описание" onClick={() => setReading('current')}><Eye size={18} /></IconButton>}
+            {fromSummary && <Button variant="ghost" onClick={() => navigate('loadout')}>К итогу</Button>}
+            {readingClass && readingClass.id !== selectedClassOption?.id ? (
+              <Button variant="primary" onClick={() => selectClass(readingClass.id, readingClass.name)}>Выбрать класс</Button>
+            ) : readingCard ? (
+              <Button variant="primary" onClick={() => selectCard(readingCard.id)}>
+                {fields.selectedCardIds.includes(readingCard.id) ? 'Снять выбор' : 'Выбрать карту'}
+              </Button>
+            ) : step !== 'loadout' ? (
+              <Button variant="primary" type="button" onClick={() => navigate(steps[currentStepIndex + 1].id)}>Дальше</Button>
             ) : (
               <Button variant="primary" type="button" disabled={!builder.canCreate} onClick={createFromWizard}>Создать</Button>
             )}

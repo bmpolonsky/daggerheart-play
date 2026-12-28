@@ -145,7 +145,7 @@ export const CHARACTER_ADVANCEMENT_CHOICES: CharacterAdvancementChoice[] = [
   { id: 'traits', label: '+1 к двум неотмеченным характеристикам', cost: 1 },
   { id: 'hp', label: 'Добавить ячейку Ран', cost: 1 },
   { id: 'stress', label: 'Добавить ячейку Стресса', cost: 1 },
-  { id: 'experience', label: '+1 к существующему Опыту', cost: 1 },
+  { id: 'experience', label: '+1 к двум разным Опытам', cost: 1 },
   { id: 'domainCard', label: 'Дополнительная карта домена', cost: 1 },
   { id: 'evasion', label: '+1 к Уклонению', cost: 1 },
   { id: 'subclass', label: 'Улучшенная карта подкласса', cost: 1, minLevel: 5 },

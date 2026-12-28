@@ -1,5 +1,6 @@
 import { ancestryFeatureChoices } from '../../domain/characterBuilder/ancestry';
 import { type ContentAccessInput } from '../../domain/content/access';
+import { matchesShape, stringList } from '../../services/WizardDraft';
 import { Store } from '../../core/store/Store';
 import type { ContentState, LibraryClassItem, LibraryEquipmentItem } from '../../domain/content/types';
 import {
@@ -12,7 +13,7 @@ import {
 import { buildCharacterBuilderCatalog, buildCharacterBuilderQuickStart } from '../../domain/characterBuilder/catalog';
 import { BUILDER_STEPS, nextBuilderStep, previousBuilderStep, type BuilderStep } from '../../domain/characterBuilder/flow';
 import { validateCharacterBuilderReadiness } from '../../domain/characterBuilder/validation';
-import { CLASS_RECOMMENDED_TRAITS, DEFAULT_TRAITS, TRAIT_LABELS } from '../../domain/rules/constants';
+import { CLASS_LABELS, CLASS_RECOMMENDED_TRAITS, DEFAULT_TRAITS, TRAIT_LABELS } from '../../domain/rules/constants';
 import { CLASS_STARTING_ITEMS } from '../../domain/rules/equipment';
 import { startingDomainCardCount } from '../../domain/rules/characterRuleModifiers';
 import type { DaggerheartClass, TraitId } from '../../domain/rules/types';
@@ -23,7 +24,7 @@ interface CharacterBuilderConnectionAnswer {
   targetName?: string;
 }
 
-interface CharacterBuilderDraftState {
+export interface CharacterBuilderDraftState {
   step: BuilderStep;
   name: string;
   className: DaggerheartClass;
@@ -61,7 +62,12 @@ interface CharacterBuilderModelInput {
 }
 
 export class CharacterBuilderService {
+  constructor(initial = createDefaultCharacterBuilderDraft()) {
+    this.draftStore.reset(initial);
+  }
+
   private draftStore = new Store<CharacterBuilderDraftState>(createDefaultCharacterBuilderDraft());
+  private previousChoice?: CharacterBuilderDraftState;
   readonly draft$ = this.draftStore.toStream();
 
   buildModel({ content, classes, equipment, includePlaytest = false, draft }: CharacterBuilderModelInput) {
@@ -154,7 +160,17 @@ export class CharacterBuilderService {
       includePlaytest
     });
 
+    const changedTraits = Object.entries(recommendedTraits).some(([key, value]) => traits[key as TraitId] !== value);
+    const losses = [
+      subclassId && 'подкласс', selectedCardIds.length && 'карты доменов',
+      changedTraits && 'характеристики', classItem && 'предмет класса',
+      backgroundAnswers.some(Boolean) && 'ответы предыстории',
+      connectionAnswers.some(answer => answer?.targetName || answer?.answer) && 'ответы о связях'
+    ].filter(Boolean);
     return {
+      classLosses: losses.join(', '),
+      randomReplacesChoices: Boolean(losses.length || ancestryId || communityId || armorId || primaryWeaponId || secondaryWeaponId || consumableId),
+      canUndo: Boolean(this.previousChoice),
       step,
       steps: BUILDER_STEPS,
       fields: {
@@ -217,7 +233,9 @@ export class CharacterBuilderService {
         goBack: () => this.setStep(previousBuilderStep(step)),
         selectClass: (next: string) => {
           const option = catalog.classOptions.find((item) => item.id === next);
-          if (option) this.selectClass(option.id, option.className);
+          if (!option || option.id === (classDefinition?.id ?? classId)) return;
+          this.previousChoice = this.draftStore.get();
+          this.selectClass(option.id, option.className);
         },
         selectAncestry: (next: string) => this.updateDraft({ ancestryId: next }),
         setMixedAncestry: (enabled: boolean) => this.updateDraft({ secondaryAncestryId: enabled ? '' : undefined }),
@@ -237,7 +255,16 @@ export class CharacterBuilderService {
         setExperienceOne: (next: string) => this.updateDraft({ experienceOne: next }),
         setExperienceTwo: (next: string) => this.updateDraft({ experienceTwo: next }),
         setTrait: (trait: TraitId, value: number | null) => this.setTrait(trait, value),
-        quickStart: () => this.quickStart(catalog, content, classes, equipment, includePlaytest),
+        quickStart: () => {
+          this.previousChoice = this.draftStore.get();
+          this.quickStart(catalog, content, classes, equipment, includePlaytest);
+        },
+        undo: () => {
+          if (!this.previousChoice) return;
+          const previous = this.previousChoice;
+          this.previousChoice = undefined;
+          this.draftStore.reset(previous);
+        },
         selectArmor: (next: string) => this.updateDraft({ armorId: next }),
         selectPrimaryWeapon: (next: string) => this.updateDraft({ primaryWeaponId: next }),
         selectSecondaryWeapon: (next: string | null) => this.updateDraft({ secondaryWeaponId: next }),
@@ -248,6 +275,7 @@ export class CharacterBuilderService {
   }
 
   reset(): void {
+    this.previousChoice = undefined;
     this.draftStore.reset(createDefaultCharacterBuilderDraft());
   }
 
@@ -260,6 +288,8 @@ export class CharacterBuilderService {
       className,
       classId,
       subclassId: '',
+      backgroundAnswers: [],
+      connectionAnswers: [],
       selectedCardIds: [],
       classItem: '',
       clearedTraits: [],
@@ -269,6 +299,7 @@ export class CharacterBuilderService {
   }
 
   private toggleCard(cardId: string, limit: number): void {
+    this.previousChoice = undefined;
     this.draftStore.update((current) => {
       const selectedCardIds = current.selectedCardIds.includes(cardId)
         ? current.selectedCardIds.filter((id) => id !== cardId)
@@ -283,6 +314,7 @@ export class CharacterBuilderService {
   }
 
   private setTrait(trait: TraitId, value: number | null): void {
+    this.previousChoice = undefined;
     this.draftStore.update((current) => {
       const change = assignStartingTrait(current.traits, trait, value);
       if (change.traits === current.traits) return current;
@@ -317,6 +349,8 @@ export class CharacterBuilderService {
         clearedTraits: [],
         traitAnnouncement: '',
         traits: { ...(CLASS_RECOMMENDED_TRAITS[className] ?? DEFAULT_TRAITS) },
+        backgroundAnswers: [],
+        connectionAnswers: [],
         ancestryId: quick.ancestryId,
         secondaryAncestryId: undefined,
         communityId: quick.communityId,
@@ -332,27 +366,34 @@ export class CharacterBuilderService {
   }
 
   private setBackgroundAnswer(index: number, answer: string, questions: string[]): void {
+    this.previousChoice = undefined;
     this.draftStore.update((current) => ({
       ...current,
       backgroundAnswers: replaceBackgroundAnswerAt(current.backgroundAnswers, index, answer, questions)
+        .map((stored, i) => i === index ? answer : stored)
     }));
   }
 
   private setConnectionAnswer(index: number, answer: string, questions: string[]): void {
+    this.previousChoice = undefined;
     this.draftStore.update((current) => ({
       ...current,
       connectionAnswers: replaceConnectionAnswerAt(current.connectionAnswers, index, { answer }, questions)
+        .map((stored, i) => i === index ? { ...stored, answer } : stored)
     }));
   }
 
   private setConnectionTarget(index: number, targetName: string, questions: string[]): void {
+    this.previousChoice = undefined;
     this.draftStore.update((current) => ({
       ...current,
       connectionAnswers: replaceConnectionAnswerAt(current.connectionAnswers, index, { targetName }, questions)
+        .map((stored, i) => i === index ? { ...stored, targetName } : stored)
     }));
   }
 
   private updateDraft(patch: Partial<CharacterBuilderDraftState>): void {
+    if (!patch.step && !patch.classId) this.previousChoice = undefined;
     this.draftStore.update((current) => ({
       ...current,
       ...patch
@@ -360,7 +401,7 @@ export class CharacterBuilderService {
   }
 }
 
-function createDefaultCharacterBuilderDraft(): CharacterBuilderDraftState {
+export function createDefaultCharacterBuilderDraft(): CharacterBuilderDraftState {
   return {
     step: 'class',
     name: 'Новый герой',
@@ -388,4 +429,19 @@ function createDefaultCharacterBuilderDraft(): CharacterBuilderDraftState {
     classItem: '',
     consumableId: ''
   };
+}
+
+export function isCharacterBuilderDraft(value: unknown): value is CharacterBuilderDraftState {
+  const { secondaryWeaponId: _, ...required } = createDefaultCharacterBuilderDraft();
+  if (!matchesShape(value, required)) return false;
+  const d = value as CharacterBuilderDraftState;
+  return BUILDER_STEPS.some(item => item.id === d.step)
+    && Object.hasOwn(CLASS_LABELS, d.className)
+    && (d.secondaryAncestryId === undefined || typeof d.secondaryAncestryId === 'string')
+    && (d.secondaryWeaponId === null || typeof d.secondaryWeaponId === 'string')
+    && stringList(d.selectedCardIds) && stringList(d.backgroundAnswers)
+    && d.clearedTraits.every(trait => Object.hasOwn(TRAIT_LABELS, trait))
+    && d.connectionAnswers.every(a => !a || (typeof a === 'object'
+      && [a.targetName, a.answer].every(x => x === undefined || typeof x === 'string')))
+    && Object.entries(d.traits).every(([key, n]) => Object.hasOwn(TRAIT_LABELS, key) && [-1, 0, 1, 2].includes(n));
 }

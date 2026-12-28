@@ -6,7 +6,7 @@ import styles from './WorkspaceNav.module.css';
 
 export interface WorkspaceNavProps {
   label: string;
-  items: readonly { id: string; label: string; icon?: ComponentChildren; onSelect: () => void }[];
+  items: readonly { id: string; label: string; icon?: ComponentChildren; disabled?: boolean; onSelect: () => void }[];
   active: string;
   variant?: 'primary' | 'rail' | 'inline';
   heading?: string;
@@ -21,7 +21,7 @@ export function WorkspaceNav({ label, items, active, className = '', variant = '
       {heading && <h2 className={styles.heading}>{heading}</h2>}
       <Tabs label={label} align="start" className={styles.wide} variant={variant === 'primary' ? 'underline' : 'default'}>
         {items.map(item => (
-          <TabButton key={item.id} active={active === item.id} onClick={item.onSelect}>
+          <TabButton key={item.id} active={active === item.id} disabled={item.disabled} onClick={item.onSelect}>
             {item.icon as any}{item.label}
           </TabButton>
         ))}
@@ -32,9 +32,9 @@ export function WorkspaceNav({ label, items, active, className = '', variant = '
         const choice = items.find(item => item.id === event.currentTarget.value);
         // A dirty editor can veto navigation. Leave the route in charge.
         event.currentTarget.value = active;
-        choice?.onSelect();
+        if (choice && !choice.disabled) choice.onSelect();
       }}>
-        {items.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+        {items.map(item => <option disabled={item.disabled} key={item.id} value={item.id}>{item.label}</option>)}
       </SelectControl>
       </div>
       {action as any}

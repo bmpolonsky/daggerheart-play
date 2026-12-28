@@ -12,10 +12,10 @@ test('packaged offline manifest and every referenced class/subclass art resolve 
 for(const width of [1180,400])test(`wizard Druid and Seraph portraits and subclass art render at ${width}`,async({page},info)=>{
  await page.setViewportSize({width,height:757});await openGmGame(page);const library=await openGameLibrary(page);await selectWorkspaceOption(library, 'Разделы библиотеки', 'Персонажи');await library.getByRole('button',{name:'Создать героя',exact:true}).click();const builder=page.getByRole('dialog',{name:'Новый герой',exact:true});
  for(const name of ['Друид','Серафим']){
-  await builder.getByRole('button',{name:'Класс',exact:true}).click();const priorDescription=builder.getByRole('button',{name:'Закрыть описание',exact:true});if(await priorDescription.isVisible())await priorDescription.click();await builder.getByRole('group',{name:'Шаг: Класс',exact:true}).getByRole('button',{name:new RegExp('^'+name)}).click();
+  await selectWorkspaceOption(builder,'Шаги создания','Класс');const priorDescription=builder.getByRole('button',{name:'Закрыть описание',exact:true});if(await priorDescription.isVisible())await priorDescription.click();await builder.getByRole('group',{name:'Шаг: Класс',exact:true}).getByRole('button',{name:new RegExp('^'+name)}).click();
   const close=builder.getByRole('button',{name:'Закрыть описание',exact:true});if(await close.isVisible())await close.click();
   await expect.poll(()=>builder.locator('.cinematic-builder-stage-art img').evaluate((el:HTMLImageElement)=>el.complete&&el.naturalWidth>0)).toBe(true);
-  await builder.getByRole('button',{name:'Подкласс',exact:true}).click();if(await close.isVisible())await close.click();const choices=builder.getByRole('group',{name:'Шаг: Подкласс',exact:true});await expect(choices.getByRole('button')).toHaveCount(2);
+  await selectWorkspaceOption(builder,'Шаги создания','Подкласс');if(await close.isVisible())await close.click();const choices=builder.getByRole('group',{name:'Шаг: Подкласс',exact:true});await expect(choices.getByRole('button')).toHaveCount(2);
   for(const button of await choices.getByRole('button').all()){await button.scrollIntoViewIfNeeded();await expect.poll(()=>button.locator('img').evaluate((el:HTMLImageElement)=>el.complete&&el.naturalWidth>0)).toBe(true);}
   await builder.locator('.cinematic-builder-stage-art').scrollIntoViewIfNeeded();await page.screenshot({path:info.outputPath(`wizard-art-${name}-${width}.png`)});
  }

@@ -5,7 +5,8 @@ import { ChevronDown, ChevronLeft, MinusCircle, Plus, UserRound } from 'lucide-r
 import type { ContentState } from '../../../../domain/content/types';
 import type { Character, CharacterChangeActor, DaggerheartClass, SceneTableState } from '../../../../domain/rules/types';
 import { characterClassLabel } from '../../../../domain/rules/constants';
-import { sceneTableService } from '../../../../services/serviceRegistry';
+import { sceneTableService, gameService } from '../../../../services/serviceRegistry';
+import { wizardDraftKey } from '../../../../services/WizardDraft';
 import { CharacterBuilderModal } from '../../../characters/CharacterBuilderModal';
 import { CharacterEditor } from '../../../characters/CharacterEditor';
 import { ActionMenu, AssetImage, Button, EmptyState, SearchField, SectionHeader, ListDetailLayout, ListItem, Toolbar } from '../../../components/common';
@@ -150,6 +151,7 @@ export function SharedToolsCharactersTab({
       />
       {characterBuilderOpen && (
         <CharacterBuilderModal
+          draftKey={wizardDraftKey(gameService.game$.get().id, actor)}
           content={content.generic}
           classes={content.classes}
           equipment={content.equipment}
@@ -159,6 +161,7 @@ export function SharedToolsCharactersTab({
           onCreate={(input) => {
             const characterId = onCharacterBuilderCreate(input);
             if (characterId) { setQuery(''); openCharacter(characterId); }
+            return Boolean(characterId);
           }}
         />
       )}

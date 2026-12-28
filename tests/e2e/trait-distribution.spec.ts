@@ -12,7 +12,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
   await library.getByRole('button', { name: 'Создать героя', exact: true }).click();
   const builder = page.getByRole('dialog', { name: 'Новый герой', exact: true });
   await builder.getByRole('button', { name: 'Случайный герой', exact: true }).click();
-  await builder.getByRole('button', { name: 'Характеристики', exact: true }).click();
+  await selectWorkspaceOption(builder, 'Шаги создания', 'Характеристики');
   const group = builder.getByRole('group', { name: 'Шаг: Характеристики', exact: true });
   const labels = ['Проворность', 'Сила', 'Искусность', 'Инстинкт', 'Влияние', 'Знание'];
   const fields = labels.map((name) => group.getByRole('combobox', { name, exact: true }));
@@ -72,9 +72,9 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
   await fields[1].selectOption('2');
   await expect(fields[0]).toHaveValue('0');
   await expect(fields[2]).toHaveValue('1');
-  await builder.getByRole('button', { name: 'Итог', exact: true }).click();
+  await selectWorkspaceOption(builder, 'Шаги создания', 'Итог');
   await expect(builder.getByRole('button', { name: 'Создать', exact: true })).toBeDisabled();
-  await builder.getByRole('button', { name: 'Характеристики', exact: true }).click();
+  await selectWorkspaceOption(builder, 'Шаги создания', 'Характеристики');
   await expect(fields[4]).toHaveValue('');
   await fields[4].focus();
   await expect(fields[4]).toBeFocused();
@@ -87,6 +87,6 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
   await builder.getByRole('button', { name: 'Назад', exact: true }).click();
   await expect(fields[4]).toHaveValue('-1');
   for (let i = 0; i < fields.length; i++) await expect(fields[i]).toHaveValue(['0', '2', '1', '0', '-1', '1'][i]);
-  await builder.getByRole('button', { name: 'Итог', exact: true }).click();
+  await selectWorkspaceOption(builder, 'Шаги создания', 'Итог');
   await expect(builder.getByRole('button', { name: 'Создать', exact: true })).toBeEnabled();
 });

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { openGmGame } from './game-route-helpers';
 import { openGameLibrary } from './tools-helpers';
 
-test('shows complete wizard step names in a horizontally scrollable builder navigation', async ({ page }) => {
+test('shows complete wizard step names in the full-height builder rail', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 760 });
   await openGmGame(page);
   await openGameLibrary(page);
@@ -11,15 +11,13 @@ test('shows complete wizard step names in a horizontally scrollable builder navi
   await workspace.getByRole('button', { name: /Создать героя/ }).first().click();
 
   const builder = page.getByRole('dialog', { name: 'Новый герой' });
-  const stepper = builder.locator('.cinematic-builder-stepper');
-  const labels = stepper.locator('.dh-wizard-step-button > span:last-child');
+  const stepper = builder.getByRole('group', { name: 'Шаги создания' });
+  const labels = stepper.getByRole('button');
   await expect(labels).toHaveCount(11);
-  expect(await labels.evaluateAll((elements) => elements.every((element) => element.scrollWidth <= element.clientWidth))).toBe(true);
-  await expect.poll(() => stepper.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
-
-  const cardsStep = builder.getByLabel('Карты');
-  await cardsStep.scrollIntoViewIfNeeded();
-  await expect.poll(() => stepper.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+  expect(await labels.evaluateAll(items => items.every(el => el.scrollWidth <= el.clientWidth))).toBe(true);
+  expect(await stepper.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const cardsStep = stepper.getByRole('button', { name: 'Карты' });
+  await expect(cardsStep).toBeInViewport();
   await cardsStep.click();
   await expect(builder.getByRole('group', { name: 'Шаг: Стартовые карты доменов' })).toBeVisible();
 });

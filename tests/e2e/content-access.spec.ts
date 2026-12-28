@@ -34,9 +34,9 @@ test('material select persists all three modes and keeps reference source filter
     await workspace.getByRole('button', { name: /Создать героя/ }).first().click();
     const builder = page.getByRole('dialog', { name: 'Новый герой' });
     const choices = builder.getByRole('group', { name: 'Шаг: Класс' });
-    await expect(choices.getByRole('button')).toHaveCount(count);
+    await expect(choices.locator('button[aria-pressed]')).toHaveCount(count);
     await expect(choices.getByRole('button', { name: /Кровавый охотник|Призыватель/ })).toHaveCount(0);
-    await expect(choices.getByRole('button', { name: /Ведьма/ })).toHaveCount(mode === 'core' ? 0 : 1);
+    await expect(choices.getByRole('button', { name: /^Ведьма/ })).toHaveCount(mode === 'core' ? 0 : 1);
     await builder.getByRole('button', { name: 'Закрыть', exact: true }).click();
     await page.goto('/#/library/compendium/classes');
     await workspace.getByRole('button', { name: /^Фильтры/ }).click();
@@ -63,24 +63,26 @@ test('Warlock follows the reviewed Dread source contract and full card detail ne
     await page.goto('/#/library/characters');
     await workspace.getByRole('button', { name: /Создать героя/ }).first().click();
     const builder = page.getByRole('dialog', { name: 'Новый герой' });
-    await builder.getByRole('group', { name: 'Шаг: Класс' }).getByRole('button', { name: /Колдун/ }).click();
-    await builder.getByLabel('Карты', { exact: true }).click();
+    await builder.getByRole('group', { name: 'Шаг: Класс' }).getByRole('button', { name: /^Колдун/ }).click();
+    await builder.getByRole('button', { name: 'Карты', exact: true }).click();
     const cards = builder.getByRole('group', { name: 'Шаг: Стартовые карты доменов' });
-    await expect(cards.getByRole('button')).toHaveCount(count);
+    await expect(cards.locator('button[aria-pressed]')).toHaveCount(count);
     if (mode === 'hope-and-fear' && contract.restricted) {
       await expect(cards.getByText('Стартовые карты исключены выбранными материалами:', { exact: false })).toContainText('Ужас');
       await expect(cards.locator('.cinematic-builder-copy')).toContainText('Доступные домены: Грация.');
-      await expect(cards.getByRole('button', { name: /Глас ужаса/ })).toHaveCount(0);
+      await expect(cards.locator('button[aria-pressed]').filter({ hasText: 'Глас ужаса' })).toHaveCount(0);
     } else {
       await expect(cards.getByText('Стартовые карты исключены', { exact: false })).toHaveCount(0);
-      await expect(cards.getByRole('button', { name: /Глас ужаса/ })).toBeVisible();
+      await expect(cards.locator('button[aria-pressed]').filter({ hasText: 'Глас ужаса' })).toBeVisible();
     }
-    await cards.getByRole('button', { name: /Вдохновляющие слова/ }).click();
+    await cards.locator('button[aria-pressed]').filter({ hasText: 'Вдохновляющие слова' }).click();
     const detail = builder.getByLabel('Описание выбора', { exact: true });
     await expect(detail.locator('p')).toContainText('снимите все неиспользованные жетоны.');
     expect((await detail.locator('em').innerText()).match(/Уровень 1/g)).toHaveLength(1);
     await detail.locator('.cinematic-builder-choice-detail-copy').evaluate(element => { element.scrollTop = element.scrollHeight; });
     await page.screenshot({ path: test.info().outputPath(`warlock-${mode}-full-rule.png`), animations: 'disabled' });
+    await builder.getByRole('button', { name: 'Начать заново' }).click();
+    await page.getByRole('dialog', { name: 'Начать заново?' }).getByRole('button', { name: 'Начать заново' }).click();
     await builder.getByRole('button', { name: 'Закрыть', exact: true }).click();
     await page.goto('/#/library/settings/game');
   }

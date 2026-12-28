@@ -195,7 +195,7 @@ test.describe('strict character level-up', () => {
     await expect(rankSelect.locator('option:checked')).toHaveText('Ранг 2 — отмечено 2');
     await expect(levelUp.locator('.dh-list-item').filter({ hasText: 'Добавить ячейку Ран' })).toContainText('отметки закончились');
     await expect(levelUp.getByRole('button', { name: 'Добавить: Добавить ячейку Ран' })).toBeDisabled();
-    await levelUp.getByRole('button', { name: 'Добавить: +1 к существующему Опыту' }).click();
+    await levelUp.getByRole('button', { name: 'Добавить: +1 к двум разным Опытам' }).click();
     await rankSelect.selectOption('3');
     await levelUp.getByRole('button', { name: 'Добавить: Дополнительная карта домена' }).click();
     await levelUp.getByRole('button', { name: 'Дальше' }).click();
