@@ -9,7 +9,8 @@ import {
 } from './game-route-helpers';
 import type { Character } from '../../src/domain/rules/types';
 import { backfillAutomaticUsageTrackers } from '../../src/domain/rules/usageTrackers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
+import { expectAbove, expectInsideViewport, rect } from './layout-helpers';
 import { readStoredPortraitWidth } from './persistence-helpers';
 
 const fixtureName = 'e2e-character-player-workflows.dhgame';
@@ -120,11 +121,20 @@ async function openGmCharacterEditor(gm: Page): Promise<Locator> {
   await workspace.getByLabel('Ростер персонажей').getByRole('button', { name: new RegExp(filledCharacterName) }).first().click();
   const editor = workspace.getByLabel('Редактор персонажа');
   await expect(editor).toBeVisible();
-  const headingBox = await editor.locator('.character-editor-heading h2').boundingBox();
-  const tabsBox = await editor.getByLabel('Разделы листа персонажа').boundingBox();
-  expect(headingBox).not.toBeNull();
-  expect(tabsBox).not.toBeNull();
-  expect((tabsBox?.y ?? 0) - (headingBox?.y ?? 0)).toBeLessThan(220);
+  const heading = editor.locator('.character-editor-heading h2');
+  const vitals = editor.getByLabel('Ключевые параметры');
+  const tabs = editor.getByRole('group', { name: 'Разделы листа персонажа', exact: true });
+  await expectInsideViewport(gm, heading);
+  await expectInsideViewport(gm, tabs);
+  await expectAbove(heading, vitals);
+  await expectAbove(vitals, tabs);
+  // The current header has a separate vitals row. Bound its own height and
+  // the space before navigation independently of the remaining header content.
+  const stats = await rect(vitals);
+  const nav = await rect(tabs);
+  expect(stats.height).toBeLessThanOrEqual(96);
+  expect(nav.y - stats.bottom).toBeLessThanOrEqual(32);
+  expect(nav.y - (await rect(heading)).y - stats.height).toBeLessThan(220);
   return editor;
 }
 
@@ -143,7 +153,7 @@ test.describe('filled-game player character workflows', () => {
       await expect(preview).toHaveAttribute('src', /^blob:/, { timeout: 15_000 });
       await expect.poll(() => preview.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(43);
       const gmEditor = await openGmCharacterEditor(gm);
-      await gmEditor.getByRole('button', { name: 'Редактировать', exact: true }).click();
+      await gmEditor.getByRole('button', { name: 'Править', exact: true }).click();
       const gmPreview = gmEditor.locator('.image-file-picker img');
       await expect(gmPreview).toHaveAttribute('src', /^blob:/, { timeout: 15_000 });
       await expect.poll(() => gmPreview.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(43);
@@ -511,7 +521,7 @@ test.describe('filled-game player character workflows', () => {
       await player.getByLabel('Персонаж игрока').getByRole('button', { name: 'Редактировать' }).click();
       let dialog = player.getByRole('dialog', { name: 'Редактор моего персонажа' });
       await expect(dialog).toBeVisible();
-      await dialog.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Образ' }).click();
+      await selectWorkspaceOption(dialog, 'Разделы листа персонажа', 'Образ');
       await expect(dialog.getByLabel('Имя')).toHaveCount(0);
       await expect(dialog.getByLabel('Образ персонажа')).toContainText(filledCharacterName);
       await expect(dialog.getByText('Свободное редактирование обходит игровые ограничения')).toHaveCount(0);
@@ -519,7 +529,7 @@ test.describe('filled-game player character workflows', () => {
       await dialog.getByRole('button', { name: 'Свободное редактирование' }).click();
       await expect(dialog.getByText('Свободное редактирование обходит игровые ограничения')).toContainText('Для повышения по правилам используйте «Новый уровень»');
       await expect(dialog.getByLabel('Имя')).toHaveValue(filledCharacterName);
-      await dialog.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Заметки' }).click();
+      await selectWorkspaceOption(dialog, 'Разделы листа персонажа', 'Заметки');
       const playerNote = 'Игрок дополнил историю в автономном P2P-профиле.';
       await dialog.getByRole('textbox', { name: 'Заметки персонажа' }).fill(playerNote);
       await dialog.getByRole('button', { name: 'Готово' }).click();
@@ -537,7 +547,7 @@ test.describe('filled-game player character workflows', () => {
       await expect(latestChange).toContainText(playerNote);
       await latestChange.getByRole('button', { name: 'Отменить изменение' }).click();
 
-      await dialog.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Заметки' }).click();
+      await selectWorkspaceOption(dialog, 'Разделы листа персонажа', 'Заметки');
       await expect(dialog.getByText('Хранительница забытых историй.')).toBeVisible({ timeout: 15_000 });
 
       await player.getByRole('button', { name: 'Закрыть редактор персонажа' }).click();
@@ -552,7 +562,7 @@ test.describe('filled-game player character workflows', () => {
       expect(box!.y).toBeGreaterThanOrEqual(0);
       expect(box!.x + box!.width).toBeLessThanOrEqual(390);
       expect(box!.y + box!.height).toBeLessThanOrEqual(844);
-      await dialog.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Образ' }).click();
+      await selectWorkspaceOption(dialog, 'Разделы листа персонажа', 'Образ');
       await expect(dialog.getByLabel('Имя')).toHaveCount(0);
       await dialog.getByRole('button', { name: 'Свободное редактирование' }).click();
       await expect(dialog.getByText('Свободное редактирование обходит игровые ограничения')).toBeVisible();

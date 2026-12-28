@@ -13,7 +13,7 @@ import {
 import type { PersistedState } from '../../src/domain/rules/types';
 import { createLocalParticipant, createTableScene, createTokenState } from '../../src/domain/tabletop/factories';
 import { openGmGame } from './game-route-helpers';
-import { openGameLibrary } from './tools-helpers';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 
 export const filledCharacterName = 'Кадсуанэ';
 export const filledEnvironmentName = 'Заброшенная роща';
@@ -55,8 +55,8 @@ export async function importGameDocument(page: Page, document: unknown, fileName
   const activityWasOpen = await page.locator('[data-vtt-root]').evaluate((element) => element.classList.contains('player-view--activity-open'));
   await openGameLibrary(page);
   const workspace = page.getByRole('dialog', { name: 'Библиотека игры' });
-  await workspace.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Настройки' }).click();
-  await workspace.getByLabel('Разделы настроек').getByRole('button', { name: 'Миры' }).click();
+  await selectWorkspaceOption(workspace, 'Разделы библиотеки', 'Настройки');
+  await selectWorkspaceOption(workspace, 'Разделы настроек', 'Миры');
   await workspace.locator('input[type="file"][accept*=".dhworld"]').setInputFiles({
     name: fileName,
     mimeType: 'application/json',

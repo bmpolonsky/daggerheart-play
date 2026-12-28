@@ -1,5 +1,6 @@
 /** @jsxImportSource preact */
 import type { ComponentChildren } from "preact";
+import { localPlayerMode } from '../../../app/routing';
 import { useCallback, useEffect, useState } from 'preact/hooks';
 import { useStream } from '../../../core/hooks/useStream';
 import type { PlayerViewCharacterSummary } from '../../../domain/tabletop/playerView';
@@ -50,7 +51,11 @@ export function PlayerActionDock({
   const localActivation = useStream(playerActivationQueueService.local$);
   const activationQueue = useStream(playerActivationQueueService.queue$);
   const p2pSession = useStream(p2pSessionService.session$);
-  useEffect(() => unifiedRollDraftService.setScopeProvider(() => JSON.stringify([gameStore.get().id, p2pSessionService.session$.get().roomId, p2pSessionService.session$.get().peerId, role])), [game.id, p2pSession.roomId, p2pSession.peerId, role]);
+  const localHeroId = localPlayerMode ? displayedCharacter?.id : null;
+  useEffect(() => unifiedRollDraftService.setScopeProvider(() => JSON.stringify(localPlayerMode
+    ? ['local-player', localHeroId]
+    : [gameStore.get().id, p2pSessionService.session$.get().roomId, p2pSessionService.session$.get().peerId, role]
+  )), [game.id, p2pSession.roomId, p2pSession.peerId, role, localHeroId]);
 
   const toggleActivationRequest = useCallback(() => {
     if (role !== 'player' || !displayedCharacter?.id) return;
@@ -88,14 +93,14 @@ export function PlayerActionDock({
         unifiedRollDraftService.request(freeUnifiedRollInput(initialActor, { trait: initialCharacter?.spellcastTrait ?? 'agility' }));
       }}
       composer={<UnifiedRollComposer onActorChange={setSelectedActorKey} role={role} actorOptions={actorOptions} rollCharacters={rollCharacters}
-        rollPending={role === 'player' && p2pSession.rollPending} rollDisabled={role === 'player' && p2pSession.status !== 'connected'} />}
+        rollPending={role === 'player' && p2pSession.rollPending} rollDisabled={role === 'player' && !localPlayerMode && p2pSession.status !== 'connected'} />}
       role={role}
       onSearch={onSearch}
       activationRaised={Boolean(displayedCharacter?.id && localActivation.raised && localActivation.actorId === displayedCharacter.id)}
       activationRequestCount={role === 'gm' ? activationQueue.length : 0}
       canRequestActivation={Boolean(role === 'player' && p2pSession.connected && displayedCharacter?.id)}
       rollPending={role === 'player' && p2pSession.rollPending}
-      rollDisabled={role === 'player' && p2pSession.status !== 'connected'}
+      rollDisabled={role === 'player' && !localPlayerMode && p2pSession.status !== 'connected'}
       onActivationToggle={toggleActivationRequest}
       onRosterOpen={onRosterOpen}
       onRoll={(formula, label, publication = 'public', options) => {

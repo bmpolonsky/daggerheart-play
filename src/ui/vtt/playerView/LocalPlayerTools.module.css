@@ -1,0 +1,9 @@
+.body {
+  display: grid;
+  gap: 12px;
+  width: min(380px, calc(100vw - 76px));
+  overflow: auto;
+  min-height: 0;
+}
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.error { position: fixed; top: 12px; left: 10%; max-width: 80%; z-index: var(--dh-z-dialog, 900); background: #541818; padding: 12px; }

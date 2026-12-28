@@ -1,4 +1,5 @@
 /** @jsxImportSource preact */
+import { localPlayerMode } from '../../../app/routing';
 import { selectionFormulaPresentation } from '../../../domain/rules/selectionNotation';
 import { useEffect, useState } from 'preact/hooks';
 import { ChevronDown, ChevronRight, Eye, EyeOff, Info } from 'lucide-react';
@@ -111,10 +112,10 @@ export function UnifiedRollComposer({ role, actorOptions, rollCharacters, rollDi
         if (actor) { unifiedRollDraftService.changeActor(actor, { trait: actor.id ? rollCharacters[actor.id]?.spellcastTrait ?? 'agility' : undefined }); onActorChange?.(actor.key); setResultMessage(null); }
       }}>{options.map((actor) => <option key={actor.key} value={actor.key}>{actor.key === draft.actor.key && companion ? draft.actor.name : actor.name}</option>)}</SelectControl>
         : <strong className="unified-roll-actor-name" aria-label="Исполнитель броска" title={eventContext ? `${draft.actor.name} — исполнитель связан с событием` : draft.actor.name}>{draft.actor.name}</strong>}
-      <Button className="unified-roll-privacy" variant="ghost" size="xs" aria-pressed={privateRoll}
+      {localPlayerMode ? <small>Локально</small> : <Button className="unified-roll-privacy" variant="ghost" size="xs" aria-pressed={privateRoll}
         aria-label={privateRoll ? 'Сделать бросок публичным' : 'Сделать бросок приватным'}
         title={privateRoll ? 'Виден вам и мастеру. Сделать публичным' : 'Виден всем участникам. Сделать приватным'}
-        onClick={() => setPrivateRoll(!privateRoll)}>{privateRoll ? <EyeOff size={13} /> : <Eye size={13} />}{privateRoll ? 'Приватный бросок' : 'Публичный бросок'}</Button>
+        onClick={() => setPrivateRoll(!privateRoll)}>{privateRoll ? <EyeOff size={13} /> : <Eye size={13} />}{privateRoll ? 'Приватный бросок' : 'Публичный бросок'}</Button>}
     </div>
     {(!['Кости', 'Проверка персонажа', 'Дуальность', 'Атака'].includes(draft.title) || draft.hint) && <div className="unified-roll-source-line">
       {!['Кости', 'Проверка персонажа', 'Дуальность', 'Атака'].includes(draft.title) && <small className="unified-roll-source-title">{draft.title}</small>}

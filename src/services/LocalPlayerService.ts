@@ -1,0 +1,267 @@
+import { roomHeroCopy } from '../domain/rules/localHeroFile';
+import type { CharacterService } from './CharacterService';
+import Dexie, { liveQuery, type Table } from 'dexie';
+import { localPlayerLocation, localPlayerTarget } from '../app/routing';
+import { batchStoreUpdates, Store } from '../core/store/Store';
+import { createId } from '../core/utils/id';
+import type { ContentAccess } from '../domain/content/access';
+import type { Character, FeedEntry } from '../domain/rules/types';
+import { charactersStore, feedStore, gameStore, rollLogStore } from '../stores/gameStores';
+import { toastService } from './ToastService';
+import { unifiedRollDraftService } from './UnifiedRollDraftService';
+
+export interface LocalHero { character: Character; access: ContentAccess }
+interface SavedHero extends LocalHero { revision: number }
+interface LocalJournal { hero: string; entries: FeedEntry[] }
+
+class PlayerDatabase extends Dexie {
+  heroes!: Table<SavedHero, string>;
+  journals!: Table<LocalJournal, string>;
+
+  constructor() {
+    super('daggerheart-local-player');
+    this.version(1).stores({ heroes: 'character.id', journals: 'hero' });
+  }
+}
+
+// This document owns the normal in-memory Play stores. Never hydrate or save
+// a world, participant, session or another tab's selection through this adapter.
+export class LocalPlayerService {
+  constructor(private characters: Pick<CharacterService, 'createCharacter'>) {}
+
+  // Explicit action from a disconnected room. Do not attach local observers
+  // to room stores. A fresh local boot opens the newly committed row.
+  async copyFromRoom(hero: LocalHero, includeSheetNotes: boolean) {
+    const row = roomHeroCopy(hero, includeSheetNotes);
+    const db = new PlayerDatabase();
+    try {
+      await db.heroes.add({ ...row, revision: 1 });
+      return row.character.id;
+    } finally { db.close(); }
+  }
+
+  private db!: PlayerDatabase;
+  private saved = new Map<string, SavedHero>();
+  private pending = new Map<string, LocalHero>();
+  private writing = new Set<string>();
+  private writes = new Set<Promise<void>>();
+  private status = new Store<string | null>(null);
+  readonly error$ = this.status.toStream();
+  private journal?: { unsubscribe(): void };
+  private previousFeed: FeedEntry[] = [];
+  private feedWrites = 0;
+  private defaultAccess: ContentAccess = 'all';
+  private activeId: string | null = null;
+
+  async start() {
+    this.db = new PlayerDatabase();
+    gameStore.update(game => ({ ...game, autoApplyRollConsequences: false }));
+    window.addEventListener('beforeunload', event => {
+      if (!this.pending.size && !this.feedWrites) return;
+      event.preventDefault();
+      event.returnValue = '';
+    });
+    try {
+      this.receive(await this.db.heroes.toArray());
+      const route = localPlayerTarget();
+      const { order } = charactersStore.get();
+      const id = route.id ?? (order.length === 1 ? order[0] : null);
+      this.select(id, route.path);
+      liveQuery(() => this.db.heroes.toArray()).subscribe({
+        next: rows => this.receive(rows), error: () => this.fail()
+      });
+      window.addEventListener('pageshow', () => {
+        void this.db.heroes.toArray().then(rows => this.receive(rows)).catch(() => this.fail());
+      });
+    } catch { this.fail(); }
+    charactersStore.subscribe(state => {
+      for (const id of state.order) {
+        const current = this.pending.get(id) ?? this.saved.get(id);
+        if (current?.character !== state.entities[id]) {
+          this.save({ character: state.entities[id], access: current?.access ?? this.defaultAccess });
+        }
+      }
+    });
+    feedStore.subscribe(entries => this.append(entries));
+  }
+
+  private fail() {
+    this.status.set('Не удалось записать или прочитать данные браузера. Скачайте копию героя перед выходом.');
+  }
+
+  private receive(rows: SavedHero[]) {
+    const state = charactersStore.get();
+    const entities = { ...state.entities };
+    let changed = false;
+    for (const row of rows) {
+      const id = row.character.id;
+      if (this.pending.has(id) || row.revision <= (this.saved.get(id)?.revision ?? 0)) continue;
+      this.saved.set(id, row);
+      entities[id] = row.character;
+      changed = true;
+    }
+    if (!changed) return;
+    batchStoreUpdates(() => {
+      charactersStore.set({ ...state, entities, order: Object.keys(entities).sort() });
+      this.applyAccess();
+    });
+  }
+
+  private track(write: Promise<void>) {
+    this.writes.add(write);
+    void write.finally(() => this.writes.delete(write));
+  }
+
+  async finishSaving(): Promise<boolean> {
+    // A conflict may queue another write while the first one is committing.
+    while (this.writes.size) await Promise.all(this.writes);
+    return !this.status.get() && !this.pending.size && !this.feedWrites;
+  }
+
+  private save(hero: LocalHero) {
+    const id = hero.character.id;
+    this.pending.set(id, hero);
+    if (!this.writing.has(id)) this.track(this.flush(id));
+  }
+
+  private async flush(id: string) {
+    this.writing.add(id);
+    try {
+      while (this.pending.has(id)) {
+        const work = this.pending.get(id)!;
+        const expected = this.saved.get(id)?.revision ?? 0;
+        const next = { ...work, revision: expected + 1 };
+        const conflict = await this.db.transaction('rw', this.db.heroes, async () => {
+          const latest = await this.db.heroes.get(id);
+          if ((latest?.revision ?? 0) !== expected) {
+            if (!latest) throw new Error('Missing hero');
+            // Resolve inside the same transaction. Neither concurrent edit is dropped.
+            const other = this.pending.get(id)!;
+            const copy: SavedHero = { ...other, revision: 1, character: {
+              ...other.character, id: createId('pc'), name: other.character.name + ' (копия)', changeHistory: []
+            } };
+            await this.db.heroes.add(copy);
+            return { latest, copy, other };
+          }
+          await this.db.heroes.put(next);
+          return null;
+        });
+        if (conflict) {
+          const additional = this.pending.get(id)!;
+          this.pending.delete(id);
+          this.receive([conflict.latest, conflict.copy]);
+          const copyId = conflict.copy.character.id;
+          if (additional !== conflict.other) {
+            const character = { ...additional.character, id: copyId, name: conflict.copy.character.name, changeHistory: [] };
+            this.save({ ...additional, character });
+            charactersStore.update(s => ({ ...s, entities: { ...s.entities, [copyId]: character } }));
+          }
+          if (this.activeId === id) this.select(copyId, localPlayerTarget().path);
+          toastService.show('Другая вкладка изменила героя. Ваши правки сохранены отдельной копией.', 'warning', 12000);
+          break;
+        }
+        this.saved.set(id, next);
+        if (this.pending.get(id) === work) this.pending.delete(id);
+      }
+      // A liveQuery delivery may have raced a pending write.
+      const latest = await this.db.heroes.get(id);
+      if (latest) this.receive([latest]);
+    } catch { this.fail(); }
+    finally {
+      this.writing.delete(id);
+      if (this.pending.has(id) && !this.status.get()) this.track(this.flush(id));
+    }
+  }
+
+  select(id: string | null, path = '/game') {
+    if (id && !charactersStore.get().entities[id]) {
+      toastService.show('Герой не найден в этом браузере.', 'warning');
+      id = null;
+    }
+    const url = localPlayerLocation(id, path);
+    if (window.location.hash !== url.hash) window.history.replaceState({}, '', url.url);
+    if (this.journal && this.activeId === id) return;
+    this.activeId = id;
+    this.journal?.unsubscribe();
+    const hero = id ?? 'free';
+    batchStoreUpdates(() => {
+      unifiedRollDraftService.clear();
+      charactersStore.update(s => ({ ...s, selectedId: id }));
+      this.applyAccess();
+      this.showFeed([]);
+    });
+    this.journal = liveQuery(() => this.db.journals.get(hero)).subscribe({
+      next: row => {
+        if ((this.activeId ?? 'free') === hero && !this.feedWrites) this.showFeed(row?.entries ?? []);
+      }, error: () => this.fail()
+    });
+  }
+
+  private showFeed(entries: FeedEntry[]) {
+    this.previousFeed = entries;
+    feedStore.set(entries);
+    rollLogStore.set(entries.flatMap(e => e.type === 'roll' ? [e.roll] : []));
+  }
+
+  private append(entries: FeedEntry[]) {
+    if (entries === this.previousFeed) return;
+    const hero = this.activeId ?? 'free';
+    const previous = new Map(this.previousFeed.map(entry => [entry.id, entry]));
+    const added = entries.filter(e => !previous.has(e.id));
+    const updated = new Map(entries.filter(e => previous.has(e.id) && previous.get(e.id) !== e).map(e => [e.id, e]));
+    this.previousFeed = entries;
+    if (!added.length && !updated.size) return;
+    this.feedWrites++;
+    this.track(this.db.transaction('rw', this.db.journals, async () => {
+      const current = await this.db.journals.get(hero);
+      await this.db.journals.put({ hero, entries: [...added, ...(current?.entries ?? []).map(e => updated.get(e.id) ?? e)].slice(0, 200) });
+    }).catch(() => this.fail()).finally(() => {
+      this.feedWrites--;
+      if (!this.feedWrites) {
+        const key = this.activeId ?? 'free';
+        void this.db.journals.get(key).then(row => {
+          if (key === (this.activeId ?? 'free') && !this.feedWrites && row) this.showFeed(row.entries);
+        }).catch(() => this.fail());
+      }
+    }));
+  }
+
+  hero(id: string): LocalHero {
+    return this.pending.get(id) ?? this.saved.get(id)!;
+  }
+
+  private applyAccess() {
+    const access = this.activeId ? this.hero(this.activeId).access : this.defaultAccess;
+    if (gameStore.get().contentAccess !== access) gameStore.update(game => ({
+      ...game, contentAccess: access, includeVoidContent: access === 'all'
+    }));
+  }
+
+  setAccess(access: ContentAccess) {
+    if (this.activeId) this.save({ ...this.hero(this.activeId), access });
+    else this.defaultAccess = access;
+    this.applyAccess();
+  }
+
+  add(input: Partial<Character>, access: ContentAccess) {
+    batchStoreUpdates(() => {
+      const character = this.characters.createCharacter(input);
+      this.save({ character, access });
+      this.select(character.id);
+    });
+  }
+}
+
+export async function localPortrait(file: File): Promise<string> {
+  if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 8_000_000) {
+    throw new Error('Нужен PNG, JPEG, WebP или GIF до 8 МБ.');
+  }
+  const bitmap = await createImageBitmap(file);
+  const canvas = document.createElement('canvas');
+  const scale = Math.min(1, 640 / Math.max(bitmap.width, bitmap.height));
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return canvas.toDataURL('image/webp', 0.85);
+}

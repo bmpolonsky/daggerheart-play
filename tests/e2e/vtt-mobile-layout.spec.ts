@@ -93,19 +93,18 @@ test.describe('mobile VTT composition', () => {
     await expect(modal).toHaveCount(0);
   });
 
-  test('GM tools mobile tabs expose character creation', async ({ page }) => {
+  test('mobile GM navigation exposes character creation', async ({ page }) => {
     await openGmGame(page);
 
     await openGameLibrary(page);
     const modal = page.getByRole('dialog', { name: 'Библиотека игры' });
-    const workspaceTabs = modal.getByRole('group', { name: 'Разделы библиотеки' });
-    const charactersTab = workspaceTabs.getByRole('button', { name: 'Персонажи' });
+    const sections = modal.getByRole('combobox', { name: 'Разделы библиотеки' });
 
     await expect(modal).toBeVisible();
-    await expect(workspaceTabs).toBeVisible();
-    await expectInsideViewport(page, workspaceTabs);
-    await expect(charactersTab).toBeVisible();
-    await charactersTab.click();
+    await expect(sections).toBeVisible();
+    await expectInsideViewport(page, sections);
+    await sections.selectOption({ label: 'Персонажи' });
+    await expect(sections.locator('option:checked')).toHaveText('Персонажи');
     await expect(modal.getByRole('button', { name: 'Создать героя' })).toBeVisible();
   });
 
@@ -114,12 +113,13 @@ test.describe('mobile VTT composition', () => {
 
     await openGameLibrary(page);
     const modal = page.getByRole('dialog', { name: 'Библиотека игры' });
-    const workspaceTabs = modal.getByRole('group', { name: 'Разделы библиотеки' });
-    const combatTab = workspaceTabs.getByRole('button', { name: 'Бой', exact: true });
+    const sections = modal.getByRole('combobox', { name: 'Разделы библиотеки' });
+    const cards = modal.getByRole('button', { name: 'Редактор карт', exact: true });
 
-    await combatTab.scrollIntoViewIfNeeded();
-    await expectInsideHorizontalBounds(workspaceTabs, combatTab);
-    await combatTab.click();
+    await expectInsideViewport(page, sections);
+    await expectInsideHorizontalBounds(modal, sections);
+    await sections.selectOption({ label: 'Бой' });
+    await expect(sections.locator('option:checked')).toHaveText('Бой');
 
     const combatPopupPromise = page.waitForEvent('popup');
     await modal.getByRole('button', { name: 'Развернуть бой' }).click();
@@ -127,8 +127,10 @@ test.describe('mobile VTT composition', () => {
     await expect(combatPopup).toHaveURL(/\/#\/tools\/combat$/);
     await combatPopup.close();
 
+    await expectInsideViewport(page, cards);
+    await expectNoOverlap(sections, cards);
     const cardPopupPromise = page.waitForEvent('popup');
-    await workspaceTabs.getByRole('button', { name: 'Редактор карт' }).click();
+    await cards.click();
     const cardPopup = await cardPopupPromise;
     await expect(cardPopup).toHaveURL(/\/#\/tools\/cards$/);
     await cardPopup.close();

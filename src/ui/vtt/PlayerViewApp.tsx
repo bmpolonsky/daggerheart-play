@@ -1,9 +1,10 @@
 /** @jsxImportSource preact */
+import { LocalPlayersDialog } from './playerView/LocalPlayerTools';
 import { consumeMobilePreviewHistory } from '../../app/mobilePreviewHistory';
 import { contentAccessForGame } from '../../domain/content/access';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ImageGeneratorDialog } from '../../tools/image-generator/ImageGeneratorDialog';
-import { currentRoutePathname, locationSignature } from '../../app/routing';
+import { isLocalPlayerPath, localPlayerMode, localPlayerTarget, currentRoutePathname, locationSignature } from '../../app/routing';
 import { BookOpenText, ScrollText, Swords, X } from 'lucide-react';
 import { useStream } from '../../core/hooks/useStream';
 import {
@@ -19,7 +20,7 @@ import { resolveTableSessionContext } from '../../domain/p2p/sessionPresentation
 import { diceAnimationContextKey, shouldAnimateInitialDiceRoll } from '../../domain/tabletop/diceAnimation';
 import { nowIso } from '../../core/utils/date';
 import { normalizeSceneBackgroundFraming, sceneBackgroundTransform } from '../../domain/tabletop/sceneBackground';
-import { bardService, gameService, characterService, contentService, encounterService, feedService, p2pSessionService, rollLogService, sceneTableService } from '../../services/serviceRegistry';
+import { localPlayers, bardService, gameService, characterService, contentService, encounterService, feedService, p2pSessionService, rollLogService, sceneTableService } from '../../services/serviceRegistry';
 import { CharacterBuilderModal } from '../characters/CharacterBuilderModal';
 import { CharacterEditor } from '../characters/CharacterEditor';
 import { PlayerTopBar, PlayerLeftRail, PlayerSeatPicker } from './playerView/PlayerChrome';
@@ -65,7 +66,7 @@ import './playerView/player-view.css';
 
 export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: TableViewRole; onCloseGenerator?: () => void }) {
   const p2pSession = useStream(p2pSessionService.session$);
-  const [storedSessionAtEntry] = useState(() => p2pSessionService.storedSession());
+  const [storedSessionAtEntry] = useState(() => localPlayerMode ? null : p2pSessionService.storedSession());
   const [workspaceRoleAtEntry] = useState(readWorkspaceRole);
   const sessionContext = resolveTableSessionContext({
     explicitRole: roleProp ?? workspaceRoleAtEntry,
@@ -74,6 +75,8 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
   });
   const role = sessionContext.role;
   const sessionRoomId = sessionContext.playerRoomId;
+  const waitingForSheet = !localPlayerMode && role === 'player' && sessionRoomId
+    && (p2pSession.role !== 'player' || p2pSession.roomId !== sessionRoomId || !p2pSession.lastSnapshotAt);
   const game = useStream(gameService.game$);
   const characters = useStream(characterService.characters$);
   const encounter = useStream(encounterService.encounter$);
@@ -88,12 +91,12 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
   const [selectedPlayerSeatId, setSelectedPlayerSeatId] = useState(() => sessionRoomId ? readStoredPlayerSeatId(sessionRoomId) : null);
   const playerSeats = useMemo(() => Object.values(sceneTable.participants).filter((participant) => participant.role === 'player'), [sceneTable.participants]);
   const selectedPlayerSeat = playerSeats.find((seat) => seat.id === selectedPlayerSeatId) ?? null;
-  const playerCharacterId = playerCharacterIdFromParticipants(sceneTable.participants, characters.entities, role === 'player' ? selectedPlayerSeatId : null);
+  const playerCharacterId = localPlayerMode ? characters.selectedId : playerCharacterIdFromParticipants(sceneTable.participants, characters.entities, role === 'player' ? selectedPlayerSeatId : null);
   const [viewedActor, setViewedActor] = useState<PlayerViewedActor | null>(null);
-  const [mobileLayer, setMobileLayer] = useState<PlayerMobileLayer>('scene');
+  const [mobileLayer, setMobileLayer] = useState<PlayerMobileLayer>(localPlayerMode ? 'sheet' : 'scene');
   const [desktopLayout, setDesktopLayout] = useState(isDesktopLayout);
   const [activityOpen, setActivityOpen] = useState(defaultActivityPanelOpen);
-  const [panelOpen, setPanelOpen] = useState(defaultDetailPanelOpen);
+  const [panelOpen, setPanelOpen] = useState(localPlayerMode ? true : defaultDetailPanelOpen);
   const [searchOpen, setSearchOpen] = useState(false);
   const [rosterRequestId, setRosterRequestId] = useState(0);
   const [routedUi, setRoutedUi] = useState(() => parseRoutedPlayerViewState(currentRoutePathname(), role));
@@ -103,6 +106,12 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
   const [playerCharacterBuilderOpen, setPlayerCharacterBuilderOpen] = useState(false);
   const [editingCharacterId, setEditingCharacterId] = useState<string | null>(null);
   const [contentPreviewItem, setContentPreviewItem] = useState<TableFeedItem | null>(null);
+  // A conflict can move this tab to a new copy while the inline editor is open.
+  useEffect(() => {
+    if (!localPlayerMode) return;
+    setEditingCharacterId(current => current ? playerCharacterId : null);
+    setContentPreviewItem(null);
+  }, [playerCharacterId]);
   const frame = useStream(incomingBard.toStream());
   const activeTrack = role === 'player' ? frame?.snapshot.assetId : null;
   const trackId = standardTrack(activeTrack) ? null : activeTrack;
@@ -118,7 +127,7 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
   const viewedCharacterId = viewedActor?.kind === 'character' ? viewedActor.actorId : null;
   const viewedAdversaryId = viewedActor?.kind === 'adversary' ? viewedActor.actorId : null;
   const viewedEnvironmentId = viewedActor?.kind === 'environment' ? viewedActor.actorId : null;
-  const p2pHealth = useMemo(() => buildP2PHealthSummary(p2pSession), [p2pSession]);
+  const p2pHealth = useMemo(() => localPlayerMode ? { label: 'Локально', tone: 'idle' as const } : buildP2PHealthSummary(p2pSession), [p2pSession]);
   const mutationActor = useMemo(() => role === 'gm'
     ? { id: 'local-gm', name: game.gmName || 'Мастер', role: 'gm' as const }
     : {
@@ -215,6 +224,10 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
         return;
       }
       acceptedRouteUrlRef.current = nextUrl;
+      if (localPlayerMode && isLocalPlayerPath(currentRoutePathname())) {
+        const target = localPlayerTarget();
+        localPlayers.select(target.id, target.path);
+      }
       const next = parseRoutedPlayerViewState(currentRoutePathname(), role);
       setRoutedUi(next);
       if (!desktopLayout) {
@@ -231,8 +244,8 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
   }, [desktopLayout, role, sharedToolsEditorDirty]);
 
   useEffect(() => {
-    if (role !== 'player' || !currentRoutePathname().startsWith('/library') || locationSignature() !== acceptedRouteUrlRef.current) return;
-    const next = resolvePlayerLibraryTarget(routedUi, content, game, Boolean(p2pSession.lastSnapshotAt));
+    if (role !== 'player' || !(localPlayerMode ? localPlayerTarget().path : currentRoutePathname()).startsWith('/library') || locationSignature() !== acceptedRouteUrlRef.current) return;
+    const next = resolvePlayerLibraryTarget(routedUi, content, game, localPlayerMode || Boolean(p2pSession.lastSnapshotAt));
     const destination = buildRoutedPlayerViewLocation(role, next);
     if (destination.routePath === currentRoutePathname() && !new URLSearchParams(window.location.search).has('copy')) return;
     window.history.replaceState({}, '', destination.url);
@@ -355,6 +368,12 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
   }, [commitRoutedUi]);
   const createPlayerCharacterFromBuilder = useCallback((input: Partial<Character> & { className?: DaggerheartClass }) => {
     setPlayerCharacterBuilderOpen(false);
+    if (localPlayerMode) {
+      localPlayers.add(input, contentAccessForGame(gameService.game$.get()));
+      setPanelOpen(true);
+      setMobileLayer('sheet');
+      return;
+    }
     if (role === 'player' && p2pSessionService.isConnectedPlayerSession()) {
       void p2pSessionService.submitPlayerCharacterCreate({
         draft: input,
@@ -456,7 +475,7 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
 
   return (
     <main className={rootClassName} data-vtt-root>
-      <PlayerSessionRuntime
+      {!localPlayerMode && <PlayerSessionRuntime
         displayedCharacter={displayedCharacter}
         gameGmName={game.gmName}
         playerCharacterId={playerCharacterId}
@@ -464,7 +483,15 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
         selectedPlayerName={selectedPlayerName}
         selectedPlayerSeatId={selectedPlayerSeatId}
         sessionRoomId={sessionRoomId}
-      />
+      />}
+      {localPlayerMode && <LocalPlayersDialog
+        onCreate={() => setPlayerCharacterBuilderOpen(true)}
+        onSelected={() => {
+          setContentPreviewItem(null);
+          setPanelOpen(true);
+          setMobileLayer('sheet');
+        }}
+      />}
       {model.scene.mode === 'scene' && (
         <div
           key={`${model.scene.id}:${model.scene.imageUrl}`}
@@ -480,13 +507,13 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
       )}
       <div className="player-view__scene-dim" aria-hidden="true" />
       {viewedScene?.mode === 'scene' && <WeatherLayer weather={model.scene.weather} />}
-      <PlayerConnectionStatus
+      {!localPlayerMode && <PlayerConnectionStatus
         context={sessionContext}
         hasCharacter={Boolean(model.character)}
         selectedParticipantId={selectedPlayerSeatId}
         storedSession={storedSessionAtEntry}
-      />
-      <CharacterSyncStatus role={role} actorId={playerCharacterId} />
+      />}
+      {!localPlayerMode && <CharacterSyncStatus role={role} actorId={playerCharacterId} />}
       <SessionFocusControls
         activityOpen={activityOpen}
         connectionLabel={p2pHealth.label}
@@ -519,6 +546,7 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
         </TabButton>
       </Tabs>
       <PlayerLeftRail
+        key={localPlayerMode ? playerCharacterId : undefined}
         accessible={(desktopLayout ? activityOpen : mobileLayer === 'feed') && !quickToolsOpen}
         macroCharacter={displayedCharacter ?? model.character}
         macroCharacters={macroCharacters}
@@ -550,7 +578,7 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
         <PlayerActionDock
           handToggle={cards.toggle}
           onSearch={() => setSearchOpen(true)}
-          key={`${game.id}:${role}:${sessionRoomId ?? 'local'}`}
+          key={`${game.id}:${role}:${localPlayerMode ? playerCharacterId : sessionRoomId ?? 'local'}`}
           actorOptions={rollActorOptions}
           rollCharacters={macroCharacters}
           displayedCharacter={displayedCharacter}
@@ -564,14 +592,20 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
           aria-hidden={!(desktopLayout ? panelOpen : mobileLayer === 'sheet')}
           inert={!(desktopLayout ? panelOpen : mobileLayer === 'sheet')}
         >
-          <PlayerCharacterPanel
+          {waitingForSheet ? (
+            <aside className="player-character-panel player-character-panel--empty" aria-label="Персонаж игрока" aria-busy="true" data-vtt-side-panel>
+              <strong>Получаем данные игры</strong>
+            </aside>
+          ) : <PlayerCharacterPanel
+            key={localPlayerMode ? playerCharacterId : undefined}
             activeCharacterId={displayedCharacter?.id ?? null}
             activeAdversaryId={displayedAdversary?.id ?? null}
             adversary={displayedAdversary}
             environment={displayedEnvironment}
             character={displayedCharacter}
             emptyActionLabel={role === 'player' ? 'Создать персонажа' : undefined}
-            emptyState={model.emptyCharacterState}
+            emptyState={localPlayerMode ? { ...model.emptyCharacterState, title: 'Мои персонажи',
+              description: 'Герои сохраняются в этом браузере. Можно играть без комнаты.' } : model.emptyCharacterState}
             role={role}
             rosterRequestId={rosterRequestId}
             sceneId={model.scene.id}
@@ -589,7 +623,7 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
             onOpenTool={openTool}
             onEmptyAction={role === 'player' ? () => setPlayerCharacterBuilderOpen(true) : undefined}
             onOpenActor={openActor}
-          />
+          />}
         </div>
       </ActorHighlight>
       {contentPreviewItem && (

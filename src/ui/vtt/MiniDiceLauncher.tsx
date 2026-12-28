@@ -1,4 +1,5 @@
 /** @jsxImportSource preact */
+import { localPlayerMode } from '../../app/routing';
 import { GripHorizontal, Hand, LoaderCircle, Search, RotateCcw, Users, X } from 'lucide-react';
 import type { ComponentChildren } from 'preact';
 import { createPortal } from 'preact/compat';
@@ -193,7 +194,7 @@ export function MiniDiceLauncher({ handToggle, composer, openRequest = 0, onOpen
         </span>
       </IconButton>
       <div className="mini-dice-launcher__right-actions">
-        {role === 'player' && (
+        {role === 'player' && !localPlayerMode && (
           <IconButton
             className="mini-dice-launcher__hand"
             variant={activationRaised ? 'primary' : 'ghost'}
@@ -222,7 +223,7 @@ export function MiniDiceLauncher({ handToggle, composer, openRequest = 0, onOpen
             {activationRequestCount > 0 && <Badge size="xs" tone="gold">{activationRequestCount}</Badge>}
           </IconButton>
         )}
-        <PersonalAudio />
+        {!localPlayerMode && <PersonalAudio />}
       </div>
       {open && (
       <DiceTraySurface title={composer ? 'Бросок' : `${actorName}: ${isDualityRoll ? 'Дуальность' : 'Кости'}`} onClose={closeTray}
@@ -310,14 +311,14 @@ export function MiniDiceLauncher({ handToggle, composer, openRequest = 0, onOpen
             Бросить
           </Button>
         </div>
-        <Checkbox
+        {!localPlayerMode && <Checkbox
           className="mini-dice-launcher__private"
           size="sm"
           boxPosition="start"
           label="Приватный бросок"
           checked={privateRoll}
           onChange={(event) => setPrivateRoll(event.currentTarget.checked)}
-        />
+        />}
         </>}
       </DiceTraySurface>
       )}

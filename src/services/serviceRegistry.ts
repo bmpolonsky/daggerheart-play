@@ -1,4 +1,5 @@
-import { currentRoutePathname, isCompendiumPath } from '../app/routing';
+import { LocalPlayerService } from './LocalPlayerService';
+import { playerLobbyPath, localPlayerMode, currentRoutePathname, isCompendiumPath } from '../app/routing';
 import { readWorkspaceRole, shouldResumeActiveSession } from './p2p/P2PSessionPersistence';
 import { EventRollService } from './EventRollService';
 import { unifiedRollDraftService } from './UnifiedRollDraftService';
@@ -39,10 +40,11 @@ export const nameGeneratorService = new NameGeneratorService();
 export const assetService = new AssetService();
 export const bardService = new BardService(assetService);
 export const offlineService = new OfflineService(assetService);
-export const persistenceService = new PersistenceService(undefined, assetService);
+export const persistenceService = localPlayerMode ? new PersistenceService(null, undefined, null) : new PersistenceService(undefined, assetService);
 export const importExportService = new ImportExportService(assetService, persistenceService);
 export const gameService = new GameService();
 export const characterService = new CharacterService();
+export const localPlayers = new LocalPlayerService(characterService);
 export const contentService = new ContentService();
 export const npcGeneratorService = new NpcGeneratorService(contentService, gameService.game$);
 export const diceService = new DiceService();
@@ -68,7 +70,8 @@ const sessionTransportFactory = (
   return new RoomstepTransport(context, roomApi(config));
 };
 const supabaseSessionConfig = readSupabaseSessionConfig();
-export const worldBackupService = supabaseSessionConfig ? new WorldBackupService(supabaseSessionConfig, importExportService) : null;
+export const roomTransportAvailable = Boolean(supabaseSessionConfig || e2eP2PTransportFactory);
+export const worldBackupService = !localPlayerMode && supabaseSessionConfig ? new WorldBackupService(supabaseSessionConfig, importExportService) : null;
 export const p2pSessionService = new P2PSessionService(syncService, playerActionRequestService, playerActivationQueueService, playerPresenceService, feedService, sceneTableService, diceService, assetService, sessionTransportFactory, undefined, characterService, undefined, () => persistenceService.enterPlayerWorkspace());
 export const localWorldBackupService = new LocalWorldBackupService(
   persistenceService, importExportService, () => !persistenceService.isPlayerWorkspace && !p2pSessionService.isConnectedPlayerSession()
@@ -118,10 +121,25 @@ export const standaloneCompendium = typeof window !== 'undefined' && Boolean(win
   && !new URLSearchParams(window.location.search).has('copy');
 
 export async function bootServices(): Promise<void> {
-  if (standaloneCompendium) {
+  if (localPlayerMode) {
+    await Promise.all([localPlayers.start(), contentService.reload(false, true)]);
+    return;
+  }
+  if (standaloneCompendium || currentRoutePathname() === playerLobbyPath) {
     await contentService.reload(false, true);
     return;
   }
+  await startWorldServices();
+}
+
+let worldBoot: Promise<void> | undefined;
+
+// The player lobby only needs the world after an explicit GM or library action.
+export function startWorldServices() {
+  return worldBoot ??= loadWorld();
+}
+
+async function loadWorld() {
   persistenceService.start();
   await persistenceService.whenReady();
   localWorldBackupService.start();

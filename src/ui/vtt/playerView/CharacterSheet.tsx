@@ -1,4 +1,6 @@
 /** @jsxImportSource preact */
+import { LocalPlayerButton } from './LocalPlayerTools';
+import { localPlayerMode } from '../../../app/routing';
 import { useAssetUrl } from '../../components/common/useAssetUrl';
 import { AssetImage } from '../../components/common/AssetImage';
 import type { ComponentChildren, JSX } from "preact";
@@ -120,6 +122,7 @@ export function CharacterSheet({
       {cardList?.mobile && <PlayerSheetSectionRail activeSheetSection={activeSheetSection} onSelect={selectSheetSection} />}
       <aside ref={sheetRef} className="player-character-panel" aria-label="Персонаж игрока" data-vtt-side-panel onScroll={cardList?.mobile ? trackVisibleSection : undefined}>
         <header className="player-character-panel__hero" style={heroStyle}>
+          {localPlayerMode && <LocalPlayerButton sheet />}
           {showBackButton && (
             <IconButton className="player-character-panel__back" variant="ghost" size="sm" type="button" title="К ростеру" aria-label="К ростеру" onClick={onBack}>
               <ChevronLeft size={17} aria-hidden="true" />

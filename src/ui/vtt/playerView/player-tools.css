@@ -30,6 +30,10 @@
   padding: 12px 24px 10px;
 }
 
+.player-tools-modal__header--local {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
 .player-tools-modal__primary-nav,
 .player-tools-modal__context-nav {
   flex: 0 0 auto;

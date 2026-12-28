@@ -1,5 +1,7 @@
 /** @jsxImportSource preact */
 import type { CharacterCardSections } from './types';
+import { LocalPlayerButton } from './LocalPlayerTools';
+import { localPlayerMode } from '../../../app/routing';
 import { LayoutDashboard, UserRound } from "lucide-react";
 import type { PlayerViewCharacterSummary, PlayerViewEmptyCharacterState } from "../../../domain/tabletop/playerView";
 import { inferBasePathFromWorkspacePath } from "../../../domain/p2p/sessionLinks";
@@ -32,6 +34,7 @@ export function PlayerRightPanel({
       <Button className="player-character-panel__cta" variant="primary" type="button" iconBefore={<LayoutDashboard size={16} aria-hidden="true" />} onClick={onEmptyAction ?? openLobby}>
         {emptyActionLabel ?? emptyState.actionLabel}
       </Button>
+      {localPlayerMode && <LocalPlayerButton text />}
     </aside>
   );
 }

@@ -1,4 +1,6 @@
 /** @jsxImportSource preact */
+import { LocalSources } from './LocalPlayerTools';
+import { localPlayerMode } from '../../../app/routing';
 import { Archive, Info, Dices, FlaskConical, FolderOpen, Globe2, Radio, Stethoscope, Users } from 'lucide-react';
 import { WorldLibraryPanel } from '../../worlds/WorldLibraryPanel';
 import type { GameState, Character } from '../../../domain/rules/types';
@@ -91,12 +93,15 @@ export function SharedToolsSettingsTab({
             playerSeats={playerSeats}
           />
         )}
-        {section === 'connection' && (
-          <SharedToolsConnectionSettingsPanel game={game} role={role} />
-        )}
-        {section === 'diagnostics' && (
-          <SharedToolsDiagnosticsSettingsPanel role={role} />
-        )}
+        {section === 'connection' && (localPlayerMode ? (
+          <section className="player-tools-settings-panel">
+            <p>Локальная игра. Герои и броски хранятся в этом браузере.</p>
+            <LocalSources />
+          </section>
+        ) : <SharedToolsConnectionSettingsPanel game={game} role={role} />)}
+        {section === 'diagnostics' && (localPlayerMode
+          ? <p>Локальная игра. Подключения к комнате нет.</p>
+          : <SharedToolsDiagnosticsSettingsPanel role={role} />)}
         {section === 'about' && <AudioLicenses />}
         {section === 'files' && role === 'gm' && (
           <SharedToolsAssetsTab assets={assets} />
