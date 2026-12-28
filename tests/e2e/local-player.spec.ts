@@ -229,6 +229,9 @@ test('delete local heroes with their own journals, cancel, reload and restore a 
   const ask = async (label: string) => {
     await button(page, 'Удалить персонажа ' + label).click();
     await expect(confirm(label)).toContainText('личный журнал');
+    const action = button(page, 'Удалить');
+    await expect(action).toBeInViewport();
+    expect(await action.evaluate(node => node.clientHeight)).toBeLessThanOrEqual(56);
   };
   const first = await add('Мира');
   const download = page.waitForEvent('download');

@@ -1,3 +1,9 @@
+.compact:global(.dh-dialog) {
+  place-self: center;
+  overflow-wrap: anywhere;
+  overflow-y: auto;
+}
+
 .body {
   display: grid;
   gap: 12px;

@@ -4,6 +4,7 @@ import styles from './ConfirmDialog.module.css';
 
 export interface ConfirmDialogProps {
   title: string;
+  className?: string;
   body: string;
   confirmLabel?: string;
   cancelLabel?: string;
@@ -14,6 +15,7 @@ export interface ConfirmDialogProps {
 
 export function ConfirmDialog({
   title,
+  className,
   body,
   confirmLabel = 'Удалить',
   cancelLabel = 'Отмена',
@@ -24,7 +26,7 @@ export function ConfirmDialog({
   return (
     <Dialog
       aria-label={title}
-      className={styles.shell}
+      className={[styles.shell, className].filter(Boolean).join(' ')}
       title={(
         <div className={styles.title}>
           <span>Подтверждение</span>

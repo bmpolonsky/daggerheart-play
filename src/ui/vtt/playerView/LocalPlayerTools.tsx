@@ -89,7 +89,7 @@ export function LocalPlayersDialog({ onCreate, onSelected }: { onCreate(): void;
   }
   return <>
     {error && <strong role="alert" className={styles.error}>{error}</strong>}
-    {show && <Dialog aria-label="Мои персонажи" title={<strong>Мои персонажи</strong>} onClose={close}
+    {show && <Dialog className={styles.compact} aria-label="Мои персонажи" title={<strong>Мои персонажи</strong>} onClose={close}
       actions={<IconButton variant="ghost" aria-label="Закрыть" onClick={close}><X size={16} /></IconButton>}>
       <div className={styles.body}>
         <small>Герои хранятся в этом браузере. В файл войдут лист и личные заметки. При импорте создаётся копия.</small>
@@ -114,6 +114,7 @@ export function LocalPlayersDialog({ onCreate, onSelected }: { onCreate(): void;
       </div>
     </Dialog>}
     {deleting && <ConfirmDialog
+      className={styles.compact}
       title={`Удалить персонажа «${deleting.character.name}»?`}
       body="Из этого браузера будут удалены лист персонажа и его личный журнал. Отменить удаление нельзя. Скачанные файлы останутся у вас."
       onCancel={() => setDeleting(null)}
