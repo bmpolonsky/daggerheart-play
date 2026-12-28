@@ -275,6 +275,7 @@ test('both roles share the table, sheet and portal theme on desktop and mobile',
       await picker(page).fill('Друид');
       await page.getByRole('option', { name: /^Друид Классы/ }).first().click();
       await expect(page.getByLabel('Полная запись компендиума').getByRole('heading', { name: 'Друид', exact: true })).toBeVisible();
+      await expect(page).toHaveURL(/#\/library\/compendium\/classes\/druid$/);
     }
     const collections = '[role="group"][aria-label="Коллекции справочника"]';
     for (const page of pages) await expect(page.locator(collections)).toBeVisible();
