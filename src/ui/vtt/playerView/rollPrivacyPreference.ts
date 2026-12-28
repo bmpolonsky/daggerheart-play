@@ -1,11 +1,12 @@
+import { localPlayerMode } from '../../../app/routing';
 import { useEffect, useState } from 'preact/hooks';
 import { localAppStorageStore } from '../../../core/persistence/appBrowserStorage';
 
 export function usePrivateRollPreference(): [boolean, (value: boolean) => void] {
-  const [privateRoll, setPrivateRoll] = useState(() => readPrivateRollPreference());
+  const [privateRoll, setPrivateRoll] = useState(() => !localPlayerMode && readPrivateRollPreference());
 
   useEffect(() => {
-    writePrivateRollPreference(privateRoll);
+    if (!localPlayerMode) writePrivateRollPreference(privateRoll);
   }, [privateRoll]);
 
   return [privateRoll, setPrivateRoll];

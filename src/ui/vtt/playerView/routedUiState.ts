@@ -1,9 +1,9 @@
+import { hashRouteLocation, localPlayerLocation, localPlayerMode, localPlayerTarget, isLocalPlayerPath } from '../../../app/routing';
 import type { SharedToolsTab, TableViewRole } from './types';
 import { contentAccessForGame } from '../../../domain/content/access';
 import type { GameState } from '../../../domain/rules/types';
 import type { ContentState } from '../../../domain/content/types';
 import { playerCollection, playerCompendium } from './library/compendiumCollections';
-import { hashRouteLocation } from '../../../app/routing';
 import type { ContentCollectionKey } from '../../../domain/content/types';
 
 export type RoutedPlayerViewState = {
@@ -75,6 +75,7 @@ export function normalizeSharedToolsTab(tab: string | null | undefined, role: Ta
 }
 
 export function parseRoutedPlayerViewState(pathname: string, role: TableViewRole): RoutedPlayerViewState {
+  if (isLocalPlayerPath(pathname)) pathname = localPlayerTarget(pathname).path;
   const normalized = pathname.replace(/\/+$/, '') || '/';
   if (normalized !== LIBRARY_PATH_PREFIX && !normalized.startsWith(`${LIBRARY_PATH_PREFIX}/`)) {
     return emptyRoutedPlayerViewState(role);
@@ -164,7 +165,7 @@ export function buildRoutedPlayerViewLocation(
   }
 ): { pathname: string; search: string; hash: string; routePath: string; url: string } {
   const routePath = next.toolsOpen ? pathForToolsTab(normalizeSharedToolsTab(next.toolsTab, role), next) : '/game';
-  return hashRouteLocation(routePath);
+  return localPlayerMode ? localPlayerLocation(localPlayerTarget().id, routePath) : hashRouteLocation(routePath);
 }
 
 function emptyRoutedPlayerViewState(role: TableViewRole): RoutedPlayerViewState {

@@ -1,3 +1,4 @@
+import { cardReader, showSheetCards } from './card-reader-helpers';
 import { expect, test, type Page } from '@playwright/test';
 import { resolve } from 'node:path';
 import { createIsolatedDeterministicP2PRelay, installDeterministicP2PTransport } from './game-route-helpers';
@@ -144,13 +145,15 @@ test('roster, local lookup, feature preview and publication controls stay usable
   await token.click();
   const sheet = page.getByLabel('Персонаж игрока');
   await sheet.getByRole('button', { name: /Токсичные смеси/i }).first().click();
-  const panel = page.getByLabel('Предпросмотр', { exact: true });
+  const panel = cardReader(page);
   await expect(panel).toBeVisible();
-  await expect(panel.locator('.player-activity-event')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  await panel.getByRole('button', { name: 'Закрыть предпросмотр' }).click();
+  await expect(panel.getByRole('heading', { name: 'Токсичные смеси', exact: true })).toBeVisible();
+  await expect(panel.locator('.player-activity-event')).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Закрыть карту' }).click();
   await sheet.getByRole('button', { name: /Вернуться в строй/i }).first().click();
-  await expect(panel.locator('.player-activity-event')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  await panel.getByRole('button', { name: 'Закрыть предпросмотр' }).click();
+  await expect(panel.getByRole('heading', { name: 'Вернуться в строй', exact: true })).toBeVisible();
+  await expect(panel.locator('.player-activity-event')).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Закрыть карту' }).click();
   await page.getByRole('button', { name: 'Быстрый переход' }).click();
   await picker(page).fill('Друид');
   await picker(page).press('Enter');
@@ -297,10 +300,11 @@ test('both roles share the table, sheet and portal theme on desktop and mobile',
     await compare('.player-mobile-layer-tabs', '.mini-dice-launcher', '.player-fear-track');
     for (const page of pages) {
       await page.getByLabel('Слой интерфейса').getByRole('button', { name: 'Лист' }).click();
-      await page.getByLabel('Персонаж игрока', { exact: true }).getByRole('button', { name: /Токсичные смеси/i }).first().click();
-      await expect(page.getByLabel('Предпросмотр', { exact: true })).toBeVisible();
+      const sheet = await showSheetCards(page);
+      await sheet.getByRole('button', { name: 'Токсичные смеси', exact: true }).click();
+      await expect(cardReader(page)).toBeVisible();
     }
-    await compare('.player-character-panel-shell', '.player-character-panel__section-rail',
-      '.player-context-panel-dialog', '.player-context-panel__body .player-activity-event');
+    await compare('.player-character-panel-shell', '.player-character-panel__card-heading',
+      'article[data-hand]', 'article[data-hand] [aria-label="Действия карты"]');
   } finally { await relay.close(); }
 });

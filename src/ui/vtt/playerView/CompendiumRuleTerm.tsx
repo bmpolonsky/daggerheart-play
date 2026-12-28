@@ -1,8 +1,10 @@
 /** @jsxImportSource preact */
+import { localPlayerMode } from '../../../app/routing';
+import { contentAccessForGame, contentSourceAllowed } from '../../../domain/content/access';
 import type { ComponentChildren } from 'preact';
 import { useStream } from '../../../core/hooks/useStream';
 import { cleanMarkdownText } from '../../../core/utils/markdownText';
-import { contentService, persistenceService } from '../../../services/serviceRegistry';
+import { contentService, persistenceService, gameService } from '../../../services/serviceRegistry';
 import { RuleTerm } from '../../components/common';
 import { navigateToRuleArticle } from './routedUiState';
 
@@ -22,11 +24,13 @@ export function CompendiumRuleTerm({
   tooltipOnly?: boolean;
 }) {
   const content = useStream(contentService.content$);
-  const article = content.rules.find((rule) => rule.slug === ruleSlug);
+  const allowed = (rule: typeof content.rules[number]) => !localPlayerMode ||
+    (!rule.hidden && contentSourceAllowed(rule.raw.source_slugs, contentAccessForGame(gameService.game$.get())));
+  const article = content.rules.find((rule) => rule.slug === ruleSlug && allowed(rule));
   if (!article) return <>{children}</>;
   const isCharacterTrait = CHARACTER_TRAIT_RULE_SLUGS.has(article.slug);
   const sourceArticle = isCharacterTrait
-    ? content.rules.find((rule) => rule.slug === 'character-traits') ?? article
+    ? content.rules.find((rule) => rule.slug === 'character-traits' && allowed(rule)) ?? article
     : article;
   const sourceSection = isCharacterTrait ? article.slug : sectionAnchor;
   const summary = sourceSection

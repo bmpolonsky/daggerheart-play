@@ -1,11 +1,12 @@
 import type { SessionConnectionMode } from '../domain/p2p/serverSession';
 
 export type WorkspaceId = 'play' | 'combat' | 'cards';
-export type RouteId = 'entry' | 'game' | 'join' | 'combat' | 'cards' | 'images' | 'game-images';
+export type RouteId = 'local-player' | 'entry' | 'game' | 'join' | 'combat' | 'cards' | 'images' | 'game-images';
 export type LegacyRouteId = 'gm' | 'player';
 export type NavigableRouteId = RouteId | LegacyRouteId;
 
 const ROUTE_PATHS: Record<RouteId, string> = {
+  'local-player': '/local-player',
   entry: '/',
   game: '/game',
   join: '/join',
@@ -44,6 +45,36 @@ export function routePathFromLocation(location: LocationLike, basePath = appBase
 
   const path = normalizeRoutePath(stripBasePath(location.pathname ?? '/', basePath));
   return legacyRouteTarget(path) ?? path;
+}
+
+// Explicit player lobby keeps the base URL (including standalone previews).
+// Entering it must not hydrate a world or immediately re-open a local hero.
+export const playerLobbyPath = '/local-player/lobby';
+
+export function openPlayerLobby() {
+  window.location.hash = hashRouteLocation(playerLobbyPath).hash;
+}
+
+export function isLocalPlayerPath(path: string): boolean {
+  if (path === playerLobbyPath) return false;
+  return /^\/local-player(?:\/|$)/.test(path);
+}
+
+// A tab owns one set of stores for its lifetime. A disconnected room is still a room.
+export const localPlayerMode = typeof window !== 'undefined' && !!window.location
+  && isLocalPlayerPath(currentRoutePathname());
+
+export function localPlayerTarget(path = currentRoutePathname()) {
+  const [, , id, ...rest] = path.split('/');
+  return {
+    id: id && /^pc_[a-zA-Z0-9_-]+$/.test(id) ? id : null,
+    path: rest[0] === 'library' ? '/' + rest.join('/') : '/game'
+  };
+}
+
+export function localPlayerLocation(id: string | null, path = '/game') {
+  const tail = path.startsWith('/library') ? path : '';
+  return hashRouteLocation('/local-player' + (id || tail ? '/' + (id ?? '-') : '') + tail);
 }
 
 export function isCompendiumPath(path: string): boolean {
@@ -121,6 +152,8 @@ export function routeNavigation(
 
 function routeFromPath(pathname: string): RouteId {
   const normalized = normalizeRoutePath(pathname);
+  if (normalized === playerLobbyPath) return 'entry';
+  if (isLocalPlayerPath(normalized)) return 'local-player';
   if (/^\/join\/[^/]+$/.test(normalized)) return 'join';
   if (/^\/library(?:\/.*)?$/.test(normalized)) return 'game';
   if (/^\/tools\/cards(?:\/.*)?$/.test(normalized)) return 'cards';
@@ -129,7 +162,7 @@ function routeFromPath(pathname: string): RouteId {
 
 function isKnownRoutePath(pathname: string): boolean {
   const normalized = normalizeRoutePath(pathname);
-  return Object.values(ROUTE_PATHS).includes(normalized)
+  return normalized === playerLobbyPath || isLocalPlayerPath(normalized) || Object.values(ROUTE_PATHS).includes(normalized)
     || /^\/tools\/cards(?:\/.*)?$/.test(normalized)
     || /^\/join\/[^/]+$/.test(normalized)
     || /^\/library(?:\/.*)?$/.test(normalized);

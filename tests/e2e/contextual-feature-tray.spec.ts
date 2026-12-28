@@ -1,3 +1,4 @@
+import { cardReader } from './card-reader-helpers';
 import { openUnifiedFormulaEditor } from './unified-formula-helpers';
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
@@ -26,7 +27,7 @@ test('PC feature preview binds Prayer pool to Spellcast plus the selected upgrad
   await importGameDocument(page, document, 'contextual-prayer.dhgame');
   await page.locator('.player-roster__item').filter({ hasText: filledCharacterName }).first().click();
   await page.getByLabel('Персонаж игрока').getByRole('button', { name: prayer.name, exact: true }).click();
-  const preview = page.getByRole('complementary', { name: 'Предпросмотр', exact: true });
+  const preview = cardReader(page);
   await preview.getByRole('button', { name: 'd4', exact: true }).first().click();
   const tray = page.getByRole('region', { name: 'Подготовка броска', exact: true });
   await openUnifiedFormulaEditor(tray);
@@ -47,7 +48,7 @@ test('a named Patron pool with no dN text prepares tier dice in the same tray', 
   await importGameDocument(page, document, 'contextual-patron.dhgame');
   await page.locator('.player-roster__item').filter({ hasText: filledCharacterName }).first().click();
   await page.getByLabel('Персонаж игрока').getByRole('button', { name: wrath.name, exact: true }).click();
-  const preview = page.getByRole('complementary', { name: 'Предпросмотр', exact: true });
+  const preview = cardReader(page);
   const named = parseContextualDiceMacros(wrath).find(macro => macro.kind === 'diceRoll' && macro.contextualBinding)!;
   await preview.getByRole('button', { name: named.label, exact: true }).click();
   const tray = page.getByRole('region', { name: 'Подготовка броска', exact: true });

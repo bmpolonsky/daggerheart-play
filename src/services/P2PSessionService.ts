@@ -1,3 +1,6 @@
+import { hashRouteLocation, localPlayerMode, playerLobbyPath, routeFromLocation } from '../app/routing';
+import { contentAccessForGame } from '../domain/content/access';
+import { localPortrait, type LocalHero } from './LocalPlayerService';
 import { incomingBard, outgoingBard } from '../stores/roomBard';
 import { readRoomBard } from '../domain/roomstep/roomBard';
 import { readSessionFeatures, withSessionFeatures } from '../domain/p2p/sessionFeatures';
@@ -12,7 +15,7 @@ import { P2P_CHARACTER_OUTBOX_STORAGE } from '../core/persistence/storageKeys';
 import { clamp, toSafeInteger } from '../core/utils/clamp';
 import { nowIso } from '../core/utils/date';
 import { createId } from '../core/utils/id';
-import { buildPlayerInviteRoomCode, buildPlayerInviteUrl, createShortRoomCode, normalizeSessionRoomId } from '../domain/p2p/sessionLinks';
+import { readStoredPlayerSeatId, buildPlayerInviteRoomCode, buildPlayerInviteUrl, createShortRoomCode, normalizeSessionRoomId } from '../domain/p2p/sessionLinks';
 import { readP2PNetworkSettings } from '../domain/p2p/networkSettings';
 import { readSessionConnectionMode } from '../domain/p2p/sessionConnectionMode';
 import type { SessionConnectionMode } from '../domain/p2p/serverSession';
@@ -206,7 +209,8 @@ export class P2PSessionService {
     extraActionDiceSupportReason: null
   });
   readonly session$ = this.sessionStore.toStream();
-  private inviteStore = new Store<P2PInviteDraftState>(initialInviteDraftState());
+  private inviteStore = new Store<P2PInviteDraftState>(localPlayerMode
+    ? { roomId: '', inviteUrl: '', roomCodeRefreshBlockedUntil: 0 } : initialInviteDraftState());
   readonly invite$ = this.inviteStore.toStream();
 
   private snapshotTimer: number | undefined;
@@ -616,16 +620,35 @@ export class P2PSessionService {
     }));
   }
 
+  // Keep the choice in this tab only. No world snapshot or unassigned sheets
+  // are staged in browser storage, even if the player closes the tab here.
+  private finishedPlayer = new Store<{ hero: LocalHero | null } | null>(null);
+  readonly finishedPlayer$ = this.finishedPlayer.toStream();
+  private leavingPlayer = false;
+
   async leavePlayerRoom(message?: string): Promise<void> {
     const session = this.sessionStore.get();
     const roomId = session.role === 'player' ? session.roomId : '';
-    if (message) toastService.show(message, 'warning');
-    await this.stop().catch(() => undefined);
-    if (roomId && typeof window.dispatchEvent === 'function') {
-      const search = new URLSearchParams({ room: roomId }).toString();
-      window.dispatchEvent(new CustomEvent('daggerheart-play:navigate-route', {
-        detail: { route: 'entry', search }
-      }));
+    if (!roomId || this.leavingPlayer) return;
+    this.leavingPlayer = true;
+    try {
+      const ended = Boolean(message && session.lastSnapshotAt);
+      const actor = ended && routeFromLocation() === 'game' && this.requirePlayerActorContext();
+      const character = actor && readStoredPlayerSeatId(roomId) === actor.participantId
+        && this.participantOwnsActor(actor.participantId, actor.actorId)
+        ? charactersStore.get().entities[actor.actorId] : null;
+      const hero = character ? { character, access: contentAccessForGame(gameStore.get()) } : null;
+      await this.stop();
+      // Back must not reinterpret a closed player's #/game as a GM workspace.
+      const search = message ? '' : new URLSearchParams({ room: roomId }).toString();
+      window.history.replaceState({}, '', hashRouteLocation(playerLobbyPath, search).url);
+      if (ended) this.finishedPlayer.set({ hero });
+      else if (message) toastService.show(message, 'warning');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    } catch {
+      toastService.show('Не удалось завершить подключение. Повторите выход из комнаты.', 'error');
+    } finally {
+      this.leavingPlayer = false;
     }
   }
 
@@ -753,7 +776,13 @@ export class P2PSessionService {
     }));
     this.startPlayerProductRecoveryPolling();
     this.requestSessionCapabilities();
-    this.persistActiveSession('player', roomId, input.participantName, participant.id, participant.actorIds, input.connectionMode ?? this.activeConnectionMode());
+    // A snapshot can arrive inside connectReadOnly, before the handshake finishes.
+    // The initial participant on reload has no actors and must not overwrite that assignment.
+    const seat = this.sessionStore.get().lastSnapshotAt && readStoredPlayerSeatId(roomId) === participant.id
+      ? this.sceneTableService.sceneTable$.get().participants[participant.id] : undefined;
+    const actorId = seat?.role === 'player' && seat.actorIds.find(id => charactersStore.get().entities[id]);
+    this.persistActiveSession('player', roomId, input.participantName, participant.id,
+      seat ? (actorId ? [actorId] : []) : participant.actorIds, input.connectionMode ?? this.activeConnectionMode());
   }
 
   private async startRoom(role: P2PSessionRole, roomId: string, start: () => Promise<void>): Promise<void> {
@@ -926,6 +955,7 @@ export class P2PSessionService {
   }
 
   async savePortraitFile(file: File, actorId?: string): Promise<string> {
+    if (localPlayerMode) return localPortrait(file);
     const participantId = this.playerActorContext.participantId || this.localParticipantId;
     const actor = actorId ? this.requirePlayerActorContext(actorId)
       : participantId ? { participantId, actorId: '' } : undefined;

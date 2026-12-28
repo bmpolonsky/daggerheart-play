@@ -1,3 +1,4 @@
+import { cardReader, showSheetCards } from './card-reader-helpers';
 import { sharedQualityDocument, installQualityClickCounter, qualityClickCount, qualityViewRole } from './quality-ab-fixtures';
 import { expect, test, type Page, type TestInfo, type Locator } from '@playwright/test';
 test.beforeEach(async ({ page }) => { await installQualityClickCounter(page); });
@@ -96,9 +97,9 @@ for (const named of [false, true]) test(`quality content A/B: ${named ? 'named P
   hero.sheetCards = [{ ...main, kind: named ? 'subclassFeature' : 'classFeature' }, { ...support, kind: named ? 'classFeature' : 'subclassFeature' }];
   await boot(page, baseURL, document);
   await click(page.locator('.player-roster__item').filter({ hasText: filledCharacterName }).first(), 'select PC');
-  await click(page.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Свойства', exact: true }), 'features');
+  await showSheetCards(page);
   await click(page.getByLabel('Персонаж игрока').getByRole('button', { name: main.name, exact: true }), 'open source feature');
-  const preview = page.getByRole('complementary', { name: 'Предпросмотр', exact: true });
+  const preview = cardReader(page);
   await expect(preview).toBeVisible();
   await capture(page, named ? 'patron-source' : 'prayer-source', preview);
   const macros = preview.locator('.player-domain-card-macro');
@@ -112,7 +113,7 @@ for (const named of [false, true]) test(`quality content A/B: ${named ? 'named P
     if (process.env.QUALITY_EXPECT_FIXED === '1') {
       await expect(page.locator('.unified-roll-formula-summary')).toContainText(named ? '3d8' : '3d4');
       await expect(page.locator('.player-activity-event--roll')).toHaveCount(0);
-      await expect(page.getByRole('complementary', { name: 'Предпросмотр', exact: true })).toBeVisible();
+      await expect(cardReader(page)).toBeVisible();
       await expect(page.locator('.unified-roll-composer')).not.toContainText('Контекст не распознан');
     }
   }

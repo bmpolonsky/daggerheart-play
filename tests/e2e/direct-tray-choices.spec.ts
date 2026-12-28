@@ -162,7 +162,30 @@ test('isolated player has one readable actor and sends full N-dice count through
     await snapshot(player, tray, 'one-player-actor-three-dice');
     await tray.getByRole('button', { name: 'Бросить', exact: true }).click();
     try {
+      await expect.poll(() => relay.messages).toContainEqual(expect.objectContaining({
+        peerId: 'direct-player',
+        envelope: expect.objectContaining({ payload: expect.objectContaining({
+          kind: 'playerRollIntent',
+          value: expect.objectContaining({ actorId, intent: expect.objectContaining({ advantageCount: 3 }) })
+        }) })
+      }));
+      // The GM reveals the result after the dice animation. Check the published
+      // outcome and its persistence separately from the initial request.
+      const revealed = gm.locator('.player-activity-event--roll:not(.dh-is-rolling)');
+      await expect(revealed).toHaveCount(1, { timeout: 10_000 });
       await expect.poll(async () => (await savedState(gm))?.rollLog[0]?.advantageRolls?.length).toBe(3);
+      const rolls = (await savedState(gm)).rollLog;
+      expect(rolls).toHaveLength(1);
+      expect(rolls[0].actorId).toBe(actorId);
+      expect(relay.messages).toContainEqual(expect.objectContaining({
+        peerId: 'direct-gm',
+        envelope: expect.objectContaining({ payload: expect.objectContaining({
+          kind: 'snapshot',
+          value: expect.objectContaining({ rollLog: [expect.objectContaining({
+            id: rolls[0].id, actorId, advantageRolls: rolls[0].advantageRolls
+          })] })
+        }) })
+      }));
     } finally {
       const state = await savedState(gm);
       await writeFile(`${output()}/player-wire-result.json`, JSON.stringify({ state,

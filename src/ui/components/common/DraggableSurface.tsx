@@ -23,6 +23,8 @@ export interface DraggableSurfaceProps extends Omit<HTMLAttributes<HTMLElement>,
   children?: UiNode;
   defaultPosition: DraggableSurfacePosition | (() => DraggableSurfacePosition);
   bounds?: DraggableSurfaceBounds;
+  /** Follow changes to the initial anchor until the user drags the surface. */
+  followDefaultPosition?: boolean;
   resizable?: boolean;
   /** Keep a non-resizable surface in view when its content changes its size. */
   reclampOnContentResize?: boolean;
@@ -36,6 +38,7 @@ export function DraggableSurface({
   children,
   defaultPosition,
   bounds,
+  followDefaultPosition = false,
   resizable = false,
   reclampOnContentResize = false,
   className = '',
@@ -89,6 +92,12 @@ export function DraggableSurface({
     return () => window.cancelAnimationFrame(frame);
   }, []);
 
+  const moved = useRef(false);
+  const anchor = followDefaultPosition ? resolvePosition(defaultPosition) : undefined;
+  useEffect(() => {
+    if (anchor && !moved.current) setPosition(clampToViewport(anchor.x, anchor.y));
+  }, [anchor?.x, anchor?.y]);
+
   const startDrag = (event: ReactPointerEvent<HTMLElement>) => {
     if ((event.target as HTMLElement).closest(INTERACTIVE_SELECTOR)) return;
     event.preventDefault();
@@ -100,6 +109,7 @@ export function DraggableSurface({
   const moveDrag = (event: ReactPointerEvent<HTMLElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
+    moved.current = true;
     setPosition(clampToViewport(
       drag.originX + event.clientX - drag.startX,
       drag.originY + event.clientY - drag.startY

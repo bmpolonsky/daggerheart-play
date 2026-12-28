@@ -3,19 +3,16 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { ChevronDown, ChevronRight, Clapperboard, ExternalLink, Music2, NotebookText, PackageCheck, Pencil, Settings2, Swords, Users, Zap } from "lucide-react";
 import { useStream } from "../../../core/hooks/useStream";
-import type { LibraryBeastform } from "../../../domain/content/types";
 import type { PlayerViewAdversarySummary, PlayerViewCharacterSummary } from "../../../domain/tabletop/playerView";
-import type { TableFeedFeaturePreview } from "../../../domain/tabletop/feed";
 import type { EncounterEnvironment, GameHandout, SceneTableState } from "../../../domain/rules/types";
 import { isPreparedAdversary, isPreparedEnvironment } from "../../../domain/tabletop/preparedActors";
 import { buildPreparedHandoutRows } from "../../../domain/rules/handouts";
 import { encounterService, gameService, preparedActorService, sceneTableService, tabletopService } from "../../../services/serviceRegistry";
 import { PlayerRoster } from "./PlayerRoster";
-import type { ConnectedPlayerRow, PlayerRosterActor, PlayerViewedActor } from "./types";
+import type { CharacterCardSections, ConnectedPlayerRow, PlayerRosterActor, PlayerViewedActor } from "./types";
 import { AdversarySheet } from "./AdversarySheet";
 import { CharacterSheet } from "./CharacterSheet";
 import { EnvironmentSheet } from "./EnvironmentSheet";
-import type { PlayerViewDomainCard } from "./domainCards/types";
 import { GmActionsPanel } from "./gmPanel/GmActionsPanel";
 import { LiveSceneSwitcher } from "./gmPanel/LiveSceneSwitcher";
 import { SceneMusicControls } from "./gmPanel/SceneMusicControls";
@@ -35,15 +32,13 @@ export function GmRightPanel({
   adversary,
   actors,
   connectedPlayers,
-  beastforms,
+  cardList,
   character,
   environment,
   rosterRequestId = 0,
   sceneId,
   sceneTable,
   onClearActivationRequest,
-  onDomainCardPreview,
-  onFeaturePreview,
   onHandoutPreview,
   onPreviewScene,
   onOpenChronicle,
@@ -51,8 +46,6 @@ export function GmRightPanel({
   onCreateCharacter,
   onCreateHandout,
   onOpenPlayersSettings,
-  onWealthEdit,
-  onBeastformEdit,
   onEditCharacter,
   onOpenTool,
   onOpenActor
@@ -62,15 +55,13 @@ export function GmRightPanel({
   adversary: PlayerViewAdversarySummary | null;
   actors: PlayerRosterActor[];
   connectedPlayers: ConnectedPlayerRow[];
-  beastforms?: LibraryBeastform[];
+  cardList?: CharacterCardSections;
   character: PlayerViewCharacterSummary | null;
   environment: EncounterEnvironment | null;
   rosterRequestId?: number;
   sceneId: string;
   sceneTable: SceneTableState;
   onClearActivationRequest?: (request: NonNullable<PlayerRosterActor['activationRequest']>) => void;
-  onDomainCardPreview?: (character: PlayerViewCharacterSummary, card: PlayerViewDomainCard) => void;
-  onFeaturePreview?: (character: PlayerViewCharacterSummary, feature: TableFeedFeaturePreview) => void;
   onHandoutPreview?: (handout: Pick<GameHandout, 'id' | 'title' | 'body' | 'imageUrl'>) => void;
   onPreviewScene: (id: string) => void;
   onOpenChronicle?: () => void;
@@ -78,8 +69,6 @@ export function GmRightPanel({
   onCreateCharacter?: () => void;
   onCreateHandout?: () => void;
   onOpenPlayersSettings?: () => void;
-  onWealthEdit?: (character: PlayerViewCharacterSummary) => void;
-  onBeastformEdit?: (character: PlayerViewCharacterSummary) => void;
   onEditCharacter?: () => void;
   onOpenTool: (tab: 'characters' | 'scenes' | 'combat' | 'handouts') => void;
   onOpenActor: (actor: PlayerViewedActor) => void;
@@ -186,7 +175,7 @@ export function GmRightPanel({
     return <><EnvironmentSheet environment={environment} navigation={navigation} />{editingEnvironment && <PreparedEnvironmentEditor key={editingEnvironment.id} environment={editingEnvironment} onClose={() => setEditingEnvironmentId(null)} />}</>;
   }
   if (activeView === 'sheet' && character) {
-    return <CharacterSheet character={character} beastforms={beastforms} role="gm" navigation={navigation} onDomainCardPreview={onDomainCardPreview} onFeaturePreview={onFeaturePreview} onWealthEdit={onWealthEdit} onBeastformEdit={onBeastformEdit} />;
+    return <CharacterSheet character={character} cardList={cardList} role="gm" navigation={navigation} />;
   }
 
   const actorGroups = groupSceneRosterActors(actors);

@@ -15,9 +15,8 @@ test('PC card and weapon commands prepare the same editable bottom tray without 
   await importGameDocument(page, document, 'roll-confirmation.dhgame');
   await page.getByLabel('Участники сцены').locator('.player-roster__item').filter({ hasText: filledCharacterName }).first().click();
   const sheet = page.getByLabel('Персонаж игрока');
-  await page.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Карты', exact: true }).click();
   await sheet.locator('.dh-list-item').filter({ hasText: 'Заклинание 1' }).click();
-  const preview = page.getByRole('complementary', { name: 'Предпросмотр', exact: true });
+  const preview = page.getByRole('article', { name: 'Заклинание 1', exact: true });
   const rollCount = await page.locator('.player-activity-event--roll').count();
   await preview.getByRole('button', { name: '1d4', exact: true }).click();
   const tray = page.getByRole('region', { name: 'Подготовка броска', exact: true });
@@ -26,7 +25,7 @@ test('PC card and weapon commands prepare the same editable bottom tray without 
   await expect(tray.getByRole('combobox', { name: 'Исполнитель броска', exact: true })).toHaveValue('character:e2e-character-cadsuane');
   await expect(tray.getByLabel('Формула броска', { exact: true })).toHaveValue('1d4');
   await expect(page.locator('.player-activity-event--roll')).toHaveCount(rollCount);
-  await expect(preview.locator('.feed-domain-card')).toContainText('Заклинание 1');
+  await expect(preview).toContainText('Заклинание 1');
   await expect(page.getByLabel('Подтверждение броска', { exact: true })).toHaveCount(0);
   await tray.getByRole('button', { name: 'Добавить d6', exact: true }).click();
   await expect(tray.getByLabel('Формула броска', { exact: true })).toHaveValue(/1d4.*1d6/);
@@ -46,12 +45,12 @@ test('PC card and weapon commands prepare the same editable bottom tray without 
   await openUnifiedFormulaEditor(tray);
   await expect(tray.getByLabel('Формула броска', { exact: true })).toHaveValue('1d4');
   await tray.getByRole('button', { name: 'Бросить', exact: true }).click();
-  await expect(preview.locator('.feed-domain-card')).toContainText('Заклинание 1');
+  await expect(preview).toContainText('Заклинание 1');
   await expect(page.locator('.player-activity-event--roll')).toHaveCount(rollCount + 1);
-  await preview.getByRole('button', { name: 'Закрыть предпросмотр' }).click();
+  await preview.getByRole('button', { name: 'Закрыть карту' }).click();
 
-  await page.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Оружие', exact: true }).click();
-  await sheet.locator('#player-sheet-actions .dh-list-item').filter({ hasText: 'Тестовый кинжал' }).getByRole('button', { name: 'Урон', exact: true }).click();
+  await sheet.locator('#player-sheet-actions .dh-list-item').filter({ hasText: 'Тестовый кинжал' }).click();
+  await page.getByRole('article', { name: 'Тестовый кинжал', exact: true }).getByRole('button', { name: 'Урон', exact: true }).click();
   await expect(tray.getByLabel('Формула броска', { exact: true })).toHaveValue('2d6+3');
   await expect(tray.getByRole('button', { name: 'Бросить', exact: true })).toBeVisible();
   await expect(page.getByLabel('Подтверждение броска', { exact: true })).toHaveCount(0);

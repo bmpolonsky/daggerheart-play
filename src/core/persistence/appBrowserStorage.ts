@@ -34,6 +34,12 @@ export interface AppLocalStorageState {
     connectionMode?: 'p2p' | 'server';
   };
   preferences?: {
+    gearCardVisibility?: Record<string, Record<string, boolean>>;
+    cardTrayWidth?: number;
+    playerCardList?: boolean;
+    gmCardList?: boolean;
+    playerCardHand?: boolean;
+    gmCardHand?: boolean;
     privateRolls?: boolean;
     hiddenBuiltinWorlds?: string[];
     bardOutput?: { volume: number; muted: boolean };

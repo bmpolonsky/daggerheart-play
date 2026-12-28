@@ -1,3 +1,4 @@
+import { cardReader, showSheetCards } from './card-reader-helpers';
 import { openUnifiedFormulaEditor } from './unified-formula-helpers';
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
@@ -24,8 +25,9 @@ test('weapon action, damage and contextual Chaos all prepare one editable tray w
   await importGameDocument(page, document, 'unified-tray-smoke.dhgame');
   await page.getByLabel('Участники сцены').locator('.player-roster__item').filter({ hasText: filledCharacterName }).first().click();
   const sheet = page.getByLabel('Персонаж игрока');
-  await page.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Оружие', exact: true }).click();
-  const weapon = sheet.locator('#player-sheet-actions .dh-list-item').filter({ hasText: 'QA Клинок трея' });
+  await showSheetCards(page);
+  await sheet.locator('#player-sheet-actions .dh-list-item').filter({ hasText: 'QA Клинок трея' }).click();
+  const weapon = cardReader(page);
   const rollsBefore = await page.locator('.player-activity-event--roll').count();
   await weapon.getByRole('button', { name: 'Атака', exact: true }).click();
   const tray = page.getByRole('region', { name: 'Подготовка броска', exact: true });
@@ -41,6 +43,15 @@ test('weapon action, damage and contextual Chaos all prepare one editable tray w
   await expect(tray).toContainText(/1.*Надежд/);
   await page.screenshot({ path: testInfo.outputPath('tray-experience-cost.png') });
   await expect(page.locator('.player-activity-event--roll')).toHaveCount(rollsBefore);
+  // The expanded tray overlaps the pinned card. Move it without losing the prepared attack.
+  const grip = (await page.getByTestId('dice-tray-drag-handle').boundingBox())!;
+  const startX = grip.x + grip.width / 2;
+  const startY = grip.y + grip.height / 2;
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(startX - 480, startY, { steps: 8 });
+  await page.mouse.up();
+  await expect(tray.getByLabel('Формула броска', { exact: true })).toHaveValue(/2d12/);
   await weapon.getByRole('button', { name: 'Урон', exact: true }).click();
   await expect(tray.getByRole('button', { name: 'Заменить подготовленный бросок', exact: true })).toHaveCount(0);
   await openUnifiedFormulaEditor(tray);
@@ -48,9 +59,9 @@ test('weapon action, damage and contextual Chaos all prepare one editable tray w
   await expect(tray.getByRole('textbox', { name: 'Модификатор', exact: true })).toHaveValue('+3');
   await expect(tray.getByRole('checkbox', { name: /QA опыт/ })).toHaveCount(0);
   await tray.getByRole('button', { name: 'Закрыть панель броска', exact: true }).click();
-  await page.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Карты', exact: true }).click();
+  await showSheetCards(page);
   await sheet.locator('.dh-list-item').filter({ hasText: chaos.name }).click();
-  const preview = page.getByRole('complementary', { name: 'Предпросмотр', exact: true });
+  const preview = cardReader(page);
   await preview.getByRole('button', { name: 'd10', exact: true }).click();
   await expect(tray).toBeVisible();
   await expect(tray.getByRole('button', { name: 'Бросить', exact: true })).toBeDisabled();

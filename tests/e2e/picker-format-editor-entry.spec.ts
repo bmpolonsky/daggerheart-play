@@ -1,3 +1,4 @@
+import { cardReader } from './card-reader-helpers';
 import { expect, test, type Page } from '@playwright/test';
 import { createPopulatedGameDocument, importGameDocument } from './filled-game-helpers';
 import { openGmGame } from './game-route-helpers';
@@ -17,8 +18,8 @@ async function openDruid(page: Page, width: number, height: number) {
 for (const [width,height] of [[1188,761],[400,609]]) {
   test(`beastform picker renders block descriptions at ${width}x${height}`, async ({ page }, info) => {
     const sheet = await openDruid(page,width!,height!);
-    await sheet.getByRole('button', { name: 'Управление звериной формой', exact: true }).click();
-    const preview = page.getByLabel('Предпросмотр', { exact: true });
+    await sheet.getByRole('button', { name: 'Звериная форма', exact: true }).click();
+    const preview = cardReader(page);
     await preview.getByRole('button', { name: 'Звериная форма', exact: true }).click();
     const picker = page.getByRole('dialog', { name: 'Выбор: Звериная форма', exact: true });
     await picker.getByLabel('Поиск: Звериная форма', { exact: true }).fill('хищник');

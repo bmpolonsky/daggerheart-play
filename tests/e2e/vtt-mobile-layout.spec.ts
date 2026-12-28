@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { openGmGame, openPlayerGame } from './game-route-helpers';
-import { expectInsideViewport, expectNoOverlap, rect } from './layout-helpers';
+import { expectInsideHorizontalBounds, expectInsideViewport, expectNoOverlap, rect } from './layout-helpers';
 import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 
 test.describe('VTT detail composition', () => {
@@ -99,7 +99,9 @@ test.describe('mobile VTT composition', () => {
     await openGameLibrary(page);
     const modal = page.getByRole('dialog', { name: 'Библиотека игры' });
     const sections = modal.getByRole('combobox', { name: 'Разделы библиотеки' });
+
     await expect(modal).toBeVisible();
+    await expect(sections).toBeVisible();
     await expectInsideViewport(page, sections);
     await selectWorkspaceOption(modal, 'Разделы библиотеки', 'Персонажи');
     await expect(modal.getByRole('button', { name: 'Создать героя' })).toBeVisible();
@@ -111,17 +113,23 @@ test.describe('mobile VTT composition', () => {
     await openGameLibrary(page);
     const modal = page.getByRole('dialog', { name: 'Библиотека игры' });
     const sections = modal.getByRole('combobox', { name: 'Разделы библиотеки' });
-    await expect(modal).toBeVisible();
+    const cards = modal.getByRole('button', { name: 'Редактор карт', exact: true });
+
     await expectInsideViewport(page, sections);
+    await expect(modal).toBeVisible();
+    await expectInsideHorizontalBounds(modal, sections);
     await selectWorkspaceOption(modal, 'Разделы библиотеки', 'Бой');
+
     const combatPopupPromise = page.waitForEvent('popup');
     await modal.getByRole('button', { name: 'Развернуть бой' }).click();
     const combatPopup = await combatPopupPromise;
     await expect(combatPopup).toHaveURL(/\/#\/tools\/combat$/);
     await combatPopup.close();
 
+    await expectInsideViewport(page, cards);
+    await expectNoOverlap(sections, cards);
     const cardPopupPromise = page.waitForEvent('popup');
-    await modal.getByRole('button', { name: 'Редактор карт' }).click();
+    await cards.click();
     const cardPopup = await cardPopupPromise;
     await expect(cardPopup).toHaveURL(/\/#\/tools\/cards$/);
     await cardPopup.close();

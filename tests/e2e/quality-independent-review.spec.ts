@@ -1,3 +1,4 @@
+import { cardReader, showSheetCards } from './card-reader-helpers';
 import { chooseUnifiedAdvantage } from './unified-formula-helpers';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
@@ -128,9 +129,9 @@ test('independent: selected PC starts Duality, viewing another sheet never chang
 
 test('independent: ability remains readable while one prepared pool is dragged and edited without rolling', async ({ page }) => {
   const chaosName = await boot(page); await selectPc(page);
-  await page.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Карты', exact: true }).click();
+  await showSheetCards(page);
   await page.getByLabel('Персонаж игрока').locator('.dh-list-item').filter({ hasText: chaosName }).click();
-  const preview = page.getByRole('complementary', { name: 'Предпросмотр', exact: true });
+  const preview = cardReader(page);
   await preview.getByRole('button', { name: 'd10', exact: true }).click();
   const tray = trayFor(page); await expect(tray).toBeVisible();
   await expect(tray.getByRole('button', { name: 'Бросить', exact: true })).toBeDisabled();
@@ -217,18 +218,18 @@ for (const width of [1188, 390]) {
     }
     expect(found, 'a real prior game entry must exist').toBe(true);
     await selectPc(page);
-    await page.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Карты', exact: true }).click();
+    await showSheetCards(page);
     await page.getByLabel('Персонаж игрока').locator('.dh-list-item').filter({ hasText: chaosName }).click();
-    await expect(page.getByLabel('Предпросмотр', { exact: true })).toBeVisible();
+    await expect(cardReader(page)).toBeVisible();
     await page.goForward();
     await expect(page.getByRole('dialog', { name: 'Библиотека игры', exact: true })).toBeVisible();
     await shot(page, `10-forward-Library-${width}`);
-    const previewAfterForward = await page.getByLabel('Предпросмотр', { exact: true }).count();
+    const previewAfterForward = await cardReader(page).count();
     await page.goBack();
     await expect.poll(() => new URL(page.url()).hash).toBe('#/game');
     await shot(page, `11-return-from-Library-${width}`);
     expect(previewAfterForward, 'leaving the game via Forward should dismiss its preview').toBe(0);
-    await expect(page.getByLabel('Предпросмотр', { exact: true })).toHaveCount(0);
+    await expect(cardReader(page)).toHaveCount(0);
   });
 }
 

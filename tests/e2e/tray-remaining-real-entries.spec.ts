@@ -1,3 +1,4 @@
+import { cardReader, showSheetCards } from './card-reader-helpers';
 import { test, expect, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { remainingTrayWorld, type RemainingTrayCase } from '../fixtures/remainingTrayWorld';
@@ -40,11 +41,11 @@ for (const width of [1180,390]) for (const kind of ['siphon','combo','countdown'
     await shot(page, `${kind}-${width}-source`);
     await page.getByLabel('Окружение мастера', { exact: true }).getByRole('button', { name: fixture.macroLabel, exact: true }).first().click();
   } else {
-    const tabs = page.getByLabel('Разделы листа персонажа'); await tabs.getByRole('button', { name: kind === 'siphon' ? 'Карты' : kind === 'combo' ? 'Свойства' : 'Оружие', exact: true }).click();
+    await showSheetCards(page);
     const sheet = page.getByLabel('Персонаж игрока', { exact: true });
     if (kind === 'combo') await sheet.getByRole('button', { name: fixture.sourceName, exact: true }).click();
     else await sheet.locator('.dh-list-item').filter({ hasText: fixture.sourceName }).first().click();
-    const preview = page.getByLabel('Предпросмотр', { exact: true }); await expect(preview).toBeVisible();
+    const preview = cardReader(page); await expect(preview).toBeVisible();
     await shot(page, `${kind}-${width}-source`); await preview.getByRole('button', { name: fixture.macroLabel, exact: true }).first().click();
   }
   const tray = await acceptTray(page), select = tray.getByRole('combobox', { name: 'Вариант способности', exact: true });
@@ -88,20 +89,21 @@ for (const width of [1180,390]) test(`real Risk It All button, fixed pool and re
 });
 for (const width of [1180,390]) test(`real beastform activation and alias attack/damage at ${width}`, async ({ page }) => {
   const fixture = await open(page, 'beastform', width); const sheet = page.getByLabel('Персонаж игрока', { exact: true });
-  const before = await saved(page), entry = sheet.getByRole('button', { name: 'Управление звериной формой', exact: true }); await entry.click();
-  const preview = page.getByLabel('Предпросмотр', { exact: true }), panel = preview.getByRole('region', { name: 'Звериная форма', exact: true });
+  const before = await saved(page), entry = sheet.getByRole('button', { name: 'Звериная форма', exact: true }); await entry.click();
+  const preview = cardReader(page), panel = preview.getByRole('region', { name: 'Звериная форма', exact: true });
   await panel.getByRole('button', { name: 'Звериная форма', exact: true }).click();
   const picker = page.getByRole('dialog', { name: 'Выбор: Звериная форма', exact: true }); await picker.getByRole('option', { name: /^Водный разведчик/ }).click(); await picker.getByRole('button', { name: /^(Выбрать|Выбрано)$/ }).click();
-  await panel.getByRole('button', { name: 'Форма', exact: true }).click(); await expect(panel.getByRole('button', { name: 'Выйти', exact: true })).toBeVisible(); await preview.getByRole('button', { name: 'Закрыть предпросмотр', exact: true }).click();
-  await expect(entry).toContainText('Активна: Водный разведчик'); await page.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Оружие', exact: true }).click();
-  const alias = sheet.locator('.dh-list-item').filter({ hasText: 'Водный разведчик: атака' }); await expect(alias).toBeVisible(); await expect(alias.getByRole('button', { name: /^Снять/ })).toHaveCount(0); await shot(page, `beastform-${width}-source`);
+  await panel.getByRole('button', { name: 'Форма', exact: true }).click(); await expect(panel.getByRole('button', { name: 'Выйти', exact: true })).toBeVisible(); await preview.getByRole('button', { name: 'Закрыть карту', exact: true }).click();
+  await expect(entry).toContainText('Водный разведчик'); await showSheetCards(page);
+  await sheet.locator('.dh-list-item').filter({ hasText: 'Водный разведчик: атака' }).click();
+  const alias = cardReader(page); await expect(alias).toBeVisible(); await expect(alias.getByRole('button', { name: /^Снять оружие/ })).toHaveCount(0); await shot(page, `beastform-${width}-source`);
   await alias.getByRole('button', { name: 'Атака', exact: true }).click(); let tray = await acceptTray(page); await expect(tray.getByLabel('Итоговая формула', { exact: true })).toContainText('2d12'); await shot(page, `beastform-${width}-attack`);
   expect((await saved(page)).rollLog).toHaveLength(0); await tray.getByRole('button', { name: 'Бросить', exact: true }).click(); await expect.poll(async () => (await saved(page)).rollLog.length).toBe(1);
   await tray.getByRole('button', { name: 'Закрыть панель броска', exact: true }).click(); await alias.getByRole('button', { name: 'Урон', exact: true }).click(); tray = await acceptTray(page);
   const formula = await tray.getByLabel('Итоговая формула', { exact: true }).textContent(); expect(formula).toMatch(/d[468]/); expect(formula).not.toContain('2d12'); await shot(page, `beastform-${width}-damage`);
   await tray.getByRole('button', { name: 'Бросить', exact: true }).click(); await expect.poll(async () => (await saved(page)).rollLog.length).toBe(2);
   const after = await saved(page); expect(after.rollLog[0].actorId).toBe(fixture.actorId); expect(after.rollLog[1].actorId).toBe(fixture.actorId); expect(after.rollLog.map((roll: any) => roll.type).sort()).toEqual(['action','damage']); expect(after.characters.entities[fixture.actorId].stress.marked).toBe(1);
-  await tray.getByRole('button', { name: 'Закрыть панель броска', exact: true }).click(); await page.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Свойства', exact: true }).click(); await entry.click(); await panel.getByRole('button', { name: 'Выйти', exact: true }).click();
+  await tray.getByRole('button', { name: 'Закрыть панель броска', exact: true }).click(); await showSheetCards(page); await entry.click(); await panel.getByRole('button', { name: 'Выйти', exact: true }).click();
   expect((await saved(page)).characters.entities[fixture.actorId].weapons).toEqual(before.characters.entities[fixture.actorId].weapons);
   if (output) writeFileSync(`${output}/beastform-${width}-result.json`, JSON.stringify({ formula, rolls: after.rollLog, characterId: fixture.actorId, characters: after.characters.order.length }, null, 2));
 });

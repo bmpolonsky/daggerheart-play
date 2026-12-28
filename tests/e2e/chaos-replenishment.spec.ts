@@ -1,3 +1,4 @@
+import { cardReader, showSheetCards } from './card-reader-helpers';
 import { expect, test, type Page } from '@playwright/test';
 import { createPopulatedGameDocument, filledCharacterName, importGameDocument } from './filled-game-helpers';
 import { openGmGame } from './game-route-helpers';
@@ -15,9 +16,9 @@ async function openChaosPreview(page: Page, fullStress = false) {
   await importGameDocument(page, document, 'chaos-replenishment.dhgame');
   await page.getByLabel('Участники сцены').locator('.player-roster__item').filter({ hasText: filledCharacterName }).first().click();
   const sheet = page.getByLabel('Персонаж игрока');
-  await page.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Карты', exact: true }).click();
+  await showSheetCards(page);
   await sheet.locator('.dh-list-item').filter({ hasText: 'Высвобождение хаоса' }).click();
-  return page.getByRole('complementary', { name: 'Предпросмотр', exact: true });
+  return cardReader(page);
 }
 
 test('Chaos preview Stress link replenishes only this card and visibly refuses a second charge at full tokens', async ({ page }) => {

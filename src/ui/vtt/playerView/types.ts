@@ -1,8 +1,16 @@
+import type { ComponentChildren } from 'preact';
 import type { TraitId } from '../../../domain/rules/types';
 import type { PlayerActivationQueueItem } from '../../../services/PlayerActivationQueueService';
 import type { PlayerPresence } from '../../../services/PlayerPresenceService';
 
 export type TableViewRole = 'player' | 'gm';
+export interface CharacterCardSections {
+  mobile: boolean;
+  deckButton: ComponentChildren;
+  expanded: boolean;
+  toggle: () => void;
+  content: ComponentChildren;
+}
 export type PlayerSheetSectionId = 'overview' | 'traits' | 'actions' | 'features' | 'cards' | 'gear';
 export type SharedToolsTab = 'scenes' | 'characters' | 'combat' | 'cards' | 'library' | 'notes' | 'handouts' | 'names' | 'npc' | 'settings';
 

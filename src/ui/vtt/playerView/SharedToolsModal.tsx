@@ -1,4 +1,5 @@
 /** @jsxImportSource preact */
+import { localPlayerMode } from '../../../app/routing';
 import { contentAccessForGame } from '../../../domain/content/access';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { Backpack, BookOpen, ExternalLink, GitBranch, House, Layers, PawPrint, Swords, Trees, User, Users, X } from 'lucide-react';
@@ -154,7 +155,7 @@ export function SharedToolsModal({
 
   return (
     <Dialog aria-label="Библиотека игры" className={`player-tools-modal__panel ${activeTab === 'settings' ? 'play-settings' : activeTab === 'library' ? 'play-catalog' : ''}`} onClose={close}>
-        <header className="player-tools-modal__header">
+        <header className={localPlayerMode ? 'player-tools-modal__header player-tools-modal__header--local' : 'player-tools-modal__header'}>
           {standalone ? <strong>Справочник</strong> : (
             <WorkspaceNav variant="primary" label="Разделы библиотеки" active={activeTab}
               items={tabs.map(item => ({ id: item, label: toolTabLabel(item), onSelect: () => changeTab(item) }))}
@@ -165,6 +166,10 @@ export function SharedToolsModal({
               )}
             />
           )}
+          {localPlayerMode && <IconButton variant="ghost" title="Открыть в новой вкладке" aria-label="Открыть в новой вкладке"
+            onClick={() => window.open(window.location.href, '_blank', 'noopener,noreferrer')}>
+            <ExternalLink size={16} />
+          </IconButton>}
           <IconButton autoFocus variant="ghost" type="button" title="Закрыть" aria-label="Закрыть библиотеку" onClick={close}>
             <X size={18} aria-hidden="true" />
           </IconButton>
@@ -246,7 +251,7 @@ function SharedToolsPlayerCharacterTabHost({ characterId }: { characterId: strin
         <EmptyState
           tone="transparent"
           title="Персонаж не выбран"
-          body="Выберите своё место игрока, чтобы открыть лист персонажа."
+          body={localPlayerMode ? 'Выберите героя в меню «Мои персонажи» на листе.' : 'Выберите своё место игрока, чтобы открыть лист персонажа.'}
         />
       </section>
     );

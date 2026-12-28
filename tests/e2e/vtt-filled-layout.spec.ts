@@ -88,7 +88,7 @@ test.describe('filled VTT layout regressions', () => {
     const desktopRosterItem = page.getByLabel('Участники сцены').locator('.player-roster__item').filter({ hasText: filledCharacterName }).first();
     await desktopRosterItem.click({ position: { x: 18, y: 28 } });
     const sheet = page.getByLabel('Персонаж игрока');
-    const sectionRail = page.getByLabel('Разделы листа персонажа');
+    const cardList = sheet.getByRole('button', { name: 'Карты и способности', exact: true });
     await expect(sheet.locator('.player-sheet-section')).toHaveCount(6);
     const hopePips = sheet.getByRole('group', { name: 'Надежда', exact: true }).getByRole('button');
     await expect(hopePips).toHaveCount(filledCharacterResources.hope.max);
@@ -117,7 +117,11 @@ test.describe('filled VTT layout regressions', () => {
     const desktopScroll = await sheet.evaluate((element) => ({ client: element.clientHeight, scroll: element.scrollHeight }));
     expect(desktopScroll.scroll).toBeGreaterThan(desktopScroll.client + 400);
     const rootTopBefore = (await rect(root)).y;
-    await sectionRail.getByRole('button', { name: 'Карты' }).click();
+    await expect(cardList).toHaveAttribute('aria-expanded', 'true');
+    await cardList.click();
+    await expect(sheet.locator('#player-sheet-card-list')).toBeHidden();
+    await cardList.click();
+    await expect(sheet.locator('#player-sheet-domain-cards')).toBeVisible();
     await page.waitForTimeout(350);
     expect(await page.evaluate(() => ({
       document: document.scrollingElement?.scrollTop ?? 0,
@@ -136,7 +140,9 @@ test.describe('filled VTT layout regressions', () => {
       const container = element.closest('[aria-label="Персонаж игрока"]')?.getBoundingClientRect();
       return Boolean(container && card.top >= container.top && card.bottom <= container.bottom);
     })).toBe(true);
-    await sectionRail.getByRole('button', { name: 'Инвентарь' }).click();
+    const inventory = sheet.locator('#player-sheet-gear');
+    await inventory.scrollIntoViewIfNeeded();
+    await expect(inventory).toBeInViewport();
     await expect.poll(() => sheet.evaluate((element) => element.scrollTop)).toBeGreaterThan(600);
 
     await page.setViewportSize({ width: 390, height: 844 });

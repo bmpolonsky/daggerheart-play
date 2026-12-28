@@ -1,4 +1,5 @@
 /** @jsxImportSource preact */
+import { localPlayerMode } from '../../app/routing';
 import { GripHorizontal, Hand, LoaderCircle, Search, RotateCcw, Users, X } from 'lucide-react';
 import type { ComponentChildren } from 'preact';
 import { createPortal } from 'preact/compat';
@@ -32,6 +33,7 @@ export type MiniDiceTrayBonusMode = 'duality' | 'd20' | 'mixed';
 type MiniDualityRollOptions = ActionComposerRollOptions & { manualModifier?: number };
 
 type MiniDiceLauncherProps = {
+  handToggle?: ComponentChildren;
   composer?: ComponentChildren;
   openRequest?: number;
   onOpenTray?: () => void;
@@ -52,7 +54,7 @@ type MiniDiceLauncherProps = {
   onDualityRoll?: (roll: { rollType: PlayerRollType; trait?: TraitId | null; options: MiniDualityRollOptions; publication?: RollPublication }) => void;
 };
 
-export function MiniDiceLauncher({ composer, openRequest = 0, onOpenTray, actorName, actorControl, onOpenCharacterRoll, selectedActorKind = null, role, onSearch, activationRaised = false, activationRequestCount = 0, canRequestActivation = false, rollPending = false, rollDisabled = false, onActivationToggle, onRosterOpen, onRoll, onDualityRoll }: MiniDiceLauncherProps) {
+export function MiniDiceLauncher({ handToggle, composer, openRequest = 0, onOpenTray, actorName, actorControl, onOpenCharacterRoll, selectedActorKind = null, role, onSearch, activationRaised = false, activationRequestCount = 0, canRequestActivation = false, rollPending = false, rollDisabled = false, onActivationToggle, onRosterOpen, onRoll, onDualityRoll }: MiniDiceLauncherProps) {
   const launcherMode = resolveMiniDiceLauncherMode({ role, selectedActorKind });
   const [open, setOpen] = useState(false);
   const [dismissed, setDismissed] = useState(false);
@@ -175,6 +177,7 @@ export function MiniDiceLauncher({ composer, openRequest = 0, onOpenTray, actorN
         >
           <Search size={17} aria-hidden="true" />
         </IconButton>
+        {handToggle}
       </div>
       <IconButton
         className={`mini-dice-launcher__quick mini-dice-launcher__quick--${launcherMode}`}
@@ -191,7 +194,7 @@ export function MiniDiceLauncher({ composer, openRequest = 0, onOpenTray, actorN
         </span>
       </IconButton>
       <div className="mini-dice-launcher__right-actions">
-        {role === 'player' && (
+        {role === 'player' && !localPlayerMode && (
           <IconButton
             className="mini-dice-launcher__hand"
             variant={activationRaised ? 'primary' : 'ghost'}
@@ -220,7 +223,7 @@ export function MiniDiceLauncher({ composer, openRequest = 0, onOpenTray, actorN
             {activationRequestCount > 0 && <Badge size="xs" tone="gold">{activationRequestCount}</Badge>}
           </IconButton>
         )}
-        <PersonalAudio />
+        {!localPlayerMode && <PersonalAudio />}
       </div>
       {open && (
       <DiceTraySurface title={composer ? 'Бросок' : `${actorName}: ${isDualityRoll ? 'Дуальность' : 'Кости'}`} onClose={closeTray}
@@ -308,14 +311,14 @@ export function MiniDiceLauncher({ composer, openRequest = 0, onOpenTray, actorN
             Бросить
           </Button>
         </div>
-        <Checkbox
+        {!localPlayerMode && <Checkbox
           className="mini-dice-launcher__private"
           size="sm"
           boxPosition="start"
           label="Приватный бросок"
           checked={privateRoll}
           onChange={(event) => setPrivateRoll(event.currentTarget.checked)}
-        />
+        />}
         </>}
       </DiceTraySurface>
       )}
