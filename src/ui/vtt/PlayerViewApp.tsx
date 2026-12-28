@@ -98,7 +98,11 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
   const [searchOpen, setSearchOpen] = useState(false);
   const [rosterRequestId, setRosterRequestId] = useState(0);
   const [routedUi, setRoutedUi] = useState(() => parseRoutedPlayerViewState(currentRoutePathname(), role));
-  const [sharedToolsEditorDirty, setSharedToolsEditorDirty] = useState(false);
+  // Back can arrive between the first edit and a passive effect reattaching the route listener.
+  const sharedToolsEditorDirty = useRef(false);
+  const setSharedToolsEditorDirty = useCallback((dirty: boolean) => {
+    sharedToolsEditorDirty.current = dirty;
+  }, []);
   const acceptedRouteUrlRef = useRef(typeof window === 'undefined' ? '' : locationSignature());
   const quickToolsOpen = role === 'gm' && routedUi.toolsOpen && (routedUi.toolsTab === 'npc' || routedUi.toolsTab === 'names');
   const [playerCharacterBuilderOpen, setPlayerCharacterBuilderOpen] = useState(false);
@@ -211,7 +215,7 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
     const syncRouteState = (event?: Event) => {
       if (event && consumeMobilePreviewHistory(event)) return;
       const nextUrl = locationSignature();
-      if (event && sharedToolsEditorDirty && nextUrl !== acceptedRouteUrlRef.current && !window.confirm('Отменить несохранённые изменения?')) {
+      if (event && sharedToolsEditorDirty.current && nextUrl !== acceptedRouteUrlRef.current && !window.confirm('Отменить несохранённые изменения?')) {
         window.history.pushState({}, '', acceptedRouteUrlRef.current);
         return;
       }
@@ -229,7 +233,7 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
       window.removeEventListener('popstate', syncRouteState);
       window.removeEventListener('hashchange', syncRouteState);
     };
-  }, [desktopLayout, role, sharedToolsEditorDirty]);
+  }, [desktopLayout, role]);
 
   useEffect(() => {
     if (role !== 'player' || !currentRoutePathname().startsWith('/library') || locationSignature() !== acceptedRouteUrlRef.current) return;

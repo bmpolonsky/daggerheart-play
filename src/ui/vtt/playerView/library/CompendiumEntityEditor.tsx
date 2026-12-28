@@ -2,7 +2,7 @@
 import { assetIdFromReference, worldAssetImageSource } from '../../../../domain/game/assetReferences';
 import { p2pSessionService } from '../../../../services/serviceRegistry';
 import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useLayoutEffect, useMemo, useState } from 'preact/hooks';
 import type { EditableContentCollectionKey, EditableRawContent, RawAdversaryFeature } from '../../../../domain/content/types';
 import { cleanCustomContentDraft, createCustomContentDraft, validateCustomContentDraft, type CustomContentDraft } from '../../../../domain/content/customContentDraft';
 import { ADVERSARY_TYPES, DAMAGE_TYPE_LABELS, DOMAIN_LABELS, DOMAIN_NAMES, RANGE_OPTIONS, TRAIT_LABELS, adversaryTypeLabel } from '../../../../domain/rules/constants';
@@ -46,8 +46,8 @@ export function CompendiumEntityEditor({ target, onClose, onDirtyChange, onSaved
   const dirty = JSON.stringify(draft) !== baseline;
   const name = text(draft.name ?? draft.title);
 
-  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
-  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
+  useLayoutEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
+  useLayoutEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
   const setField = (key: string, value: unknown) => {
     setNotice(null);
