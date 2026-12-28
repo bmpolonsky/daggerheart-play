@@ -63,10 +63,22 @@ for (const width of [1024, 390]) {
     await button(library, 'Изображения').click();
     await button(library, 'Сетка').press('Enter');
     await fits(library);
+    // A keyboard user may reach the close control before passive effects run.
+    await page.evaluate(() => {
+      const focusClose = new MutationObserver(() => {
+        const close = document.querySelector<HTMLButtonElement>('[aria-label="Просмотр изображения"] button[aria-label="Закрыть просмотр"]');
+        if (close) {
+          focusClose.disconnect();
+          close.focus();
+        }
+      });
+      focusClose.observe(document.body, { childList: true, subtree: true });
+    });
     await button(library, 'Увеличить ' + name).press('Enter');
     const zoom = page.getByRole('dialog', { name: 'Просмотр изображения' });
     await expect(zoom.getByRole('img')).toBeVisible();
-    await button(zoom, 'Закрыть просмотр').press('Escape');
+    await expect(button(zoom, 'Закрыть просмотр')).toBeFocused();
+    await page.keyboard.press('Escape');
     await expect(zoom).toHaveCount(0);
     await expect(button(library, 'Увеличить ' + name)).toBeFocused();
     await tab('Сцены');

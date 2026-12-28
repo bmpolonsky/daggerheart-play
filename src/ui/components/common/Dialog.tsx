@@ -1,6 +1,6 @@
 import type { KeyboardEvent } from 'react';
 import { createPortal } from 'preact/compat';
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import styles from './Dialog.module.css';
 
 type UiNode = any;
@@ -19,7 +19,9 @@ export interface DialogProps {
 export function Dialog({ 'aria-label': ariaLabel, title, actions, children, className = '', onClose, priority = false }: DialogProps) {
   const shellRef = useRef<HTMLElement>(null);
 
-  useEffect(() => {
+  // Capture the opener before a fast keyboard interaction can move focus
+  // into the portal. Initial focus still waits until the next frame.
+  useLayoutEffect(() => {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const frame = window.requestAnimationFrame(() => {
       const shell = shellRef.current;
