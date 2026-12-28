@@ -229,7 +229,7 @@ test.describe('filled VTT layout regressions', () => {
     const collections = workspace.getByRole('combobox', { name: 'Коллекции справочника' });
     await expectInsideViewport(page, primarySelect);
     await expectInsideViewport(page, collections);
-    expect((await rect(primarySelect)).height).toBeGreaterThanOrEqual(36);
+    expect((await rect(primarySelect)).height).toBeGreaterThanOrEqual(44);
     const contextNav = collections.locator('../..');
     expect((await rect(contextNav)).height).toBeGreaterThanOrEqual(48);
     expect((await rect(collections)).height).toBeGreaterThanOrEqual(44);
@@ -238,6 +238,11 @@ test.describe('filled VTT layout regressions', () => {
     await expectNoOverlap(collections, body);
     for (const section of ['Сцены', 'Настройки', 'Справочник']) {
       await selectWorkspaceOption(workspace, 'Разделы библиотеки', section);
+      if (section === 'Настройки') {
+        const settings = workspace.getByRole('combobox', { name: 'Разделы настроек' });
+        await expectInsideViewport(page, settings);
+        expect((await rect(settings)).height).toBeGreaterThanOrEqual(44);
+      }
     }
     for (const collection of ['Звероформы', 'Правила']) {
       await selectWorkspaceOption(workspace, 'Коллекции справочника', collection);

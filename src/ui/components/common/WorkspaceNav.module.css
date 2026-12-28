@@ -14,6 +14,8 @@
   .rail { padding:6px 14px; }
 }
 .narrow { flex:1; min-width:0; position:relative; }
+/* WebKit uses the native 24px menu height if only min-height is specified. */
+.narrow select { height:var(--dh-field-height); }
 .primary .narrow svg { position:absolute; left:4px; top:50%; transform:translateY(-50%); pointer-events:none; }
 .primary .narrow select { background:transparent; font-size:1.12rem; font-weight:800; padding-left:28px; appearance:none; cursor:pointer; }
 .primary .narrow select option { background:var(--dh-ink-900); }
