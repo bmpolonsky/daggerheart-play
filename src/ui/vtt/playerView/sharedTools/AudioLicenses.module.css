@@ -19,4 +19,6 @@
   margin: 12px 0 24px;
 }
 .credits strong { color: var(--dh-paper-100); }
-.credits a { color: var(--dh-primary-bg); text-underline-offset: 3px; }
+.version { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.version a, .credits a { color: var(--dh-primary-bg); text-underline-offset: 3px; }
+.license { white-space: nowrap; }

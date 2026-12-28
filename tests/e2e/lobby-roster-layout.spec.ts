@@ -5,12 +5,16 @@ import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 import { readStoredGameState } from './persistence-helpers';
 
 for (const viewport of [
-  { width: 2048, height: 901 },
+  { width: 2048, height: 889 },
+  { width: 1440, height: 900 },
+  { width: 1280, height: 720 },
+  { width: 320, height: 568 },
   { width: 1024, height: 640 },
   { width: 390, height: 844 },
-  { width: 844, height: 390 }
+  { width: 844, height: 390 },
+  { width: 568, height: 320 }
 ]) {
-  test(`imported 26-player lobby can scroll and open the game at ${viewport.width}x${viewport.height}`, async ({ page }, info) => {
+  test(`imported 26-player lobby can scroll and open the game at ${viewport.width}x${viewport.height}`, async ({ page, browserName }, info) => {
     test.setTimeout(60_000);
     await page.setViewportSize(viewport);
     await openGmGame(page);
@@ -28,32 +32,41 @@ for (const viewport of [
     }
     await expect(rows).toHaveCount(26);
     await expect(page.getByText('QA все поддерживаемые подклассы', { exact: true })).toBeVisible();
+    const roster = page.getByRole('group', { name: 'Список игроков' });
+    const add = page.getByRole('button', { name: 'Добавить', exact: true });
+    const change = page.getByRole('button', { name: 'Сменить', exact: true });
+    const lastSeat = rows.last();
+    await expect(open).toBeInViewport({ ratio: 1 });
+    await expect(add).toBeInViewport({ ratio: 1 });
+    await expect(change).toBeInViewport({ ratio: 1 });
+    const action = await open.boundingBox();
+    await add.click();
+    await expect(rows).toHaveCount(27);
+    await expect(lastSeat).toBeInViewport({ ratio: 1 });
+    await lastSeat.getByRole('textbox').fill('Временный игрок');
+    await lastSeat.getByRole('combobox').selectOption({ index: 1 });
+    await expect(lastSeat.getByRole('combobox')).not.toHaveValue('');
+    await lastSeat.getByRole('button', { name: 'Удалить игрока Временный игрок' }).click();
+    await expect(rows).toHaveCount(26);
+    await rows.first().scrollIntoViewIfNeeded();
     await page.screenshot({ path: info.outputPath('lobby-before-scroll.png') });
-    await info.attach('lobby-scroll-metrics', { body: JSON.stringify(await page.locator('.role-entry').evaluate(el => {
-      const result = [];
-      for (let node: Element | null = el; node; node = node.parentElement) {
-        const box = node.getBoundingClientRect();
-        result.push({ name: node.className, height: box.height, client: node.clientHeight, scroll: node.scrollHeight, overflow: getComputedStyle(node).overflowY });
-      }
-      return result;
-    }), null, 2), contentType: 'application/json' });
-    // Use a real wheel gesture: locator.click() alone can programmatically scroll
-    // overflow:hidden ancestors and conceal a broken human navigation path.
-    await page.mouse.move(viewport.width / 2, viewport.height / 2);
+    const box = (await roster.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.wheel(0, 10000);
-    await expect(rows.last()).toBeInViewport();
-    await expect(open).toBeInViewport();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
-    if (viewport.width > 920) {
-      expect(await page.evaluate(() => scrollY)).toBe(0);
-      expect(await page.locator('.role-entry').evaluate(el => el.scrollTop)).toBeGreaterThan(0);
-    } else {
-      expect(await page.locator('.role-entry').evaluate(el => el.scrollTop)).toBe(0);
-      expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
-    }
+    await expect(lastSeat).toBeInViewport({ ratio: 1 });
+    expect(await roster.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    expect(await roster.evaluate(el => el.scrollWidth)).toBe(await roster.evaluate(el => el.clientWidth));
+    expect(await open.boundingBox()).toEqual(action);
+    await expect(add).toBeInViewport({ ratio: 1 });
+    await expect(change).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => [scrollY, document.documentElement.scrollWidth, document.documentElement.scrollHeight]))
+      .toEqual([0, viewport.width, viewport.height]);
+    await lastSeat.getByRole('button').focus();
+    await page.keyboard.press(browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab');
+    await expect(open).toBeFocused();
     await page.screenshot({ path: info.outputPath('lobby-after-scroll.png') });
     await expect.poll(async () => Object.values((await readStoredGameState(page)).sceneTable.participants).filter(seat => seat.role === 'player').length).toBe(26);
-    await open.click();
+    await page.keyboard.press('Enter');
     await expect(page.locator('[data-vtt-root]')).toBeVisible();
     expect(await page.evaluate(() => scrollY)).toBe(0);
     await page.reload();
@@ -61,9 +74,7 @@ for (const viewport of [
     // Returning and re-entering must keep the selected world and working scroll.
     await page.goto('/');
     await expect(rows).toHaveCount(26);
-    await page.mouse.move(viewport.width / 2, viewport.height / 2);
-    await page.mouse.wheel(0, 10000);
-    await expect(open).toBeInViewport();
+    await expect(open).toBeInViewport({ ratio: 1 });
     await open.click();
     await expect(page.locator('[data-vtt-root]')).toBeVisible();
   });

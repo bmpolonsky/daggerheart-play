@@ -124,18 +124,23 @@ test('audio credits open on demand under About, outside the Bard', async ({ page
   const library = await openGameLibrary(page);
   await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Настройки' }).click();
   await button('О приложении').click();
+  const source = library.getByRole('link', { name: 'Исходный код на GitHub' });
+  await expect(source).toBeVisible();
+  await expect(source).toHaveAttribute('href', 'https://github.com/bmpolonsky/daggerheart-play');
   const credits = library.locator('details').filter({ hasText: 'Лицензии звуков и музыки' });
   await expect(credits.locator('a').first()).toBeHidden();
   await credits.locator('summary').click();
   await expect(credits.locator('a')).toHaveCount(24);
   await expect(credits.locator('a[href*="/poema2/"]')).toBeVisible();
-  await expect(credits.getByText('Оригинал создан в Sound', { exact: false })).toHaveCount(12);
+  await expect(credits.locator('li')).toHaveCount(8);
+  for (const credit of await credits.locator('li').all()) {
+    await expect(credit.locator('a[href^="https://"]')).toHaveCount(3);
+  }
   await expect(credits.locator('a[href*="/sounds/"]')).toHaveCount(0);
   await expect(credits.getByText('CC0 1.0', { exact: true })).toHaveCount(1);
   await expect(credits.getByText(/Composed by Jonathan Shaw/)).toBeVisible();
-  await expect(credits.getByText(/созданы в Sound/)).toBeVisible();
-  for (const title of ['W2b-Hills', 'Rain-C-Lower', 'F3b-Calm']) await expect(credits).toContainText(title);
-  await expect(credits.getByText(/без изменений/)).toBeVisible();
+  await expect(credits).not.toContainText(/Sound|Окружение|W2b-Hills|Rain-C-Lower|F3b-Calm/);
+  await expect(credits).toContainText(/выровняли громкость.*MP3/);
   await page.screenshot({ path: info.outputPath('licenses.png') });
   await page.reload();
   await expect(credits.locator('summary')).toBeVisible();
