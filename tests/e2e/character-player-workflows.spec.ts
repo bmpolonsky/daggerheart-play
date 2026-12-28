@@ -82,7 +82,9 @@ async function importCharacterWorkflowFixture(gm: Page, configureCharacter?: (ch
 
 async function openCardSection(player: Page): Promise<Locator> {
   const sheet = player.getByLabel('Персонаж игрока');
-  await player.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Карты' }).click();
+  const list = sheet.getByRole('button', { name: 'Карты и способности', exact: true });
+  if (await list.getAttribute('aria-expanded') !== 'true') await list.click();
+  await expect(list).toHaveAttribute('aria-expanded', 'true');
   const zones = sheet.locator('.player-domain-card-zones');
   await expect(zones).toBeVisible();
   return zones;
@@ -255,16 +257,16 @@ test.describe('filled-game player character workflows', () => {
       // the row-wide hit target. Relative coordinates stay correct if WebKit
       // completes a late layout pass between asserting and clicking.
       await previewHitTarget.click({ position: { x: 30, y: 30 } });
-      const materialPreview = player.getByRole('complementary', { name: 'Предпросмотр', exact: true });
-      await expect(materialPreview.locator('.feed-domain-card').filter({ hasText: 'Заклинание 1' })).toBeVisible();
+      const materialPreview = player.locator('article[data-hand]');
+      await expect(materialPreview.locator('[data-layout]').filter({ hasText: 'Заклинание 1' })).toBeVisible();
       await expect(player.getByLabel('Чат игры').locator('.feed-domain-card')).toHaveCount(0);
-      const previewBox = await materialPreview.boundingBox();
-      expect(previewBox).not.toBeNull();
-      expect(Math.abs((previewBox?.y ?? 0) + (previewBox?.height ?? 0) / 2 - 450)).toBeLessThan(2);
-      expect(previewBox?.height ?? 900).toBeLessThan(900 * 0.8);
+      // C keeps the reader above the dock while the sheet stays usable.
+      await expectInsideViewport(player, materialPreview, 0);
+      await expectAbove(materialPreview, player.getByRole('region', { name: 'Карты персонажа' }));
+      expect(await rect(materialPreview)).toMatchObject({ width: 308, height: 489 });
       await previewHitTarget.click({ position: { x: 3, y: 3 } });
-      await expect(materialPreview.locator('.feed-domain-card').filter({ hasText: 'Заклинание 1' })).toBeVisible();
-      await materialPreview.getByRole('button', { name: 'Закрыть предпросмотр' }).click();
+      await expect(materialPreview.locator('[data-layout]').filter({ hasText: 'Заклинание 1' })).toBeVisible();
+      await materialPreview.getByRole('button', { name: 'Закрыть карту' }).click();
       await expect(materialPreview).toHaveCount(0);
 
       await cardRow(hand, 'Заклинание 1').click();
@@ -347,7 +349,7 @@ test.describe('filled-game player character workflows', () => {
       const hand = zones.getByRole('region', { name: 'Рука карт доменов' });
       const tokenCard = cardRow(hand, 'Заклинание 3');
       await tokenCard.click();
-      const preview = player.getByRole('complementary', { name: 'Предпросмотр', exact: true });
+      const preview = player.locator('article[data-hand]');
       const tokenTrack = preview.getByRole('group', { name: 'Жетоны карты Заклинание 3' });
       await expect(tokenTrack).toBeVisible();
       await expect(tokenCard.getByTitle('Настроить трекер для «Заклинание 3»')).toHaveCount(0);
@@ -419,33 +421,50 @@ test.describe('filled-game player character workflows', () => {
       const zones = await openCardSection(player);
       await cardRow(zones.getByRole('region', { name: 'Рука карт доменов' }), 'Заклинание 1').locator('.player-domain-card-thumb').click();
 
-      const preview = player.getByRole('dialog', { name: 'Предпросмотр' });
+      const preview = player.locator('article[data-hand]');
       await expect(preview).toBeVisible();
       await expect(preview).toContainText('Заклинание 1');
       await expect(player.locator('[data-vtt-root]')).toHaveClass(/player-view--mobile-sheet/);
       await expect(player.getByLabel('Чат игры').locator('.feed-domain-card')).toHaveCount(0);
-      const box = await preview.boundingBox();
-      expect(box).toMatchObject({ x: 0, y: 0, width: 390, height: 844 });
-      await preview.getByRole('button', { name: 'Закрыть предпросмотр' }).click();
+      // On the sheet C centers a fixed card above the bottom navigation.
+      await expectInsideViewport(player, preview, 0);
+      expect(await rect(preview)).toMatchObject({ x: 41, width: 308, height: 489, bottom: 844 - 77 });
+      await preview.getByRole('button', { name: 'Закрыть карту' }).click();
       await expect(preview).toHaveCount(0);
 
       await player.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Свойства' }).click();
       const sheet = player.getByLabel('Персонаж игрока');
-      await expect(sheet.getByRole('region', { name: 'Свойства: Класс' })).toContainText('Знание школы');
-      await expect(sheet.getByRole('region', { name: 'Свойства: Родословная' })).toContainText('Наследие');
-      await expect(sheet.getByRole('region', { name: 'Свойства: Остальное' })).toContainText('Личная клятва');
-      const featureHeights = await sheet.locator('.player-sheet-feature-group .dh-list-item').evaluateAll((items) => items.map((item) => item.getBoundingClientRect().height));
-      expect(featureHeights.every((height) => height <= 48)).toBe(true);
-      await sheet.getByRole('region', { name: 'Свойства: Класс' }).getByRole('button', { name: 'Знание школы' }).click();
+      const features = sheet.locator('#player-sheet-features');
+      const rows = features.locator('.dh-list-item');
+      await expect(rows).toHaveCount(3);
+      // The compact list now identifies each source in its own subtitle.
+      for (const [name, source] of [
+        ['Знание школы', 'Волшебник'],
+        ['Наследие', 'Родословная'],
+        ['Личная клятва', 'Особенность']
+      ]) {
+        const entry = features.getByRole('button', { name, exact: true });
+        await expect(entry).toBeVisible();
+        await expect(entry).toContainText(source);
+      }
+      // 16px padding plus two lines of text and the gap total 49.42px.
+      const compact = await rows.evaluateAll(items => items.every((item, index) => {
+        const box = item.getBoundingClientRect();
+        return box.height >= 44 && box.height <= 50
+          && item.scrollWidth <= item.clientWidth && item.scrollHeight <= item.clientHeight
+          && (index === 0 || items[index - 1].getBoundingClientRect().bottom <= box.top);
+      }));
+      expect(compact).toBe(true);
+      await features.getByRole('button', { name: 'Знание школы', exact: true }).click();
       await expect(preview.getByTitle('Настроить трекер для «Знание школы»')).toBeVisible();
-      await preview.getByRole('button', { name: 'Закрыть предпросмотр' }).click();
+      await preview.getByRole('button', { name: 'Закрыть карту' }).click();
 
       await player.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Инвентарь' }).click();
       await player.getByLabel('Персонаж игрока').getByRole('button', { name: /Деньги/ }).click();
       await expect(preview).toContainText('Деньги');
-      await expect(preview.getByLabel('Редактировать деньги')).toBeVisible();
-      await expect(player.getByLabel('Чат игры').getByLabel('Редактировать деньги')).toHaveCount(0);
-      await preview.getByRole('button', { name: 'Закрыть предпросмотр' }).click();
+      await expect(preview.getByRole('spinbutton', { name: 'Горсти', exact: true })).toBeEditable();
+      await expect(player.getByLabel('Чат игры').getByRole('spinbutton', { name: 'Горсти', exact: true })).toHaveCount(0);
+      await preview.getByRole('button', { name: 'Закрыть карту' }).click();
       await player.getByLabel('Персонаж игрока').getByRole('button', { name: 'Малое зелье выносливости' }).click();
       await expect(preview.getByRole('button', { name: 'Использовать' })).toBeVisible();
       const uses = preview.getByRole('group', { name: 'Осталось' });
@@ -455,9 +474,10 @@ test.describe('filled-game player character workflows', () => {
       await expect(uses.getByRole('button', { name: 'Осталось 2 из 2' })).toHaveAttribute('aria-pressed', 'false');
       await expect(player.getByLabel('Персонаж игрока').locator('.dh-list-item').filter({ hasText: 'Малое зелье выносливости' })).toContainText('1/2');
 
-      await preview.getByRole('button', { name: 'Закрыть предпросмотр' }).click();
+      await preview.getByRole('button', { name: 'Закрыть карту' }).click();
       await player.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Оружие' }).click();
-      await sheet.locator('#player-sheet-actions .dh-list-item').first().getByRole('button', { name: 'Атака', exact: true }).click();
+      await sheet.locator('#player-sheet-actions .dh-list-item').first().click();
+      await preview.getByRole('button', { name: 'Атака', exact: true }).click();
       const roll = player.getByRole('region', { name: 'Подготовка броска', exact: true });
       await expect(roll).toHaveCount(1);
       await expect(roll.getByLabel('Итоговая формула', { exact: true })).toBeVisible();
@@ -488,7 +508,7 @@ test.describe('filled-game player character workflows', () => {
       const hand = zones.getByRole('region', { name: 'Рука карт доменов' });
       const tokenCard = cardRow(hand, 'Заклинание 3');
       await tokenCard.click();
-      const preview = gm.getByRole('complementary', { name: 'Предпросмотр', exact: true });
+      const preview = gm.locator('article[data-hand]');
       const tokenTrack = preview.getByRole('group', { name: 'Жетоны карты Заклинание 3' });
 
       await tokenTrack.getByRole('button', { name: 'Жетоны карты Заклинание 3 3 из 3' }).click();
@@ -750,8 +770,9 @@ test.describe('filled-game player character workflows', () => {
       );
       await sheet.getByRole('button', { name: 'Добавить состояние', exact: true }).click();
 
-      await player.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Характеристики' }).click();
       const heading = sheet.locator('#player-sheet-traits h3');
+      await heading.scrollIntoViewIfNeeded();
+      await expect(heading).toBeInViewport();
       await expect(heading).toContainText('Характеристики');
       await expect(heading).toContainText('опыт');
       const headingParts = await Promise.all([
