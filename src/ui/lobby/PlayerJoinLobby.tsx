@@ -1,7 +1,6 @@
 /** @jsxImportSource preact */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { LobbyArtwork, LobbyBrand } from './LobbyArtwork';
-import { MonitorPlay } from 'lucide-react';
 import { useStream } from '../../core/hooks/useStream';
 import { connectionDiagnosticHint } from '../../domain/p2p/diagnosticReport';
 import { playerSeatAvailability } from '../../domain/p2p/playerSeatAvailability';
@@ -92,13 +91,18 @@ export function PlayerJoinLobby({ onBackToLobby, onEnterPlayerRoom, roomId, base
         </Toolbar>
         <div className="player-join-lobby">
           <Surface className="role-entry__card player-join-lobby__seats" aria-label="Игроки комнаты">
-            <SectionHeader title="Игроки" subtitle={joinStatus} actions={<MonitorPlay size={20} aria-hidden="true" />} />
+            <SectionHeader
+              title="Игроки"
+              subtitle={<span role="status">{joinStatus}</span>}
+              actions={<P2PHealthIndicator role="player" placement="chronicle" />}
+            />
             <div className="player-join-lobby__seat-list">
               {visiblePlayerSeats.map((seat) => {
                 const character = characterForSeat(seat, characterEntities);
                 return (
                   <ChoiceCard
                     selected={selectedSeatId === seat.id}
+                    aria-pressed={selectedSeatId === seat.id}
                     key={seat.id}
                     type="button"
                     onClick={() => setSelectedSeatId(seat.id)}
@@ -126,7 +130,6 @@ export function PlayerJoinLobby({ onBackToLobby, onEnterPlayerRoom, roomId, base
             )}
           </Surface>
         </div>
-        <P2PHealthIndicator role="player" />
       </div>
     </section>
   );

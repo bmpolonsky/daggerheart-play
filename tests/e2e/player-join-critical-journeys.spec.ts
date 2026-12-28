@@ -58,3 +58,60 @@ test('before a snapshot the player lobby remains waiting rather than claiming an
   await expect(lobby.getByText('Получаем список игроков', { exact: true })).toBeVisible();
   await expect(lobby.getByRole('button', { name: 'Войти в игру', exact: true })).toHaveCount(0);
 });
+
+test('long player roster scrolls between the header and enter action', async ({ browser, browserName }, info) => {
+  test.setTimeout(60000);
+  const relay = await createIsolatedDeterministicP2PRelay(browser, ['roster-gm', 'roster-player']);
+  const [gm, player] = relay.clients.map(client => client.page);
+  try {
+    await openSharedGmGame(gm, 'ROSTER');
+    const library = await openGameLibrary(gm);
+    await library.getByRole('button', { name: 'Настройки', exact: true }).click();
+    await library.getByLabel('Разделы настроек').getByRole('button', { name: 'Игроки', exact: true }).click();
+    const add = library.getByRole('button', { name: 'Добавить игрока', exact: true });
+    for (let i = 0; i < 28; i++) await add.click();
+    await player.goto('/#/join/ROSTER');
+    const panel = player.getByLabel('Игроки комнаты');
+    const seats = panel.getByRole('button', { name: /Персонаж не назначен/ });
+    const enter = panel.getByRole('button', { name: 'Войти в игру' });
+    const diagnostics = player.getByRole('button', { name: /Открыть диагностику соединения/ });
+    await expect(seats).toHaveCount(28, { timeout: 15000 });
+    await expect(panel.getByRole('status')).toHaveText('Данные игры получены.');
+    await diagnostics.focus();
+    await player.keyboard.press('Enter');
+    const dialog = player.getByRole('dialog', { name: 'Диагностика соединения' });
+    await expect(dialog.getByRole('button', { name: 'Закрыть', exact: true })).toBeFocused();
+    await player.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(diagnostics).toBeFocused();
+    const list = panel.locator('.player-join-lobby__seat-list');
+    for (const [width, height] of [[320, 568], [390, 844], [844, 390], [1440, 900]]) {
+      await player.setViewportSize({ width, height });
+      await seats.first().scrollIntoViewIfNeeded();
+      await expect(seats.first()).toBeInViewport();
+      await expect(enter).toBeInViewport({ ratio: 1 });
+      await expect(diagnostics).toBeInViewport({ ratio: 1 });
+      const box = (await list.boundingBox())!;
+      const trigger = (await diagnostics.boundingBox())!;
+      const action = (await enter.boundingBox())!;
+      expect(trigger.y + trigger.height).toBeLessThanOrEqual(box.y);
+      expect(box.y + box.height).toBeLessThanOrEqual(action.y);
+      await player.mouse.move(0, 0);
+      await player.screenshot({ path: info.outputPath('roster-' + width + '.png'), animations: 'disabled' });
+      await player.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await player.mouse.wheel(0, 5000);
+      await expect(seats.last()).toBeInViewport({ ratio: 1 });
+      expect(await list.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+      expect(await enter.boundingBox()).toEqual(action);
+      expect(await player.evaluate(() => [scrollY, document.documentElement.scrollHeight,
+        document.documentElement.scrollWidth])).toEqual([0, height, width]);
+    }
+    await seats.last().press('Space');
+    await expect(seats.last()).toHaveAttribute('aria-pressed', 'true');
+    // macOS WebKit uses Option+Tab to include buttons in keyboard navigation.
+    await player.keyboard.press(browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab');
+    await expect(enter).toBeFocused();
+    await player.keyboard.press('Enter');
+    await expect(player.locator('[data-vtt-root]')).toBeVisible();
+  } finally { await relay.close(); }
+});
