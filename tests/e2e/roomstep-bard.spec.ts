@@ -396,7 +396,8 @@ test('Bard library keeps scene first and GM preview private across 40 tracks', a
     expect(await status(player)).toEqual([]);
     const library = await openGameLibrary(gm);
     await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Сцены' }).click();
-    await library.getByRole('button', { name: 'Из хранилища' }).last().click();
+    await library.getByLabel('Параметры сцены').getByRole('button', { name: 'Музыка', exact: true }).click();
+    await library.getByRole('button', { name: 'Выбрать трек', exact: true }).click();
     const chooser = gm.getByRole('dialog', { name: 'Выбор файла мира' });
     await expect(chooser.getByRole('checkbox')).toHaveCount(0);
     await gm.screenshot({ path: info.outputPath('Bard-Single.png') });
@@ -503,7 +504,10 @@ test('Roomstep keeps GM, guest and standalone Compendium independent across same
     await expect(standalone.locator('[data-vtt-root]')).toHaveCount(0);
     expect(await readWorld()).toEqual(saved);
     await gm.reload();
-    await expect(gm.getByLabel('Заметки кампании')).toHaveValue('GM-CROSS-4501');
+    const notesArea = gm.getByRole('dialog', { name: 'Библиотека игры' });
+    await expect(notesArea.getByLabel('Заметки кампании')).toContainText('GM-CROSS-4501');
+    await notesArea.getByRole('button', { name: 'Править', exact: true }).click();
+    await expect(notesArea.getByRole('textbox', { name: 'Заметки кампании' })).toHaveValue('GM-CROSS-4501');
     await checkGm();
     await guest.reload();
     await expect(guest.locator('.player-view--player')).toBeVisible();

@@ -27,9 +27,19 @@ for (const width of [525, 1180]) {
     const review = wizard.getByRole('group', { name: 'Шаг: Проверка', exact: true });
     await expect(wizard.getByRole('button', { name: 'Применить повышение', exact: true })).toBeEnabled();
     if (!before) {
-      for (const stat of await review.locator('.inline-stat').all()) {
-        const gap = await stat.evaluate(element => { const a=element.querySelector('span')!.getBoundingClientRect(), b=element.querySelector('strong')!.getBoundingClientRect(); return b.left-a.right; });
-        expect(gap).toBeGreaterThanOrEqual(5);
+      const stats = review.locator('.inline-stat');
+      await expect(stats.locator('span')).toHaveText(['Уровень', 'Мастерство', 'Пороги', 'Карты']);
+      await expect(stats.locator('strong')).toHaveText(['1 → 2', '2', '7 / 14 → 8 / 15', '1/1']);
+      for (const stat of await stats.all()) {
+        const label = stat.locator('span');
+        const value = stat.locator('strong');
+        await expect(label).toBeInViewport();
+        await expect(value).toBeInViewport();
+        const a = (await label.boundingBox())!;
+        const b = (await value.boundingBox())!;
+        expect(b.y - (a.y + a.height)).toBeGreaterThanOrEqual(4);
+        expect(Math.abs(a.x - b.x)).toBeLessThan(1);
+        expect(await stat.evaluate(e => [e, ...e.children].every(item => item.scrollWidth <= item.clientWidth + 1))).toBe(true);
       }
       expect(await wizard.evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
     }
