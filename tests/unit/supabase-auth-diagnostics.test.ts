@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConnectionDiagnostics } from '../../src/services/p2p/ConnectionDiagnostics';
 import { ensureSupabaseGuestSignedIn } from '../../src/services/supabaseClient';
 const client = vi.hoisted(() => ({ auth: {
-  getUser: vi.fn(), signOut: vi.fn(async () => ({ error: null })),
+  initialize: async () => ({ error: null }), getUser: vi.fn(), signOut: vi.fn(async () => ({ error: null })),
   signInAnonymously: vi.fn(async () => ({ data: { user: { is_anonymous: true } }, error: null })),
   onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } })
 }, realtime: { setAuth: async () => undefined } }));

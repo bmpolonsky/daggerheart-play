@@ -122,6 +122,16 @@ test('reopening the invitation offline reports the saved guest check before room
   await page.goto('/#/join/ABC123');
   const lobby = page.getByLabel('Лобби игрока');
   await expect(lobby).toContainText('Вход в комнату Roomstep. HTTP 503');
+  // Hold the legacy Supabase Web Lock across reload. The pinned guest SDK
+  // uses no custom lock and should reach the real fetch boundary anyway.
+  const holder = await context.newPage();
+  await holder.goto('/');
+  await holder.evaluate(() => new Promise<void>(resolve => {
+    void navigator.locks.request('lock:daggerheart-supabase-player', () => {
+      resolve();
+      return new Promise<void>(() => {});
+    });
+  }));
   await context.route('**/auth/v1/user*', route => { checks++; return route.abort(); });
   await page.reload();
   await expect(lobby).toContainText('Проверка входа в Supabase. Сетевая ошибка');
@@ -131,6 +141,61 @@ test('reopening the invitation offline reports the saved guest check before room
     id: 'auth-session', status: 'failed', errorCode: 'network_error'
   }));
   expect(report.journal).toContainEqual(expect.objectContaining({ operation: 'roomstep-open', httpStatus: 503 }));
+  expect(report.journal).toContainEqual(expect.objectContaining({
+    operation: 'auth-get-user', phase: 'failed', errorCode: 'network_error'
+  }));
+  expect(report.journal).toContainEqual(expect.objectContaining({
+    operation: 'auth-post-signup', phase: 'succeeded', httpStatus: 200
+  }));
   expect(JSON.stringify(report)).not.toMatch(/PRIVATE|ABC123|127\.0\.0\.1/);
   expect({ logins, opens, checks }).toEqual({ logins: 1, opens: 1, checks: 1 });
 });
+
+for (const expired of [false, true]) {
+  test(`returning guest retries after a stalled ${expired ? 'refresh POST' : 'user GET'} without reloading`, async ({ page, context }) => {
+    test.setTimeout(45000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const user = { id: 'private-fixture', is_anonymous: true };
+    const session = { access_token: 'private-access', refresh_token: 'private-refresh', user, expires_in: 3600, token_type: 'bearer' };
+    await page.addInitScript(({ session, expired }) => {
+      localStorage.setItem('daggerheart-supabase-player', JSON.stringify({
+        ...session, expires_at: Math.floor(Date.now() / 1000) + (expired ? -60 : 3600)
+      }));
+    }, { session, expired });
+    let signups = 0, refreshes = 0, users = 0, opens = 0;
+    await context.route('**/auth/v1/signup*', route => { signups++; return route.abort(); });
+    await context.route('**/auth/v1/token*', route => {
+      refreshes++;
+      if (expired && refreshes === 1) return;
+      return route.fulfill({ json: session });
+    });
+    await context.route('**/auth/v1/user*', route => {
+      users++;
+      if (!expired && users === 1) return;
+      return route.fulfill({ json: user });
+    });
+    await context.route('**/functions/v1/roomstep', route => {
+      opens++;
+      return route.fulfill({ status: 503, json: { error: 'server_error' } });
+    });
+    await page.goto('/#/join/ABC123');
+    const dialog = await openDiagnostics(page);
+    const hint = dialog.getByLabel('Состояние подключения').getByRole('status');
+    await expect(hint).toContainText('Нет ответа', { timeout: 19000 });
+    const report = JSON.parse(await dialog.locator('.player-tools-technical-report').innerText());
+    expect(report.session.connectionDiagnostics).toContainEqual(expect.objectContaining({
+      id: 'auth-session', status: 'timed-out', errorCode: 'timeout'
+    }));
+    expect(opens).toBe(0);
+    const operation = expired ? 'auth-post-refresh' : 'auth-get-user';
+    await expect.poll(async () => {
+      const data = JSON.parse(await dialog.locator('.player-tools-technical-report').innerText());
+      return data.journal;
+    }).toContainEqual(expect.objectContaining({ operation, phase: 'timed-out', errorCode: 'timeout' }));
+    expect(JSON.stringify(report)).not.toMatch(/private-|ABC123|127\.0\.0\.1|refresh_token|local-test-only/);
+    await dialog.getByRole('button', { name: 'Закрыть', exact: true }).click();
+    await page.getByRole('button', { name: 'Повторить подключение' }).click();
+    await expect.poll(() => opens, { timeout: 9000 }).toBe(1);
+    expect({ signups, refreshes, users }).toEqual({ signups: 0, refreshes: expired ? 2 : 0, users: expired ? 1 : 2 });
+  });
+}

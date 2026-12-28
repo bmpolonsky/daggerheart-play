@@ -6,7 +6,7 @@ import { ConnectionDiagnostics } from '../../src/services/p2p/ConnectionDiagnost
 import { createTestP2PSession, installTimerWindow, ScriptedP2PNetwork } from './helpers';
 
 const auth = vi.hoisted(() => ({
-  getUser: vi.fn(), getSession: vi.fn(), signInAnonymously: vi.fn(),
+  initialize: async () => ({ error: null }), getUser: vi.fn(), getSession: vi.fn(), signInAnonymously: vi.fn(),
   onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } })
 }));
 vi.mock('@supabase/supabase-js', () => ({ createClient: () => ({ auth }) }));

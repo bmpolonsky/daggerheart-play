@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { guestAuthFetch } from './guestAuthFetch';
 import { Store } from '../core/store/Store';
 import type { SupabaseSessionConfig } from '../domain/p2p/supabaseSession';
 import type { ConnectionDiagnostics } from './p2p/ConnectionDiagnostics';
@@ -51,8 +52,13 @@ export async function readSupabaseAccessToken(
 
 export async function ensureSupabaseGuestSignedIn(config: SupabaseSessionConfig, diagnostics?: ConnectionDiagnostics): Promise<void> {
   ensureClients(config);
-  const checkSession = async () => {
-    const result = await guestClient!.auth.getUser();
+  const guest = guestClient!.auth;
+  const checkSession = async (signal?: AbortSignal) => {
+    // getUser also waits for SDK initialization. Check cancellation between
+    // recovery and GET so an expired attempt cannot start a second request.
+    await guest.initialize();
+    signal?.throwIfAborted();
+    const result = await guest.getUser();
     // Missing/expired credentials can legitimately fall through to anonymous sign-in.
     // Transport/server failures cannot be repaired by creating another guest session.
     if (result.error && result.error.name !== 'AuthSessionMissingError' && result.error.status !== 401
@@ -62,10 +68,10 @@ export async function ensureSupabaseGuestSignedIn(config: SupabaseSessionConfig,
   const current = await (diagnostics ? diagnostics.run('auth-session', checkSession) : checkSession());
   if (current.data.user?.is_anonymous && !current.error) return;
   const signIn = async (signal?: AbortSignal) => {
-    await guestClient!.auth.signOut({ scope: 'local' });
+    await guest.signOut({ scope: 'local' });
     if (signal?.aborted) throw Object.assign(new Error('cancelled'), { code: 'cancelled' });
     // The auth SDK cannot cancel an in-flight sign-in. Do not retry automatically.
-    const result = await guestClient!.auth.signInAnonymously();
+    const result = await guest.signInAnonymously();
     if (result.error || !result.data.user?.is_anonymous) throw result.error ?? Object.assign(new Error('anonymous_sign_in_failed'), { code: 'auth_failed' });
     return result;
   };
@@ -166,6 +172,7 @@ function ensureClients(config: SupabaseSessionConfig): void {
       }
     });
     guestClient = createClient(config.url, config.publishableKey, {
+      global: { fetch: guestAuthFetch },
       auth: {
         persistSession: true,
         autoRefreshToken: true,

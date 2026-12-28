@@ -128,6 +128,10 @@ export function createSafeDiagnosticReport(session: P2PSessionState, now: number
 export function technicalJournalOperationLabel(event: TechnicalJournalEntry): string {
   switch (event.area) {
     case 'network':
+      if (event.operation === 'auth-get-user') return 'Supabase GET /user';
+      if (event.operation === 'auth-post-refresh') return 'Supabase POST /token';
+      if (event.operation === 'auth-post-signup') return 'Supabase POST /signup';
+      if (event.operation === 'auth-post-logout') return 'Supabase POST /logout';
       if (event.operation === 'roomstep-sync') return 'Синхронизация Roomstep';
       if (event.operation === 'roomstep-file') return 'Получение файла Roomstep';
       return CONNECTION_STAGE_LABELS[event.operation];
