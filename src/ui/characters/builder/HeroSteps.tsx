@@ -42,6 +42,6 @@ export function HeroSteps<T extends keyof typeof icons>({ steps, current, onStep
       <span role="status" className={error ? styles.warning : ''}>{status || 'Изменения сохраняются на устройстве'}</span>
       {status && <Button variant="ghost" size="sm" onClick={() => setReset(true)} iconBefore={<RotateCcw size={14} />}>Начать заново</Button>}
     </footer>
-    {reset && <ConfirmDialog title="Начать заново?" body={level ? 'Выбранные улучшения будут удалены. Уровень героя останется прежним.' : 'Введённые данные этого черновика будут удалены. Готовые герои сохранятся.'} confirmLabel="Начать заново" onCancel={() => setReset(false)} onConfirm={() => {setReset(false);onReset();}} />}
+    {reset && <ConfirmDialog className={styles.prompt} title="Начать заново?" body={level ? 'Выбранные улучшения будут удалены. Уровень героя останется прежним.' : 'Введённые данные этого черновика будут удалены. Готовые герои сохранятся.'} confirmLabel="Начать заново" onCancel={() => setReset(false)} onConfirm={() => {setReset(false);onReset();}} />}
   </nav>;
 }

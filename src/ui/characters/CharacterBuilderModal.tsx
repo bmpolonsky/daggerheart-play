@@ -179,7 +179,7 @@ export function CharacterBuilderModal({
           error={builder.saved.error || !!blocked} status={builder.saved.error ? builder.saved.status : blocked || builder.saved.status}
           onReset={() => { setReading(''); setQuery(''); setHiddenChoicePreviewKey(''); setFromSummary(false); builder.reset(); }} />
         {incoming && (
-          <Dialog className={styles.swap} aria-label="Заменить карту?" title={<h3>Какую карту заменить?</h3>} onClose={() => setReplacement('')}>
+          <Dialog className={`${styles.prompt} ${styles.swap}`} aria-label="Заменить карту?" title={<h3>Какую карту заменить?</h3>} onClose={() => setReplacement('')}>
             <p>Вместо неё герой получит «{incoming.name}».</p>
             {fields.selectedCardIds.map((id, index) => (
               <Button key={id} size="action" iconBefore={<ArrowLeftRight size={16} />} onClick={() => selectCard(incoming.id, id)}>
@@ -189,9 +189,9 @@ export function CharacterBuilderModal({
             <Button variant="ghost" onClick={() => setReplacement('')}>Отмена</Button>
           </Dialog>
         )}
-        {pending && <ConfirmDialog title={pending.title} body={pending.body} confirmLabel="Продолжить" destructive={false}
+        {pending && <ConfirmDialog className={styles.prompt} title={pending.title} body={pending.body} confirmLabel="Продолжить" destructive={false}
           onCancel={() => setPending(null)} onConfirm={() => { pending.apply(); setPending(null); }} />}
-        {discard && <ConfirmDialog title="Закрыть без сохранения?" body="Последние изменения черновика не сохранены." confirmLabel="Закрыть" onCancel={() => setDiscard(false)} onConfirm={onCancel} />}
+        {discard && <ConfirmDialog className={styles.prompt} title="Закрыть без сохранения?" body="Последние изменения черновика не сохранены." confirmLabel="Закрыть" onCancel={() => setDiscard(false)} onConfirm={onCancel} />}
 
         <div className="cinematic-builder-panel dh-scroll" role="region" aria-label="Шаг создания героя">
           <header className="cinematic-builder-stage" aria-label="Сводка героя">

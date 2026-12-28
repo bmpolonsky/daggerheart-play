@@ -145,11 +145,16 @@
 .shell :global(.dh-choice-grid--media) .option > :global(.dh-choice-card) > img { height:74px; }
 .shell :global(.cinematic-builder-choice-detail-copy) strong { text-transform:none; line-height:1.2; }
 
+/* On phones the backdrop stretches ordinary workspaces to the viewport. */
+.prompt:global(.dh-dialog) {
+  place-self:center;
+  width:min(420px,calc(100vw - 32px));
+  grid-auto-rows:max-content;
+  overflow:auto;
+}
 .swap:global(.dh-dialog) {
-  width:min(420px,100%);
   background:var(--dh-surface-rail);
   color:var(--dh-text-body);
-  overflow:auto;
   gap:10px;
 }
 .swap h3, .swap p { margin:0; }

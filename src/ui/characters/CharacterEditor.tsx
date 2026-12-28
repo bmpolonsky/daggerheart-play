@@ -829,7 +829,7 @@ function LevelUpPanel({
               setStep(next);
             } else goNext();
           }} />
-        {discard && <ConfirmDialog title="Выйти без сохранения?" body="Не удалось сохранить черновик повышения." confirmLabel="Выйти" onCancel={() => setDiscard(false)} onConfirm={onClose} />}
+        {discard && <ConfirmDialog className={styles.prompt} title="Выйти без сохранения?" body="Не удалось сохранить черновик повышения." confirmLabel="Выйти" onCancel={() => setDiscard(false)} onConfirm={onClose} />}
         <div className="cinematic-builder-panel dh-scroll" role="region" aria-label="Шаг повышения уровня">
           <header className="cinematic-builder-stage" aria-label="Сводка повышения уровня">
             <div className="cinematic-builder-stage-art">

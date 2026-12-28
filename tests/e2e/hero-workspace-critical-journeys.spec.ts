@@ -155,7 +155,10 @@ for (const width of [390, 1366]) test(`inspect choices without changing the hero
   await incoming.click();
   const swap = page.getByRole('dialog', { name: 'Заменить карту?' });
   await expect(swap).toContainText(title);
-  await click(swap, original[1]);
+  const replace = swap.getByRole('button', { name: original[1], exact: true });
+  await expect(replace).toBeInViewport();
+  expect((await replace.boundingBox())!.height).toBeLessThan(100);
+  await replace.click();
   const expected = [...original.filter((_, i) => i !== 1), title].sort();
   expect((await selected.allTextContents()).sort()).toEqual(expected);
   await page.reload();
