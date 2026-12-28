@@ -1,13 +1,12 @@
 /** @jsxImportSource preact */
-import { Clapperboard, Plus } from 'lucide-react';
+import { Clapperboard } from 'lucide-react';
 import { useEffect, useState } from 'preact/hooks';
 import type { SceneTableState } from '../../../../domain/rules/types';
 import { sceneTableService } from '../../../../services/serviceRegistry';
-import { Badge } from '../../../components/common/Badge';
-import { Button } from '../../../components/common/Button';
+import { AssetImage, WorkspaceBrowser } from '../../../components/common';
 import { EmptyState } from '../../../components/common/EmptyState';
 import { ListItem } from '../../../components/common/ListItem';
-import { Toolbar } from '../../../components/common/Toolbar';
+import { publicAssetUrl } from '../../../../domain/content/publicAssets';
 import { SceneEditorRow } from './SceneEditorRow';
 
 export function SharedToolsScenesTab({
@@ -35,30 +34,23 @@ export function SharedToolsScenesTab({
 
   return (
     <section className="player-tools-section player-tools-scenes-section">
-      <Toolbar className="player-tools-section-actions" aria-label="Действия со сценами">
-        <Button variant="primary" size="sm" type="button" iconBefore={<Plus size={15} aria-hidden="true" />} onClick={createScene}>
-          Новая сцена
-        </Button>
-      </Toolbar>
-      <div className="player-tools-master-detail">
+      <WorkspaceBrowser title="Сцены" createLabel="Новая сцена" onCreate={createScene}
+        selected={selectedScene?.id} back="Все сцены" list={open => (
         <nav className="player-tools-master-detail__list" aria-label="Список сцен">
           {scenes.map((scene) => (
             <ListItem
               className={selectedScene?.id === scene.id ? 'dh-is-selected' : ''}
               key={scene.id}
               title={scene.name || 'Без названия'}
-              subtitle={scene.music.title || undefined}
-              leftAccessory={<Clapperboard size={17} aria-hidden="true" />}
-              rightAccessory={sceneTable.liveSceneId === scene.id
-                ? <Badge tone="gold">У игроков</Badge>
-                : sceneTable.activeSceneId === scene.id
-                  ? <Badge tone="neutral">Рабочая</Badge>
-                  : undefined}
-              onClick={() => selectScene(scene.id)}
+              subtitle={[sceneTable.liveSceneId === scene.id && 'У игроков', sceneTable.activeSceneId === scene.id && 'Рабочая', scene.music.title].filter(Boolean).join(' / ')}
+              leftAccessory={scene.backgroundAssetId || scene.backgroundUrl
+                ? <AssetImage className="scene-index-art" src={scene.backgroundAssetId ? `asset:${scene.backgroundAssetId}` : publicAssetUrl(scene.backgroundUrl)} alt="" />
+                : <Clapperboard size={17} aria-hidden="true" />}
+              onClick={() => { selectScene(scene.id); open(); }}
             />
           ))}
         </nav>
-        <div className="player-tools-master-detail__detail">
+      )}>
           {selectedScene ? (
             <SceneEditorRow
               key={selectedScene.id}
@@ -66,13 +58,13 @@ export function SharedToolsScenesTab({
               assets={sceneTable.assets}
               canDelete={scenes.length > 1}
               isActive={sceneTable.activeSceneId === selectedScene.id}
+              liveName={sceneTable.scenes[sceneTable.liveSceneId ?? '']?.name}
               isLive={sceneTable.liveSceneId === selectedScene.id}
             />
           ) : (
             <EmptyState tone="transparent" icon={<Clapperboard size={20} />} title="Создайте первую сцену" />
           )}
-        </div>
-      </div>
+      </WorkspaceBrowser>
     </section>
   );
 }

@@ -1,7 +1,7 @@
 .dialog, .fullPreview {
   grid-template-rows: auto minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);
-  background: var(--dh-ink-900);
+  background: var(--dh-surface-base);
   padding: 0;
   gap: 0;
 }
@@ -28,12 +28,12 @@
   border-bottom: 1px solid var(--dh-border);
 }
 .header > div:first-child { min-width: 0; flex: 1; }
-.header h2 { margin: 0; font-size: 1.2rem; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.header h2 { margin: 0; color: var(--dh-text-heading); font-size: 1.2rem; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .title { display: flex; align-items: center; gap: 10px; }
-.title svg, .importZone > svg { color: var(--dh-chrome-accent); }
+.title svg, .importZone > svg { color: var(--dh-text-label); }
 .views > button { gap: 8px; }
 .saved { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: .78rem; color: var(--dh-paper-100); overflow-wrap: anywhere; }
-.saved svg { flex: none; color: var(--dh-chrome-accent); }
+.saved svg { flex: none; color: var(--dh-text-label); }
 .workspace { min-height: 0; display: grid; grid-template-columns: clamp(316px, 25vw, 368px) minmax(0, 1fr); }
 .workspace .settings {
   min-height: 0;
@@ -55,11 +55,11 @@
 .styleField { min-width: 0; }
 .format { display: grid; gap: 6px; }
 .format button { padding-inline: 3px; }
-.format > span { font-size: .68rem; font-weight: 950; text-transform: uppercase; color: var(--dh-paper-muted); }
+.format > span { font-size: var(--dh-font-caption); font-weight: 760; text-transform: uppercase; color: var(--dh-text-label); }
 .format button span, .modes button span { display: flex; align-items: center; justify-content: center; gap: 7px; }
 .modes button span { padding-block: 4px; gap: 5px; }
 .modes > button { border-radius: var(--dh-radius); padding-inline: 0; }
-.modes button[aria-pressed=true] svg, .format button[aria-pressed=true] svg { color: var(--dh-chrome-accent); }
+.modes button[aria-pressed=true] svg, .format button[aria-pressed=true] svg { color: var(--dh-text-label); }
 .sketchFiles, .handoff { display: grid; gap: 9px; border-top: 1px solid var(--dh-border); padding-top: 14px; }
 .sketchFiles { gap: 8px; }
 .sketchOutput { display: flex; align-items: center; gap: 8px; }
@@ -73,15 +73,15 @@
   border: 1px dashed var(--dh-border-strong);
   border-radius: var(--dh-radius);
 }
-.importZone svg { color: var(--dh-chrome-accent); }
-.importZone:is(:focus-within, [data-dragging=true]) { background: var(--dh-control-active); border-color: var(--dh-chrome-accent); outline: none; }
+.importZone svg { color: var(--dh-text-label); }
+.importZone:is(:focus-within, [data-dragging=true]) { background: var(--dh-control-active); border-color: var(--dh-text-label); outline: none; }
 .importZone small { color: var(--dh-paper-muted); font-size: .75rem; line-height: 1.4; }
-.canvasStage[data-dragging=true] .blank { background: var(--dh-glass-strong); color: var(--dh-chrome-accent); }
+.canvasStage[data-dragging=true] .blank { background: var(--dh-glass-strong); color: var(--dh-text-label); }
 .stage {
   min-height: 0;
   overflow: auto;
   background-color: var(--dh-ink-950);
-  background-image: radial-gradient(var(--dh-border) .8px, transparent .9px);
+  background-color: var(--dh-surface-rail);
   background-size: 16px 16px;
 }
 .canvasPanel, .sketch, .resultPanel { height: 100%; min-height: 398px; }
@@ -142,7 +142,7 @@
 .gallery .thumbnail { position: relative; flex: 0 0 84px; height: 60px; overflow: hidden; padding: 2px; grid-template-rows: minmax(0, 1fr); }
 .thumbnail[aria-pressed=true] { outline: 2px solid var(--dh-chrome-accent); }
 .thumbnail img { width: 100%; height: 100%; object-fit: cover; border-radius: 5px; }
-.thumbnail span { position: absolute; bottom: 3px; right: 4px; font-size: .7rem; padding: 1px 4px; background: var(--dh-ink-900); border-radius: 4px; color: var(--dh-paper-100); }
+.thumbnail span { position: absolute; bottom: 3px; right: 4px; font-size: .7rem; padding: 1px 4px; background: var(--dh-surface-base); border-radius: 4px; color: var(--dh-paper-100); }
 
 @media (max-height: 810px), (max-width: 1100px) {
   .workspace .settings { padding: 14px; gap: 14px; }
@@ -226,11 +226,11 @@
 }
 .sketch .shapeOptions { display: flex; justify-content: center; padding: 4px 0 8px; background: var(--dh-glass); }
 .utilities button { font-variant-numeric: tabular-nums; }
-.help { max-width: min(460px, 90vw); grid-template-rows: auto minmax(0, 1fr); background: var(--dh-ink-900); }
+.help { max-width: min(460px, 90vw); grid-template-rows: auto minmax(0, 1fr); background: var(--dh-surface-base); }
 .help h2 { font-size: 1.05rem; margin: 0; }
 .help dl { margin: 0; overflow: auto; }
 .help dl > div { display: grid; grid-template-columns: 36% 1fr; gap: 8px; padding-block: 8px; font-size: .84rem; }
-.help dt { color: var(--dh-chrome-accent); font-weight: 800; }
+.help dt { color: var(--dh-text-label); font-weight: 800; }
 .help dd { margin: 0; }
 /* Keep restored touch constraints visible until the user turns them off. */
 @media (min-width: 601px) and (not (any-pointer: coarse)) {
@@ -254,3 +254,25 @@
 
 .workspace .draftError { grid-column: 1 / -1; order: -3; }
 .workspace:has(.draftError) { grid-template-rows: auto minmax(0, 1fr); }
+.phoneNav { display:none; }
+.dialog .header h2 { font-size:var(--dh-font-section); }
+.dialog .workspace .settings { background:transparent; }
+@media(min-width:901px){
+  .dialog .workspace { margin-inline:auto; width:min(100%,1160px); grid-template-columns:minmax(326px,410px) minmax(0,1fr); gap:var(--dh-workspace-gap); padding:20px; }
+  .dialog .header { padding:24px var(--dh-workspace-pad); }
+  .dialog .header h2 { font-size:var(--dh-font-title); }
+}
+@media(max-width:900px){
+  .dialog:has(.phoneNav) { grid-template-rows:auto auto minmax(0,1fr); }
+  .dialog .phoneNav { display:flex; margin:10px 14px; gap:4px; }
+  .dialog .phoneNav button { flex:1; min-height:44px; }
+  .dialog .workspace { padding:12px 16px; gap:18px; }
+  .workspace[data-page="description"] :is(.stage,.handoff),
+  .workspace[data-page="result"] :is(.stage,.fields,.sketchFiles),
+  .workspace[data-page="sketch"] :is(.fields,.handoff,.sketchFiles) { display:none; }
+  .dialog .header h2 { font-size:var(--dh-font-copy); }
+}
+.generateControls { display:contents; }
+@media(max-width:900px){
+ .workspace:is([data-page="description"],[data-page="sketch"]) :is(.generateControls,.importZone) { display:none; }
+}

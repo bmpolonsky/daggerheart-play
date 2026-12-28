@@ -29,7 +29,7 @@ export function NpcGenerator() {
   return (
     <section className="player-tools-section" aria-label="Генератор NPC">
       <SectionHeader title="NPC" actions={<>
-        <Button size="sm" disabled={status !== 'ready'} iconBefore={<Dices size={15} aria-hidden="true" />} onClick={() => npcGeneratorService.regenerate()}>Сгенерировать</Button>
+        <Button variant="primary" size="sm" disabled={status !== 'ready'} iconBefore={<Dices size={15} aria-hidden="true" />} onClick={() => npcGeneratorService.regenerate()}>Новый NPC</Button>
         <IconButton size="sm" variant="ghost" disabled={!npc} title="Скопировать NPC целиком" aria-label="Скопировать NPC целиком" onClick={() => void copy()}><Copy size={15} aria-hidden="true" /></IconButton>
       </>} />
       {status === 'loading' && <div role="status"><Notice>Загружаю родословные и сообщества…</Notice></div>}

@@ -7,6 +7,7 @@ export interface SegmentedControlOption<Value extends string = string> {
   value: Value;
   label: UiNode;
   disabled?: boolean;
+  iconLabel?: string;
 }
 
 export interface SegmentedControlProps<Value extends string = string> extends Omit<HTMLAttributes<HTMLDivElement>, 'onChange'> {
@@ -45,6 +46,8 @@ export function SegmentedControl<Value extends string = string>({
             type="button"
             className={`dh-segment ${styles.option} ${styles[size]} ${active ? `${styles.active} dh-is-active` : ''}`.trim()}
             aria-pressed={active}
+            title={option.iconLabel}
+            aria-label={option.iconLabel}
             disabled={option.disabled}
             onClick={() => onChange(option.value)}
           >

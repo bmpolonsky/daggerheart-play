@@ -6,7 +6,7 @@
   justify-content: space-between;
   gap: 10px;
   border-radius: var(--dh-radius-sm);
-  color: var(--dh-paper-100);
+  color: var(--dh-text-label);
   font: inherit;
   cursor: pointer;
 }
@@ -18,7 +18,7 @@
 .sm {
   min-height: 28px;
   gap: 7px;
-  font-size: 0.7rem;
+  font-size: var(--dh-font-dense);
 }
 
 .row {

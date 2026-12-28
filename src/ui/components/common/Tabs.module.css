@@ -33,7 +33,7 @@
   border: 1px solid transparent;
   border-radius: var(--dh-radius-sm);
   background: transparent;
-  color: var(--dh-paper-muted);
+  color: var(--dh-text-label);
   padding: 0 11px;
   font: inherit;
   font-size: 0.76rem;
@@ -56,14 +56,14 @@
 
 .active {
   border-color: transparent;
-  background: rgba(150, 119, 75, 0.34);
-  color: #fff7e7;
+  background: var(--dh-surface-selected);
+  color: var(--dh-text-heading);
 }
 
 .equal .button {
   flex: 1 1 0;
   min-height: 34px;
-  border-radius: 999px;
+  border-radius: var(--dh-radius-sm);
   background: transparent;
   font-size: 0.7rem;
   font-weight: 760;
@@ -71,7 +71,7 @@
 
 .equal .button:hover:not(.active) {
   background: transparent;
-  color: rgba(255, 247, 231, 0.86);
+  color: var(--dh-text-label);
 }
 
 .equal .active {

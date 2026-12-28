@@ -37,9 +37,6 @@ interface CardWorkspaceProps {
   preludeHtml: string;
   descriptionHtml: string;
   spellcastHtml: string;
-  onExport: () => void;
-  isExporting: boolean;
-  exportError: string | null;
   stripMarkdownLinks: (value: string) => string;
   onRequestImageUploadFromPanel: () => void;
   onRequestDomainManager: () => void;
@@ -70,9 +67,6 @@ export function CardWorkspace({
   preludeHtml,
   descriptionHtml,
   spellcastHtml,
-  onExport,
-  isExporting,
-  exportError,
   stripMarkdownLinks,
   onRequestDomainManager,
 }: CardWorkspaceProps) {
@@ -117,9 +111,6 @@ export function CardWorkspace({
         isSubclass={isSubclass}
         selectedFeatureIndex={selectedFeatureIndex}
         features={features}
-        onExport={onExport}
-        isExporting={isExporting}
-        exportError={exportError}
         stripMarkdownLinks={stripMarkdownLinks}
         onRequestImageUpload={onRequestImageUploadFromPanel}
         onRequestDomainManager={onRequestDomainManager}

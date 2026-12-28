@@ -14,9 +14,9 @@
 .option {
   min-width: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--dh-radius-sm);
   background: transparent;
-  color: var(--dh-paper-muted);
+  color: var(--dh-text-label);
   font: inherit;
   font-weight: 760;
   letter-spacing: 0;
@@ -40,8 +40,8 @@
   font-size: 0.82rem;
 }
 
-.option:hover:not(:disabled) {
-  background: rgba(243, 234, 216, 0.08);
+.option:hover:not(:disabled):not(.active) {
+  background: var(--dh-action-hover);
   color: var(--dh-paper-100);
 }
 
@@ -54,16 +54,16 @@
 }
 
 .neutral .active {
-  background: rgba(243, 234, 216, 0.13);
+  background: var(--dh-surface-selected);
 }
 
 .gold .active {
-  background: rgba(216, 173, 83, 0.22);
-  color: #fff4d6;
+  background: var(--dh-control-active);
+  color: var(--dh-field-focus);
 }
 
 .option:disabled {
   cursor: default;
   opacity: 1;
-  color: var(--dh-paper-muted);
+  color: var(--dh-text-disabled);
 }

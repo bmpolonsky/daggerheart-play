@@ -7,12 +7,15 @@ import { contentService, encounterService, sceneTableService } from '../../../..
 import { ListDetailLayout } from '../../../components/common';
 import { LibraryDetailPanel } from './LibraryDetailPanel';
 import { buildLibraryEntries } from './libraryEntries';
+import { CatalogList } from './CatalogList';
 import { LibraryMiniCard } from './LibraryMiniCard';
 import type { LibraryEntry } from './libraryDetailTypes';
 import { CompendiumEntityEditor, type CompendiumEditorTarget } from './CompendiumEntityEditor';
 import { shouldRecoverLibraryFilters } from '../../../../domain/content/libraryPresentation';
 
 export function LibraryResults({
+  compact,
+  viewToggle,
   libraryView,
   standalone = false,
   editable = false,
@@ -28,6 +31,8 @@ export function LibraryResults({
   targetRule,
   targetCharacterId
 }: {
+  compact: boolean;
+  viewToggle?: import('preact').ComponentChildren;
   libraryView: ContentLibraryView;
   standalone?: boolean;
   editable?: boolean;
@@ -124,7 +129,19 @@ export function LibraryResults({
     return true;
   };
 
+  const selectEntry = (entry: LibraryEntry) => {
+    if (editorTarget && !leaveEditor()) return;
+    closedSearchContext.current = null;
+    setSelectedId(entry.id);
+    if (entry.routeSlug) onEntrySelectionChange?.(entry.routeSlug);
+  };
+
   return (
+    <>
+    <div className="result-tools">
+      <span role="status">{new Intl.NumberFormat('ru').format(entries.length)} {({one:'результат', few:'результата', many:'результатов'} as Record<string,string>)[new Intl.PluralRules('ru').select(entries.length)] ?? 'результатов'}</span>
+      {viewToggle}
+    </div>
     <ListDetailLayout
       className="player-library-workspace"
       listLabel="Записи компендиума"
@@ -133,7 +150,9 @@ export function LibraryResults({
       list={(
         <>
           {entries.length === 0 && <p className="player-tools-empty">Ничего не найдено.</p>}
-          {entries.map((entry) => (
+          {compact ? (
+            <CatalogList entries={entries} selectedId={selectedEntry?.id} onSelect={selectEntry} />
+          ) : entries.map((entry) => (
             <LibraryMiniCard
               body={entry.preview}
               imageUrl={entry.imageUrl}
@@ -142,12 +161,7 @@ export function LibraryResults({
               kicker={entry.kicker}
               stats={entry.listStats ?? entry.stats}
               title={entry.title}
-              onSelect={() => {
-                if (editorTarget && !leaveEditor()) return;
-                closedSearchContext.current = null;
-                setSelectedId(entry.id);
-                if (entry.routeSlug) onEntrySelectionChange?.(entry.routeSlug);
-              }}
+              onSelect={() => selectEntry(entry)}
             />
           ))}
         </>
@@ -183,5 +197,6 @@ export function LibraryResults({
         />
       )}
     />
+    </>
   );
 }

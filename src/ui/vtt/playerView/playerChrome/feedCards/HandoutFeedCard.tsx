@@ -21,6 +21,7 @@ export function HandoutFeedCard({ item, onPublish }: { item: TableFeedItem; onPu
       <div>
         <strong>{handout?.title ?? item.title}</strong>
         <p>{renderRulesText(handout?.body || item.body)}</p>
+        {canPublish && <p className="form-hint">В чат уйдёт отдельная копия. Удаление раздатки её не отзовёт.</p>}
         {canPublish && (
           <Button
             className="feed-handout-card__publish"

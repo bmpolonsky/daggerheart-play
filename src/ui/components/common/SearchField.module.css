@@ -20,10 +20,10 @@
 }
 
 .sm .control {
-  min-height: 34px;
-  font-size: 0.78rem;
+  min-height: var(--dh-field-compact);
+  font-size: var(--dh-font-dense);
 }
 
 .md .control {
-  min-height: 38px;
+  min-height: var(--dh-field-height);
 }

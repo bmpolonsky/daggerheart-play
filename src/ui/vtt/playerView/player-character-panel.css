@@ -1782,8 +1782,8 @@
 
 .player-roll-confirm {
   --dh-gold-400: #f0c96a;
-  --dh-paper-100: #f3ead8;
-  --dh-paper-muted: rgba(243, 234, 216, 0.7);
+  --dh-paper-100: var(--dh-text-body);
+  --dh-paper-muted: var(--dh-text-secondary);
   --dh-draggable-z-index: 360;
   width: min(354px, calc(100vw - 24px));
   max-height: calc(100vh - 90px);

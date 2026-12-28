@@ -265,9 +265,14 @@ test('a full asset store preserves the previous scene track across reload', asyn
   await page.goto('/#/game');
   const library = await openGameLibrary(page);
   await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Сцены' }).click();
-  const picker = library.locator('.player-tools-scene-music-picker').first();
-  const input = picker.locator('input[type=file]');
+  const music = library.getByLabel('Параметры сцены').getByRole('button', { name: 'Музыка' });
+  await music.click();
+  const picker = library.getByRole('region', { name: 'Музыка' });
+  const chooser = page.getByRole('dialog', { name: 'Выбор файла мира' });
+  const input = chooser.getByLabel('Загрузить файлы мира');
+  await picker.getByRole('button', { name: 'Выбрать трек' }).click();
   await input.setInputFiles(silentFile('Первый', 2));
+  await chooser.getByRole('button', { name: 'Выбрать Первый.wav' }).click();
   await expect(picker).toContainText('Первый.wav');
   await waitForStoredMarker(page, 'Первый.wav');
   await page.evaluate(() => {
@@ -277,13 +282,16 @@ test('a full asset store preserves the previous scene track across reload', asyn
       return put.apply(this, args);
     };
   });
+  const change = picker.getByRole('button', { name: 'Сменить трек' });
+  await change.click();
   await input.setInputFiles(silentFile('Второй', 3));
-  await expect(page.getByText('Не удалось загрузить аудиофайл', { exact: true })).toBeVisible();
+  await expect(chooser.getByRole('alert')).toContainText('Не удалось загрузить аудио');
+  await chooser.getByRole('button', { name: 'Закрыть выбор файла' }).click();
   await expect(picker).toContainText('Первый.wav');
   await page.reload();
+  await music.click();
   await expect(picker).toContainText('Первый.wav');
-  await library.getByRole('button', { name: 'Из хранилища' }).last().click();
-  const chooser = page.getByRole('dialog', { name: 'Выбор файла мира' });
+  await change.click();
   await expect(chooser.getByRole('button', { name: 'Выбрать Первый.wav' })).toBeVisible();
   await expect(chooser.getByText('Второй.wav', { exact: true })).toHaveCount(0);
 });

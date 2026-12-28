@@ -4,7 +4,7 @@ import styles from './IconButton.module.css';
 type UiNode = any;
 
 export type IconButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
-export type IconButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+export type IconButtonSize = 'action' | 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 export type IconButtonTone = 'neutral' | 'gold' | 'blue' | 'green' | 'danger';
 
 export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
@@ -21,6 +21,7 @@ const variantClass: Record<IconButtonVariant, string> = {
   danger: styles.danger
 };
 const sizeClass: Record<IconButtonSize, string> = {
+  action: styles.action,
   xs: styles.xs,
   sm: styles.sm,
   md: styles.md,

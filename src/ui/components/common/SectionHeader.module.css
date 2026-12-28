@@ -7,15 +7,15 @@
 }
 
 .eyebrow {
-  color: var(--dh-paper-muted);
+  color: var(--dh-text-secondary);
   font-size: 0.68rem;
-  font-weight: 950;
+  font-weight: 760;
   text-transform: uppercase;
 }
 
 .root h2 {
   margin: 0;
-  color: #fff4d6;
+  color: var(--dh-text-heading);
   font-size: 0.94rem;
   font-weight: 900;
   line-height: 1.15;
@@ -23,7 +23,7 @@
 
 .root p {
   margin: 3px 0 0;
-  color: var(--dh-paper-muted);
+  color: var(--dh-text-secondary);
   font-size: 0.78rem;
   line-height: 1.35;
 }

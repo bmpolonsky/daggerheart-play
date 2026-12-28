@@ -94,9 +94,11 @@ function Editor({ standalone, onClose, initialSceneId, onAssetSaved, gateway, se
   const acceptedClose = useRef(false);
   const unsavedResults = results.some(item => !item.savedAssetId);
   const current = results.find(item => item.id === selected);
+  const [phonePage, setPhonePage] = useState("sketch");
   const viewingResult = galleryOpen && !!current;
   const showGallery = (show: boolean) => {
     setGalleryOpen(show);
+    if (!show) setPhonePage("sketch");
     workspace.current?.scrollTo(0, 0);
     settings.current?.scrollTo(0, 0);
   };
@@ -349,11 +351,15 @@ function Editor({ standalone, onClose, initialSceneId, onAssetSaved, gateway, se
         <IconButton variant="ghost" title="Сбросить черновик" aria-label="Сбросить черновик" onClick={() => setConfirmReset(true)} disabled={locked}><RotateCcw size={17} /></IconButton>
         <IconButton variant="ghost" title="Закрыть" aria-label="Закрыть генератор" onClick={close} disabled={saving || importing || draftBusy}><X size={21} /></IconButton>
       </header>
-      <div className={styles.workspace} ref={workspace} inert={draftBusy}>
+      {!viewingResult && <SegmentedControl className={styles.phoneNav} label="Раздел генератора" layout="equal"
+        value={phonePage} onChange={page => { setPhonePage(page); workspace.current?.scrollTo(0,0); }} options={[
+          {value:"description",label:"Описание"},{value:"sketch",label:"Скетч"},{value:"result",label:"Результат"}
+        ]} />}
+      <div className={styles.workspace} data-page={viewingResult ? 'gallery' : phonePage} ref={workspace} inert={draftBusy}>
         {(draftError || sketchError) && <Notice role="alert" tone="error" className={styles.draftError}>{[draftError, sketchError].filter(Boolean).join(' ')}</Notice>}
         <Surface elementRef={settings} className={styles.settings} tone="subtle" padding="none">
           <div className={styles.fields} hidden={viewingResult}>
-            <SegmentedControl<ImageMode> label="Тип изображения" layout="equal" tone="gold" value={mode} onChange={changeMode}
+            <SegmentedControl<ImageMode> label="Тип изображения" layout="equal" value={mode} onChange={changeMode}
               options={[
                 { value: 'battlemap', label: <span title="Боевая карта"><Map size={18} />Карта</span> },
                 { value: 'location', label: <span><Mountain size={18} />Локация</span> },
@@ -367,7 +373,7 @@ function Editor({ standalone, onClose, initialSceneId, onAssetSaved, gateway, se
             </SelectField>
             <div className={styles.format}>
               <span>Формат</span>
-              <SegmentedControl<ImageSize> label="Ориентация" size="md" layout="equal" tone="gold" value={size} onChange={size => update({ size })} options={[
+              <SegmentedControl<ImageSize> label="Ориентация" size="md" layout="equal" value={size} onChange={size => update({ size })} options={[
                 { value: '1536x1024', label: <span title="Горизонтальный"><RectangleHorizontal size={18} />3:2</span> },
                 { value: '1024x1024', label: <span title="Квадрат"><Square size={15} />1:1</span> },
                 { value: '1024x1536', label: <span title="Вертикальный"><RectangleVertical size={18} />2:3</span> }
@@ -404,7 +410,7 @@ function Editor({ standalone, onClose, initialSceneId, onAssetSaved, gateway, se
               <Button {...props} fullWidth size="sm" iconBefore={<ExternalLink size={15} />} iconAfter={<ChevronDown size={14} />}>Открыть генератор</Button>
             } />
             <div className={styles.copyActions}>
-              <Button variant={viewingResult ? 'secondary' : 'primary'} iconBefore={<Copy size={15} />} aria-label="Копировать промпт" title="Копировать описание, стиль и формат в буфер обмена" disabled={!description.trim() && !sketch} onClick={() => void copyPrompt()}>Копировать промпт</Button>
+              <Button variant="secondary" iconBefore={<Copy size={15} />} aria-label="Копировать промпт" title="Копировать описание, стиль и формат в буфер обмена" disabled={!description.trim() && !sketch} onClick={() => void copyPrompt()}>Копировать промпт</Button>
               <Button variant="secondary" iconBefore={<Copy size={15} />} aria-label="Копировать скетч" title="Копировать скетч в буфер обмена (PNG)" disabled={!sketch} onClick={() => void copySketch()}>Копировать скетч</Button>
             </div>
             {promptFallback && <small role="status" className={styles.muted}>Копирование недоступно. Выделите промпт вручную.</small>}
@@ -412,7 +418,7 @@ function Editor({ standalone, onClose, initialSceneId, onAssetSaved, gateway, se
             {viewingResult && sketchFallback && sketch && <Button fullWidth size="sm" variant="ghost" iconBefore={<Download size={14} />} onClick={downloadSketch}>Скачать скетч на устройство (PNG)</Button>}
             {promptFallback && <TextAreaField label="Готовый промпт" readOnly rows={5} value={compileManualPrompt({ mode, style, description, hasSketch: !!sketch }, size)} />}
           </div>
-          {configured && !viewingResult && <>
+          {configured && !viewingResult && <div className={styles.generateControls}>
             <div className={styles.divider} />
             <SectionHeader title="Прямая генерация" />
             <SelectField label="Модель OpenAI" value={model} onChange={e => update({ model: e.currentTarget.value as ImageModel })}>
@@ -428,7 +434,7 @@ function Editor({ standalone, onClose, initialSceneId, onAssetSaved, gateway, se
             </SelectField>
             <p className={styles.muted}>Один запрос расходует одну генерацию.</p>
             <Button fullWidth variant="primary" iconBefore={<Sparkles size={17} />} disabled={!canGenerate} onClick={() => void generate()}>{busy ? 'Генерация…' : 'Сгенерировать'}</Button>
-          </>}
+          </div>}
           {busy && <Button fullWidth variant="ghost" onClick={() => pending.current?.abort()}>Отменить запрос</Button>}
           {!standalone && <>
             <div className={styles.importZone} data-dragging={dragging} tabIndex={0} role="group" aria-label="Вставить готовое изображение" onPaste={pasteResult}

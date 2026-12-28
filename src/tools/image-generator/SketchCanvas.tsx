@@ -422,10 +422,10 @@ export function SketchCanvas({ children, onChange, onSettings, initial, frames, 
           {tools.map(({ id, label, Icon, key: shortcut }) => {
             const selected = !picking && !hand && tool === id;
             const title = shortcut ? label + ' (' + shortcut + ')' : label;
-            return <IconButton key={id} variant={selected ? 'primary' : 'ghost'} aria-pressed={selected}
+            return <IconButton key={id} variant="ghost" aria-pressed={selected}
               aria-label={label} title={title} onClick={() => selectTool(id)}><Icon size={18} /></IconButton>;
           })}
-          {shape && <Button size="sm" variant={fill ? 'primary' : 'secondary'} aria-pressed={fill}
+          {shape && <Button size="sm" variant="ghost" aria-pressed={fill}
             aria-label="Заливка новых фигур" title="Заливка новых прямоугольников и эллипсов"
             onClick={() => setFill(v => !v)}>С заливкой</Button>}
         </div>
@@ -433,7 +433,7 @@ export function SketchCanvas({ children, onChange, onSettings, initial, frames, 
           {palette.map(([label, value]) => <IconButton key={value} size="sm" variant="ghost" aria-label={label} title={label} aria-pressed={color === value && tool !== 'eraser'} onClick={() => chooseColor(value)}>
             <span className={styles.swatch} style={{ backgroundColor: value }} />
           </IconButton>)}
-          <IconButton size="sm" variant={picking ? 'primary' : 'ghost'} aria-pressed={picking} aria-label="Пипетка" title="Взять цвет (I или Alt + клик)" onClick={() => { setHand(false); setPicking(v => !v); }}><Pipette size={16} /></IconButton>
+          <IconButton size="sm" variant="ghost" aria-pressed={picking} aria-label="Пипетка" title="Взять цвет (I или Alt + клик)" onClick={() => { setHand(false); setPicking(v => !v); }}><Pipette size={16} /></IconButton>
           <label className={styles.color} title="Выбрать другой цвет">
             <input aria-label="Цвет кисти" type="color" value={color} onInput={e => chooseColor(e.currentTarget.value)} />
           </label>
@@ -473,14 +473,14 @@ export function SketchCanvas({ children, onChange, onSettings, initial, frames, 
       {error && <Notice tone="error" role="alert">{error}</Notice>}
       <Toolbar className={styles.utilities} aria-label="Холст">
         <div className={styles.toolGroup}>
-          <IconButton variant={hand ? 'primary' : 'ghost'} aria-label="Перемещать холст" aria-pressed={hand} title="Перемещать холст (Пробел)" onClick={() => { setHand(v => !v); setPicking(false); }}><Hand size={17} /></IconButton>
+          <IconButton variant="ghost" aria-label="Перемещать холст" aria-pressed={hand} title="Перемещать холст (Пробел)" onClick={() => { setHand(v => !v); setPicking(false); }}><Hand size={17} /></IconButton>
           <IconButton variant="ghost" aria-label="Уменьшить" disabled={view.zoom <= 1} onClick={() => navigation.zoom(1 / 1.25)}><Minus size={17} /></IconButton>
           <Button size="sm" variant="ghost" aria-label="Показать холст целиком" title={'Показать целиком (0) — ' + frameWidth + ' × ' + frameHeight + ' px'} onClick={navigation.reset}>{Math.round(view.zoom * 100)}%</Button>
           <IconButton variant="ghost" aria-label="Увеличить" disabled={view.zoom >= maxZoom} onClick={() => navigation.zoom(1.25)}><Plus size={17} /></IconButton>
         </div>
         <div className={styles.toolGroup}>
-          <IconButton variant={grid ? 'primary' : 'ghost'} aria-pressed={grid} aria-label="Сетка эскиза (G)" title="Сетка только в редакторе (G)" onClick={() => setGrid(v => !v)}><Grid3X3 size={17} /></IconButton>
-          <IconButton variant={snap ? 'primary' : 'ghost'} aria-label="Привязка к сетке" title="Привязка карандаша, ластика и фигур к узлам даже при скрытой сетке (S)" aria-pressed={snap} onClick={() => setSnap(v => !v)}><Magnet size={17} /></IconButton>
+          <IconButton variant="ghost" aria-pressed={grid} aria-label="Сетка эскиза (G)" title="Сетка только в редакторе (G)" onClick={() => setGrid(v => !v)}><Grid3X3 size={17} /></IconButton>
+          <IconButton variant="ghost" aria-label="Привязка к сетке" title="Привязка карандаша, ластика и фигур к узлам даже при скрытой сетке (S)" aria-pressed={snap} onClick={() => setSnap(v => !v)}><Magnet size={17} /></IconButton>
           <IconButton variant="ghost" disabled={position.index === 0} aria-label="Отменить" title="Отменить (Ctrl/⌘+Z)" onClick={() => travel(-1)}><Undo2 size={18} /></IconButton>
           <IconButton variant="ghost" disabled={position.index >= position.count - 1} aria-label="Повторить" title="Повторить (Ctrl/⌘+Shift+Z)" onClick={() => travel(1)}><Redo2 size={18} /></IconButton>
           <IconButton variant="ghost" disabled={blank} aria-label="Очистить эскиз" title="Очистить эскиз" onClick={() => setConfirmClear(true)}><Trash2 size={17} /></IconButton>
@@ -489,8 +489,8 @@ export function SketchCanvas({ children, onChange, onSettings, initial, frames, 
         {children}
       </Toolbar>
       {(shape || tool === 'line') && <Toolbar className={styles.shapeOptions} aria-label="Параметры фигуры">
-        {shape && <Button size="sm" variant={center ? 'primary' : 'secondary'} aria-pressed={center} iconBefore={<Crosshair size={14} />} onClick={() => setCenter(v => !v)}>Из центра</Button>}
-        <Button size="sm" variant={constrain ? 'primary' : 'secondary'} aria-pressed={constrain} onClick={() => setConstrain(v => !v)}>{tool === 'line' ? 'Шаг 45°' : tool === 'ellipse' ? 'Круг' : 'Квадрат'}</Button>
+        {shape && <Button size="sm" variant="ghost" aria-pressed={center} iconBefore={<Crosshair size={14} />} onClick={() => setCenter(v => !v)}>Из центра</Button>}
+        <Button size="sm" variant="ghost" aria-pressed={constrain} onClick={() => setConstrain(v => !v)}>{tool === 'line' ? 'Шаг 45°' : tool === 'ellipse' ? 'Круг' : 'Квадрат'}</Button>
       </Toolbar>}
       {help && <SketchHelp onClose={() => setHelp(false)} />}
       {confirmClear && <ConfirmDialog title="Очистить эскиз?" body="Очистку можно отменить кнопкой «Отменить»." confirmLabel="Очистить" onCancel={() => setConfirmClear(false)} onConfirm={() => { reset(); setConfirmClear(false); }} />}

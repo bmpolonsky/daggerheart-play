@@ -1,3 +1,4 @@
+import { equipmentComparison } from './catalog';
 import type {
   GenericLibraryItem,
   LibraryAdversary,
@@ -71,6 +72,7 @@ function adversaryEntry(item: LibraryAdversary): LibraryEntry {
     id: item.id,
     routeSlug: item.slug,
     title: item.name,
+    comparison: { values: { difficulty: item.difficulty, hp: item.hp } },
     kicker: `Ранг ${item.tier} / ${item.roleName || 'противник'}`,
     preview: item.summary || item.motives || item.mainBody,
     imageUrl: item.imageUrl,
@@ -103,6 +105,7 @@ function classEntry(item: LibraryClassItem): LibraryEntry {
     id: item.id,
     routeSlug: item.slug,
     title: item.name,
+    comparison: { values: { evasion: item.evasion, hp: item.hp } },
     kicker: item.domains.map(domainLabel).join(' / '),
     preview: item.body,
     imageUrl: item.imageUrl,
@@ -121,6 +124,7 @@ function ruleEntry(item: LibraryRuleEntry): LibraryEntry {
     id: item.id,
     routeSlug: item.slug,
     title: item.name,
+    comparison: { subtitle: item.frameName || '', values: {} },
     kicker: item.frameName || 'Правило',
     preview: item.summary || item.body,
     stats: [],
@@ -143,7 +147,8 @@ function environmentEntry(item: LibraryEnvironment): LibraryEntry {
     id: item.id,
     routeSlug: item.slug,
     title: item.name,
-    kicker: `Ранг ${item.tier} / ${item.typeName || item.type}`,
+    comparison: { values: { tier: item.tier, difficulty: item.difficulty } },
+    kicker: item.typeName || item.type,
     preview: item.summary || item.body || item.featureText,
     imageUrl: item.imageUrl,
     stats,
@@ -199,6 +204,7 @@ function equipmentEntry(source: LibraryEquipmentItem, targetCharacterId?: string
     id: item.id,
     routeSlug: item.slug,
     title: item.name,
+    comparison: equipmentComparison(item, trait, range),
     kicker: item.typeName,
     preview: item.featureText,
     imageUrl: item.imageUrl,
@@ -237,6 +243,15 @@ function beastformEntry(item: LibraryBeastform): LibraryEntry {
     id: item.id,
     routeSlug: item.slug,
     title: item.name,
+    comparison: {
+      subtitle: item.level ? `Уровень ${item.level}` : '',
+      values: {
+        tier: item.tier,
+        evasion: `${item.evasionModifier >= 0 ? '+' : ''}${item.evasionModifier}`,
+        attack: item.attackFormula,
+        range: attackRange
+      }
+    },
     kicker: `Ранг ${item.tier}`,
     preview: item.summary || item.featureText,
     stats,
@@ -264,7 +279,14 @@ function genericEntry(item: GenericLibraryItem, collection: 'ancestries' | 'comm
     id: item.id,
     routeSlug: item.slug,
     title: item.name,
-    kicker: item.subtitle || 'Запись справочника',
+    kicker: collection === 'domainCards'
+      ? item.raw.domain_name || domainLabel(item.raw.domain_slug || '') || 'Карта домена'
+      : item.subtitle || 'Запись справочника',
+    comparison: collection === 'domainCards'
+      ? { values: { level: item.level ?? String(item.raw.level ?? ''), type: cardType, recall: String(item.raw.stress_cost ?? '') } }
+      : collection === 'subclasses'
+        ? { subtitle: item.raw.class_name || item.subtitle, values: { spellcast: spellcastTrait } }
+        : { subtitle: item.raw.features?.map(feature => feature.name?.trim()).filter(Boolean).join(' / ') || item.subtitle, values: {} },
     preview: item.body,
     imageUrl: item.imageUrl,
     stats,

@@ -1,4 +1,5 @@
 /** @jsxImportSource preact */
+import { useState } from "preact/hooks";
 import { Trash2 } from "lucide-react";
 import type { TemplateCard } from "@cards/lib/api";
 import { Button } from "@cards/components/ui/button";
@@ -7,9 +8,10 @@ import { stripInlineMarkers } from "@cards/lib/text";
 import type { TemplateGroupView } from "@cards/services/templatesService";
 import type { CustomCardRecord } from "@cards/services/customCardsService";
 import { publicAssetUrl } from "../../../../domain/content/publicAssets";
-import { Badge, IconButton, Notice, SearchField } from "../../../../ui/components/common";
+import { Badge, ChoiceCard, IconButton, Notice, SearchField, SelectField } from "../../../../ui/components/common";
 
 interface TemplateSidebarProps {
+  selectedId?: TemplateCard["id"];
   searchTerm: string;
   onSearchChange: (value: string) => void;
   isLoading: boolean;
@@ -23,6 +25,7 @@ interface TemplateSidebarProps {
 }
 
 export function TemplateSidebar({
+  selectedId,
   searchTerm,
   onSearchChange,
   isLoading,
@@ -34,6 +37,7 @@ export function TemplateSidebar({
   onDeleteCustomCard,
   onOpenDomainManager,
 }: TemplateSidebarProps) {
+  const [category,setCategory] = useState("");
   const normalizedSearch = searchTerm.trim().toLowerCase();
 
   const filteredCustomCards = normalizedSearch
@@ -45,10 +49,10 @@ export function TemplateSidebar({
 
   const renderTemplateGroup = (group: TemplateGroupView) => (
     <div key={group.id} className="template-group">
-      <Button variant="ghost" className="template-group__toggle" onClick={group.toggle}>
+      <Button variant="ghost" className="template-group__toggle" aria-expanded={group.expanded} onClick={group.toggle}>
         <span className="template-group__title">{group.title}</span>
         <div className="template-group__meta">
-          <Badge tone="gold">{group.filteredItems.length}</Badge>
+          <Badge tone="neutral">{group.filteredItems.length}</Badge>
           <span
             className={cn(
               "template-group__chevron",
@@ -64,9 +68,10 @@ export function TemplateSidebar({
           {group.filteredItems.map((card) => {
             const displayName = stripInlineMarkers(card.name);
             return (
-              <div
+              <ChoiceCard
                 key={card.id}
-                className="template-card"
+                selected={card.id === selectedId}
+                className="template-card" type="button" aria-label={displayName} aria-pressed={card.id === selectedId}
                 onClick={() => onSelectCard(card)}
               >
                 {card.image ? (
@@ -78,10 +83,10 @@ export function TemplateSidebar({
                     decoding="async"
                   />
                 ) : (
-                  <div className="template-card__placeholder">Нет изображения</div>
+                  <span className="template-card__placeholder">Нет изображения</span>
                 )}
-                <div className="template-card__label">{displayName}</div>
-              </div>
+                <span className="template-card__label">{displayName}</span>
+              </ChoiceCard>
             );
           })}
         </div>
@@ -95,20 +100,22 @@ export function TemplateSidebar({
   return (
     <aside className="sidebar">
       <div className="sidebar__search">
+        <h2>Шаблоны</h2>
         <SearchField
-          placeholder="Поиск по шаблонам..."
+          aria-label="Поиск по шаблонам" placeholder="Поиск по шаблонам"
           value={searchTerm}
           onInput={(event: any) => onSearchChange(event.currentTarget.value)}
           inputClassName="sidebar__search-input"
         />
-        <Button
-          variant="secondary"
-          fullWidth
-          className="sidebar__domain-button"
-          onClick={onOpenDomainManager}
-        >
-          Управление доменами
-        </Button>
+        <SelectField label="Категория" value={category} onChange={e => {
+          const next = e.currentTarget.value;
+          setCategory(next);
+          const group = groups.find(item => item.id === next);
+          if (group && !group.expanded) group.toggle();
+        }}>
+          <option value="">Все категории</option>
+          {groups.map(group => <option key={group.id} value={group.id}>{group.title} ({group.filteredItems.length})</option>)}
+        </SelectField>
       </div>
 
       <div className="sidebar__templates">
@@ -117,12 +124,12 @@ export function TemplateSidebar({
         </div>
 
         <div className="sidebar__scroll">
-          <div className="custom-cards">
-            <div className="custom-cards__header">
-              <h3>Кастомные карты</h3>
-              <Badge tone="gold">{filteredCustomCards.length}</Badge>
-            </div>
-            {filteredCustomCards.length > 0 ? (
+          {filteredCustomCards.length > 0 && (
+            <div className="custom-cards">
+              <div className="custom-cards__header">
+                <h3>Кастомные карты</h3>
+                <Badge tone="neutral">{filteredCustomCards.length}</Badge>
+              </div>
               <div className="custom-cards__grid">
                 {filteredCustomCards.map((record) => {
                   const title = stripInlineMarkers(String(record.raw.name || record.raw.title || "Без названия"));
@@ -166,14 +173,8 @@ export function TemplateSidebar({
                   );
                 })}
               </div>
-            ) : (
-              <div className="custom-cards__empty">
-                {normalizedSearch
-                  ? "Нет кастомных карт по запросу."
-                  : "Кастомные карты появятся после редактирования шаблонов."}
-              </div>
-            )}
-          </div>
+            </div>
+          )}
           {isLoading && (
             <Notice className="sidebar__status" role="status">
               Загружаем шаблоны…
@@ -184,9 +185,19 @@ export function TemplateSidebar({
               {error}
             </Notice>
           )}
-          {groups.map(renderTemplateGroup)}
+          {groups.filter(group => !category || group.id === category).map(renderTemplateGroup)}
         </div>
       </div>
+      <footer className="sidebar__footer">
+        <Button
+          variant="secondary"
+          fullWidth
+          className="sidebar__domain-button"
+          onClick={onOpenDomainManager}
+        >
+          Управление доменами
+        </Button>
+      </footer>
     </aside>
   );
 }

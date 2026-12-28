@@ -4,7 +4,7 @@ import type { DifficultyMode, EncounterSummary } from "@combat/lib/mechanics";
 import { calculateAdversaryCost } from "@combat/lib/mechanics";
 import type { EncounterBattleEntry } from "@combat/stores/encounter";
 import {
-  IconInfo,
+  IconClose,
   IconMinus,
   IconPlus,
   IconRefresh,
@@ -19,6 +19,7 @@ import { SegmentedControl } from "../../../../ui/components/common/SegmentedCont
 import { Surface } from "../../../../ui/components/common/Surface";
 
 interface EncounterPanelProps {
+  onClose: () => void;
   entries: EncounterBattleEntry[];
   summary: EncounterSummary;
   playerCount: number;
@@ -46,7 +47,7 @@ function getDifficultyColor(tone: EncounterSummary["difficulty"]["tone"]) {
 }
 
 function progressWidth(finalBudget: number, totalCost: number) {
-  return `${Math.min(100, (totalCost / (Math.max(1, finalBudget) * 1.5)) * 100)}%`;
+  return `${Math.min(100, (totalCost / Math.max(1, finalBudget)) * 100)}%`;
 }
 
 interface TrackProps {
@@ -68,19 +69,18 @@ function Track({
 }: TrackProps) {
   return (
     <div className="flex items-center gap-2">
-      <span className={`text-[10px] uppercase tracking-wider ${labelClassName ?? "text-slate-400"}`}>
+      <span className={`text-xs font-semibold ${labelClassName ?? "text-slate-400"}`}>
         {label}
       </span>
       <div className="ml-auto flex items-center gap-1">
         <IconButton
           type="button"
           onClick={onDecrease}
-          size="xs"
-          variant="ghost"
+          size="sm"
           title={`Уменьшить ${label.toLowerCase()}`}
           aria-label={`Уменьшить ${label.toLowerCase()}`}
         >
-          <IconMinus size={10} />
+          <IconMinus size={14} />
         </IconButton>
         <span className="w-10 text-center font-mono text-xs text-white">
           {value}/{max}
@@ -88,12 +88,11 @@ function Track({
         <IconButton
           type="button"
           onClick={onIncrease}
-          size="xs"
-          variant="ghost"
+          size="sm"
           title={`Увеличить ${label.toLowerCase()}`}
           aria-label={`Увеличить ${label.toLowerCase()}`}
         >
-          <IconPlus size={10} />
+          <IconPlus size={14} />
         </IconButton>
       </div>
     </div>
@@ -110,14 +109,14 @@ export function EncounterPanel({
   onOpenDetails,
   onUpdateCount,
   onAdjustHp,
-  onAdjustStress,
+  onClose, onAdjustStress,
   onClear,
   onSetPlayerCount,
   onSetDifficultyMode,
   onToggleDamageBoosted,
   onToggleLowerTierUsed,
 }: EncounterPanelProps) {
-  const [showModifiers, setShowModifiers] = useState(true);
+  const [showModifiers, setShowModifiers] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const totalEntries = entries.reduce((sum, entry) => sum + entry.count, 0);
 
@@ -137,18 +136,18 @@ export function EncounterPanel({
     <div className="combat-encounter-panel flex h-full w-full flex-col bg-dagger-panel">
       <div className="combat-encounter-panel__header flex shrink-0 items-center justify-between gap-3 border-b border-slate-700 bg-slate-900 p-4 shadow-xs">
         <div className="combat-encounter-panel__title min-w-0 flex-1">
-          <span className="block text-sm font-bold uppercase tracking-wider text-slate-300">
-            Бой
+          <span className="combat-encounter-panel__heading">
+            Исходный состав
           </span>
           <span className="block truncate text-xs text-slate-500">
-            {totalEntries} противников — {summary.totalCost}/{summary.finalBudget} ОБ
+            В бою {totalEntries}
           </span>
         </div>
         <div className="combat-encounter-panel__header-actions flex items-center gap-2">
           <IconButton
             type="button"
             onClick={() => setShowModifiers(!showModifiers)}
-            variant={showModifiers ? "primary" : "ghost"}
+            variant="ghost"
             size="sm"
             title="Настройки боя"
             aria-label="Настройки боя"
@@ -156,6 +155,7 @@ export function EncounterPanel({
           >
             <IconSettings size={18} />
           </IconButton>
+          <IconButton className="builder-dismiss" aria-label="Закрыть состав боя" onClick={onClose}><IconClose size={18} /></IconButton>
           {entries.length > 0 && (
             <IconButton
               type="button"
@@ -267,10 +267,10 @@ export function EncounterPanel({
               <Surface
                 key={entry.adversary.id}
                 tone="subtle"
-                padding="sm"
+                padding="none"
                 className="combat-encounter-entry"
               >
-                <div className="combat-encounter-entry__header flex items-start gap-3">
+                <div className="combat-encounter-entry__header flex items-center gap-2">
                   <Button
                     type="button"
                     onClick={() => onOpenDetails(entry.adversary.id)}
@@ -287,12 +287,12 @@ export function EncounterPanel({
                     <Button
                       type="button"
                       variant="ghost"
-                      size="xs"
+                      size="md"
                       fullWidth
-                      className="justify-start"
+                      className="combat-encounter-entry__name"
                       onClick={() => onOpenDetails(entry.adversary.id)}
                     >
-                      <span className="min-w-0 truncate">{entry.adversary.name}</span>
+                      <span className="min-w-0">{entry.adversary.name}</span>
                     </Button>
                     <div className="truncate text-xs capitalize text-slate-500">
                       {entry.adversary.roleName}
@@ -300,12 +300,11 @@ export function EncounterPanel({
                     </div>
                   </div>
 
-                  <div className="combat-encounter-entry__count flex shrink-0 items-center gap-1">
+                  <div role="group" aria-label={entry.adversary.name} className="combat-encounter-entry__count flex shrink-0 items-center gap-1">
                     <IconButton
                       type="button"
                       onClick={() => onUpdateCount(entry.adversary.id, -1)}
-                      size="xs"
-                      variant="ghost"
+                      size="action"
                       title="Уменьшить / Удалить"
                       aria-label="Уменьшить / Удалить"
                     >
@@ -317,8 +316,7 @@ export function EncounterPanel({
                     <IconButton
                       type="button"
                       onClick={() => onUpdateCount(entry.adversary.id, 1)}
-                      size="xs"
-                      variant="ghost"
+                      size="action"
                       title="Увеличить"
                       aria-label="Увеличить"
                     >
@@ -329,7 +327,7 @@ export function EncounterPanel({
 
                 <div className="combat-encounter-entry__tracks mt-2 space-y-1.5">
                   {entry.instances.map((instance) => (
-                    <div key={instance.id} className="grid gap-2 sm:grid-cols-2">
+                    <div key={instance.id} className="combat-entry-tracks grid gap-2">
                         <Track
                           label="Раны"
                           labelClassName="text-red-300"
@@ -359,17 +357,16 @@ export function EncounterPanel({
       </div>
 
       <div className="combat-encounter-panel__footer relative z-10 shrink-0 border-t border-dagger-gold/20 bg-slate-900 p-6 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.3)]">
-        <div className="combat-encounter-panel__party mb-6 flex items-center justify-between">
+        <div className="combat-encounter-panel__party flex items-center justify-between">
           <div className="flex items-center gap-2 text-slate-300">
             <IconUsers size={18} />
-            <span className="text-sm font-medium">Героев для расчёта</span>
+            <span className="text-sm font-medium">Героев</span>
           </div>
           <div className="flex items-center gap-2">
             <IconButton
               type="button"
               onClick={() => onSetPlayerCount(Math.max(1, playerCount - 1))}
-              size="xs"
-              variant="ghost"
+              size="action"
               aria-label="Уменьшить размер группы"
             >
               <IconMinus size={16} />
@@ -380,8 +377,7 @@ export function EncounterPanel({
             <IconButton
               type="button"
               onClick={() => onSetPlayerCount(playerCount + 1)}
-              size="xs"
-              variant="ghost"
+              size="action"
               aria-label="Увеличить размер группы"
             >
               <IconPlus size={16} />
@@ -390,58 +386,25 @@ export function EncounterPanel({
         </div>
 
         {summary.totalModifiers !== 0 && (
-          <div className="mb-2 flex justify-between border-t border-dashed border-slate-800 pt-2 text-xs text-slate-500">
-            <span>База: {summary.baseBudget}</span>
+          <div className="flex justify-between text-sm text-slate-500">
+            <span>База {summary.baseBudget} ОБ</span>
             <span className={summary.totalModifiers > 0 ? "text-green-500" : "text-red-500"}>
               {summary.totalModifiers > 0 ? "+" : ""}
-              {summary.totalModifiers} Мод.
+              {summary.totalModifiers} ОБ
             </span>
           </div>
         )}
 
-        <div className="combat-encounter-panel__budget space-y-2">
-          <div className="flex items-end justify-between">
-            <span className="text-sm font-medium text-slate-400">Очки боя (ОБ)</span>
-            <div className="flex items-baseline gap-1 text-right">
-              <span
-                className={`font-display text-3xl font-bold drop-shadow-xs ${getDifficultyColor(
-                  summary.difficulty.tone
-                )}`}
-              >
-                {summary.totalCost}
-              </span>
-              <span className="text-xl font-light text-slate-600">/</span>
-              <span className="font-mono text-xl text-slate-400">{summary.finalBudget}</span>
-            </div>
+        <div className="combat-encounter-panel__budget" aria-label="Очки боя">
+          <div className="flex flex-wrap items-center justify-between gap-2" role="status" aria-atomic="true">
+            <strong>{summary.totalCost} / {summary.finalBudget} ОБ</strong>
+            <span className={getDifficultyColor(summary.difficulty.tone)}>{summary.difficulty.label}</span>
           </div>
-
-          <div className="relative h-3 overflow-hidden rounded-full border border-slate-700 bg-slate-800 shadow-inner">
+          <div className="combat-budget-track" aria-hidden="true">
             <div
-              className="absolute bottom-0 top-0 z-10 w-0.5 bg-white/50 shadow-[0_0_4px_rgba(255,255,255,0.5)]"
-              style={{ left: `${Math.min(100, (1 / 1.5) * 100)}%` }}
-            />
-            <div
-              className={`relative h-full transition-all duration-500 ease-out ${
-                summary.totalCost > summary.finalBudget
-                  ? "bg-gradient-to-r from-orange-500 to-red-600"
-                  : "bg-gradient-to-r from-dagger-gold to-yellow-300"
-              }`}
+              data-over={summary.totalCost > summary.finalBudget}
               style={{ width: progressWidth(summary.finalBudget, summary.totalCost) }}
             />
-          </div>
-
-          <div className="flex items-center justify-between pt-2">
-            <div className="flex items-center gap-1.5 text-xs text-slate-500">
-              <IconInfo size={12} />
-              <span>Исходный бюджет: {summary.finalBudget}</span>
-            </div>
-            <span
-              className={`rounded-sm border border-current px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${getDifficultyColor(
-                summary.difficulty.tone
-              )}`}
-            >
-              {summary.difficulty.label}
-            </span>
           </div>
         </div>
       </div>

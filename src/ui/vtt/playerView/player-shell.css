@@ -19,12 +19,12 @@
 }
 
 .player-view {
-  --dh-ink-950: #07090c;
-  --dh-ink-900: #0d1218;
+  --dh-ink-950: var(--dh-surface-base);
+  --dh-ink-900: #15171a;
   --dh-gold-500: #d8ad53;
   --dh-gold-400: #f0c96a;
-  --dh-paper-100: #f3ead8;
-  --dh-paper-muted: rgba(243, 234, 216, 0.7);
+  --dh-paper-100: var(--dh-text-body);
+  --dh-paper-muted: var(--dh-text-secondary);
   --dh-blue-500: #188ec4;
   --dh-danger-500: #d65b5b;
   position: relative;

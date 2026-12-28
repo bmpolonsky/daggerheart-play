@@ -10,14 +10,14 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 10px;
-  color: var(--dh-paper-muted);
+  color: var(--dh-text-label);
   font-size: 0.68rem;
-  font-weight: 900;
+  font-weight: 700;
   text-transform: uppercase;
 }
 
 .header output {
-  color: var(--dh-paper-100);
+  color: var(--dh-text-body);
   font-size: 0.72rem;
   font-variant-numeric: tabular-nums;
   text-transform: none;
@@ -67,7 +67,7 @@
   align-items: center;
   gap: 6px;
   font-variant-numeric: tabular-nums;
-  color: var(--dh-paper-muted);
+  color: var(--dh-text-label);
   font-size: 0.75rem;
 }
 

@@ -1,3 +1,4 @@
+import type { Comparison } from './catalog';
 export type LibraryDetailAction = {
   label: string;
   primary?: boolean;
@@ -20,6 +21,7 @@ export type LibraryEntry = {
   imageUrl?: string | null;
   stats: string[];
   listStats?: string[];
+  comparison?: Comparison;
   sections: LibraryDetailSection[];
   actions: LibraryDetailAction[];
   adversary?: LibraryAdversary;

@@ -26,6 +26,7 @@ export * from './RangeField';
 export * from './SectionHeader';
 export * from './SearchField';
 export * from './SegmentedControl';
+export * from './ViewModeSwitch';
 export * from './StepRailButton';
 export * from './Surface';
 export * from './Tabs';
@@ -36,3 +37,5 @@ export * from './WorldAssetPicker';
 
 export { RichText } from './RichText';
 export type { RichTextProps } from './RichText';
+export * from './WorkspaceNav';
+export * from './WorkspaceBrowser';

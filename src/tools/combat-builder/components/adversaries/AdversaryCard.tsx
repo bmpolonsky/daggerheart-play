@@ -1,4 +1,5 @@
 /** @jsxImportSource preact */
+import { Shield } from "lucide-react";
 import { useState } from "preact/hooks";
 import type { JSX } from "preact";
 import type { Adversary } from "@combat/lib/api";
@@ -41,12 +42,11 @@ export function AdversaryCard({
           onAdd();
         }}
         className="combat-adversary-card__add absolute right-2 top-2 z-20"
-        variant="primary"
-        size="sm"
+        size="action"
         title="Добавить в бой"
         aria-label="Добавить в бой"
       >
-        <IconPlus size={14} aria-hidden="true" />
+        <IconPlus size={18} aria-hidden="true" />
       </IconButton>
 
       {adversary.isCustom && onEdit && (
@@ -90,6 +90,7 @@ export function AdversaryCard({
         onClick={onViewDetails}
         onKeyDown={handleCardKeyDown}
       >
+        {!imageUrl && <Shield className="builder-fallback" aria-hidden="true" />}
         {imageUrl && (
           <div className="combat-adversary-card__media relative aspect-[16/10] w-full overflow-hidden bg-slate-800">
             <div className="absolute inset-0 z-10 bg-gradient-to-t from-dagger-panel via-transparent to-transparent opacity-80" />

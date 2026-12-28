@@ -29,9 +29,6 @@ interface PropertiesPanelProps {
   isSubclass: boolean;
   selectedFeatureIndex: number;
   features: TemplateFeature[];
-  onExport: () => void;
-  isExporting: boolean;
-  exportError: string | null;
   stripMarkdownLinks: (value: string) => string;
   onRequestImageUpload: () => void;
   onRequestDomainManager: () => void;
@@ -48,9 +45,6 @@ export function PropertiesPanel({
   isSubclass,
   selectedFeatureIndex,
   features,
-  onExport,
-  isExporting,
-  exportError,
   stripMarkdownLinks,
   onRequestImageUpload,
   onRequestDomainManager,
@@ -311,10 +305,6 @@ export function PropertiesPanel({
         )}
       </div>
 
-      <Button className="export-button" onClick={onExport} disabled={isExporting}>
-        {isExporting ? "Экспортируем…" : "Экспорт PNG"}
-      </Button>
-      {exportError && <p className="export-error">{exportError}</p>}
     </aside>
   );
 }

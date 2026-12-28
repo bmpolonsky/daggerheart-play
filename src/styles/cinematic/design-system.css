@@ -5,27 +5,56 @@
 .role-entry,
 .player-view,
 .tool-viewport {
-  --dh-ink-950: #07090c;
-  --dh-ink-900: #0d1218;
-  --dh-ink-800: #141b22;
-  --dh-glass: rgba(10, 13, 17, 0.62);
-  --dh-glass-strong: rgba(9, 11, 15, 0.84);
+  --dh-text-heading: #fff;
+  --dh-text-label: #faf9f6;
+  --dh-text-body: #f6f5f2;
+  --dh-text-secondary: #bbc2cb;
+  --dh-text-disabled: #919aa5;
+  --dh-action-size: 40px;
+  --dh-surface-base: #0e1012;
+  --dh-surface-selected: #303336;
+  --dh-action-bg: rgba(220, 230, 237, .075);
+  --dh-action-hover: rgba(220, 230, 237, .14);
+  --dh-primary-bg: #d4b26e;
+  --dh-primary-hover: #e7c88d;
+  --dh-primary-color: #191a1c;
+  --dh-font-meta: .875rem;
+  --dh-font-ui: .9375rem;
+  --dh-font-copy: 1rem;
+  --dh-font-section: 1.28rem;
+  --dh-font-reading: 1.15rem;
+  --dh-workspace-rail: clamp(264px, 21.25vw, 306px);
+  --dh-workspace-pad: clamp(16px, 2.75vw, 42px);
+  --dh-workspace-gap: clamp(16px, 2.25vw, 32px);
+  --dh-field-focus: var(--dh-chrome-accent,var(--dh-gold-400));
+  --dh-font-dense: .78rem;
+  --dh-font-caption: .78rem;
+  --dh-font-title: clamp(1.5rem, 2.23vw, 2rem);
+  --dh-field-height: 44px;
+  --dh-field-compact: 34px;
+  --dh-surface-rail: #16181b;
+  --dh-reading-width: 840px;
+  --dh-ink-950: var(--dh-surface-base);
+  --dh-ink-900: #15171a;
+  --dh-ink-800: #222528;
+  --dh-glass: rgba(16, 18, 20, .95);
+  --dh-glass-strong: #191b1e;
   --dh-glass-subtle: rgba(243, 234, 216, 0.045);
-  --dh-control: rgba(3, 5, 7, 0.46);
-  --dh-control-hover: rgba(243, 234, 216, 0.08);
-  --dh-control-active: rgba(216, 173, 83, 0.15);
-  --dh-border: rgba(243, 234, 216, 0.12);
-  --dh-border-strong: rgba(243, 234, 216, 0.22);
+  --dh-control: var(--dh-action-bg);
+  --dh-control-hover: var(--dh-action-hover);
+  --dh-control-active: var(--dh-surface-selected);
+  --dh-border: rgba(215, 221, 227, .12);
+  --dh-border-strong: rgba(215, 221, 227, .26);
   --dh-border-gold: rgba(240, 201, 106, 0.44);
   --dh-gold-500: #d8ad53;
   --dh-gold-400: #f0c96a;
   --dh-gold-soft: rgba(216, 173, 83, 0.16);
   --dh-danger-500: #d65b5b;
   --dh-danger-soft: rgba(214, 91, 91, 0.16);
-  --dh-paper-100: #f3ead8;
+  --dh-paper-100: var(--dh-text-body);
   --dh-paper-200: #d9ccb5;
-  --dh-paper-muted: rgba(243, 234, 216, 0.68);
-  --dh-paper-faint: rgba(243, 234, 216, 0.48);
+  --dh-paper-muted: var(--dh-text-secondary);
+  --dh-paper-faint: #9ea6af;
   --dh-radius-sm: 8px;
   --dh-radius: 10px;
   --dh-radius-lg: 12px;
@@ -55,7 +84,13 @@
   gap: 6px;
 }
 
-.dh-label > span,
+.dh-label > span:first-child {
+  color: var(--dh-text-label);
+  font-size: var(--dh-font-caption);
+  font-weight: 760;
+  text-transform: uppercase;
+}
+
 .cinematic-card-meta {
   color: var(--dh-paper-muted);
   font-size: 0.68rem;
@@ -88,4 +123,8 @@
   background:
     linear-gradient(180deg, rgba(255, 249, 232, 0.92), rgba(220, 204, 170, 0.92)),
     var(--dh-paper-100);
+}
+
+@media (max-width: 760px), (pointer: coarse) {
+  :is(:root, .cinematic-vtt, .role-entry, .player-view, .tool-viewport) { --dh-action-size: 44px; }
 }

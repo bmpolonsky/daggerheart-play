@@ -1,5 +1,5 @@
 /** @jsxImportSource preact */
-import { Eye, EyeOff, Image, Plus, RadioTower, Trash2 } from 'lucide-react';
+import { Ellipsis, EyeOff, Image, RadioTower, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'preact/hooks';
 import { cleanMarkdownText } from '../../../../core/utils/markdownText';
 import type { GameHandout, GameState } from '../../../../domain/rules/types';
@@ -16,9 +16,10 @@ import { IconButton } from '../../../components/common/IconButton';
 import { ImageFilePicker } from '../../../components/common/ImageFilePicker';
 import { ListItem } from '../../../components/common/ListItem';
 import { SectionHeader } from '../../../components/common/SectionHeader';
-import { Toolbar } from '../../../components/common/Toolbar';
+import { ActionMenu, Toolbar, SegmentedControl, WorkspaceBrowser } from '../../../components/common';
 import { cssImageUrl } from '../helpers';
 import { renderRulesText } from '../sheetText';
+import { handoutDeletionNotice, handoutPresentation } from '../handoutPresentation';
 import type { TableViewRole } from '../types';
 
 export function SharedToolsHandoutsTab({ game, role, initialHandoutId, onHandoutChange }: {
@@ -51,51 +52,36 @@ export function SharedToolsHandoutsTab({ game, role, initialHandoutId, onHandout
 
   return (
     <section className={`player-tools-section player-tools-handouts-section ${role === 'gm' ? '' : 'player-tools-handouts-section--readonly'}`}>
-      {role === 'gm' && (
-        <Toolbar className="player-tools-section-actions" aria-label="Действия с раздатками">
-          <Button variant="primary" size="sm" type="button" iconBefore={<Plus size={15} aria-hidden="true" />} onClick={addHandout}>
-            Новая раздатка
-          </Button>
-        </Toolbar>
-      )}
-
-      {visibleHandouts.length > 0 ? (
-        <div className="player-tools-master-detail player-tools-master-detail--handouts">
+      <WorkspaceBrowser title="Раздатка" createLabel="Новая раздатка" onCreate={role === 'gm' ? addHandout : undefined}
+        selected={selectedHandout?.id} back="Вся раздатка" list={open => (
           <nav className="player-tools-master-detail__list" aria-label="Список раздаток">
             {visibleHandouts.map((handout) => (
               <ListItem
                 className={selectedHandout?.id === handout.id ? 'dh-is-selected' : ''}
                 key={handout.id}
                 title={handout.title || 'Без названия'}
-                subtitle={handoutPreview(handout.body)}
+                subtitle={role === 'gm' ? (game.presentedHandoutId === handout.id ? 'На столе и в раздатке' : handout.visibleToPlayers ? 'Доступна игрокам' : 'Черновик') : handoutPreview(handout.body)}
                 leftAccessory={<HandoutThumbnail handout={handout} />}
-                rightAccessory={role === 'gm' ? (
-                  <Badge tone={handout.visibleToPlayers ? 'success' : 'neutral'}>{handout.visibleToPlayers ? 'Открыта' : 'Черновик'}</Badge>
-                ) : undefined}
                 lines={2}
                 align="start"
-                onClick={() => selectHandout(handout.id)}
+                onClick={() => { selectHandout(handout.id); open(); }}
               />
             ))}
+            {!visibleHandouts.length && <EmptyState tone="transparent" icon={<Image size={22} />}
+              title={role === 'gm' ? 'Раздаток пока нет' : 'Мастер ещё ничего не открыл'} />}
           </nav>
-          <div className="player-tools-master-detail__detail">
-            {selectedHandout && (role === 'gm'
-              ? <HandoutEditor handout={selectedHandout} presented={game.presentedHandoutId === selectedHandout.id} />
-              : <HandoutReader handout={selectedHandout} />)}
-          </div>
-        </div>
-      ) : (
-        <EmptyState
-          tone="transparent"
-          icon={<Image size={22} />}
-          title={role === 'gm' ? 'Раздаток пока нет' : 'Мастер ещё ничего не открыл'}
-        />
-      )}
+        )}>
+        {selectedHandout && (role === 'gm'
+          ? <HandoutEditor key={selectedHandout.id} handout={selectedHandout} presented={game.presentedHandoutId === selectedHandout.id} />
+          : <HandoutReader handout={selectedHandout} />)}
+      </WorkspaceBrowser>
     </section>
   );
 }
 
 function HandoutEditor({ handout, presented }: { handout: GameHandout; presented: boolean }) {
+  const copy = handoutPresentation(handout.visibleToPlayers, presented);
+  const [mode, setMode] = useState('edit');
   const [deleteOpen, setDeleteOpen] = useState(false);
   const selectHandoutImage = async (file: File) => {
     const imageUrl = worldAssetImageSource(await assetService.saveFile(file));
@@ -105,25 +91,31 @@ function HandoutEditor({ handout, presented }: { handout: GameHandout; presented
   return (
     <section className="player-tools-detail-editor player-tools-handout-editor" aria-label={`Редактор раздатки ${handout.title}`}>
       <SectionHeader
-        eyebrow={presented ? 'Сейчас на столе' : handout.visibleToPlayers ? 'Доступна игрокам' : 'Черновик'}
         title={handout.title || 'Без названия'}
         actions={(
           <Toolbar aria-label="Действия раздатки">
-            {presented ? (
-              <Button size="sm" iconBefore={<EyeOff size={15} />} onClick={() => gameService.hidePresentedHandout()}>Убрать со стола</Button>
-            ) : (
-              <Button variant="primary" size="sm" iconBefore={<RadioTower size={15} />} onClick={() => gameService.presentHandout(handout.id)}>Показать на столе</Button>
-            )}
-            <IconButton variant="danger" size="sm" type="button" aria-label={`Удалить раздатку ${handout.title}`} title="Удалить" onClick={() => setDeleteOpen(true)}>
-              <Trash2 size={14} aria-hidden="true" />
-            </IconButton>
+            <ActionMenu ariaLabel="Действия с раздаткой"
+              items={[{ id: 'delete', label: 'Удалить раздатку', icon: <Trash2 size={14} />, onSelect: () => setDeleteOpen(true) }]}
+              renderTrigger={props => <IconButton {...props} size="sm" aria-label="Действия с раздаткой" title="Действия с раздаткой"><Ellipsis size={16} /></IconButton>}
+            />
           </Toolbar>
         )}
       />
-      <div className="player-tools-handout-editor__workspace">
+      <div className="workspace-state">
+        <Badge tone={handout.visibleToPlayers ? 'success' : 'gold'}>{copy.status}</Badge>
+        {!handout.visibleToPlayers && <span>Видит только мастер</span>}
+      </div>
+      <SegmentedControl label="Просмотр раздатки" tone="gold" value={mode} onChange={setMode}
+        options={[{ value: 'edit', label: 'Редактор' }, { value: 'preview', label: 'Вид игрока' }]} />
+      {mode === 'preview' ? <HandoutReader handout={handout} /> : (
+      <div className={handout.imageUrl ? 'player-tools-handout-editor__workspace' : 'handout-text-first'}>
+        <div className="player-tools-handout-editor__fields">
+          <TextField label="Название" value={handout.title} onInput={(event) => gameService.updateHandout(handout.id, { title: event.currentTarget.value })} />
+          <TextAreaField label="Текст" rows={7} value={handout.body} placeholder="Что увидят игроки?" onInput={(event) => gameService.updateHandout(handout.id, { body: event.currentTarget.value })} />
+        </div>
         <ImageFilePicker
           className="player-tools-handout-image"
-          label="Изображение"
+          hideLabel={!handout.imageUrl} label="Изображение"
           imageUrl={handout.imageUrl ? cssImageUrl(handout.imageUrl) : ''}
           aspectRatio="4 / 3"
           onFileSelect={selectHandoutImage}
@@ -131,21 +123,27 @@ function HandoutEditor({ handout, presented }: { handout: GameHandout; presented
           onAssetSelect={(asset) => gameService.updateHandout(handout.id, { imageUrl: worldAssetImageSource(asset) })}
           onClear={() => gameService.updateHandout(handout.id, { imageUrl: null })}
         />
-        <div className="player-tools-handout-editor__fields">
-          <TextField label="Название" value={handout.title} onInput={(event) => gameService.updateHandout(handout.id, { title: event.currentTarget.value })} />
-          <TextAreaField label="Текст" rows={11} value={handout.body} placeholder="Что увидят игроки?" onInput={(event) => gameService.updateHandout(handout.id, { body: event.currentTarget.value })} />
+      </div>)}
+      <div className="handout-sharing">
           <Checkbox
-            layout="row"
+            boxPosition="start"
             checked={handout.visibleToPlayers}
-            label={<span title="Появится у игроков, даже если сейчас не показана поверх сцены.">Доступна игрокам</span>}
+            label="Доступна игрокам в библиотеке"
             onChange={(event) => gameService.updateHandout(handout.id, { visibleToPlayers: event.currentTarget.checked })}
           />
-        </div>
+        <p role="status">{copy.hint} Сообщения в чате сохранятся.</p>
+        <Toolbar aria-label="Показ раздатки">
+            {presented ? (
+              <Button size="action" iconBefore={<EyeOff size={15} />} onClick={() => gameService.hidePresentedHandout()}>{copy.action}</Button>
+            ) : (
+              <Button variant="primary" size="action" iconBefore={<RadioTower size={15} />} onClick={() => gameService.presentHandout(handout.id)}>{copy.action}</Button>
+            )}
+        </Toolbar>
       </div>
       {deleteOpen && (
         <ConfirmDialog
           title={`Удалить раздатку «${handout.title || 'Без названия'}»?`}
-          body="Раздатка исчезнет из рабочего пространства мастера и у игроков. Это действие нельзя отменить."
+          body={handoutDeletionNotice}
           onCancel={() => setDeleteOpen(false)}
           onConfirm={() => {
             setDeleteOpen(false);

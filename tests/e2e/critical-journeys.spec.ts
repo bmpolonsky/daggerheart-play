@@ -389,6 +389,24 @@ test.describe('critical persisted journeys', () => {
     await expect(workspace.getByRole('button', { name: /Маяк во время шторма/ })).toHaveCount(0);
   });
 
+  test('the GM chat cross ends a handout presentation and keeps player access', async ({ page }) => {
+    await openGmGame(page);
+    const workspace = await openWorkspace(page);
+    await selectWorkspaceTab(workspace, 'Раздатка');
+    await workspace.getByRole('button', { name: 'Новая раздатка' }).click();
+    const editor = workspace.locator('.player-tools-handout-editor');
+    await editor.getByLabel('Название').fill('Письмо из пепла');
+    await editor.getByRole('button', { name: 'Открыть и показать на столе' }).click();
+    await workspace.getByRole('button', { name: 'Закрыть библиотеку' }).click();
+    const chat = page.getByLabel('Чат игры');
+    await chat.getByRole('button', { name: 'Убрать со стола Письмо из пепла' }).click();
+    await expect(chat.getByText('Письмо из пепла', { exact: true })).toHaveCount(0);
+    await openWorkspace(page);
+    await selectWorkspaceTab(workspace, 'Раздатка');
+    await expect(editor.getByRole('checkbox')).toBeChecked();
+    await expect(editor.getByRole('button', { name: 'Показать на столе', exact: true })).toBeVisible();
+  });
+
   test('persists campaign notes and the complete handout lifecycle', async ({ page }) => {
     await openGmGame(page);
     let workspace = await openWorkspace(page);

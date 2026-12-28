@@ -1,13 +1,13 @@
 /** @jsxImportSource preact */
 import { contentAccessForGame } from '../../../domain/content/access';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
-import { ExternalLink, X } from 'lucide-react';
+import { Backpack, BookOpen, ExternalLink, GitBranch, House, Layers, PawPrint, Swords, Trees, User, Users, X } from 'lucide-react';
 import { useStream } from '../../../core/hooks/useStream';
 import type { Character, DaggerheartClass } from '../../../domain/rules/types';
 import { characterService, contentService, gameService, sceneTableService, tabletopService } from '../../../services/serviceRegistry';
 import { Dialog } from '../../components/common/Dialog';
 import { IconButton } from '../../components/common/IconButton';
-import { TabButton, Tabs } from '../../components/common/Tabs';
+import { Button, WorkspaceNav } from '../../components/common';
 import { openWorkspaceInNewTab, toolTabLabel } from './helpers';
 import { compendiumCollectionsForRole, playerCompendium } from './library/compendiumCollections';
 import { SharedToolsLibraryTab } from './library/SharedToolsLibraryTab';
@@ -32,6 +32,7 @@ import { EmptyState } from '../../components/common/EmptyState';
 import type { SharedToolsTab, TableViewRole } from './types';
 import type { ContentCollectionKey } from '../../../domain/content/types';
 import './player-tools.css';
+import './workspace.css';
 
 export function SharedToolsModal({
   standalone = false,
@@ -152,52 +153,40 @@ export function SharedToolsModal({
   };
 
   return (
-    <Dialog aria-label="Библиотека игры" className={`player-tools-modal__panel ${activeTab === 'settings' ? 'play-settings' : ''}`} onClose={close}>
+    <Dialog aria-label="Библиотека игры" className={`player-tools-modal__panel ${activeTab === 'settings' ? 'play-settings' : activeTab === 'library' ? 'play-catalog' : ''}`} onClose={close}>
         <header className="player-tools-modal__header">
-          {standalone ? <strong>Справочник</strong> : <Tabs variant="underline" align="start" className="player-tools-modal__primary-nav" label="Разделы библиотеки">
-            {tabs.map((item) => (
-              <TabButton active={activeTab === item} key={item} onClick={() => changeTab(item)}>
-                {toolTabLabel(item)}
-              </TabButton>
-            ))}
-            {role === 'gm' && (
-              <TabButton className="player-tools-modal__external-action" aria-label="Редактор карт" onClick={() => openWorkspaceInNewTab('cards')}>
-                <span>Редактор карт</span>
-                <ExternalLink size={13} aria-hidden="true" />
-              </TabButton>
-            )}
-          </Tabs>}
+          {standalone ? <strong>Справочник</strong> : (
+            <WorkspaceNav variant="primary" label="Разделы библиотеки" active={activeTab}
+              items={tabs.map(item => ({ id: item, label: toolTabLabel(item), onSelect: () => changeTab(item) }))}
+              action={role === 'gm' && (
+                <Button size="sm" className="nav-cards" variant="ghost" title="Редактор карт" aria-label="Редактор карт" onClick={() => openWorkspaceInNewTab('cards')}>
+                  <span>Редактор карт</span><ExternalLink size={17} aria-hidden="true" />
+                </Button>
+              )}
+            />
+          )}
           <IconButton autoFocus variant="ghost" type="button" title="Закрыть" aria-label="Закрыть библиотеку" onClick={close}>
             <X size={18} aria-hidden="true" />
           </IconButton>
         </header>
 
         {activeTab === 'library' && (
-          <Tabs variant="underline" align="start" className="player-tools-modal__context-nav" label="Коллекции справочника">
-            {compendiumCollections.map((collection) => (
-              <TabButton
-                active={libraryView.selectedCollection === collection.key}
-                key={collection.key}
-                onClick={() => changeLibraryCollection(collection.key)}
-              >
-                {collection.shortLabel}
-              </TabButton>
-            ))}
-          </Tabs>
-        )}
-
-        {activeTab === 'settings' && (
-          <Tabs align="start" className="play-settings-nav" label="Разделы настроек">
-            {settingsSections.map((section) => {
-              const Icon = settingsIcons[section];
-              return (
-                <TabButton active={normalizedSettingsSection === section} key={section} onClick={() => changeSettingsSection(section)}>
-                  <Icon size={17} aria-hidden="true" />
-                  {settingsSectionLabel(section)}
-                </TabButton>
-              );
+          <WorkspaceNav variant="rail" heading="Коллекции" label="Коллекции справочника" active={libraryView.selectedCollection}
+            items={compendiumCollections.map(({ key, shortLabel }) => {
+              const Icon = { rules: BookOpen, classes: User, subclasses: Users, ancestries: GitBranch,
+                communities: House, domainCards: Layers, equipment: Backpack, adversaries: Swords,
+                environments: Trees, beastforms: PawPrint }[key];
+              return { id: key, label: shortLabel, icon: <Icon size={17} aria-hidden="true" />, onSelect: () => changeLibraryCollection(key) };
             })}
-          </Tabs>
+          />
+        )}
+        {activeTab === 'settings' && (
+          <WorkspaceNav variant="rail" heading="Настройки" className="play-settings-nav" label="Разделы настроек" active={normalizedSettingsSection}
+            items={settingsSections.map(section => {
+              const Icon = settingsIcons[section];
+              return { id: section, label: settingsSectionLabel(section), icon: <Icon size={17} aria-hidden="true" />, onSelect: () => changeSettingsSection(section) };
+            })}
+          />
         )}
 
         <div

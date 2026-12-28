@@ -1,0 +1,25 @@
+.switcher {
+  flex: none;
+  gap: 8px;
+}
+
+.switcher > button[aria-pressed] {
+  display: grid;
+  place-items: center;
+  width: var(--dh-action-size);
+  height: var(--dh-action-size);
+  padding: 0;
+}
+
+.switcher > button[aria-pressed="false"] {
+  background: var(--dh-action-bg);
+}
+
+.switcher > button[aria-pressed="false"]:hover {
+  background: var(--dh-action-hover);
+}
+
+.switcher > button:focus-visible {
+  outline: 2px solid var(--dh-field-focus);
+  outline-offset: 2px;
+}

@@ -55,7 +55,7 @@ export function CardPreview({
 
   return (
     <div className="card-preview card-preview-scope">
-      <div className="card_holder print">
+      <div className="card_holder print full">
         <div
           ref={cardRef}
           key={cardFields.slug || cardFields.title || "card"}

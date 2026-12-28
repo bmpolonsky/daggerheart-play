@@ -1,14 +1,14 @@
 /** @jsxImportSource preact */
 import { type ContentAccessInput } from '../../../../domain/content/access';
 import { useEffect, useState } from 'preact/hooks';
-import { ChevronLeft, MinusCircle, Plus, UserRound } from 'lucide-react';
+import { ChevronDown, ChevronLeft, MinusCircle, Plus, UserRound } from 'lucide-react';
 import type { ContentState } from '../../../../domain/content/types';
 import type { Character, CharacterChangeActor, DaggerheartClass, SceneTableState } from '../../../../domain/rules/types';
 import { characterClassLabel } from '../../../../domain/rules/constants';
 import { sceneTableService } from '../../../../services/serviceRegistry';
 import { CharacterBuilderModal } from '../../../characters/CharacterBuilderModal';
 import { CharacterEditor } from '../../../characters/CharacterEditor';
-import { AssetImage, Button, EmptyState, ListDetailLayout, ListItem, Toolbar } from '../../../components/common';
+import { ActionMenu, AssetImage, Button, EmptyState, SearchField, SectionHeader, ListDetailLayout, ListItem, Toolbar } from '../../../components/common';
 import { characterRosterPlayerCaption } from './characterRosterPresentation';
 import styles from './CharacterLibraryLayout.module.css';
 
@@ -36,6 +36,7 @@ export function SharedToolsCharactersTab({
   sceneTable: SceneTableState;
 }) {
   const [selectedCharacterId, setSelectedCharacterId] = useState(characterOptions[0]?.id ?? '');
+  const [query, setQuery] = useState('');
   const [editorOpen, setEditorOpen] = useState(false);
   const selectedCharacter = characterOptions.find((character) => character.id === selectedCharacterId) ?? characterOptions[0] ?? null;
   const activeScene = sceneTable.scenes[sceneTable.activeSceneId];
@@ -52,18 +53,27 @@ export function SharedToolsCharactersTab({
     setEditorOpen(true);
   };
 
+  const needle = query.trim().toLocaleLowerCase('ru');
+  const matches = characterOptions.filter(character => {
+    const seat = playerSeats.find(player => player.actorIds.includes(character.id));
+    return !needle || [character.name, seat?.name ?? character.playerName].some(value =>
+      value?.toLocaleLowerCase('ru').includes(needle));
+  });
+
   return (
     <section className={`player-tools-section player-tools-characters-section ${styles.layout} ${editorOpen ? 'player-tools-characters-section--editing' : ''}`}>
-      <Toolbar className="player-tools-section-actions" aria-label="Действия с персонажами">
-        <Button variant="primary" size="sm" type="button" iconBefore={<Plus size={15} aria-hidden="true" />} onClick={onCharacterBuilderOpen}>
-          Создать героя
-        </Button>
-      </Toolbar>
       <ListDetailLayout
         className={`player-tools-character-workspace ${hasCharacters ? '' : 'dh-is-empty'}`}
         narrowDetailOpen={editorOpen}
         list={<nav className="player-tools-character-roster" aria-label="Ростер персонажей">
-          {characterOptions.map((character) => {
+      <SectionHeader title="Персонажи" actions={<Toolbar aria-label="Действия с персонажами">
+        <Button aria-label="Создать героя" title="Создать героя" size="action" type="button" iconBefore={<Plus size={15} aria-hidden="true" />} onClick={onCharacterBuilderOpen}>
+          <span className="create-hero-label">Создать героя</span>
+        </Button>
+      </Toolbar>} />
+          <SearchField aria-label="Поиск персонажей" placeholder="Герой или игрок" value={query} onInput={e => setQuery(e.currentTarget.value)} />
+          {hasCharacters && !matches.length && <EmptyState tone="transparent" title="Никого не найдено" />}
+          {matches.map((character) => {
             const assignedSeat = playerSeats.find((seat) => seat.actorIds.includes(character.id));
             const assignedSeatName = assignedSeat?.name.trim();
             const isSelected = selectedCharacter?.id === character.id;
@@ -74,23 +84,23 @@ export function SharedToolsCharactersTab({
                 className={isSelected ? 'player-tools-character-card dh-is-selected' : 'player-tools-character-card'}
                 key={character.id}
                 title={character.name || 'Без имени'}
-                subtitle={`${characterClassLabel(character)} — уровень ${character.level}`}
+                subtitle={`${characterClassLabel(character)} — ур. ${character.level}`}
                 detail={characterRosterPlayerCaption(character.name, assignedSeat ? assignedSeatName ?? '' : null)}
                 leftAccessory={<CharacterPortrait character={character} />}
                 rightAccessory={<div className="player-tools-character-actions">
                   {isOnScene ? (
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      type="button"
-                      iconBefore={<MinusCircle size={14} aria-hidden="true" />}
-                      onClick={() => {
-                        if (!sceneToken) return;
-                        sceneTableService.removeTokenFromSceneInScene(sceneTable.activeSceneId, sceneToken.id);
-                      }}
-                    >
-                      Убрать со сцены
-                    </Button>
+                    <ActionMenu ariaLabel={`На сцене — ${character.name}`}
+                      items={[{
+                        id: 'remove', label: 'Убрать со сцены', icon: <MinusCircle size={14} />,
+                        onSelect: () => {
+                          if (sceneToken) sceneTableService.removeTokenFromSceneInScene(sceneTable.activeSceneId, sceneToken.id);
+                        }
+                      }]}
+                      renderTrigger={props => (
+                        <Button {...props} className="hero-on-stage" size="xs" variant="ghost" title="На сцене — действия" aria-label={`На сцене — ${character.name}`}
+                          iconAfter={<ChevronDown size={13} aria-hidden="true" />}>На сцене</Button>
+                      )}
+                    />
                   ) : (
                     <Button
                       size="sm"
@@ -123,10 +133,10 @@ export function SharedToolsCharactersTab({
               >
                 Все персонажи
               </Button>
-              <span>{selectedCharacter?.name || 'Персонаж'}</span>
+
             </div>
             {selectedCharacter ? (
-              <CharacterEditor character={selectedCharacter} content={content} role="gm" actor={actor} />
+              <CharacterEditor onScene={Boolean(activeScene?.tokens.some(token => token.actor.kind === 'character' && token.actor.id === selectedCharacter.id))} character={selectedCharacter} content={content} role="gm" actor={actor} />
             ) : (
               <EmptyState
                 className="player-tools-character-editor-empty"
@@ -148,7 +158,7 @@ export function SharedToolsCharactersTab({
           onCancel={onCharacterBuilderClose}
           onCreate={(input) => {
             const characterId = onCharacterBuilderCreate(input);
-            if (characterId) openCharacter(characterId);
+            if (characterId) { setQuery(''); openCharacter(characterId); }
           }}
         />
       )}

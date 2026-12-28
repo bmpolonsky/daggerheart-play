@@ -2,7 +2,7 @@
 
 This directory is the application UI kit. New interface work should start here, not with local `.button`, `.card`, `.input`, one-off borders, or screen-specific glass recipes.
 
-The visual target is dark rounded glass with warm paper text and restrained gold accents. The UI should feel like an in-game tool surface: compact, readable, soft, and consistent. Borders are rare. Nested framed containers are a smell.
+Use flat neutral surfaces with white headings, light field labels and readable body text. Reserve grey for supporting text, metadata and disabled controls. Use gold sparingly for the primary command, focus and important active states. Preserve game colours, illustration and print styles. Separate rows with spacing or a single divider. Highlight the selected row once.
 
 ## Import Path
 
@@ -31,7 +31,8 @@ Core tokens:
 
 - Surfaces: `--dh-glass`, `--dh-glass-strong`, `--dh-glass-subtle`
 - Controls: `--dh-control`, `--dh-control-hover`, `--dh-control-active`
-- Text: `--dh-paper-100`, `--dh-paper-muted`, `--dh-paper-faint`
+- Use `--dh-text-heading`, `--dh-text-label` and `--dh-text-body` for the primary reading hierarchy. Use `--dh-text-secondary` for metadata and `--dh-text-disabled` for unavailable actions.
+- Use `--dh-surface-base`, `--dh-surface-rail` and `--dh-surface-selected` for the canvas, sidebar and selection. Keep artwork independent of these tokens.
 - Accent: `--dh-gold-500`, `--dh-gold-400`, `--dh-gold-soft`
 - Danger: `--dh-danger-500`, `--dh-danger-soft`
 - Radius: `--dh-radius-sm` `8px`, `--dh-radius` `10px`, `--dh-radius-lg` `12px`
@@ -49,7 +50,8 @@ Do not introduce new global color systems for screens. If a tool needs local ali
 
 ## Component Rules
 
-- Use `Button` for text commands.
+- Use `Button` for text commands. Use `size="action"` on `Button` and `IconButton` for toolbar actions and encounter counters. They use `--dh-action-size` (40px on desktop, 44px on narrow screens and touch devices). Keep compact table rows and generators on their dense sizes.
+- Use `<ViewModeSwitch label="Вид справочника" compact={compact} onChange={setCompact} />` for list and grid switching. Each native button in the labelled group exposes a tooltip, accessible name and pressed state. Tab moves focus, Enter or Space selects a view.
 - Disabled commands retain readable text and use a muted fill instead of fading the entire control. Completed results should use ordinary text, not disabled command chrome.
 - Use `AssetImage` for repeated public content images that should lazy-load.
 - Use `Avatar` for round image/fallback identity accessories.
@@ -867,3 +869,35 @@ deletion. Never persist a temporary Object URL.
 For a controlled slider beside a visible icon or between timestamps, use
 `<RangeField size="inline" label="Громкость" min={0} max={100} value={level} />`.
 The label names the input for assistive technology. An optional valueLabel is shown at the right.
+
+### Workspace navigation and density
+
+Use `WorkspaceNav` with typed `WorkspaceNavProps` for route or section selection.
+Pass only options allowed for the current role. The same options drive desktop
+`Tabs` and a labelled native `SelectControl` up to 1000 px. Use `primary` for
+the library, `rail` for collections/settings and `inline` for sheet sections.
+The optional action stays outside selection, e.g. opening a separate tool.
+`WorkspaceBrowser` (`WorkspaceBrowserProps`) places a named, scrollable index
+beside one detail on top of `ListDetailLayout`. On narrow screens call the list
+render callback's `open()` after selection. The back action retains the editor.
+
+Use `--dh-font-ui`, `--dh-field-height`, `--dh-font-caption` and the shared
+Field controls in forms. A dense tool uses `--dh-font-dense`, `--dh-field-compact`
+and existing compact ListItem densities. Use `--dh-font-title` in the workspace
+heading, `--dh-reading-width` for prose and `--dh-surface-rail` for indexes.
+Side tools retain their compact scale. Do not enlarge list text globally.
+
+### Workspace scale and interaction
+
+Use the shared title, section, copy, caption and dense text tokens for the page,
+index, reading surface, labels and compact tools respectively. The master index
+width comes from `--dh-workspace-rail`. Readable documents use
+`--dh-reading-width`. Reserve `--dh-workspace-pad` and `--dh-workspace-gap`
+for full workspaces. Keep generator results and the table roster dense.
+
+Use a primary WorkspaceNav with the current section on small screens and a
+labelled native select. Use SegmentedControl for local changes of view, such
+as list and tile display, preview and fields, or a scene inspector. Never make
+a view switch publish a scene, a handout or an edited record. Preserve the
+draft when switching modes. Give controls that use an icon alone a name, and
+keep visible state text where a colour or an icon would be ambiguous.

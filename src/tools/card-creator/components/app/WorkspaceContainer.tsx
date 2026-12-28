@@ -111,6 +111,9 @@ export function WorkspaceContainer({ onOpenDomainManager }: WorkspaceContainerPr
         {selectedCard && (
           <div className="workspace__selection">
             <span className="workspace__selection-label">{displayTitle}</span>
+            <Button size="sm" onClick={handleExportPNG} disabled={isExporting} aria-label="Экспорт PNG">
+              {isExporting ? "Подготовка…" : <><span className="export-caption">Экспорт </span>PNG</>}
+            </Button>
             <Button
               variant="ghost"
               size="icon"
@@ -123,6 +126,7 @@ export function WorkspaceContainer({ onOpenDomainManager }: WorkspaceContainerPr
         )}
       </header>
 
+      {exportError && <div role="alert" className="export-error">{exportError}</div>}
       <div className="workspace__body">
         {selectedCard ? (
           <CardWorkspace
@@ -150,9 +154,6 @@ export function WorkspaceContainer({ onOpenDomainManager }: WorkspaceContainerPr
             preludeHtml={preludeHtml}
             descriptionHtml={descriptionHtml}
             spellcastHtml={spellcastHtml}
-            onExport={handleExportPNG}
-            isExporting={isExporting}
-            exportError={exportError}
             stripMarkdownLinks={stripMarkdownLinks}
             onRequestDomainManager={onOpenDomainManager}
           />

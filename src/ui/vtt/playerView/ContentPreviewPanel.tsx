@@ -1,4 +1,5 @@
 /** @jsxImportSource preact */
+import { handoutDeletionNotice, handoutPresentation } from './handoutPresentation';
 import { ArrowDownToLine, ArrowUpFromLine, Ellipsis, Eye, EyeOff, LockKeyhole, Pencil, Trash2, X } from 'lucide-react';
 import type { ComponentChildren } from 'preact';
 import { useMemo, useState } from 'preact/hooks';
@@ -247,12 +248,13 @@ function HandoutPreviewControls({ handoutId, onClose, onEdit }: { handoutId: str
   const handout = game.handouts.find((candidate) => candidate.id === handoutId);
   if (!handout) return null;
   const presented = game.presentedHandoutId === handout.id && handout.visibleToPlayers;
+  const copy = handoutPresentation(handout.visibleToPlayers, presented);
   return (
     <>
       <div className="player-content-preview__actions">
-        {presented && <Badge tone="gold">На столе</Badge>}
+        <Badge tone={presented ? 'gold' : 'neutral'}>{copy.status}</Badge>
         <Button size="sm" variant={presented ? 'ghost' : 'primary'} iconBefore={presented ? <EyeOff size={14} /> : <Eye size={14} />} onClick={() => presented ? gameService.hidePresentedHandout() : gameService.presentHandout(handout.id)}>
-          {presented ? 'Убрать со стола' : 'Показать на столе'}
+          {copy.action}
         </Button>
         <ActionMenu
           ariaLabel={`Действия: ${handout.title || 'Без названия'}`}
@@ -263,7 +265,8 @@ function HandoutPreviewControls({ handoutId, onClose, onEdit }: { handoutId: str
           renderTrigger={(props) => <IconButton {...props} size="sm" variant="ghost" title="Действия" aria-label={`Действия: ${handout.title || 'Без названия'}`}><Ellipsis size={15} /></IconButton>}
         />
       </div>
-      {deleteOpen && <ConfirmDialog title={`Удалить «${handout.title || 'Без названия'}»?`} body="Раздатка исчезнет у мастера и игроков. Это действие нельзя отменить." onCancel={() => setDeleteOpen(false)} onConfirm={() => { gameService.removeHandout(handout.id); onClose(); }} />}
+      <p className="form-hint" role="status">{copy.hint}</p>
+      {deleteOpen && <ConfirmDialog title={`Удалить «${handout.title || 'Без названия'}»?`} body={handoutDeletionNotice} onCancel={() => setDeleteOpen(false)} onConfirm={() => { gameService.removeHandout(handout.id); onClose(); }} />}
     </>
   );
 }

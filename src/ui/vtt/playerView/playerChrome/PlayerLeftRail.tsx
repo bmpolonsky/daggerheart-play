@@ -70,6 +70,11 @@ export function PlayerLeftRail({
       ...model.activity.filter((event) => event.id !== 'feed-empty')
     ];
   }, [ephemeralFeedItem, model.activity, model.character?.id, role]);
+  // A live presentation may share its row with the newest saved chat copy.
+  // Only the GM can end it. Local previews are outside model.activity.
+  const presentation = role === 'gm' && model.handout
+    ? model.activity.find(item => item.kind === 'handout' && item.handout?.id === model.handout?.id)
+    : undefined;
   const visibleActivity = useMemo(() => activity.slice().reverse(), [activity]);
   const activityIds = visibleActivity.map((event) => event.id);
   const activityIdsKey = JSON.stringify(activityIds);
@@ -222,6 +227,7 @@ export function PlayerLeftRail({
           {visibleActivity.map((event) => {
             const waitingForResult = delaysRollResult(event) && !revealedRollIds.has(feedRollRevealId(event));
             const canRemoveEvent = (role === 'gm' || event.ephemeral) && event.id !== 'feed-empty';
+            const closeLabel = event.ephemeral ? 'Закрыть' : event === presentation ? 'Убрать со стола' : null;
             const eventClassName = [
               'player-activity-event',
               `player-activity-event--${event.kind}`,
@@ -239,9 +245,14 @@ export function PlayerLeftRail({
                     variant="ghost"
                     size="xs"
                     type="button"
-                    aria-label={event.ephemeral ? `Закрыть ${event.title}` : `Удалить событие ${event.title}`}
-                    title={event.ephemeral ? 'Закрыть' : 'Удалить'}
-                    onClick={() => event.ephemeral ? playerViewUiActions.setEphemeralFeedItem(null) : feedService.remove(event.id)}
+                    aria-label={`${closeLabel ?? 'Удалить событие'} ${event.title}`}
+                    title={closeLabel ?? 'Удалить'}
+                    onClick={() => {
+                      if (event.ephemeral) playerViewUiActions.setEphemeralFeedItem(null);
+                      else if (event === presentation) {
+                        if (gameService.game$.get().presentedHandoutId === event.handout?.id) gameService.hidePresentedHandout();
+                      } else feedService.remove(event.id);
+                    }}
                   >
                     <X size={12} aria-hidden="true" />
                   </IconButton>

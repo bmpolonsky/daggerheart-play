@@ -4,7 +4,7 @@
   gap: 8px;
   border: 1px solid transparent;
   border-radius: var(--dh-radius);
-  background: rgba(7, 9, 12, 0.26);
+  background: var(--dh-action-bg);
   color: inherit;
   box-shadow: none;
   padding: 12px;
@@ -26,7 +26,7 @@
 
 .selected {
   border-color: transparent;
-  background: rgba(150, 119, 75, 0.26);
+  background: var(--dh-surface-selected);
   box-shadow: none;
 }
 
@@ -77,9 +77,7 @@
 .mediaFallback {
   display: grid;
   place-items: center;
-  background:
-    radial-gradient(circle at 42% 28%, rgba(90, 174, 224, 0.2), transparent 58%),
-    rgba(7, 9, 12, 0.42);
+  background: var(--dh-action-bg);
   color: rgba(255, 247, 231, 0.72);
   font-family: "DH Eveleth", Georgia, serif;
   font-size: 1.05rem;

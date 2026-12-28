@@ -7,10 +7,7 @@
   --combat-gold: var(--dh-gold-500, #d8ad53);
   --combat-blue: #6f95d8;
   --combat-line: var(--dh-border, rgba(216, 173, 83, 0.18));
-  background:
-    radial-gradient(circle at 18% 8%, rgba(216, 173, 83, 0.14), transparent 28rem),
-    radial-gradient(circle at 78% 0%, rgba(91, 159, 218, 0.1), transparent 30rem),
-    linear-gradient(135deg, #090b11 0%, #111318 46%, #08090d 100%);
+  background: var(--dh-surface-base);
   color: var(--combat-paper);
   font-family: "DH Overpass", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   line-height: 1.5;
@@ -45,9 +42,8 @@
 
 .tool-viewport--combat header {
   border-color: var(--combat-line) !important;
-  background:
-    linear-gradient(180deg, rgba(20, 22, 32, 0.96), rgba(9, 11, 17, 0.94)) !important;
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.34);
+  background: var(--dh-surface-base) !important;
+  box-shadow: none;
 }
 
 .tool-viewport--combat .combat-filter-select {
@@ -99,22 +95,19 @@
 }
 
 .tool-viewport--combat main > div.flex-1 {
-  background:
-    linear-gradient(180deg, rgba(16, 18, 27, 0.54), rgba(6, 8, 12, 0.64)),
-    transparent !important;
+  background: transparent !important;
 }
 
 .tool-viewport--combat article {
   border-color: rgba(243, 234, 216, 0.1) !important;
   border-radius: var(--dh-radius-lg, 12px) !important;
-  background:
-    linear-gradient(180deg, rgba(13, 18, 24, 0.66), rgba(7, 9, 12, 0.52)) !important;
+  background: var(--dh-surface-rail) !important;
   box-shadow: var(--dh-shadow-soft, 0 14px 38px rgba(0, 0, 0, 0.28));
   backdrop-filter: var(--dh-blur, blur(18px) saturate(1.1));
 }
 
 .tool-viewport--combat article:hover {
-  border-color: rgba(216, 173, 83, 0.52) !important;
+  border-color: var(--dh-border-strong) !important;
 }
 
 .tool-viewport--combat .combat-adversary-card__body {
@@ -122,9 +115,7 @@
 }
 
 .tool-viewport--combat .combat-adversary-card__media {
-  background:
-    linear-gradient(180deg, rgba(21, 27, 34, 0.58), rgba(7, 9, 12, 0.42)),
-    rgba(7, 9, 12, 0.26) !important;
+  background: transparent !important;
 }
 
 .tool-viewport--combat .combat-adversary-card__cost-badge {
@@ -145,9 +136,8 @@
 
 .tool-viewport--combat .combat-encounter-sheet {
   border-color: var(--combat-line) !important;
-  background:
-    linear-gradient(180deg, rgba(18, 20, 29, 0.97), rgba(8, 10, 15, 0.98)) !important;
-  box-shadow: -22px 0 58px rgba(0, 0, 0, 0.42);
+  background: var(--dh-surface-rail) !important;
+  box-shadow: none;
 }
 
 .tool-viewport--combat .combat-encounter-panel {
@@ -162,18 +152,16 @@
 
 .tool-viewport--combat .combat-encounter-panel > div:first-child,
 .tool-viewport--combat .combat-encounter-panel > div:last-child {
-  background:
-    linear-gradient(180deg, rgba(13, 18, 24, 0.62), rgba(7, 9, 12, 0.46)),
-    rgba(7, 9, 12, 0.2) !important;
+  background: transparent !important;
 }
 
 .tool-viewport--combat .combat-encounter-panel > div:nth-child(2) {
-  background: rgba(7, 9, 12, 0.22) !important;
+  background: transparent !important;
 }
 
 .tool-viewport--combat .combat-encounter-panel .custom-scrollbar > div {
   border-color: transparent !important;
-  background: rgba(7, 9, 12, 0.26) !important;
+  background: transparent !important;
 }
 
 @layer base {
@@ -262,7 +250,7 @@
 }
 
 .tool-viewport--combat :where(input, select, textarea) {
-  border-color: var(--dh-border, rgba(243, 234, 216, 0.12)) !important;
+  border-color: transparent !important;
   background-color: var(--dh-control, rgba(3, 5, 7, 0.46)) !important;
   color: var(--dh-paper-100, #f3ead8) !important;
 }
@@ -295,7 +283,7 @@
 }
 
 .tool-viewport--combat :where(.text-slate-400, .text-slate-500) {
-  color: rgba(243, 234, 216, 0.58) !important;
+  color: var(--dh-text-secondary) !important;
 }
 
 .tool-viewport--combat .combat-adversary-card--no-art .combat-adversary-card__body {
@@ -493,3 +481,102 @@
     transform-origin: top left;
   }
 }
+
+.tool-viewport--combat .builder-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:18px 22px 8px; }
+.tool-viewport--combat .builder-heading h1 { font-size:var(--dh-font-title); font-weight:800; }
+.tool-viewport--combat .builder-summary { display:none; }
+.tool-viewport--combat .builder-fallback { display:none; }
+.tool-viewport--combat .combat-adversary-grid[data-list="true"] { display:grid; grid-template-columns:minmax(0,1fr); gap:0; }
+.tool-viewport--combat [data-list="true"] .combat-adversary-card { display:flex; flex-direction:row; align-items:center; gap:12px; padding:10px 4px; border-radius:0; background:transparent; border-bottom:1px solid var(--dh-border); }
+.tool-viewport--combat [data-list="true"] .combat-adversary-card > [role="button"] { order:-1; display:flex; flex-direction:row; min-width:0; align-items:center; gap:12px; }
+.tool-viewport--combat [data-list="true"] :is(.combat-adversary-card__stats,.combat-adversary-card__summary) { display:none; }
+.tool-viewport--combat [data-list="true"] :is(.combat-adversary-card__media,.builder-fallback) { display:block; flex:none; width:58px; height:54px; background:var(--dh-control); border-radius:var(--dh-radius-sm); }
+.tool-viewport--combat [data-list="true"] .builder-fallback { padding:16px; color:var(--dh-paper-muted); }
+.tool-viewport--combat [data-list="true"] .combat-adversary-card__body { min-width:0; padding:0; gap:5px; background:none; }
+.tool-viewport--combat [data-list="true"] .combat-adversary-card__title { font-size:var(--dh-font-copy); white-space:normal; overflow-wrap:anywhere; }
+.tool-viewport--combat [data-list="true"] .combat-adversary-card__badges { order:2; }
+.tool-viewport--combat [data-list="true"] .combat-adversary-card__badges span { font-size:var(--dh-font-meta); padding:0; border:none; text-transform:none; letter-spacing:0; color:var(--dh-paper-muted); background:none; }
+.tool-viewport--combat [data-list="true"] :is(.combat-adversary-card__cost,.combat-adversary-card__add,.combat-adversary-card__edit) { position:static; flex:none; }
+.tool-viewport--combat [data-list="true"] .combat-adversary-card__cost { order:1; }
+.tool-viewport--combat [data-list="true"] .combat-adversary-card__add { order:2; width:var(--dh-action-size); height:var(--dh-action-size); }
+.tool-viewport--combat [data-list="true"] .combat-adversary-card__cost-badge { clip-path:none!important; border-radius:6px; width:auto; padding:4px 8px; color:var(--dh-field-focus); background:var(--dh-control-active); white-space:nowrap; }
+.tool-viewport--combat [data-list="true"] .combat-adversary-card__cost-badge::after { content:' ОБ'; }
+.tool-viewport--combat .combat-encounter-panel__footer {
+  order:-1;
+  display:grid;
+  gap:12px;
+  padding:0 16px 14px;
+  box-shadow:none;
+}
+.tool-viewport--combat .combat-encounter-panel__heading {
+  display:block;
+  font-size:var(--dh-font-section);
+  color:var(--dh-text-heading);
+  font-weight:800;
+  line-height:1.25;
+}
+.tool-viewport--combat .combat-encounter-panel__budget { order:-1; }
+.tool-viewport--combat .combat-encounter-panel__budget strong {
+  font-size:var(--dh-font-title);
+  font-variant-numeric:tabular-nums;
+  color:var(--dh-text-heading);
+  line-height:1.3;
+}
+.tool-viewport--combat .combat-encounter-panel__budget span {
+  padding:4px 8px;
+  border-radius:var(--dh-radius-sm);
+  background:var(--dh-action-bg);
+  font-size:var(--dh-font-meta);
+  font-weight:700;
+}
+.tool-viewport--combat .combat-budget-track {
+  height:6px;
+  margin-top:10px;
+  overflow:hidden;
+  border-radius:var(--dh-radius-sm);
+  background:var(--dh-border-strong);
+}
+.tool-viewport--combat .combat-budget-track div { height:100%; background:var(--dh-primary-bg); }
+.tool-viewport--combat .combat-budget-track [data-over="true"] { background:var(--dh-danger-500); }
+.tool-viewport--combat .combat-encounter-entry {
+  container-type:inline-size;
+  background:transparent;
+  padding-block:12px;
+  border-radius:0;
+  border-top:1px solid var(--dh-border);
+}
+.tool-viewport--combat .combat-encounter-entry__name {
+  text-align:left;
+  justify-content:flex-start;
+  min-height:0;
+  padding:0;
+  color:var(--dh-text-heading);
+  font-size:var(--dh-font-copy);
+  overflow-wrap:anywhere;
+}
+.tool-viewport--combat .combat-encounter-entry__count span { font-size:var(--dh-font-copy); font-weight:700; }
+.tool-viewport--combat .combat-encounter-entry__identity div { font-size:var(--dh-font-meta); }
+.tool-viewport--combat .combat-encounter-entry__cost { font-size:var(--dh-font-meta); }
+@container (min-width: 340px) {
+  .combat-entry-tracks { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+.tool-viewport--combat [data-list="true"] .combat-adversary-card__badges { gap:8px; }
+.tool-viewport--combat [data-list="true"] .combat-adversary-card__badges span { font-weight:600; }
+.tool-viewport--combat [data-list="true"] .combat-adversary-card__title { color:var(--dh-text-heading); }
+.tool-viewport--combat .combat-adversary-grid[data-list="true"] .combat-adversary-card { border-bottom-color:var(--dh-border)!important; }
+.tool-viewport--combat .combat-encounter-panel__header { order:-2; }
+@media(max-width:639px){
+ .tool-viewport--combat .builder-heading { padding:12px; }
+ .tool-viewport--combat .builder-heading h1 { font-size:var(--dh-font-section); }
+ .tool-viewport--combat .builder-summary { display:flex; flex:none; padding:12px; margin:0 12px; gap:12px; justify-content:space-between; }
+ .tool-viewport--combat [data-list="true"] .combat-adversary-card { gap:6px; }
+ .tool-viewport--combat [data-list="true"] :is(.combat-adversary-card__media,.builder-fallback) { width:42px; height:42px; }
+ .tool-viewport--combat [data-list="true"] .builder-fallback { padding:10px; }
+}
+.tool-viewport--combat .combat-builder-app .combat-encounter-panel { overflow:auto; }
+.tool-viewport--combat .combat-encounter-panel .combat-encounter-panel__entries { min-height:150px; }
+.tool-viewport--combat .combat-adversary-grid[data-list="true"] .combat-adversary-card__cost-badge { color:var(--dh-text-label)!important; background:var(--dh-action-bg)!important; box-shadow:none; gap:4px; font-size:var(--dh-font-ui); }
+.tool-viewport--combat .combat-adversary-grid[data-list="true"] article { border-radius:0!important; background:none!important; box-shadow:none; }
+.tool-viewport--combat .combat-adversary-grid[data-list="true"] .combat-adversary-card__body { background:none!important; }
+@media(max-width:639px){ .tool-viewport--combat .combat-browser-actions .combat-sidebar-toggle { display:none!important; } }
+@media(min-width:640px){ .tool-viewport--combat .combat-encounter-panel .builder-dismiss { display:none; } }

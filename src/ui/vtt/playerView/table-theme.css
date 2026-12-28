@@ -2,26 +2,26 @@
    document.body, outside the table root. Keep the scope tied to the table. */
 body:has([data-vtt-root]),
 body:has([data-vtt-root]) :is(.player-view, .dh-portal-scope) {
-  --dh-ink-950: #0b0e12;
-  --dh-ink-900: #12161c;
-  --dh-ink-800: #1c232c;
-  --dh-paper-100: #eeeae2;
+  --dh-ink-950: var(--dh-surface-base);
+  --dh-ink-900: #15171a;
+  --dh-ink-800: #222528;
+  --dh-paper-100: var(--dh-text-body);
   --dh-paper-200: #d1cfc9;
-  --dh-paper-muted: #aeb3bb;
-  --dh-paper-faint: #939da9;
-  --dh-glass: #0d1116;
-  --dh-glass-strong: #131a21;
+  --dh-paper-muted: var(--dh-text-secondary);
+  --dh-paper-faint: #9ea6af;
+  --dh-glass: rgba(16, 18, 20, .95);
+  --dh-glass-strong: #191b1e;
   --dh-glass-subtle: transparent;
-  --dh-control: rgba(164, 181, 199, 0.08);
-  --dh-control-hover: rgba(179, 194, 210, 0.14);
-  --dh-control-active: rgba(212, 178, 110, 0.16);
+  --dh-control: var(--dh-action-bg);
+  --dh-control-hover: var(--dh-action-hover);
+  --dh-control-active: var(--dh-surface-selected);
   --dh-secondary-bg: var(--dh-control);
   --dh-secondary-hover: var(--dh-control-hover);
   --dh-primary-bg: #d4b26e;
   --dh-primary-hover: #e7c88d;
   --dh-primary-color: #171b21;
-  --dh-border: rgba(171, 189, 208, 0.1);
-  --dh-border-strong: rgba(191, 202, 216, 0.24);
+  --dh-border: rgba(215, 221, 227, .12);
+  --dh-border-strong: rgba(215, 221, 227, .26);
   --dh-chrome-accent: #d4b26e;
   --dh-chrome-card: rgba(152, 175, 198, 0.045);
   --dh-chrome-chat: #080c10;

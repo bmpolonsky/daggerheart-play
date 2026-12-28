@@ -4,7 +4,7 @@ import styles from './Button.module.css';
 type UiNode = any;
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
-export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'icon' | 'iconSm';
+export type ButtonSize = 'action' | 'xs' | 'sm' | 'md' | 'lg' | 'icon' | 'iconSm';
 export type ButtonMinWidth = 'sm' | 'md' | 'lg';
 
 export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
@@ -26,6 +26,7 @@ const variantClass: Record<ButtonVariant, string> = {
   danger: styles.danger
 };
 const sizeClass: Record<ButtonSize, string> = {
+  action: styles.action,
   xs: styles.xs,
   sm: styles.sm,
   md: styles.md,

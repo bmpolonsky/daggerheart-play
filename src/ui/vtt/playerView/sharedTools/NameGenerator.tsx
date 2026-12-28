@@ -6,7 +6,7 @@ import { useStream } from '../../../../core/hooks/useStream';
 import { CHARACTER_NAME_STYLES, SETTLEMENT_NAME_STYLES } from '../../../../domain/generators/nameData';
 import { formatGeneratedName, type CharacterNameStyle, type NameGender, type NameOptions } from '../../../../domain/generators/names';
 import { nameGeneratorService } from '../../../../services/serviceRegistry';
-import { Button, Checkbox, IconButton, ListItem, Notice, SelectField, Toolbar } from '../../../components/common';
+import { Button, Checkbox, IconButton, ListItem, Notice, SelectField, SectionHeader } from '../../../components/common';
 import styles from './NameGenerator.module.css';
 
 export function NameGenerator() {
@@ -25,6 +25,11 @@ export function NameGenerator() {
 
   return (
     <section className={styles.root} aria-label="Генератор имён и названий">
+      <SectionHeader title="Имена и названия" actions={
+        <Button size="sm" variant="primary" iconBefore={<Dices size={15} />} onClick={() => {
+          nameGeneratorService.regenerate(); setCopyError('');
+        }}>Ещё варианты</Button>
+      } />
       <SelectField label="Тип" value={options.kind} onChange={(event) => {
         nameGeneratorService.selectKind(event.currentTarget.value as NameOptions['kind']);
         setCopyError('');
@@ -58,11 +63,7 @@ export function NameGenerator() {
           nameGeneratorService.configure({ ...options, withSurname: event.currentTarget.checked });
           setCopyError('');
         }} />}
-      <Toolbar>
-        <Button size="sm" variant="primary" iconBefore={<Dices size={15} />} onClick={() => {
-          nameGeneratorService.regenerate(); setCopyError('');
-        }}>Ещё варианты</Button>
-      </Toolbar>
+
       <div role="list" aria-label="Варианты имён" className={styles.results}>
         {results.map((result) => {
           const text = formatGeneratedName(result);

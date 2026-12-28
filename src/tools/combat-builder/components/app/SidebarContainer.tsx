@@ -1,6 +1,8 @@
 /** @jsxImportSource preact */
 import { useMemo, useRef, useState } from "preact/hooks";
 import type { JSX } from "preact";
+import { buildEncounterSummary } from "@combat/lib/mechanics";
+import { ViewModeSwitch } from "../../../../ui/components/common";
 import { AdversaryCard } from "@combat/components/adversaries/AdversaryCard";
 import {
   IconClose,
@@ -27,7 +29,10 @@ type CatalogNotice = {
 
 export function SidebarContainer() {
   const { searchTerm, tierFilter, roleFilter, items, isLoading, error } = useStream(adversariesService.adversaries$);
-  const { isSidebarOpen } = useStream(encounterService.encounter$);
+  const encounter = useStream(encounterService.encounter$);
+  const { isSidebarOpen } = encounter;
+  const budget = buildEncounterSummary(encounter.entries, encounter);
+  const [mode,setMode] = useState("rows");
   const [catalogNotice, setCatalogNotice] = useState<CatalogNotice>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
   const { filteredItems, roleOptions } = adversariesService.buildBrowserView();
@@ -77,19 +82,29 @@ export function SidebarContainer() {
 
   return (
     <main className="relative flex h-full min-w-0 flex-1 flex-col">
+      <div className="builder-heading">
+        <h1>Конструктор боя</h1>
+        <ViewModeSwitch label="Вид противников" compact={mode === "rows"}
+          onChange={compact => setMode(compact ? "rows" : "tiles")} />
+      </div>
+      <Button className="builder-summary" aria-label="Открыть состав боя" onClick={() => encounterService.setSidebarOpen(true)}>
+        <strong>{budget.totalCost} / {budget.finalBudget} ОБ</strong>
+        <span>{budget.difficulty.label}</span>
+        <span>Состав {encounter.entries.reduce((sum,item) => sum + item.count, 0)}</span>
+      </Button>
       <header className="combat-browser-header z-10 flex shrink-0 flex-col items-center justify-between gap-4 border-b border-slate-700 bg-dagger-dark p-4 shadow-md md:flex-row">
         <div className="combat-browser-controls flex w-full flex-wrap items-center gap-3 md:flex-nowrap">
           <div className="combat-browser-create flex w-full items-center gap-2 md:w-auto">
             <Button
               type="button"
-              size="sm"
-              variant="primary"
+              size="action"
+              variant="secondary"
               onClick={() => {
                 setCatalogNotice(null);
                 openAdversaryCompendium();
               }}
               title="Создать кастомного противника"
-              iconBefore={<IconPlus size={14} aria-hidden="true" />}
+              iconBefore={<IconPlus size={17} aria-hidden="true" />}
             >
               Создать
             </Button>
@@ -97,7 +112,7 @@ export function SidebarContainer() {
 
           <div className="combat-browser-search w-full flex-grow md:w-64 md:flex-grow-0">
             <SearchField
-              placeholder="Поиск..."
+              aria-label="Поиск противников" placeholder="Поиск противников"
               value={searchTerm}
               onInput={(event: any) => adversariesService.setSearchTerm(event.currentTarget.value)}
             />
@@ -192,7 +207,7 @@ export function SidebarContainer() {
             API недоступен: {error}
           </Notice>
         )}
-        <div className="combat-adversary-grid grid grid-cols-2 gap-3 pb-20 sm:grid-cols-2 md:gap-4 lg:grid-cols-3 xl:grid-cols-4">
+        <div data-list={mode === "rows"} className="combat-adversary-grid grid grid-cols-2 gap-3 pb-20 sm:grid-cols-2 md:gap-4 lg:grid-cols-3 xl:grid-cols-4">
           {isLoading && items.length === 0 && (
             <EmptyState
               className="col-span-full py-20"

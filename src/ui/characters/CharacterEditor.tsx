@@ -21,7 +21,7 @@ import { ListItem } from '../components/common/ListItem';
 import { Notice } from '../components/common/Notice';
 import { RichChoicePicker, type RichChoicePickerItem } from '../components/common/RichChoicePicker';
 import { SectionHeader } from '../components/common/SectionHeader';
-import { TabButton, Tabs } from '../components/common/Tabs';
+import { WorkspaceNav } from '../components/common/WorkspaceNav';
 import { Toolbar } from '../components/common/Toolbar';
 import { WizardStepButton } from '../components/common/WizardStepButton';
 import { CLASS_DOMAINS, CLASS_LABELS, DAGGERHEART_CLASSES, DOMAIN_LABELS, PLAYTEST_CLASSES, TRAIT_LABELS, characterClassLabel } from '../../domain/rules/constants';
@@ -71,11 +71,13 @@ export function CharacterEditor({
   character,
   content,
   role = 'gm',
+  onScene,
   actor
 }: {
   character: Character;
   content?: ContentState;
   role?: 'gm' | 'player';
+  onScene?: boolean;
   actor?: CharacterChangeActor;
 }) {
   const [levelUpOpen, setLevelUpOpen] = useState(false);
@@ -122,18 +124,18 @@ export function CharacterEditor({
         )}
         <SectionHeader
           className="character-editor-heading"
-          eyebrow={`${characterClassLabel(character)} — ${character.ancestry || 'Родословная не выбрана'}`}
           title={character.name}
-          subtitle={<>{character.subclassName || 'Без подкласса'} — уровень {character.level}<span className="character-editor-domains">Домены: {domains.map((domain) => DOMAIN_LABELS[domain]).join(' + ')}</span></>}
+          subtitle={<>{characterClassLabel(character)} — уровень {character.level}{character.subclassName && ' / '+character.subclassName}{character.ancestry && ' / '+character.ancestry}<span className="character-editor-domains">Домены: {domains.map((domain) => DOMAIN_LABELS[domain]).join(' + ')}</span></>}
           actions={(
             <Toolbar aria-label="Действия с персонажем">
+              {onScene && <span className="hero-stage-label">На сцене</span>}
               {character.level < 10 && <Button variant="primary" onClick={() => setLevelUpOpen(true)}>Новый уровень</Button>}
               <Button
                 variant={editMode ? 'primary' : 'secondary'}
                 iconBefore={editMode ? <Check size={15} aria-hidden="true" /> : <Pencil size={15} aria-hidden="true" />}
                 onClick={toggleEditMode}
               >
-                {editMode ? 'Готово' : role === 'player' ? 'Свободное редактирование' : 'Редактировать'}
+                {editMode ? 'Готово' : role === 'player' ? 'Свободное редактирование' : 'Править'}
               </Button>
               {editMode && role === 'gm' && <Button onClick={() => characterService.duplicateCharacter(character.id)}>Копия</Button>}
               {editMode && role === 'gm' && (
@@ -171,15 +173,12 @@ export function CharacterEditor({
         </Notice>
       )}
 
-      <Tabs align="start" className="character-editor-tabs" label="Разделы листа персонажа">
-        <TabButton active={section === 'identity'} onClick={() => setSection('identity')}>Образ</TabButton>
-        <TabButton active={section === 'stats'} onClick={() => setSection('stats')}>Характеристики</TabButton>
-        <TabButton active={section === 'resources'} onClick={() => setSection('resources')}>Ресурсы</TabButton>
-        <TabButton active={section === 'loadout'} onClick={() => setSection('loadout')}>Снаряжение</TabButton>
-        <TabButton active={section === 'rules'} onClick={() => setSection('rules')}>Свойства</TabButton>
-        <TabButton active={section === 'notes'} onClick={() => setSection('notes')}>Заметки</TabButton>
-        <TabButton active={section === 'history'} onClick={() => setSection('history')}>История</TabButton>
-      </Tabs>
+      <WorkspaceNav label="Разделы листа персонажа" className="character-editor-tabs" active={section}
+        items={([
+          ['identity', 'Образ'], ['stats', 'Характеристики'], ['resources', 'Ресурсы'],
+          ['loadout', 'Снаряжение'], ['rules', 'Свойства'], ['notes', 'Заметки'], ['history', 'История']
+        ] as const).map(([id, label]) => ({ id, label, onSelect: () => setSection(id) }))}
+      />
 
       <div className="character-editor-workspace">
         {section === 'identity' && !editMode && <CharacterIdentitySummary character={character} />}

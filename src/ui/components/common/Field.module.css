@@ -5,14 +5,14 @@
 }
 
 .caption {
-  color: var(--dh-paper-muted);
-  font-size: 0.68rem;
-  font-weight: 950;
+  color: var(--dh-text-label);
+  font-size: var(--dh-font-caption);
+  font-weight: 760;
   text-transform: uppercase;
 }
 
 .label > .hint {
-  color: var(--dh-paper-faint);
+  color: var(--dh-text-secondary);
   font-size: 0.72rem;
   font-weight: 600;
   line-height: 1.35;
@@ -22,20 +22,22 @@
 .control {
   width: 100%;
   min-width: 0;
-  min-height: 38px;
+  min-height: var(--dh-field-height);
   border: 1px solid transparent;
   border-radius: var(--dh-radius-sm);
   background: var(--dh-control);
-  color: #fff4d6;
+  color: var(--dh-text-body);
   padding: 0 10px;
   font: inherit;
-  font-size: 0.82rem;
+  font-size: var(--dh-font-ui);
+  color-scheme: dark;
   outline: none;
 }
 
 .control:focus {
   border-color: transparent;
-  box-shadow: var(--dh-focus);
+  outline: 2px solid var(--dh-chrome-accent, var(--dh-gold-400));
+  outline-offset: -2px;
 }
 
 .plain {
@@ -55,4 +57,13 @@
   padding: 9px 10px;
   line-height: 1.45;
   resize: vertical;
+}
+
+.control::placeholder {
+  color: var(--dh-text-secondary);
+  opacity: 1;
+}
+
+.control:disabled {
+  color: var(--dh-text-disabled);
 }

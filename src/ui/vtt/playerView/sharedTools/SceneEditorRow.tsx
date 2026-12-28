@@ -1,8 +1,6 @@
 /** @jsxImportSource preact */
 import { useEffect, useState } from 'preact/hooks';
-import { Copy, Eye, LocateFixed, RotateCcw, RotateCw, Trash2 } from 'lucide-react';
-import { useFileImport } from '../../../components/common/useFileImport';
-import { audioAccept } from '../../../../core/audio/localAudio';
+import { Ellipsis, Maximize, Music2, X, Copy, Eye, LocateFixed, RotateCcw, RotateCw, Trash2 } from 'lucide-react';
 import { useStream } from '../../../../core/hooks/useStream';
 import type { SceneTableState } from '../../../../domain/rules/types';
 import type { MapAsset } from '../../../../domain/tabletop/types';
@@ -17,17 +15,17 @@ import {
 } from '../../../../domain/tabletop/sceneBackground';
 import { assetService, characterService, encounterService, preparedActorService, sceneTableService, tabletopService } from '../../../../services/serviceRegistry';
 import {
-  Button,
+  ActionMenu, Badge, Dialog, Button,
   Checkbox,
   ConfirmDialog,
-  FilePicker,
+  WorldAssetPickerDialog,
   IconButton,
   ImageFilePicker,
   RangeField,
   SectionHeader,
   SelectField,
   TextField,
-  Toolbar
+  Toolbar, SegmentedControl
 } from '../../../components/common';
 import { WeatherLayer } from '../../../art/WeatherLayer';
 import { sceneWeather, SCENE_WEATHER, type SceneWeather } from '../../../../domain/tabletop/sceneWeather';
@@ -40,18 +38,23 @@ export function SceneEditorRow({
   assets,
   canDelete,
   isActive,
-  isLive
+  liveName, isLive
 }: {
   scene: SceneTableState['scenes'][string];
   assets: Record<string, MapAsset>;
   canDelete: boolean;
   isActive: boolean;
+  liveName?: string;
   isLive: boolean;
 }) {
   const [backgroundObjectUrl, setBackgroundObjectUrl] = useState<string | null>(null);
   const [draftWeather, setDraftWeather] = useState<SceneWeather | null>(null);
   const savedWeather = sceneWeather(scene.weather);
   const weather = draftWeather ?? savedWeather;
+  const [zoom, setZoom] = useState(1);
+  const [expanded, setExpanded] = useState(false);
+  const [musicOpen, setMusicOpen] = useState(false);
+  const [panel, setPanel] = useState('map');
   const [deleteOpen, setDeleteOpen] = useState(false);
   const characters = useStream(characterService.characters$);
   const encounter = useStream(encounterService.encounter$);
@@ -94,11 +97,6 @@ export function SceneEditorRow({
   const selectMusicAsset = (asset: MapAsset) => {
     sceneTableService.setSceneMusicTrack(scene.id, { assetId: asset.id, sourceUrl: '', title: asset.name });
   };
-  const batch = useFileImport();
-  const selectMusicFile = async (input: File) => {
-    const result = await batch.run([input], 'audio', selectMusicAsset);
-    if (result?.failed.length) throw Error('Не удалось загрузить аудиофайл');
-  };
   const clearBackgroundImage = () => {
     sceneTableService.updateScene(scene.id, { backgroundAssetId: undefined, backgroundUrl: '' });
   };
@@ -109,7 +107,7 @@ export function SceneEditorRow({
   const previewImage = previewUrl || publicAssetUrl(defaultSceneImageUrl(scene));
   const previewTokens = buildPlayerTokens(scene.tokens, characters.entities, encounter, 'gm');
   const backgroundFraming = normalizeSceneBackgroundFraming(scene.backgroundFraming);
-  const musicTitle = scene.music.title || 'Не выбрана';
+  const hasTrack = Boolean(scene.music.assetId || scene.music.sourceUrl || scene.music.title);
   const publishScene = () => {
     if (draftWeather !== null) {
       sceneTableService.updateScene(scene.id, { weather });
@@ -130,10 +128,17 @@ export function SceneEditorRow({
   return (
     <section className="player-tools-detail-editor player-tools-scene-editor" aria-label={`Редактор сцены ${scene.name}`}>
       <SectionHeader
-        eyebrow={isLive ? 'Показана игрокам' : isActive ? 'Рабочая сцена' : 'Сцена подготовки'}
         title={scene.name || 'Без названия'}
-        actions={(
-          <Toolbar aria-label="Действия сцены">
+        actions={<ActionMenu ariaLabel="Действия сцены" items={[
+          { id: 'copy', label: 'Копия', icon: <Copy size={16} />, onSelect: () => preparedActorService.duplicateScene(scene.id) },
+          { id: 'delete', label: 'Удалить сцену', disabled: !canDelete, icon: <Trash2 size={16} />, onSelect: () => setDeleteOpen(true) }
+        ]} renderTrigger={props => <IconButton {...props} aria-label="Действия сцены"><Ellipsis size={18} /></IconButton>} />}
+      />
+      <div className="workspace-state">
+        <Badge tone={isLive ? 'success' : 'gold'}>{isLive ? (isActive ? 'У игроков / Рабочая' : 'У игроков') : isActive ? 'Рабочая' : 'Подготовка'}</Badge>
+        {!isLive && liveName && <span>У игроков сейчас «{liveName}»</span>}
+      </div>
+      {(!isLive || !isActive) && <Toolbar className="scene-publish" aria-label="Показ сцены">
             {!isActive && (
               <Button
                 variant="secondary"
@@ -146,17 +151,21 @@ export function SceneEditorRow({
               </Button>
             )}
             {!isLive && <Button variant="primary" size="sm" iconBefore={<Eye size={15} />} onClick={publishScene}>Показать игрокам</Button>}
-            <Button size="sm" iconBefore={<Copy size={14} />} onClick={() => preparedActorService.duplicateScene(scene.id)}>Копия</Button>
-            <IconButton variant="danger" size="sm" type="button" onClick={() => setDeleteOpen(true)} disabled={!canDelete} title={canDelete ? 'Удалить сцену' : 'Нельзя удалить последнюю сцену'} aria-label="Удалить сцену">
-              <Trash2 size={14} aria-hidden="true" />
-            </IconButton>
-          </Toolbar>
-        )}
-      />
+      </Toolbar>}
+      {expanded && <Dialog onClose={() => setExpanded(false)} className="scene-full" aria-label="Просмотр сцены">
+        <SectionHeader title={scene.name} actions={<IconButton aria-label="Закрыть просмотр" onClick={() => setExpanded(false)}><X size={20} /></IconButton>} />
+        <div className="scene-zoom-area" tabIndex={0} aria-label="Карта с прокруткой">
+          <div style={{width: `${zoom * 100}%`}}>
+            <SceneDisplayPreview imageUrl={previewImage} scene={scene} tokens={previewTokens} weather={weather} />
+          </div>
+        </div>
+        <RangeField label="Увеличение просмотра" min={1} max={3} step={0.1} value={zoom} valueLabel={Math.round(zoom*100)+'%'}
+          onInput={event => setZoom(event.currentTarget.valueAsNumber)} />
+      </Dialog>}
       <div className="player-tools-scene-editor__workspace">
         <div className="player-tools-scene-visual">
           <ImageFilePicker
-            className="player-tools-scene-preview"
+            hideLabel className="player-tools-scene-preview"
             label={scene.mode === 'tactical' ? 'Карта поля' : 'Фон сцены'}
             imageUrl={previewUrl}
             aspectRatio="16 / 9"
@@ -166,6 +175,16 @@ export function SceneEditorRow({
             selectedAssetId={scene.backgroundAssetId}
             onClear={scene.backgroundAssetId || previewUrl ? clearBackgroundImage : undefined}
           />
+          <IconButton className="scene-expand" aria-label="Увеличить карту" title="Увеличить карту" onClick={() => setExpanded(true)}><Maximize size={16} /></IconButton>
+        </div>
+          <section className="scene-identity" aria-label="Основное">
+            <TextField label="Название" value={scene.name} onInput={(event) => sceneTableService.updateScene(scene.id, { name: event.currentTarget.value })} />
+            <TextField label="Подзаголовок" value={scene.subtitle} placeholder="Короткая строка для игроков" onInput={(event) => sceneTableService.updateScene(scene.id, { subtitle: event.currentTarget.value })} />
+          </section>
+        <div className="player-tools-scene-editor__fields">
+          <SegmentedControl label="Параметры сцены" tone="gold" layout="equal" value={panel} onChange={setPanel}
+            options={[{ value: 'map', label: 'Карта' }, { value: 'effect', label: draftWeather === null ? 'Эффект' : 'Эффект *' }, { value: 'music', label: 'Музыка' }]} />
+          {panel === 'effect' && <div className="scene-effect-fields">
           <SelectField label="Эффект сцены" value={weather} onChange={(event) => {
             const next = sceneWeather(event.currentTarget.value);
             setDraftWeather(next === savedWeather ? null : next);
@@ -181,15 +200,10 @@ export function SceneEditorRow({
               }}>{isLive ? 'Применить для всех' : 'Сохранить эффект'}</Button>
             </Toolbar>
           )}
-        </div>
-        <div className="player-tools-scene-editor__fields">
-          <section className="player-tools-scene-editor__section" aria-label="Основное">
-            <SectionHeader title="Основное" />
-            <TextField label="Название" value={scene.name} onInput={(event) => sceneTableService.updateScene(scene.id, { name: event.currentTarget.value })} />
-            <TextField label="Подзаголовок" value={scene.subtitle} placeholder="Короткая строка для игроков" onInput={(event) => sceneTableService.updateScene(scene.id, { subtitle: event.currentTarget.value })} />
-          </section>
+          </div>}
+          {panel === 'map' && <>
           <section className="player-tools-scene-editor__section" aria-label="Изображение">
-            <SectionHeader title="Изображение" />
+
             <div className="player-tools-scene-framing">
               <SelectField
                 label="Привязка"
@@ -237,29 +251,29 @@ export function SceneEditorRow({
                       step={0.05}
                       value={backgroundFraming.zoom}
                       valueLabel={`${Math.round(backgroundFraming.zoom * 100)}%`}
-                      size="compact"
+                      size="default"
                       onInput={(event) => updateBackgroundFraming({ zoom: event.currentTarget.valueAsNumber })}
                     />
                     <RangeField
-                      label="Горизонталь"
+                      label="По горизонтали"
                       aria-label="Положение фона по горизонтали"
                       min={-1}
                       max={1}
                       step={0.05}
                       value={backgroundFraming.offsetX}
                       valueLabel={framingOffsetLabel(backgroundFraming.offsetX, '←', '→')}
-                      size="compact"
+                      size="default"
                       onInput={(event) => updateBackgroundFraming({ offsetX: event.currentTarget.valueAsNumber })}
                     />
                     <RangeField
-                      label="Вертикаль"
+                      label="По вертикали"
                       aria-label="Положение фона по вертикали"
                       min={-1}
                       max={1}
                       step={0.05}
                       value={backgroundFraming.offsetY}
                       valueLabel={framingOffsetLabel(backgroundFraming.offsetY, '↑', '↓')}
-                      size="compact"
+                      size="default"
                       onInput={(event) => updateBackgroundFraming({ offsetY: event.currentTarget.valueAsNumber })}
                     />
                   </div>
@@ -293,23 +307,21 @@ export function SceneEditorRow({
               )}
             </div>
           </section>
-          <section className="player-tools-scene-editor__section" aria-label="Музыка">
-            <SectionHeader title="Музыка" />
-            <FilePicker
-              className="player-tools-scene-music-picker"
-              label="Трек"
-              accept={audioAccept}
-              valueLabel={scene.music.assetId || scene.music.sourceUrl || scene.music.title ? musicTitle : ''}
-              emptyLabel="Выбрать трек"
-              aspectRatio="1 / 1"
-              icon="music"
-              onFileSelect={selectMusicFile}
-              onAssetSelect={selectMusicAsset}
-              selectedAssetId={scene.music.assetId}
-              onClear={clearMusicFile}
-            />
-            {batch.indicator}
-          </section>
+          </>}
+          {panel === 'music' && <section className="player-tools-scene-editor__section" aria-label="Музыка">
+            {hasTrack && <strong className="scene-track-name">{scene.music.title || 'Трек сцены'}</strong>}
+            <Toolbar className="scene-track-actions" aria-label="Трек сцены">
+              <Button size="action" aria-haspopup="dialog" iconBefore={<Music2 size={16} aria-hidden="true" />}
+                onClick={() => setMusicOpen(true)}>
+                {hasTrack ? 'Сменить трек' : 'Выбрать трек'}
+              </Button>
+              {hasTrack && <IconButton aria-label="Убрать трек" title="Убрать трек" onClick={clearMusicFile}>
+                <X size={18} aria-hidden="true" />
+              </IconButton>}
+            </Toolbar>
+            {musicOpen && <WorldAssetPickerDialog kind="audio" selectedId={scene.music.assetId}
+              onSelect={selectMusicAsset} onClose={() => setMusicOpen(false)} />}
+          </section>}
         </div>
       </div>
       {deleteOpen && (
@@ -366,13 +378,10 @@ function SceneDisplayPreview({
               top: `${(token.y / DEFAULT_SCENE_HEIGHT) * 100}%`,
               width: `${Math.max(4, (token.width / DEFAULT_SCENE_WIDTH) * 100)}%`
             }}
-          />
+          >{token.name.slice(0,1)}</i>
         ))}
       </div>
-      <i className="player-tools-scene-display-preview__topbar" />
-      <i className="player-tools-scene-display-preview__rail player-tools-scene-display-preview__rail--left" />
-      <i className="player-tools-scene-display-preview__rail player-tools-scene-display-preview__rail--right" />
-      <i className="player-tools-scene-display-preview__controls" />
+
     </div>
   );
 }

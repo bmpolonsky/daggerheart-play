@@ -46,3 +46,4 @@
   overflow-wrap: anywhere;
   user-select: text;
 }
+.results > :nth-child(even) { background:var(--dh-surface-rail); border-radius:var(--dh-radius-sm); }

@@ -37,6 +37,7 @@ export function WorkspaceContainer() {
         }`}
       >
         <EncounterPanel
+          onClose={() => encounterService.setSidebarOpen(false)}
           entries={entries}
           summary={summary}
           playerCount={playerCount}
