@@ -2,7 +2,7 @@ import { recordTechnicalEvent } from '../core/observability/technicalJournal';
 import { CONNECTION_STAGE_TIMEOUT_MS, connectionErrorCode } from '../domain/p2p/connectionDiagnostics';
 
 // Fixed names only. A browser fetch can include preflight, and resolves at response
-// headers. The outer SDK stage still covers parsing and SDK waits between requests.
+// headers. Record JSON completion separately so a stalled body is not a success.
 function guestOperation(input: RequestInfo | URL, init?: RequestInit) {
   const request = input instanceof Request ? input : undefined;
   const url = new URL(request ? request.url : String(input));
@@ -24,15 +24,38 @@ export const guestAuthFetch: typeof fetch = async (input, init) => {
   const started = Date.now();
   const event = { area: 'network', operation } as const;
   recordTechnicalEvent({ ...event, phase: 'running' });
-  try {
-    const response = await fetch(input, { ...init, signal });
-    recordTechnicalEvent({ ...event, phase: response.ok ? 'succeeded' : 'failed',
-      durationMs: Date.now() - started, httpStatus: response.status });
-    return response;
-  } catch (error) {
-    const errorCode = connectionErrorCode(signal.aborted ? signal.reason : error);
-    recordTechnicalEvent({ ...event, durationMs: Date.now() - started, errorCode,
+  const elapsed = () => Math.max(0, Date.now() - started);
+  const failed = (error: unknown, httpStatus?: number) => {
+    const errorCode = signal.aborted ? connectionErrorCode(signal.reason)
+      : error instanceof SyntaxError ? 'invalid_data' : connectionErrorCode(error);
+    recordTechnicalEvent({ ...event, durationMs: elapsed(), httpStatus, errorCode,
       phase: errorCode === 'timeout' ? 'timed-out' : errorCode === 'cancelled' ? 'cancelled' : 'failed' });
+  };
+  let response: Response;
+  try {
+    response = await fetch(input, { ...init, signal });
+  } catch (error) {
+    failed(error);
     throw error;
   }
+  const httpStatus = response.status;
+  // The auth SDK skips JSON on logout and handles HTTP errors itself.
+  if (!response.ok || operation === 'auth-post-logout') {
+    recordTechnicalEvent({ ...event, phase: response.ok ? 'succeeded' : 'failed', durationMs: elapsed(), httpStatus });
+    return response;
+  }
+  recordTechnicalEvent({ ...event, phase: 'running', durationMs: elapsed(), httpStatus });
+  // Observe only the SDK's own read on this response. No clone, second read or payload logging.
+  const readJson = response.json.bind(response);
+  response.json = async () => {
+    try {
+      const result = await readJson();
+      recordTechnicalEvent({ ...event, phase: 'succeeded', durationMs: elapsed(), httpStatus });
+      return result;
+    } catch (error) {
+      failed(error, httpStatus);
+      throw error;
+    }
+  };
+  return response;
 };

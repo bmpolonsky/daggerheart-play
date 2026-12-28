@@ -1,4 +1,4 @@
-import { recordNetworkStage } from '../../core/observability/technicalJournal';
+import { recordNetworkStage, recordTechnicalEvent } from '../../core/observability/technicalJournal';
 import { CONNECTION_STAGE_TIMEOUT_MS, connectionErrorCode, nextConnectionAttempt, observedHttpStatus, type ConnectionStageDiagnostic, type ConnectionStageId } from '../../domain/p2p/connectionDiagnostics';
 
 export class ConnectionStageError extends Error {
@@ -13,12 +13,16 @@ export class ConnectionDiagnostics {
   private stages = new Map<ConnectionStageId, ConnectionStageDiagnostic>();
   private active = new Map<ConnectionStageId, AbortController>();
   private generation = 0;
+  private peakMs = 0;
+  private sampleStart = Date.now();
   private attempt = nextConnectionAttempt();
   constructor(private changed: () => void) {}
   snapshot(): ConnectionStageDiagnostic[] { return [...this.stages.values()].map(stage => ({ ...stage })); }
   reset(ids: ConnectionStageId[], attempt = nextConnectionAttempt()): void {
     this.cancel();
     this.attempt = attempt;
+    this.sampleStart = Date.now();
+    this.peakMs = 0;
     this.stages = new Map(ids.map(id => [id, { id, attempt: this.attempt, status: 'pending', startedAt: null, finishedAt: null, timeoutMs: CONNECTION_STAGE_TIMEOUT_MS }]));
     this.changed();
   }
@@ -68,6 +72,17 @@ export class ConnectionDiagnostics {
     } finally {
       if (timer !== undefined) clearTimeout(timer);
       stage.finishedAt = Date.now();
+      // Bound journal/storage overhead independently of the polling rate. The
+      // interval includes token-independent HTTP, body read and JSON parsing.
+      if (id === 'roomstep-exchange' && stage.status === 'succeeded' && generation === this.generation) {
+        this.peakMs = Math.max(this.peakMs, stage.finishedAt - stage.startedAt!);
+        if (stage.finishedAt - this.sampleStart >= 30000) {
+          recordTechnicalEvent({ area: 'network', operation: 'roomstep-exchange-peak', phase: 'succeeded',
+            attempt: stage.attempt, durationMs: this.peakMs });
+          this.sampleStart = stage.finishedAt;
+          this.peakMs = 0;
+        }
+      }
       if (this.active.get(id) === controller) this.active.delete(id);
       if (!quiet || (generation === this.generation && (previous.status !== stage.status
         || previous.errorCode !== stage.errorCode || previous.httpStatus !== stage.httpStatus))) {

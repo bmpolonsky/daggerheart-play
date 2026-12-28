@@ -46,3 +46,25 @@ it('preserves cancellation and returns HTTP responses without reading their body
   expect(getTechnicalJournal().at(-1)).toMatchObject({ operation: 'auth-post-refresh', phase: 'cancelled' });
   expect(JSON.stringify(getTechnicalJournal())).not.toMatch(/private|example|refresh_token/);
 });
+
+it('reports success only after the SDK reads the body once', async () => {
+  const answer = Response.json({ id: 'private-user' });
+  vi.stubGlobal('fetch', async () => answer);
+  const received = await guestAuthFetch('https://example.invalid/auth/v1/user', { method: 'GET' });
+  expect(received.bodyUsed).toBe(false);
+  expect(getTechnicalJournal().at(-1)).toMatchObject({ operation: 'auth-get-user', phase: 'running', httpStatus: 200 });
+  expect(await received.json()).toEqual({ id: 'private-user' });
+  expect(received.bodyUsed).toBe(true);
+  expect(getTechnicalJournal().at(-1)).toMatchObject({ operation: 'auth-get-user', phase: 'succeeded', httpStatus: 200 });
+  expect(JSON.stringify(getTechnicalJournal())).not.toContain('private-user');
+});
+
+it('preserves an invalid JSON exception and records only the safe code', async () => {
+  vi.stubGlobal('fetch', async () => new Response('PRIVATE gateway'));
+  const received = await guestAuthFetch('https://example.invalid/auth/v1/signup', { method: 'POST' });
+  await expect(received.json()).rejects.toBeInstanceOf(SyntaxError);
+  expect(getTechnicalJournal().at(-1)).toMatchObject({
+    operation: 'auth-post-signup', phase: 'failed', httpStatus: 200, errorCode: 'invalid_data'
+  });
+  expect(JSON.stringify(getTechnicalJournal())).not.toContain('PRIVATE');
+});

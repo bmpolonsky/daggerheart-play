@@ -2184,6 +2184,7 @@ export class P2PSessionService {
 
   private handleRoomConnectionEvent(event: P2PRoomConnectionEvent): void {
     const connectionDiagnostics = this.activeRoomConnection?.connectionDiagnostics() ?? [];
+    const previous = this.sessionStore.get();
     // Persist the stage history before error cleanup detaches the active transport.
     this.patchSession({ connectionDiagnostics });
     const routes = this.activeRoomConnection?.routeDiagnostics() ?? [];
@@ -2273,6 +2274,12 @@ export class P2PSessionService {
       return;
     }
     if (event.type === 'diagnostics-updated') {
+      // A recovered poll need not add a peer, so waiting for peer-joined leaves
+      // the GM showing an error even after changes reach the player.
+      const recovered = transportMode === 'roomstep' && previous.connected && previous.role === 'gm'
+        && previous.status === 'error' && previous.connectionDiagnostics?.some(old =>
+          old.id === 'roomstep-exchange' && (old.status === 'failed' || old.status === 'timed-out')
+          && connectionDiagnostics.some(next => next.id === old.id && next.attempt === old.attempt && next.status === 'succeeded'));
       this.patchSession((state) => ({
         ...state,
         peers: event.peers,
@@ -2280,7 +2287,8 @@ export class P2PSessionService {
         routePeers,
         transportMode,
         directPeers,
-        status: state.role === 'player' ? this.playerTransportStatus(state.lastSnapshotAt) : state.status
+        status: state.role === 'player' ? this.playerTransportStatus(state.lastSnapshotAt) : state.status,
+        ...(recovered ? { status: 'connected' as const, message: 'Соединение восстановлено.' } : {})
       }));
       return;
     }

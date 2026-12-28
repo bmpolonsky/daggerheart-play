@@ -104,3 +104,28 @@ it('reports a non-JSON 200 reply without persisting the interception page', asyn
   expect(JSON.stringify(getTechnicalJournal())).not.toContain('SECRET');
   await transport.disconnect();
 });
+
+it('samples the slowest successful exchange without publishing each poll or carrying over an old room', async () => {
+  vi.useFakeTimers();
+  const diagnostics = new ConnectionDiagnostics(() => {});
+  const poll = async (ms: number) => {
+    const result = diagnostics.run('roomstep-exchange', async () => {
+      await new Promise(resolve => setTimeout(resolve, ms));
+    }, 15000, 'changes');
+    await vi.advanceTimersByTimeAsync(ms);
+    await result;
+  };
+  const peaks = () => getTechnicalJournal().filter(e => e.operation === 'roomstep-exchange-peak');
+  diagnostics.reset(['roomstep-exchange'], 9);
+  await poll(2000);
+  diagnostics.reset(['roomstep-exchange'], 10);
+  await poll(175);
+  await poll(850);
+  await vi.advanceTimersByTimeAsync(29000);
+  expect(peaks()).toHaveLength(0);
+  await poll(5);
+  expect(peaks()).toMatchObject([{ attempt: 10, phase: 'succeeded', durationMs: 850 }]);
+  await vi.advanceTimersByTimeAsync(30000);
+  await poll(30);
+  expect(peaks().map(entry => entry.durationMs)).toEqual([850, 30]);
+});

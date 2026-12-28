@@ -1,7 +1,7 @@
 import type { ConnectionStageDiagnostic } from '../../domain/p2p/connectionDiagnostics';
 
 const OPERATIONS = {
-  network: ['auth-session', 'auth-sign-in', 'auth-bind', 'auth-token', 'auth-get-user', 'auth-post-refresh', 'auth-post-signup', 'auth-post-logout', 'roomstep-open', 'roomstep-exchange', 'roomstep-sync', 'roomstep-file', 'room-open', 'room-join', 'realtime', 'state', 'events', 'roster', 'handshake', 'p2p-supabase', 'p2p-nostr', 'p2p-torrent'],
+  network: ['auth-session', 'auth-sign-in', 'auth-bind', 'auth-token', 'auth-get-user', 'auth-post-refresh', 'auth-post-signup', 'auth-post-logout', 'roomstep-open', 'roomstep-exchange', 'roomstep-exchange-peak', 'roomstep-sync', 'roomstep-file', 'room-open', 'room-join', 'realtime', 'state', 'events', 'roster', 'handshake', 'p2p-supabase', 'p2p-nostr', 'p2p-torrent'],
   startup: ['initialize'],
   persistence: ['read', 'write'],
   import: ['validate', 'apply'],

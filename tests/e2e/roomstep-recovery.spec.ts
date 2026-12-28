@@ -54,3 +54,22 @@ test('failed GM save is classified without disconnecting a live synthetic table'
     await expect(gm.getByRole('button', { name: /Сетевая игра: Подключено/ })).toBeVisible();
   });
 });
+
+test('a recovered GM exchange clears the stale error without rejoining', async ({ browser }) => {
+  test.setTimeout(60000);
+  await withSyntheticTable(browser, async (gm, player) => {
+    await changeFear(gm, player, 4);
+    let offline = true;
+    let reopens = 0;
+    await gm.context().route('**/functions/v1/roomstep', route => {
+      const action = route.request().postDataJSON().action;
+      if (action === 'open') reopens++;
+      return offline && action === 'exchange' ? route.abort() : route.fallback();
+    });
+    await expect(gm.getByRole('button', { name: /Сетевая игра: Ошибка соединения/ })).toBeVisible();
+    offline = false;
+    await changeFear(gm, player, 5);
+    await expect(gm.getByRole('button', { name: /Сетевая игра: Подключено/ })).toBeVisible();
+    expect(reopens).toBe(0);
+  });
+});

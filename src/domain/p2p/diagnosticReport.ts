@@ -132,6 +132,7 @@ export function technicalJournalOperationLabel(event: TechnicalJournalEntry): st
       if (event.operation === 'auth-post-refresh') return 'Supabase POST /token';
       if (event.operation === 'auth-post-signup') return 'Supabase POST /signup';
       if (event.operation === 'auth-post-logout') return 'Supabase POST /logout';
+      if (event.operation === 'roomstep-exchange-peak') return 'Самый долгий успешный обмен Roomstep за период';
       if (event.operation === 'roomstep-sync') return 'Синхронизация Roomstep';
       if (event.operation === 'roomstep-file') return 'Получение файла Roomstep';
       return CONNECTION_STAGE_LABELS[event.operation];
@@ -145,7 +146,7 @@ export function technicalJournalOperationLabel(event: TechnicalJournalEntry): st
 export function technicalJournalErrorLabel(code: TechnicalJournalEntry['errorCode']): string | null {
   const labels: Record<string, string> = {
     operation_failed: 'Операция не выполнена', storage_unavailable: 'Хранилище недоступно',
-    storage_conflict: 'Сохранённый мир изменился', storage_aborted: 'Запись в хранилище прервана',
+    storage_conflict: 'Сохранённый мир изменился', storage_aborted: 'Операция в хранилище прервана',
     quota_exceeded: 'Недостаточно места в хранилище', invalid_data: 'Некорректные данные',
     media_denied: 'Доступ к устройствам не разрешён', media_unavailable: 'Устройство недоступно'
   };
