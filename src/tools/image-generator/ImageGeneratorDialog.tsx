@@ -1,6 +1,7 @@
 /** @jsxImportSource preact */
 import { Check, ChevronDown, Copy, Download, DraftingCompass, ExternalLink, FolderOpen, ImagePlus, Images, ImageUp, Layers2, Map, Maximize2, Mountain, Pencil, RectangleHorizontal, RectangleVertical, RotateCcw, Save, Sparkles, Square, UserRound, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { toastService } from '../../services/ToastService';
 import { useStream } from '../../core/hooks/useStream';
 import { gameStore, sceneTableStore } from '../../stores/gameStores';
 import { publicAssetUrl } from '../../domain/content/publicAssets';
@@ -81,7 +82,6 @@ function Editor({ standalone, onClose, initialSceneId, onAssetSaved, gateway, se
   const [previewOpen, setPreviewOpen] = useState(false);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
-  const [copyStatus, setCopyStatus] = useState('');
   const [sketchFallback, setSketchFallback] = useState(false);
   const [promptFallback, setPromptFallback] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -97,7 +97,6 @@ function Editor({ standalone, onClose, initialSceneId, onAssetSaved, gateway, se
   const viewingResult = galleryOpen && !!current;
   const showGallery = (show: boolean) => {
     setGalleryOpen(show);
-    setCopyStatus('');
     workspace.current?.scrollTo(0, 0);
     settings.current?.scrollTo(0, 0);
   };
@@ -299,11 +298,10 @@ function Editor({ standalone, onClose, initialSceneId, onAssetSaved, gateway, se
   const copyPrompt = async () => {
     try {
       await navigator.clipboard.writeText(compileManualPrompt({ mode, style, description, hasSketch: !!sketch }, size));
-      setCopyStatus('Промпт скопирован.');
+      toastService.confirm('Промпт скопирован.');
       setPromptFallback(false);
     } catch {
       setPromptFallback(true);
-      setCopyStatus('Копирование недоступно. Выделите промпт вручную.');
     }
   };
   const saveSketch = async () => {
@@ -322,10 +320,9 @@ function Editor({ standalone, onClose, initialSceneId, onAssetSaved, gateway, se
     try {
       await copySketchPng(sketch);
       setSketchFallback(false);
-      setCopyStatus('Скетч скопирован.');
+      toastService.confirm('Скетч скопирован.');
     } catch {
       setSketchFallback(true);
-      setCopyStatus('Не удалось скопировать PNG. Скачайте эскиз файлом.');
     }
   };
   const downloadSketch = () => {
@@ -338,11 +335,6 @@ function Editor({ standalone, onClose, initialSceneId, onAssetSaved, gateway, se
   const locked = busy || saving || importing || draftBusy;
   const pasteShortcut = navigator.platform.includes('Mac') ? '⌘V' : 'Ctrl+V';
   const canGenerate = configured && !locked && (!!description.trim() || !!sketch);
-  useEffect(() => {
-    if (!copyStatus || sketchFallback || promptFallback) return;
-    const timer = window.setTimeout(() => setCopyStatus(''), 3000);
-    return () => window.clearTimeout(timer);
-  }, [copyStatus, sketchFallback, promptFallback]);
   return (
     <Dialog aria-label="Генератор изображений" className={styles.dialog} onClose={close}>
       <header className={styles.header}>
@@ -415,7 +407,8 @@ function Editor({ standalone, onClose, initialSceneId, onAssetSaved, gateway, se
               <Button variant={viewingResult ? 'secondary' : 'primary'} iconBefore={<Copy size={15} />} aria-label="Копировать промпт" title="Копировать описание, стиль и формат в буфер обмена" disabled={!description.trim() && !sketch} onClick={() => void copyPrompt()}>Копировать промпт</Button>
               <Button variant="secondary" iconBefore={<Copy size={15} />} aria-label="Копировать скетч" title="Копировать скетч в буфер обмена (PNG)" disabled={!sketch} onClick={() => void copySketch()}>Копировать скетч</Button>
             </div>
-            {copyStatus && <small role="status" className={styles.muted}>{copyStatus}</small>}
+            {promptFallback && <small role="status" className={styles.muted}>Копирование недоступно. Выделите промпт вручную.</small>}
+            {sketchFallback && <small role="status" className={styles.muted}>Не удалось скопировать PNG. Скачайте эскиз файлом.</small>}
             {viewingResult && sketchFallback && sketch && <Button fullWidth size="sm" variant="ghost" iconBefore={<Download size={14} />} onClick={downloadSketch}>Скачать скетч на устройство (PNG)</Button>}
             {promptFallback && <TextAreaField label="Готовый промпт" readOnly rows={5} value={compileManualPrompt({ mode, style, description, hasSketch: !!sketch }, size)} />}
           </div>

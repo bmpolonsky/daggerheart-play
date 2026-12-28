@@ -299,7 +299,7 @@ export class P2PSessionService {
       await this.stop();
     }
     this.setInviteRoomId(createShortRoomCode());
-    toastService.show(hasActiveGmRoom ? 'Новая ссылка готова.' : 'Код комнаты обновлен. Новая ссылка готова.', 'success');
+    toastService.confirm(hasActiveGmRoom ? 'Новая ссылка готова.' : 'Код комнаты обновлен. Новая ссылка готова.');
   }
 
   previewInviteUrl(context: P2PInviteContext): string {

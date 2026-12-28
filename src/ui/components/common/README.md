@@ -838,7 +838,9 @@ Use it for full picker descriptions rather than flattening Markdown to one
 paragraph. Existing library class names remain as compatibility hooks; the
 library export delegates to this shared implementation.
 
-`ToastViewport` keeps active notifications in a bounded, scrollable rail in the topmost `Dialog`. Dialog controls remain accessible while the message is visible. Outside dialogs, notifications appear below the main header; the text and dismiss command remain available.
+Use `toastService.confirm(text)` for brief acknowledgements such as a successful copy. `ToastViewport` displays one floating, non-interactive status in the active dialog or app. A repeat restarts its three-second timer. Keep errors, warnings and important results on `toastService.show` or in an inline `Notice`.
+
+`ToastViewport` keeps `show` notifications in a bounded, scrollable rail in the topmost `Dialog`. Dialog controls remain accessible while the message is visible. Outside dialogs, notifications appear below the main header; the text and dismiss command remain available.
 
 ### WorldAssetPicker / WorldAssetBrowser
 

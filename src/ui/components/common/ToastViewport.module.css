@@ -50,6 +50,24 @@
   box-shadow: var(--dh-shadow), inset 3px 0 0 rgba(239, 68, 68, 0.82);
 }
 
+.liveRegion { position: absolute; pointer-events: none; }
+
+.confirmation {
+  position: fixed;
+  z-index: var(--dh-z-toast, 1000);
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: block;
+  width: max-content;
+  max-width: min(360px, calc(100vw - 32px));
+  padding: 10px 16px;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  pointer-events: none;
+}
+
 .docked {
   position: static;
   transform: none;

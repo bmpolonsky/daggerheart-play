@@ -50,7 +50,7 @@ for (const width of [1440, 320]) {
     expect(copied!.split('\n')).toHaveLength(7);
     expect(copied).toContain(`${firstName}\n`);
     expect(copied).toContain(`Занятие: ${await card.getByRole('group', { name: 'Занятие' }).locator('dd').innerText()}.`);
-    await expect(generator.getByRole('status')).toContainText('NPC скопирован.');
+    await expect(page.getByRole('status').filter({ hasText: 'NPC скопирован.' })).toBeVisible();
     expect(copied).toContain(`Пол: ${await card.locator('[data-npc-gender]').innerText()}.`);
     expect(copied).toContain(`Внешность: ${await card.getByRole('group', { name: 'Внешность' }).locator('dd').innerText()}.`);
     expect(copied).toContain(`Мотив: ${await card.getByRole('group', { name: 'Мотив' }).locator('dd').innerText()}.`);

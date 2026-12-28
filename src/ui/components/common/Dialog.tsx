@@ -100,6 +100,7 @@ export function Dialog({ 'aria-label': ariaLabel, title, actions, children, clas
         {children}
         <div data-dh-toast-host className={styles.notifications} />
       </section>
+      <div data-dh-confirmation-host aria-live="polite" aria-atomic="true" className={styles.confirmations} />
     </div>
   );
 
