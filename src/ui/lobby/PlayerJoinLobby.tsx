@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { LobbyArtwork, LobbyBrand } from './LobbyArtwork';
 import { MonitorPlay } from 'lucide-react';
 import { useStream } from '../../core/hooks/useStream';
+import { connectionDiagnosticHint } from '../../domain/p2p/diagnosticReport';
 import { playerSeatAvailability } from '../../domain/p2p/playerSeatAvailability';
 import { readStoredPlayerSeatId, writeStoredPlayerSeatId } from '../../domain/p2p/sessionLinks';
 import type { Character } from '../../domain/rules/types';
@@ -34,22 +35,26 @@ export function PlayerJoinLobby({ onBackToLobby, onEnterPlayerRoom, roomId, base
   const connectedToRoom = session.connected && session.role === 'player' && session.roomId === roomId;
   const joining = session.status === 'connecting' && session.role === 'player' && session.roomId === roomId;
   const waitingForSnapshot = connectedToRoom && !session.lastSnapshotAt;
-  const joinStatus = hasSnapshot
+  const joinFailed = session.status === 'error' && session.role === 'player' && session.roomId === roomId && !session.connected;
+  const joinStatus = joinFailed ? 'Не удалось подключиться к игре.' : hasSnapshot
     ? 'Данные игры получены.'
     : snapshotWaitExpired
       ? 'Подключение установлено, но данные игры ещё не получены. Попросите мастера проверить сетевую игру.'
       : session.message;
 
-  useEffect(() => {
-    const key = roomId;
-    if (connectedToRoom || joining || connectKey.current === key) return;
-    connectKey.current = key;
+  const connect = () => {
+    connectKey.current = roomId;
     void p2pSessionService.startPlayerRoom({
       roomId,
       participantName: selectedSeat?.name.trim() || undefined
-    }).finally(() => {
-      connectKey.current = null;
-    });
+    }).catch(() => undefined); // The service publishes the failed stage to the lobby.
+  };
+
+  useEffect(() => {
+    // One automatic attempt per invitation. A failed join must stay visible
+    // instead of starting a new anonymous sign-in on every status change.
+    if (connectedToRoom || joining || connectKey.current === roomId) return;
+    connect();
   }, [connectedToRoom, joining, roomId, selectedSeat?.name]);
 
   useEffect(() => {
@@ -106,7 +111,8 @@ export function PlayerJoinLobby({ onBackToLobby, onEnterPlayerRoom, roomId, base
               {visiblePlayerSeats.length === 0 && (
                 <EmptyState
                   size="sm"
-                  title={hasSnapshot ? 'Места игроков пока не созданы' : joining || connectedToRoom ? 'Получаем список игроков' : session.message}
+                  actions={joinFailed && <Button size="sm" type="button" onClick={connect}>Повторить подключение</Button>}
+                  title={joinFailed ? connectionDiagnosticHint(session) : hasSnapshot ? 'Места игроков пока не созданы' : joining || connectedToRoom ? 'Получаем список игроков' : session.message}
                   body={hasSnapshot ? 'Попросите мастера добавить игрока в настройках игры. Список обновится автоматически.' : undefined}
                 />
               )}

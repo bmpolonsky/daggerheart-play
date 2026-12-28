@@ -1,4 +1,4 @@
-export type ConnectionStageId = 'auth-session' | 'auth-sign-in' | 'auth-bind' | 'room-open' | 'room-join' | 'realtime' | 'state' | 'events' | 'roster' | 'handshake' | 'p2p-supabase' | 'p2p-nostr' | 'p2p-torrent';
+export type ConnectionStageId = 'auth-session' | 'auth-sign-in' | 'auth-bind' | 'auth-token' | 'roomstep-open' | 'roomstep-exchange' | 'room-open' | 'room-join' | 'realtime' | 'state' | 'events' | 'roster' | 'handshake' | 'p2p-supabase' | 'p2p-nostr' | 'p2p-torrent';
 export type ConnectionStageStatus = 'pending' | 'running' | 'succeeded' | 'failed' | 'timed-out' | 'cancelled';
 export type ConnectionErrorCode = 'timeout' | 'cancelled' | 'network_error' | 'auth_required' | 'auth_failed' | 'room_not_found' | 'master_offline' | 'room_in_use' | 'participant_in_use' | 'rate_limited' | 'realtime_closed' | 'realtime_error' | 'server_error';
 export interface ConnectionStageDiagnostic {
@@ -16,6 +16,7 @@ export function connectionErrorCode(error: unknown): ConnectionErrorCode {
   const value = error as { code?: unknown; name?: unknown; status?: unknown } | null;
   const known: ConnectionErrorCode[] = ['timeout', 'cancelled', 'network_error', 'auth_required', 'auth_failed', 'room_not_found', 'master_offline', 'room_in_use', 'participant_in_use', 'rate_limited', 'realtime_closed', 'realtime_error'];
   if (known.includes(value?.code as ConnectionErrorCode)) return value!.code as ConnectionErrorCode;
+  if (value?.name === 'TimeoutError') return 'timeout';
   if (value?.name === 'AbortError') return 'cancelled';
   if (value?.name === 'TypeError' || value?.name === 'AuthRetryableFetchError' && value?.status === 0) return 'network_error';
   if (value?.status === 401 || value?.status === 403) return 'auth_failed';

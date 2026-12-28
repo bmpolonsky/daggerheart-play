@@ -477,7 +477,17 @@ export class P2PSessionService {
       void this.publishSnapshot({ targetPeer: context?.sourcePeerId, preserveScheduled: Boolean(context?.sourcePeerId) });
     }));
     this.patchSession({ status: 'connecting', role: 'gm', roomId, message: 'Запускаем сетевую игру.' });
-    await this.syncService.connectAuthority(roomId, participant);
+    try {
+      await this.syncService.connectAuthority(roomId, participant);
+    } catch (error) {
+      // Leaving the GM in "connecting" disables retry and treats a failed room as active.
+      if (this.activeRoomConnection === transport) {
+        this.subscriptions.clear();
+        await this.syncService.disconnect().catch(() => undefined);
+        this.patchSession({ connected: false, status: 'error', message: 'Не удалось запустить сетевую игру. Проверьте диагностику соединения.' });
+      }
+      throw error;
+    }
     this.subscriptions.add(this.syncService.subscribePlayerRequests((request, _event, context) => {
       const received = this.playerActionRequestService.receiveRemote(request as PlayerActionRequest);
       if (received && received.status !== 'pending') {

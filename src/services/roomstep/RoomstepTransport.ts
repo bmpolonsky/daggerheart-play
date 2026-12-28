@@ -9,6 +9,9 @@ import type { PersistedState } from '../../domain/rules/types';
 import type { SyncEvent } from '../../domain/tabletop/types';
 import { isP2PWireEnvelope, type P2PTransportAdapter, type P2PTransportFactoryContext,
   type P2PWireEnvelope, type P2PTransportMessageContext, type P2PBinaryPayload, type P2PBinaryProgressHandler } from '../p2p/P2PTransportAdapter';
+import { recordTechnicalEvent } from '../../core/observability/technicalJournal';
+import { connectionErrorCode } from '../../domain/p2p/connectionDiagnostics';
+import { ConnectionDiagnostics } from '../p2p/ConnectionDiagnostics';
 import type { Call } from './api';
 
 type Member = { room: string; peer: string; gm: string; seat: string };
@@ -55,10 +58,18 @@ export class RoomstepTransport implements P2PTransportAdapter {
     this.peerId = context.participantId;
   }
 
-  async connect(code: string) {
+  private diagnosticListeners = new Set<() => void>();
+  private diagnostics = new ConnectionDiagnostics(() => this.diagnosticListeners.forEach(fn => fn()));
+  getConnectionDiagnostics() { return this.diagnostics.snapshot(); }
+  onDiagnosticsChange(listener: () => void) { return listen(this.diagnosticListeners, listener); }
+  // All peers are reached through the HTTPS relay.
+  getDirectPeerIds(): string[] { return []; }
+
+  async connect(code: string, diagnosticAttempt?: number) {
     this.controller = new AbortController();
     const signal = this.controller.signal;
-    const member = await this.call<Member>({ action: 'open', code, role: this.context.role, peer: this.peerId }, signal);
+    this.diagnostics.reset(['auth-session', 'roomstep-open', 'roomstep-exchange'], diagnosticAttempt);
+    const member = await this.call<Member>({ action: 'open', code, role: this.context.role, peer: this.peerId }, signal, this.diagnostics);
     signal.throwIfAborted();
     this.member = member;
     this.peerId = member.peer;
@@ -84,7 +95,7 @@ export class RoomstepTransport implements P2PTransportAdapter {
     const sent = audioNow();
     const reply = await this.call<{ result: Report; deliveries: Delivery[]; serverMs?: number }>({
       action: 'exchange', room: request.room, request, packets
-    }, signal);
+    }, signal, this.diagnostics);
     this.audioClock.observe(sent, audioNow(), reply.serverMs);
     if (this.watermark < 0) this.watermark = reply.result.head.seq;
     for (const { seq, envelope } of reply.deliveries) {
@@ -142,14 +153,14 @@ export class RoomstepTransport implements P2PTransportAdapter {
       const { fraction, metadata, ready } = envelope.payload;
       if (peer !== this.member?.gm) return;
       if (typeof ready === 'number') {
-        void this.receiveFile(peer, envelope.payload, ready).catch(error => this.error(error));
+        void this.receiveFile(peer, envelope.payload, ready).catch(error => this.error(error, 'roomstep-file'));
       } else if (typeof fraction === 'number' && fraction > 0 && fraction <= 0.5) {
         this.progress.forEach(fn => fn(fraction, peer, metadata));
       }
       return;
     }
     if (envelope.channel === 'control' && isObject(envelope.payload) && envelope.payload.type === 'file') {
-      void this.receiveFile(peer, envelope.payload).catch(error => this.error(error));
+      void this.receiveFile(peer, envelope.payload).catch(error => this.error(error, 'roomstep-file'));
       return;
     }
     for (const listener of this.listeners)
@@ -258,8 +269,17 @@ export class RoomstepTransport implements P2PTransportAdapter {
     }
   }
 
-  private error(e: unknown) {
-    if (!this.controller.signal.aborted) this.errors.forEach(fn => fn(e instanceof Error ? e.message : 'network_error'));
+  private error(e: unknown, operation: 'roomstep-sync' | 'roomstep-file' = 'roomstep-sync') {
+    if (this.controller.signal.aborted) return;
+    // The SDK and file reader can fail outside a tracked HTTP stage. Classify
+    // before reducing to a message, without duplicating a failed poll.
+    const stages = this.diagnostics.snapshot();
+    if (operation === 'roomstep-file' || !stages.some(s => s.status === 'failed' || s.status === 'timed-out')) {
+      const errorCode = connectionErrorCode(e);
+      recordTechnicalEvent({ area: 'network', operation, attempt: stages[0]?.attempt,
+        phase: errorCode === 'timeout' ? 'timed-out' : 'failed', errorCode });
+    }
+    this.errors.forEach(fn => fn(e instanceof Error ? e.message : 'network_error'));
   }
   // A tab refresh only disconnects. The explicit Stop / replace-code command
   // closes the old room to all members without deleting any local or legacy data.
@@ -272,6 +292,7 @@ export class RoomstepTransport implements P2PTransportAdapter {
   }
   async disconnect() {
     this.controller.abort();
+    this.diagnostics.cancel();
     this.session?.close();
     this.session = undefined;
     this.member = undefined;

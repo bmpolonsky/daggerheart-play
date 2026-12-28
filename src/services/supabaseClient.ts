@@ -42,7 +42,10 @@ export async function readSupabaseAccessToken(
 ): Promise<string | null> {
   ensureClients(config);
   const source = role === 'player' ? guestClient! : authClient!;
-  const { data } = await source.auth.getSession();
+  const { data, error } = await source.auth.getSession();
+  // A failed refresh is not a missing identity. Keep the SDK's retryable error
+  // so Roomstep does not permanently stop polling on a synthetic HTTP 401.
+  if (role === 'player' && error) throw error;
   return data.session?.access_token ?? null;
 }
 

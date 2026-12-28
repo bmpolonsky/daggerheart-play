@@ -5,6 +5,9 @@ import type { ConnectionStageDiagnostic } from './connectionDiagnostics';
 export const CONNECTION_STAGE_LABELS: Record<ConnectionStageDiagnostic['id'], string> = {
   'auth-session': 'Проверка входа в Supabase',
   'auth-sign-in': 'Гостевой вход в Supabase',
+  'auth-token': 'Получение токена Supabase',
+  'roomstep-open': 'Вход в комнату Roomstep',
+  'roomstep-exchange': 'Обмен данными Roomstep',
   'auth-bind': 'Авторизация облачного соединения',
   'room-open': 'Открытие облачной комнаты',
   'room-join': 'Вход в облачную комнату',
@@ -45,7 +48,6 @@ export function stageElapsedMs(stage: ConnectionStageDiagnostic, now: number): n
 
 export function connectionDiagnosticHint(session: Pick<P2PSessionState, 'connectionDiagnostics' | 'connected' | 'lastSnapshotAt' | 'role' | 'peers' | 'transportMode'> & Partial<Pick<P2PSessionState, 'status'>>): string {
   if (session.status === 'disconnected') return 'Нет активного подключения к игре.';
-  if (session.status === 'degraded') return 'Связь с игрой нестабильна. Последнее полученное состояние не подтверждает доставку новых обновлений.';
   const stages = session.connectionDiagnostics ?? [];
   const fallbackSucceeded = session.connected && session.transportMode === 'p2p' && stages.some(stage => stage.errorCode === 'room_not_found' || stage.errorCode === 'master_offline');
   const mainStages = stages.filter(stage => !stage.id.startsWith('p2p-') && (!fallbackSucceeded || stage.id === 'handshake'));
@@ -54,7 +56,9 @@ export function connectionDiagnosticHint(session: Pick<P2PSessionState, 'connect
   const active = mainStages.find(failed) ?? mainStages.find(stage => stage.status === 'running')
     ?? directStages.find(stage => stage.status === 'running') ?? directStages.find(failed);
   const failure = active && failed(active);
-  if (active && (!session.connected || session.status === 'connecting' || session.status === 'error')) {
+  const roomstepFailure = failure && session.transportMode === 'roomstep';
+  if (session.status === 'degraded' && !roomstepFailure) return 'Связь с игрой нестабильна. Последнее полученное состояние не подтверждает доставку новых обновлений.';
+  if (active && (roomstepFailure || !session.connected || session.status === 'connecting' || session.status === 'error')) {
     const label = CONNECTION_STAGE_LABELS[active.id] ?? 'Подключение';
     const prefix = failure ? `Остановилось: ${label}.` : `Сейчас: ${label}.`;
     if (!failure) return prefix;
@@ -62,6 +66,12 @@ export function connectionDiagnosticHint(session: Pick<P2PSessionState, 'connect
     if (active.errorCode === 'auth_required') return `${prefix} Для мастера требуется вход в аккаунт.`;
     if (active.id.startsWith('p2p-')) return `${prefix} Это запуск одного прямого маршрута, а не проверка связи с участником. Другие маршруты показаны отдельно; в облачном режиме игра может продолжать работать через сервер.`;
     if (active.id === 'realtime') return `${prefix} Проверьте, разрешён ли WebSocket в этой сети. Сравните с другой сетью или VPN на том же устройстве.`;
+    if (roomstepFailure) {
+      if (active.httpStatus) return `${prefix} HTTP ${active.httpStatus}. ${connectionStageErrorLabel(active.errorCode) ?? 'Ошибка запроса'}.`;
+      if (active.errorCode === 'network_error' || active.status === 'timed-out') {
+        return `${prefix} ${connectionStageErrorLabel(active.errorCode) ?? 'Нет ответа'}. Сравните доступность Supabase с другой сетью или VPN на этом устройстве. Это не доказывает блокировку.`;
+      }
+    }
     if (active.id.startsWith('auth') && active.status === 'timed-out') return `${prefix} Supabase не ответил вовремя. Это не доказывает блокировку. Проверка входа может завершиться позже; автоматический повтор не выполняется. Сравните с другой сетью или VPN на этом устройстве.`;
     if (active.id.startsWith('auth') || active.id.startsWith('room')) return `${prefix} Возможны недоступность Supabase, ошибка входа или ответ сервера. Таймаут сам по себе не доказывает блокировку. Сравните с другой сетью или VPN на том же устройстве.`;
     return `${prefix} Соединение не завершило этот этап. Сохраните отчёт и повторите подключение после проверки сети.`;
@@ -117,7 +127,10 @@ export function createSafeDiagnosticReport(session: P2PSessionState, now: number
 /** Human-readable labels are fixed strings, never values copied from user content. */
 export function technicalJournalOperationLabel(event: TechnicalJournalEntry): string {
   switch (event.area) {
-    case 'network': return CONNECTION_STAGE_LABELS[event.operation];
+    case 'network':
+      if (event.operation === 'roomstep-sync') return 'Синхронизация Roomstep';
+      if (event.operation === 'roomstep-file') return 'Получение файла Roomstep';
+      return CONNECTION_STAGE_LABELS[event.operation];
     case 'startup': return 'Запуск приложения';
     case 'persistence': return event.operation === 'read' ? 'Чтение локальных данных' : 'Сохранение локальных данных';
     case 'import': return event.operation === 'validate' ? 'Проверка импорта' : 'Применение импорта';

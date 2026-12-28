@@ -27,11 +27,20 @@ export class ConnectionDiagnostics {
     this.active.forEach(controller => controller.abort());
     this.active.clear();
   }
-  async run<T>(id: ConnectionStageId, operation: (signal: AbortSignal) => PromiseLike<T>, timeoutMs = CONNECTION_STAGE_TIMEOUT_MS): Promise<T> {
+  async run<T>(
+    id: ConnectionStageId,
+    operation: (signal: AbortSignal) => PromiseLike<T>,
+    timeoutMs = CONNECTION_STAGE_TIMEOUT_MS,
+    mode: 'each' | 'changes' = 'each'
+  ): Promise<T> {
+    // Polling can run several times a second. Keep the last result visible during
+    // retries and only publish the first attempt, changed failures and recovery.
+    const previous = this.stages.get(id);
+    const quiet = mode === 'changes' && previous && previous.finishedAt !== null;
     const generation = this.generation;
     const controller = new AbortController();
     const stage: ConnectionStageDiagnostic = { id, attempt: this.attempt, status: 'running', startedAt: Date.now(), finishedAt: null, timeoutMs };
-    this.stages.set(id, stage);
+    if (!quiet) this.stages.set(id, stage);
     this.active.set(id, controller);
     let timer: ReturnType<typeof setTimeout> | undefined;
     let timedOut = false;
@@ -39,8 +48,10 @@ export class ConnectionDiagnostics {
       controller.signal.addEventListener('abort', () => reject(new ConnectionStageError(timedOut ? 'timeout' : 'cancelled', id)), { once: true });
       timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
     });
-    recordNetworkStage(stage);
-    this.changed();
+    if (!quiet) {
+      recordNetworkStage(stage);
+      this.changed();
+    }
     try {
       const result = await Promise.race([Promise.resolve().then(() => {
         if (generation !== this.generation || controller.signal.aborted) throw new ConnectionStageError('cancelled', id);
@@ -57,9 +68,13 @@ export class ConnectionDiagnostics {
     } finally {
       if (timer !== undefined) clearTimeout(timer);
       stage.finishedAt = Date.now();
-      recordNetworkStage(stage);
       if (this.active.get(id) === controller) this.active.delete(id);
-      if (this.stages.get(id) === stage) this.changed();
+      if (!quiet || (generation === this.generation && (previous.status !== stage.status
+        || previous.errorCode !== stage.errorCode || previous.httpStatus !== stage.httpStatus))) {
+        if (quiet) this.stages.set(id, stage);
+        recordNetworkStage(stage);
+        if (this.stages.get(id) === stage) this.changed();
+      }
     }
   }
 }

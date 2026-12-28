@@ -1,6 +1,7 @@
 import { test, expect } from 'vitest';
 import { token } from '@bmpolonsky/roomstep';
 import { testDatabase } from './database.mjs';
+import { getTechnicalJournal } from '../../src/core/observability/technicalJournal';
 import { RoomstepTransport } from '../../src/services/roomstep/RoomstepTransport';
 import { snapshotPersistedState } from '../../src/stores/persistedState';
 import { initialBard } from '../../src/domain/audio/bard';
@@ -56,6 +57,10 @@ test('two isolated players and GM use Roomstep with SQL, recover a dropped ackno
     await expect.poll(() => gm.events.length, { timeout: 5000 }).toBe(1);
     expect(gm.events[0].sender).toEqual({ role: 'player', peerId: 'bob' });
     expect(lost).toBe(true);
+    await expect.poll(() => getTechnicalJournal()).toContainEqual(expect.objectContaining({
+      operation: 'roomstep-sync', phase: 'failed', errorCode: 'network_error'
+    }));
+    expect(JSON.stringify(getTechnicalJournal())).not.toContain('reply dropped after SQL commit');
     // The relay must reject a guest checkpoint or table edit before committing
     // it, even if the browser bypasses the UI.
     const edit = structuredClone(guestRequest);
