@@ -26,7 +26,7 @@ import { Toolbar } from '../components/common/Toolbar';
 import { HeroSteps } from './builder/HeroSteps';
 import styles from './builder/HeroWorkspace.module.css';
 import { localLevelDraftKey, wizardDraftKey } from '../../services/WizardDraft';
-import { levelDraft, levelSteps as steps, type LevelUpStep } from './builder/levelDraft';
+import { levelDraft, levelSteps, type LevelUpStep } from './builder/levelDraft';
 import { useWizardDraft } from './builder/useWizardDraft';
 import { localPlayerMode } from '../../app/routing';
 import { CLASS_DOMAINS, CLASS_LABELS, DAGGERHEART_CLASSES, DOMAIN_LABELS, PLAYTEST_CLASSES, TRAIT_LABELS, characterClassLabel } from '../../domain/rules/constants';
@@ -740,7 +740,7 @@ function LevelUpPanel({
   };
   const validation = characterService.validateLevelUp(character.id, applicationInput);
   const canApply = character.level < 10 && Boolean(validation?.canApply);
-  const currentStepIndex = Math.max(0, steps.findIndex((item) => item.id === step));
+
 
   useEffect(() => {
     setSelectedTraits((current) => current.slice(0, plan.requiredTraitBonuses));
@@ -800,6 +800,17 @@ function LevelUpPanel({
     review: validation?.issues.map((issue) => issue.code) ?? []
   };
   const issuesForStep = (targetStep: LevelUpStep) => validation?.issues.filter((issue) => issueCodesByStep[targetStep].includes(issue.code)) ?? [];
+  // Keep a restored details page and any outstanding validation visible.
+  const needsDetails = plan.requiredNewExperiences || plan.requiredExperienceIncreases || plan.requiredTraitBonuses
+    || isMulticlass || isSubclassUpgrade || automaticBenefits.length || issuesForStep('details').length;
+  const steps = needsDetails || step === 'details' ? levelSteps : levelSteps.filter(item => item.id !== 'details');
+  const currentStepIndex = Math.max(0, steps.findIndex(item => item.id === step));
+  const forecast = [
+    ['Раны', Heart, character.hp.max, plan.expectedHpMax],
+    ['Стресс', Zap, character.stress.max, plan.expectedStressMax],
+    ['Уклонение', Footprints, character.evasion, plan.expectedEvasion],
+    ['Мастерство', Swords, character.proficiency, plan.expectedProficiency]
+  ] as const;
   const goPrevious = () => {
     setApplyIssues([]);
     setStep(steps[Math.max(0, currentStepIndex - 1)].id);
@@ -819,7 +830,7 @@ function LevelUpPanel({
   };
 
   return (
-    <Dialog aria-label="Повышение уровня" className={`cinematic-builder character-level-up-wizard ${styles.shell}`} onClose={close}>
+    <Dialog aria-label="Повышение уровня" className={`cinematic-builder character-level-up-wizard ${styles.shell} ${styles.level}`} onClose={close}>
         <HeroSteps current={step} level steps={steps} onClose={close}
           status={saved.status} error={saved.error}
           onReset={() => { if (saved.clear()) onReset(); }}
@@ -854,6 +865,13 @@ function LevelUpPanel({
                     </span>
                   </span>
                 </header>
+                <div className={styles.forecast} aria-label="Базовые показатели после повышения" role="group" aria-live="polite">
+                  {forecast.map(([label, Icon, before, after]) =>
+                    <div key={label} data-changed={before !== after}>
+                      <span><Icon aria-hidden="true" size={17} />{label}</span>
+                      <strong>{before !== after && <span>{before} → </span>}{after}</strong>
+                    </div>)}
+                </div>
                 {availableSourceRanks.length > 1 && (
                   <SelectField
                     label="Отметки ранга"
