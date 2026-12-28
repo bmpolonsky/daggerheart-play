@@ -33,7 +33,8 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
   await expect(fields[0]).toHaveValue('');
   await expect(fields[3]).toHaveValue('0');
   await expect(fields[5]).toHaveValue('0');
-  await expect(group.getByRole('status')).toContainText('Проворность');
+  const released = group.getByRole('status').filter({ hasText: 'Освобождена характеристика' });
+  await expect(released).toContainText('«Проворность»');
   await fields[5].selectOption('1');
   await fields[0].selectOption('0');
   await fields[5].selectOption('');
@@ -50,7 +51,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
   await fields[5].selectOption('1');
   await fields[1].selectOption('2');
   await expect(fields[4]).toHaveValue('');
-  await expect(group.getByRole('status')).toContainText('Влияние');
+  await expect(released).toContainText('«Влияние»');
   await expect(fields[4].locator('..')).toContainText('Выберите значение');
   const output = process.env.TRAIT_OUTPUT_DIR;
   if (output) {
