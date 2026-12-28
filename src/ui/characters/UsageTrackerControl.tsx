@@ -20,6 +20,7 @@ export function UsageTrackerControl({
   tracker,
   actor,
   compact = false,
+  inline = false,
   suggestedUsage,
   suggestedId,
   onlyWhenSuggested = false
@@ -31,6 +32,7 @@ export function UsageTrackerControl({
   tracker?: CharacterUsageTracker;
   actor?: CharacterChangeActor;
   compact?: boolean;
+  inline?: boolean;
   suggestedUsage?: FeatureUsageLimitEffect | null;
   suggestedId?: string;
   onlyWhenSuggested?: boolean;
@@ -91,7 +93,7 @@ export function UsageTrackerControl({
   }
 
   return (
-    <div className={styles.root} onClick={(event) => event.stopPropagation()} aria-label={`${tracker.label}: ${tracker.current} из ${tracker.max}`}>
+    <div className={inline ? `${styles.root} ${styles.inline}` : styles.root} onClick={(event) => event.stopPropagation()} aria-label={`${tracker.label}: ${tracker.current} из ${tracker.max}`}>
       {tracker.max <= 12 ? (
         <ResourcePips className={styles.track} current={tracker.current} label={tracker.label} max={tracker.max} tone="hope" variant="token" showHeader={!compact} onChange={updateCurrent} />
       ) : (
