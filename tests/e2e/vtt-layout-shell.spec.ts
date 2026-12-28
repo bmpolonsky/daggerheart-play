@@ -14,7 +14,7 @@ test.describe('VTT layout shell contract', () => {
     await expect(close).toBeVisible();
 
     const workspaceHeader = modal.locator('.player-tools-modal__header');
-    const workspaceTabs = modal.getByLabel('Разделы библиотеки');
+    const workspaceTabs = modal.getByRole('group', { name: 'Разделы библиотеки' });
     const headerBox = await rect(workspaceHeader);
     const tabsBox = await rect(workspaceTabs);
     const closeBox = await rect(close);
