@@ -105,8 +105,7 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
   const setSharedToolsEditorDirty = useCallback((dirty: boolean) => {
     sharedToolsEditorDirty.current = dirty;
   }, []);
-  const routeAtRender = locationSignature();
-  const acceptedRouteUrlRef = useRef(routeAtRender);
+  const acceptedRouteUrlRef = useRef(typeof window === 'undefined' ? '' : locationSignature());
   const quickToolsOpen = role === 'gm' && routedUi.toolsOpen && (routedUi.toolsTab === 'npc' || routedUi.toolsTab === 'names');
   const [playerCharacterBuilderOpen, setPlayerCharacterBuilderOpen] = useState(false);
   const [editingCharacterId, setEditingCharacterId] = useState<string | null>(null);
@@ -249,17 +248,19 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
   }, [desktopLayout, role]);
 
   useEffect(() => {
-    // A queued effect from the table must not rewrite a newer search or history
-    // destination using the previous render's routedUi.
-    if (role !== 'player' || routeAtRender !== acceptedRouteUrlRef.current || routeAtRender !== locationSignature()) return;
-    if (!(localPlayerMode ? localPlayerTarget().path : currentRoutePathname()).startsWith('/library')) return;
-    const next = resolvePlayerLibraryTarget(routedUi, content, game, localPlayerMode || Boolean(p2pSession.lastSnapshotAt));
+    if (role !== 'player' || locationSignature() !== acceptedRouteUrlRef.current) return;
+    const path = currentRoutePathname();
+    if (!(localPlayerMode ? localPlayerTarget(path).path : path).startsWith('/library')) return;
+    // A search click or hash traversal may have committed a new URL before
+    // this effect runs. Validate that destination, never the previous routedUi.
+    const requested = parseRoutedPlayerViewState(path, role);
+    const next = resolvePlayerLibraryTarget(requested, content, game, localPlayerMode || Boolean(p2pSession.lastSnapshotAt));
     const destination = buildRoutedPlayerViewLocation(role, next);
-    if (destination.routePath === currentRoutePathname() && !new URLSearchParams(window.location.search).has('copy')) return;
+    if (destination.routePath === path && !new URLSearchParams(window.location.search).has('copy')) return;
     window.history.replaceState({}, '', destination.url);
     acceptedRouteUrlRef.current = locationSignature();
     setRoutedUi(next);
-  }, [role, routeAtRender, routedUi, content, game, p2pSession.lastSnapshotAt]);
+  }, [role, routedUi, content, game, p2pSession.lastSnapshotAt]);
 
   useEffect(() => {
     if (!routedUi.libraryCollection || content.selectedCollection === routedUi.libraryCollection) return;

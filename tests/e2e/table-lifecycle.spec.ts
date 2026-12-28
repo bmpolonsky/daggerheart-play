@@ -178,6 +178,7 @@ test('manual disconnect leaves room open until GM confirms exit', async ({ brows
     await leaveGm(gm);
     await button(gm, 'Остаться').click();
     await player.goto('/#/library/settings/connection');
+    await expect(player).toHaveURL(/#\/library\/settings\/connection$/);
     await button(player, 'Отключиться').click();
     await expect(button(player, 'Играть без комнаты')).toBeVisible();
     await expect(player.getByLabel('Код комнаты')).toHaveValue(code);
