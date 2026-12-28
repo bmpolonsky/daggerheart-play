@@ -374,7 +374,10 @@ export function CharacterBuilderModal({
               <section className="cinematic-builder-step" role="group" aria-label="Шаг: Стартовые карты доменов">
                 <header className="cinematic-builder-step-head">
                   <h3 className="cinematic-builder-title">Стартовые карты доменов</h3>
-                  <p className="cinematic-builder-copy" role="status">Выбрано {fields.selectedCardIds.length} из {options.requiredDomainCardCount}. Выберите {options.requiredDomainCardCount} {domainCardCountLabel(options.requiredDomainCardCount)} первого уровня. Доступные домены: {options.availableCardDomains.map(domainLabel).join(' + ') || 'нет'}.</p>
+                  <p className="cinematic-builder-copy" role="status">Выбрано {fields.selectedCardIds.length} из {options.requiredDomainCardCount}.{' '}
+                    {fields.selectedCardIds.length > options.requiredDomainCardCount
+                      ? 'Нажмите на лишнюю выбранную карту, чтобы убрать её.'
+                      : <>Выберите {options.requiredDomainCardCount} {domainCardCountLabel(options.requiredDomainCardCount)} первого уровня.</>} Доступные домены: {options.availableCardDomains.map(domainLabel).join(' + ') || 'нет'}.</p>
                   {options.restrictedCardDomains.length > 0 && (
                     <Notice>Стартовые карты исключены выбранными материалами: {options.restrictedCardDomains.map(domainLabel).join(', ')}. Проверьте «Доступные материалы» в настройках игры.</Notice>
                   )}

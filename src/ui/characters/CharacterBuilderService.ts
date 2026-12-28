@@ -223,7 +223,12 @@ export class CharacterBuilderService {
         showSecondaryWeapon: effectivePrimary?.burden !== 'two-handed'
       },
       result,
-      selections: result.selections,
+      // The rules cap the final sheet, but changing schools may leave more
+      // cards in the draft. Keep their names until the player removes one.
+      selections: {
+        ...result.selections,
+        domainCards: selectedCardIds.flatMap(id => catalog.availableDomainCards.find(card => card.id === id) ?? [])
+      },
       canCreate: readiness.canCreate,
       issues: readiness.issues,
       readiness,

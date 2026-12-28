@@ -153,6 +153,11 @@ for (const width of [390, 1366]) test(`inspect choices without changing the hero
   await go('Карты');
   const cards = builder.getByRole('group', { name: 'Шаг: Стартовые карты доменов' });
   const selected = cards.locator('[aria-pressed=true] .cinematic-card-title');
+  // A wizard moving to School of Knowledge gains a third starting slot.
+  if (await cards.getByRole('status').filter({ hasText: 'Выбрано 2 из 3' }).count()) {
+    await cards.locator('[aria-pressed=false]').first().click();
+    await expect(selected).toHaveCount(3);
+  }
   const original = await selected.allTextContents();
   expect(original.length).toBeGreaterThanOrEqual(2);
   const incoming = cards.locator('[aria-pressed=false]').first();
@@ -228,4 +233,38 @@ for (const width of [1366, 390]) test(`swap two traits, inspect gear by slot and
   await expect(preview).toContainText('→');
   await click(level, 'Убрать: Добавить ячейку Ран');
   expect(await preview.innerText()).toEqual(baseline);
+});
+
+test('a wizard changing schools keeps all three named cards until choosing which to remove', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await openGmGame(page);
+  const library = await openGameLibrary(page);
+  await selectWorkspaceOption(library, 'Разделы библиотеки', 'Персонажи');
+  await click(library, 'Создать героя');
+  const builder = page.getByRole('dialog', { name: 'Новый герой', exact: true });
+  const go = (step: string) => selectWorkspaceOption(builder, 'Шаги создания', step);
+  await builder.getByRole('group', { name: 'Шаг: Класс' }).getByRole('button', { name: /^Волшебник/ }).click();
+  await go('Подкласс');
+  const school = builder.getByRole('group', { name: 'Шаг: Подкласс' });
+  await school.getByRole('button', { name: /^Школа знаний/ }).click();
+  await go('Карты');
+  const cards = builder.getByRole('group', { name: 'Шаг: Стартовые карты доменов' });
+  const available = cards.locator('[aria-pressed=false]');
+  const selected = cards.locator('[aria-pressed=true] .cinematic-card-title');
+  for (let i = 0; i < 3; i++) await available.first().click();
+  await expect(selected).toHaveCount(3);
+  const names = await selected.allTextContents();
+  await go('Подкласс');
+  await school.getByRole('button', { name: /^Школа войны/ }).click();
+  await go('Карты');
+  await expect(selected).toHaveText(names);
+  await expect(cards.getByRole('status')).toContainText('Выбрано 3 из 2. Нажмите на лишнюю выбранную карту');
+  await available.first().click();
+  const swap = page.getByRole('dialog', { name: 'Заменить карту?' });
+  for (const name of names) await expect(swap.getByRole('button', { name, exact: true })).toBeVisible();
+  await click(swap, 'Отмена');
+  await expect(selected).toHaveText(names);
+  await selected.last().click();
+  await expect(selected).toHaveText(names.slice(0, 2));
+  await expect(cards.getByRole('status')).toContainText('Выбрано 2 из 2');
 });
