@@ -363,7 +363,7 @@ test('Roomstep resumes after seek beyond a stalled prefix', async ({ browser }) 
   }
 });
 
-test('Bard library keeps scene first and GM preview private across 40 tracks', async ({ browser }, info) => {
+test('Bard library keeps scene first and GM preview private across 41 tracks', async ({ browser }, info) => {
   test.skip(!process.env.ROOMSTEP_QA_PORT, 'Disposable local relay only');
   test.setTimeout(90000);
   const contexts = await Promise.all([0, 1].map(() => browser.newContext({ viewport: { width: 1440, height: 900 } })));
@@ -389,10 +389,10 @@ test('Bard library keeps scene first and GM preview private across 40 tracks', a
       ...Array.from({ length: 17 }, (_, i) => silentFile('Путешествие ' + (i + 1), 20 + i)),
       silentFile('Рынок', 75), silentFile('Вечер в порту', 101), silentFile('Дорога в горы', 65)
     ]);
-    await expect(dialog.getByRole('checkbox', { checked: true })).toHaveCount(40);
+    await expect(dialog.getByRole('checkbox', { checked: true })).toHaveCount(41);
     await box('Рынок.wav').uncheck();
     await done();
-    await expect(tracks).toHaveCount(39);
+    await expect(tracks).toHaveCount(40);
     expect(await status(player)).toEqual([]);
     const library = await openGameLibrary(gm);
     await library.getByLabel('Разделы библиотеки').getByRole('button', { name: 'Сцены' }).click();
@@ -404,7 +404,7 @@ test('Bard library keeps scene first and GM preview private across 40 tracks', a
     await chooser.getByLabel('Найти трек').fill('Рынок');
     await chooser.getByRole('button', { name: 'Выбрать Рынок.wav' }).click();
     await library.getByRole('button', { name: 'Закрыть библиотеку' }).click();
-    await expect(tracks).toHaveCount(40);
+    await expect(tracks).toHaveCount(41);
     await expect(tracks.first()).toHaveAccessibleName('Играть: Рынок.wav');
     await expect(button('Играть: Рынок.wav')).toHaveCount(1);
     await button('Играть: Вечер в порту.wav').click();
@@ -424,7 +424,7 @@ test('Bard library keeps scene first and GM preview private across 40 tracks', a
     await expect(dialog.locator('audio')).toHaveCount(1);
     await gm.screenshot({ path: info.outputPath('Bard-Desktop.png') });
     await done();
-    await expect(tracks).toHaveCount(39);
+    await expect(tracks).toHaveCount(40);
     await expect(tracks.first()).toHaveAccessibleName('Играть: Рынок.wav');
     await expect(button('Играть: Рынок.wav')).toHaveCount(1);
     await expect.poll(async () => (await status(player))[0].time).toBeGreaterThan(before + 0.7);

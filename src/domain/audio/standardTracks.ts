@@ -18,6 +18,7 @@ import trackE2 from './standard/bard-E2.mp3?url';
 import track2B from './standard/bard-2B.mp3?url';
 import track1B from './standard/bard-1B.mp3?url';
 import track2A from './standard/bard-2A.mp3?url';
+import trackF from './standard/bard-F.mp3?url';
 
 const by4 = { license: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/' };
 const torone = { ...by4, author: 'Chris "Torone" CB', authorUrl: 'https://torone.itch.io/' };
@@ -61,7 +62,8 @@ export const standardTracks = [
   { id: 'bard:v1:E2', name: 'Проделки', url: trackE2, author: 'Sound', title: 'E2-Hidden-Marks' },
   { id: 'bard:v1:2B', name: 'Деревня', url: track2B, author: 'Sound', title: '2B-tavern' },
   { id: 'bard:v1:1B', name: 'Слежка', url: track1B, author: 'Sound', title: '1B-tense' },
-  { id: 'bard:v1:2A', name: 'Бард', url: track2A, author: 'Sound', title: '2A-tavern' }
+  { id: 'bard:v1:2A', name: 'Бард', url: track2A, author: 'Sound', title: '2A-tavern' },
+  { id: 'bard:v1:F', name: 'Зимний праздник', url: trackF, author: 'Sound', title: 'Зимний праздник' }
 ] as const;
 
 export function standardTrack(id: string | null | undefined) {

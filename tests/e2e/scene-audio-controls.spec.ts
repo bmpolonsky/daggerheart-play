@@ -117,7 +117,7 @@ test('audio credits open on demand under About, outside the Bard', async ({ page
   await button('Открыть игру').click();
   await page.getByLabel('Контекст мастера').getByRole('button', { name: 'Музыка' }).click();
   const panel = page.getByRole('group', { name: 'Бард' });
-  await expect(panel.getByRole('button', { name: /^Играть: / })).toHaveCount(20);
+  await expect(panel.getByRole('button', { name: /^Играть: / })).toHaveCount(21);
   await expect(panel.locator('details, a')).toHaveCount(0);
   await expect(panel.getByText('В игре', { exact: true })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('bard.png') });
@@ -160,7 +160,7 @@ test('hiding bundled resources keeps playback and custom music across picker cha
   const player = bard.getByRole('region', { name: 'Музыка сцены' });
   await click('Играть: Таверна');
   await add();
-  await expect(dialog.getByRole('checkbox', { checked: true })).toHaveCount(20);
+  await expect(dialog.getByRole('checkbox', { checked: true })).toHaveCount(21);
   for (const box of await dialog.getByRole('checkbox').all()) await box.uncheck();
   await dialog.getByRole('button', { name: 'Готово' }).click();
   await expect(player).toContainText('Таверна');

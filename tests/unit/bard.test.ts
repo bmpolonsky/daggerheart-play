@@ -4,7 +4,7 @@ import { createMapAsset } from '../../src/domain/tabletop/factories';
 import { initialBard, positionAt, bardTracks, timeLabel } from '../../src/domain/audio/bard';
 import { BardService } from '../../src/services/BardService';
 
-const catalogIds = 'M17 J2 M18 M13 I1 E1 04 3A 3B B1 B2 01 I3 01b 1A J1 E2 2B 1B 2A'.split(' ');
+const catalogIds = 'M17 J2 M18 M13 I1 E1 04 3A 3B B1 B2 01 I3 01b 1A J1 E2 2B 1B 2A F'.split(' ');
 const track = (id: string) => createMapAsset({ id, name: id + '.wav', mimeType: 'audio/wav', storage: 'indexeddb', createdAt: '2026-01-01' });
 const library = { a: track('a'), b: track('b') };
 function setup(getBlob: (id: string) => Promise<Blob | null> = async () => new Blob(['test']), blocked = false) {
@@ -30,6 +30,12 @@ test('M17 keeps its asset ID and is searchable by Магия and its original ti
   for (const query of ['Магия', 'Dark Fantasy Exploration 1']) {
     expect(bardTracks({}, query)).toMatchObject([{ id: 'bard:v1:M17', name: 'Магия' }]);
   }
+});
+
+test('Winter Festival is searchable by its localized name and stable across saved scenes', () => {
+  const [festival] = bardTracks({}, 'зимний праздник');
+  expect(festival).toMatchObject({ id: 'bard:v1:F', name: 'Зимний праздник', author: 'Sound' });
+  expect(bardTracks({}, '', undefined, festival.id)[0]).toBe(festival);
 });
 
 test('clock labels tolerate sub-millisecond decode drift but truncate fractional seconds', () => {
