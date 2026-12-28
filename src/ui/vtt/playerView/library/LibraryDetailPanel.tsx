@@ -1,4 +1,5 @@
 /** @jsxImportSource preact */
+import { equipmentPickerImageBackdrop } from '../../../../domain/content/equipmentPresentation';
 import { X } from 'lucide-react';
 import type { LibraryAdversary } from '../../../../domain/content/types';
 import { DAMAGE_TYPE_LABELS, rangeLabel } from '../../../../domain/rules/constants';
@@ -61,7 +62,7 @@ export function LibraryDetailPanel({
               </div>
               {entry.imageUrl && (
                 <div className="player-library-detail__art" aria-hidden="true">
-                  <AssetImage src={entry.imageUrl} alt="" />
+                  <AssetImage src={entry.imageUrl} alt="" data-art-backdrop={equipmentPickerImageBackdrop(entry.imageUrl)} />
                 </div>
               )}
             </div>

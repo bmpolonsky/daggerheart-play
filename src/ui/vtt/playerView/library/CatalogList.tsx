@@ -1,4 +1,5 @@
 /** @jsxImportSource preact */
+import { equipmentPickerImageBackdrop } from '../../../../domain/content/equipmentPresentation';
 import { useMemo } from 'preact/hooks';
 import { ChevronRight, Shield } from 'lucide-react';
 import { AssetImage, ChoiceCard, SelectControl } from '../../../components/common';
@@ -55,7 +56,7 @@ export function CatalogList({ entries, selectedId, onSelect }: CatalogListProps)
                   onClick={() => onSelect(entry)}>
                   {media && (
                     <span className="catalog-art" aria-hidden="true">
-                      {entry.imageUrl ? <AssetImage src={entry.imageUrl} alt="" /> : <Shield size={20} />}
+                      {entry.imageUrl ? <AssetImage src={entry.imageUrl} alt="" data-art-backdrop={equipmentPickerImageBackdrop(entry.imageUrl)} /> : <Shield size={20} />}
                     </span>
                   )}
                   <span className="catalog-identity">

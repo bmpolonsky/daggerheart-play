@@ -1,4 +1,5 @@
 /** @jsxImportSource preact */
+import { equipmentPickerImageBackdrop } from '../../../../domain/content/equipmentPresentation';
 import { compactLibraryText } from '../../../../domain/content/libraryPresentation';
 import { AssetImage } from '../../../components/common/AssetImage';
 import { ChoiceCard } from '../../../components/common/ChoiceCard';
@@ -26,7 +27,7 @@ export function LibraryMiniCard({
     <ChoiceCard className={`player-library-card ${hasImage ? 'player-library-card--with-art' : ''}`} selected={isSelected} onClick={onSelect}>
       {hasImage && (
         <div className="player-library-card__art" aria-hidden="true">
-          <AssetImage src={resolvedImageUrl} alt="" />
+          <AssetImage src={resolvedImageUrl} alt="" data-art-backdrop={equipmentPickerImageBackdrop(resolvedImageUrl)} />
         </div>
       )}
       <div className="player-library-card__body">
