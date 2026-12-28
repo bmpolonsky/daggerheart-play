@@ -11,6 +11,7 @@ import { characterService } from '../../../services/serviceRegistry';
 import { AssetImage, IconButton, Notice, Surface } from '../../components/common';
 import { prefillCharacterRoll, prefillPreparedDiceRoll } from './CharacterRollDialog';
 import { CharacterCardControls } from './ContentPreviewPanel';
+import { usePreviewHistory } from './PlayerContextPanel';
 import { DomainCardMacroText } from './domainCards/DomainCardMacroText';
 import { runDomainCardMacroAction } from './domainCards/domainCardMacroActions';
 import type { PlayerViewDomainCard, PlayerViewDomainCardMacro } from './domainCards/types';
@@ -32,6 +33,7 @@ export function CardReader({ hero, entry, role, showCoins, pinned, pin, togglePi
   handOpen: boolean;
 }) {
   const reader = useRef<HTMLElement>(null);
+  usePreviewHistory(pinned ? close : null);
   // A free-floating hand may have been dragged over the default reading area.
   useLayoutEffect(() => {
     const element = reader.current;

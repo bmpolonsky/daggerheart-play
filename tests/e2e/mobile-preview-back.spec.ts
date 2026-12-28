@@ -200,3 +200,41 @@ test('consecutive previews and the Dice tray never add unrelated history steps',
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator('[data-vtt-root]')).toHaveCount(0);
 });
+
+test('tray hover and unpin leave Back to the browser, while a pin consumes it once', async ({ page }) => {
+  await page.setViewportSize({ width: 1188, height: 844 });
+  await openCards(page);
+  const length = await seedSameDocumentLobbyHistory(page);
+  await page.getByRole('button', { name: 'Показать колоду', exact: true }).click();
+  const tray = page.getByRole('region', { name: 'Карты персонажа' });
+  const card = tray.getByRole('button', { name: 'Заклинание 1', exact: true });
+  const reader = cardReader(page);
+  await card.hover();
+  await expect(reader).toHaveAttribute('data-pinned', 'false');
+  await card.click();
+  await expect(reader).toHaveAttribute('data-pinned', 'true');
+  await page.getByRole('button', { name: 'Скрыть колоду', exact: true }).click();
+  await page.goBack();
+  await expect(reader).toHaveCount(0);
+  await expect(page).toHaveURL(/\/#\/game$/);
+  await page.getByRole('button', { name: 'Показать колоду', exact: true }).click();
+  await card.click();
+  await reader.getByRole('button', { name: 'Снять закрепление', exact: true }).click();
+  await expect(reader).toHaveAttribute('data-pinned', 'false');
+  expect(await page.evaluate(() => history.length)).toBe(length);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test('reloading the game forgets the pin and leaves no extra history step', async ({ page }) => {
+  await openCards(page);
+  const length = await seedSameDocumentLobbyHistory(page);
+  await openCard(page, 'Заклинание 1');
+  await openCard(page, 'Заклинание 2');
+  await page.reload();
+  await expect(page.locator('[data-vtt-root]')).toBeVisible();
+  await expect(cardReader(page)).toHaveCount(0);
+  expect(await page.evaluate(() => history.length)).toBe(length);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+});
