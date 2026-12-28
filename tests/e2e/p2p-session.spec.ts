@@ -5,7 +5,7 @@ import type { P2PSessionState } from '../../src/services/P2PSessionService';
 import { createSheetCard } from '../../src/domain/rules/factories';
 import { createIsolatedDeterministicP2PRelay, installDeterministicP2PTransport, openGmGame, openPlayerGame, openSharedGmGame, openSharedPlayerGame } from './game-route-helpers';
 import { createPopulatedGameDocument, filledCharacterName, importGameDocument } from './filled-game-helpers';
-import { expectInsideBounds, expectInsideViewport, expectTopLayerAtPoint, rect } from './layout-helpers';
+import { expectInsideBounds, expectInsideViewport, expectNoOverlap, expectTopLayerAtPoint, rect } from './layout-helpers';
 import { openGameLibrary } from './tools-helpers';
 
 async function openSharedSettings(page: Page, role: 'gm' | 'player', section: 'Игра' | 'Подключение' | 'Диагностика' | 'Миры'): Promise<void> {
@@ -114,6 +114,55 @@ async function openGameDiagnostics(page: Page): Promise<Locator> {
 
 test.describe('P2P session workflow', () => {
   for (const viewport of [{ width: 1440, height: 900 }, { width: 320, height: 568 }]) {
+    test(`repeated invite copies share one floating confirmation at ${viewport.width}px`, async ({ page }, info) => {
+      await page.setViewportSize(viewport);
+      await page.clock.install();
+      const copies: string[] = [];
+      await page.exposeFunction('recordCopy', (text: string) => { copies.push(text); });
+      await openGmGame(page);
+      await page.evaluate(() => {
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+          writeText: (window as typeof window & { recordCopy: (text: string) => Promise<void> }).recordCopy
+        } });
+      });
+      if (viewport.width < 600) await page.getByLabel('Слой интерфейса').getByRole('button', { name: 'Чат' }).click();
+      await page.getByRole('button', { name: /Сетевая игра:/ }).click();
+      const dialog = page.getByRole('dialog', { name: 'Сетевая игра' });
+      await dialog.getByRole('button', { name: 'Запустить сетевую игру' }).click();
+      const invite = await dialog.getByRole('textbox', { name: 'Ссылка приглашения' }).inputValue();
+      const copy = dialog.getByRole('button', { name: 'Скопировать ссылку' });
+      const diagnostics = dialog.getByRole('button', { name: 'Диагностика', exact: true });
+      const toast = dialog.getByRole('status').filter({ hasText: 'Ссылка скопирована.' });
+      await page.evaluate(() => document.fonts.ready);
+      await copy.focus();
+      const geometry = () => Promise.all([rect(dialog.locator('.p2p-health-dialog')), rect(copy), rect(diagnostics)]);
+      const before = await geometry();
+      await page.keyboard.press('Enter');
+      await expect(toast).toBeVisible();
+      await expect(copy).toBeFocused();
+      await expect(toast).toHaveCSS('pointer-events', 'none');
+      await expect(dialog.locator('[aria-live="polite"][aria-atomic="true"]')).toContainText('Ссылка скопирована.');
+      expect(await geometry()).toEqual(before);
+      await page.clock.fastForward(2000);
+      for (let i = 0; i < 4; i++) await copy.click();
+      await expect.poll(() => copies).toEqual(Array(5).fill(invite));
+      await page.screenshot({ path: info.outputPath('invite-copied.png') });
+      await expect(page.locator('.dh-toast')).toHaveCount(1);
+      await expectInsideViewport(page, toast);
+      await expectNoOverlap(toast, diagnostics);
+      expect(await geometry()).toEqual(before);
+      await page.clock.fastForward(2000);
+      await expect(toast).toBeVisible();
+      await page.clock.fastForward(2000);
+      await expect(page.locator('.dh-toast')).toHaveCount(0);
+      expect(await geometry()).toEqual(before);
+
+      await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
+      await copy.click();
+      await expect(dialog.locator('[data-dh-toast-host]')).toContainText('Скопируйте ссылку вручную.');
+      await expect(toast).toHaveCount(0);
+    });
+
     for (const scenario of ['auth-stalled', 'cloud-ready', 'p2p-fallback', 'optional-direct-failed'] as const) {
       test(`connection stage report ${scenario} at ${viewport.width}px`, async ({ page }, testInfo) => {
         await page.setViewportSize(viewport);
@@ -201,6 +250,7 @@ test.describe('P2P session workflow', () => {
         expect(parsed.session.connectionDiagnostics).toHaveLength(fixture.connectionDiagnostics.length);
         expect(Array.isArray(parsed.journal)).toBe(true);
         await dialog.getByRole('button', { name: 'Скопировать отчёт', exact: true }).click();
+        await expect(dialog.getByRole('status').filter({ hasText: 'Технический отчёт скопирован.' })).toBeVisible();
         const copied = await page.evaluate(() => (window as any).__copiedDiagnosticReport);
         expect(copied).not.toContain('PRIVATE-');
         expect(JSON.parse(copied).session).toEqual(parsed.session);

@@ -13,6 +13,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => { await fixtureServer?.close(); });
 
 for (const width of [1180, 400]) test(`notifications preserve dialog controls and keyboard at ${width}`, async ({ page }, info) => {
+  await page.clock.install();
   await page.setViewportSize({ width, height: 757 });
   await page.goto(new URL('tests/fixtures/toast-controls.html', fixtureOrigin).href);
   await page.getByRole('button', { name: 'Открыть окно', exact: true }).click();
@@ -21,6 +22,12 @@ for (const width of [1180, 400]) test(`notifications preserve dialog controls an
   const error = dialog.getByRole('alert'); await expect(error).toContainText('Изменения не сохранены');
   const rail = dialog.locator('[data-dh-toast-host]');
   expect(await rail.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+  await dialog.getByRole('button', { name: 'Подтвердить' }).click();
+  const confirmation = dialog.getByRole('status').filter({ hasText: 'Готово' });
+  await expect(confirmation).toBeVisible();
+  await page.clock.fastForward(4000);
+  await expect(confirmation).toHaveCount(0);
+  await expect(error).toBeVisible();
   await dialog.getByRole('button', { name: 'Важное действие 0' }).click();
   await dialog.getByRole('button', { name: 'Сохранить 1' }).click();
   await page.screenshot({ path: info.outputPath(`long-error-${width}.png`) });

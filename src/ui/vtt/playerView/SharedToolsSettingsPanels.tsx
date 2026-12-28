@@ -12,6 +12,7 @@ import type { Character, GameState } from '../../../domain/rules/types';
 import type { TableParticipant } from '../../../domain/tabletop/types';
 import {
   gameService,
+  gmLobbyService,
   p2pSessionService,
   sceneTableService
 } from '../../../services/serviceRegistry';
@@ -147,15 +148,10 @@ export function SharedToolsConnectionSettingsPanel({
     }
   };
 
-  const copyInvite = async () => {
-    if (!displayedInviteLink) return;
-    try {
-      await navigator.clipboard?.writeText(displayedInviteLink);
-      toastService.show('Ссылка скопирована.', 'success');
-    } catch {
-      toastService.show('Скопируйте ссылку вручную.', 'warning');
-    }
-  };
+  const copyInvite = () => gmLobbyService.copyInvite(displayedInviteLink, {
+    copied: 'Ссылка скопирована.',
+    manual: 'Скопируйте ссылку вручную.'
+  });
 
   const reconnect = async () => {
     if (!syncRoomId) return;
@@ -275,7 +271,7 @@ export function SharedToolsDiagnosticsSettingsPanel({ compact = false, role }: {
   const copyTechnicalReport = async () => {
     try {
       await navigator.clipboard.writeText(technicalReport);
-      toastService.show('Технический отчёт скопирован.', 'success');
+      toastService.confirm('Технический отчёт скопирован.');
     } catch {
       toastService.show('Не удалось скопировать технический отчёт.', 'warning');
     }

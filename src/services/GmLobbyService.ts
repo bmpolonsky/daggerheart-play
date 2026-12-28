@@ -78,8 +78,8 @@ export class GmLobbyService {
   async copyInvite(inviteUrl: string, messages: { copied: string; manual: string }): Promise<void> {
     if (!inviteUrl) return;
     try {
-      await navigator.clipboard?.writeText(inviteUrl);
-      toastService.show(messages.copied, 'success');
+      await navigator.clipboard.writeText(inviteUrl);
+      toastService.confirm(messages.copied);
     } catch {
       toastService.show(messages.manual, 'warning');
     }

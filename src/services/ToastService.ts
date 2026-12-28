@@ -17,6 +17,20 @@ class ToastService {
   private toastStore = new Store<ToastMessage[]>([]);
   readonly toasts$ = this.toastStore.toStream();
 
+  private confirmationStore = new Store('');
+  readonly confirmation$ = this.confirmationStore.toStream();
+  private confirmationTimer?: ReturnType<typeof setTimeout>;
+
+  // Repeating a confirmation extends its lifetime without re-announcing it
+  // or displacing important messages from the bounded notification rail.
+  confirm(body: string): void {
+    const text = body.trim();
+    if (!text) return;
+    clearTimeout(this.confirmationTimer);
+    this.confirmationStore.set(text);
+    this.confirmationTimer = setTimeout(() => this.confirmationStore.set(''), 3000);
+  }
+
   show(body: string, tone: ToastTone = 'info', durationMs = DEFAULT_DURATION_MS): string {
     const trimmedBody = body.trim();
     if (!trimmedBody) return '';

@@ -31,6 +31,9 @@
   gap: 12px;
 }
 
+/* Outside the scrollable glass shell so a fixed confirmation stays in the viewport. */
+.confirmations { position: absolute; pointer-events: none; }
+
 /* An occupied notification rail participates in layout. It never covers the
    dialog header/actions, and long errors remain scrollable rather than clipped. */
 .notifications:empty { display: none; }

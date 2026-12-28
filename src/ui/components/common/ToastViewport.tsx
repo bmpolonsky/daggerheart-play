@@ -12,21 +12,22 @@ export interface ToastViewportProps extends JSX.HTMLAttributes<HTMLDivElement> {
 
 export function ToastViewport({ className = '', ...props }: ToastViewportProps) {
   const toasts = useStream(toastService.toasts$);
+  const confirmation = useStream(toastService.confirmation$);
+  const active = !!(toasts.length || confirmation);
   const [host, setHost] = useState<HTMLElement | null>(null);
 
-  // Keep notifications in the active dialog's layout, not over its controls.
   // Observe portals as dialogs can open/close while a long-lived error remains.
   useLayoutEffect(() => {
-    if (!toasts.length) { setHost(null); return; }
+    if (!active) { setHost(null); return; }
     const update = () => {
       const hosts = Array.from(document.querySelectorAll<HTMLElement>('[data-dh-toast-host]'));
-      setHost(hosts.reverse().find((element) => element.parentElement?.getClientRects().length) ?? null);
+      setHost(hosts.reverse().find((element) => !element.closest('[inert]') && element.parentElement?.getClientRects().length) ?? null);
     };
     update();
     const observer = new MutationObserver(update);
     observer.observe(document.body, { childList: true, subtree: true });
     return () => observer.disconnect();
-  }, [toasts.length > 0]);
+  }, [active]);
 
   useEffect(() => {
     const timers = toasts.map((toast) => window.setTimeout(() => {
@@ -37,9 +38,13 @@ export function ToastViewport({ className = '', ...props }: ToastViewportProps) 
     };
   }, [toasts]);
 
-  if (toasts.length === 0) return null;
-
-  const content = (
+  const confirmationHost = host?.closest('[role="dialog"]')?.querySelector('[data-dh-confirmation-host]');
+  const feedback = confirmation && (
+    <div role="status" className={`dh-toast ${styles.toast} ${styles.success} ${styles.confirmation}`}>
+      {confirmation}
+    </div>
+  );
+  const content = toasts.length > 0 && (
     <div className={`dh-toast-viewport ${styles.viewport} ${host ? styles.docked : ''} ${className}`.trim()} aria-live="polite" tabIndex={0} aria-label="Уведомления" {...props}>
       {toasts.map((toast) => (
         <div
@@ -62,5 +67,12 @@ export function ToastViewport({ className = '', ...props }: ToastViewportProps) 
       ))}
     </div>
   );
-  return host ? createPortal(content, host) : content;
+  return (
+    <>
+      {host ? createPortal(content, host) : content}
+      <div aria-live="polite" aria-atomic="true" className={styles.liveRegion}>
+        {confirmationHost ? createPortal(feedback, confirmationHost) : feedback}
+      </div>
+    </>
+  );
 }

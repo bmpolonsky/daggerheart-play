@@ -1,6 +1,7 @@
 /** @jsxImportSource preact */
 import { useEffect, useState } from 'preact/hooks';
 import { Copy, Dices, RotateCw } from 'lucide-react';
+import { toastService } from '../../../../services/ToastService';
 import { useStream } from '../../../../core/hooks/useStream';
 import { formatNpc, NPC_GENDER_LABELS } from '../../../../domain/generators/npc';
 import { npcGeneratorService } from '../../../../services/serviceRegistry';
@@ -9,18 +10,19 @@ import styles from './NpcGenerator.module.css';
 
 export function NpcGenerator() {
   const { npc, status } = useStream(npcGeneratorService.state$);
-  const [message, setMessage] = useState<{ text: string; error?: boolean }>();
+  const [copyError, setCopyError] = useState('');
   const text = npc ? formatNpc(npc) : '';
   useEffect(() => npcGeneratorService.connect(), []);
-  useEffect(() => setMessage(undefined), [npc]);
+  useEffect(() => setCopyError(''), [npc]);
 
   const copy = async () => {
     if (!npc) return;
     try {
       await navigator.clipboard.writeText(text);
-      setMessage({ text: 'NPC скопирован.' });
+      setCopyError('');
+      toastService.confirm('NPC скопирован.');
     } catch {
-      setMessage({ text: 'Не удалось скопировать автоматически.', error: true });
+      setCopyError('Не удалось скопировать автоматически.');
     }
   };
 
@@ -57,7 +59,7 @@ export function NpcGenerator() {
           </div>)}
         </dl>
       </section>}
-      <div role="status" aria-live="polite">{message && <Notice tone={message.error ? 'error' : 'success'}>{message.text}</Notice>}</div>
+      <div role="status" aria-live="polite">{copyError && <Notice tone="error">{copyError}</Notice>}</div>
     </section>
   );
 }

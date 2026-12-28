@@ -88,7 +88,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1280, height: 720
     await expectResultsFit();
     await page.screenshot({ path: test.info().outputPath('settlements-layout.png') });
     await rows.first().getByRole('button', { name: /^Скопировать / }).click();
-    await expect(generator.getByRole('status')).toContainText('Скопировано');
+    await expect(page.getByRole('status').filter({ hasText: 'Скопировано' })).toBeVisible();
     const settlementCopy = await page.evaluate(() => sessionStorage.getItem('copied-names'));
     expect(settlementCopy).toMatch(/^[А-ЯЁа-яё]+$/);
     await expect(rows.first()).toContainText(settlementCopy!);
