@@ -3,7 +3,7 @@ import { normalizeContentAccess, contentAccessForGame, type ContentAccessInput }
 import { AssetImage } from '../components/common/AssetImage';
 import { assetIdFromReference, worldAssetImageSource } from '../../domain/game/assetReferences';
 import { p2pSessionService } from '../../services/serviceRegistry';
-import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { BookOpen, Check, Dices, Footprints, GitBranch, Heart, Layers, Minus, Pencil, Plus, Swords, Trash2, X, Zap } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { Avatar } from '../components/common/Avatar';
 import { Badge } from '../components/common/Badge';
@@ -555,6 +555,11 @@ function CharacterLoadoutSummary({ character }: { character: Character }) {
   );
 }
 
+const improvementIcons = {
+  traits: Dices, hp: Heart, stress: Zap, experience: BookOpen, domainCard: Layers,
+  evasion: Footprints, subclass: BookOpen, proficiency: Swords, multiclass: GitBranch
+};
+
 function LevelUpPanel({
   draftKey, onReset, character,
   content,
@@ -640,7 +645,8 @@ function LevelUpPanel({
     subclassCards: levelUpSubclassCards
   }), [character, choices, levelUpSubclassCards, multiclassClass, multiclassDomain, ruleModifiers, selections, targetLevel]);
   const selectedChoiceCost = plan.advancementChoiceCost;
-  const choiceDefinitions = CHARACTER_ADVANCEMENT_CHOICES.filter((choice) => choice.id !== 'manual');
+  const automaticBenefits = plan.rankAchievements.filter(item => !item.includes('Новый Опыт'));
+  const choiceDefinitions = CHARACTER_ADVANCEMENT_CHOICES.filter(choice => !choice.minLevel || sourceRank >= 3);
   const availableSourceRanks = plan.targetRank > 2
     ? [plan.targetRank - 1, plan.targetRank] as Array<2 | 3 | 4>
     : [2] as Array<2 | 3 | 4>;
@@ -838,12 +844,16 @@ function LevelUpPanel({
           <div key={step} className="cinematic-builder-workspace character-level-up-wizard__workspace" role="region" aria-label="Выборы повышения уровня">
             {step === 'choices' && (
               <section className="cinematic-builder-step" role="group" aria-label="Шаг: Улучшения">
-                <header className="cinematic-builder-step-head">
+                <header className={styles.points}>
                   <h3 className="cinematic-builder-title">Улучшения</h3>
+                  <span role="status">
+                    {selectedChoiceCost} из {plan.requiredAdvancementChoices} очков
+                    <span aria-hidden="true" className={styles.meter}>
+                      {Array.from({ length: plan.requiredAdvancementChoices }, (_, i) =>
+                        <span key={i} data-used={i < selectedChoiceCost} />)}
+                    </span>
+                  </span>
                 </header>
-                <Notice tone={selectedChoiceCost === plan.requiredAdvancementChoices ? 'success' : 'info'}>
-                  {selectedChoiceCost} из {plan.requiredAdvancementChoices} очков — осталось {plan.requiredAdvancementChoices - selectedChoiceCost}
-                </Notice>
                 {availableSourceRanks.length > 1 && (
                   <SelectField
                     label="Отметки ранга"
@@ -857,27 +867,32 @@ function LevelUpPanel({
                     })}
                   </SelectField>
                 )}
-                <div className="stack">
-                  {choiceDefinitions.filter((choice) => !choice.minLevel || sourceRank >= 3).map((choice) => {
+                <div className={styles.improvements}>
+                  {choiceDefinitions.map((choice) => {
+                    if (choice.id === 'manual') return null;
                     const count = selections.filter((selection) => selection.choice === choice.id && selection.rank === sourceRank).length;
                     const remaining = Math.max(0, remainingAdvancementChoiceUses(character, sourceRank, choice.id, ruleModifiers) - count);
+                    const Icon = improvementIcons[choice.id];
+                    const marks = remaining === 0 ? 'отметки закончились' : `доступно отметок: ${remaining}`;
                     return (
                       <ListItem
                         key={choice.id}
+                        className={count ? styles.chosen : ''}
+                        leftAccessory={<Icon aria-hidden="true" size={19} />}
                         lines={2} density="compact"
                         title={choice.label}
-                        subtitle={`Стоимость: ${choice.cost} — ${remaining > 0 ? `осталось отметок: ${remaining}` : 'отметки закончились'}`}
+                        subtitle={`${choice.cost} ${choice.cost === 1 ? 'очко' : 'очка'}, ${marks}`}
                         rightAccessory={(
-                          <Toolbar aria-label={`Количество: ${choice.label}`}>
-                            {count > 0 && <strong>×{count}</strong>}
-                            <Button size="action" type="button" disabled={count === 0} onClick={() => removeChoice(choice.id)} aria-label={`Убрать: ${choice.label}`}>−</Button>
+                          <Toolbar className={styles.counter} aria-label={`Количество: ${choice.label}`}>
+                            <Button size="action" type="button" disabled={count === 0} onClick={() => removeChoice(choice.id)} aria-label={`Убрать: ${choice.label}`}><Minus size={17} aria-hidden="true" /></Button>
+                            <strong>{count}</strong>
                             <Button
                               size="action"
                               type="button"
                               disabled={remaining === 0 || selectedChoiceCost + choice.cost > plan.requiredAdvancementChoices}
                               onClick={() => addChoice(choice.id)}
                               aria-label={`Добавить: ${choice.label}`}
-                            >+</Button>
+                            ><Plus size={17} aria-hidden="true" /></Button>
                           </Toolbar>
                         )}
                       />
@@ -890,12 +905,14 @@ function LevelUpPanel({
             {step === 'details' && (
               <section className="cinematic-builder-step" role="group" aria-label="Шаг: Выборы">
                 <header className="cinematic-builder-step-head">
-                  <h3 className="cinematic-builder-title">Уточните выборы</h3>
-                  <p className="cinematic-builder-copy">Заполните только то, что появилось из улучшений.</p>
+                  <h3 className="cinematic-builder-title">Детали повышения</h3>
                 </header>
-                {plan.rankAchievements.length > 0 && (
+                {!plan.requiredNewExperiences && !plan.requiredExperienceIncreases && !plan.requiredTraitBonuses && !isMulticlass && !isSubclassUpgrade && (
+                  <p className="cinematic-builder-copy">Все улучшения выбраны. Можно переходить к картам.</p>
+                )}
+                {automaticBenefits.length > 0 && (
                   <Notice className="character-level-up-wizard__automatic-summary" tone="info">
-                    Автоматически: {plan.rankAchievements.filter((item) => !item.includes('Новый Опыт')).join(' — ')}
+                    Автоматически: {automaticBenefits.join(' — ')}
                   </Notice>
                 )}
                 {plan.requiredNewExperiences > 0 && <TextField label="Новый Опыт (+2)" value={newExperienceName} onInput={(event) => setNewExperienceName(event.currentTarget.value)} />}
@@ -1063,12 +1080,12 @@ function LevelUpPanel({
                   <h3 className="cinematic-builder-title">Проверка</h3>
                 </header>
                 <div className={`stat-strip ${levelUpReviewStyles.summary}`}>
-                  <InlineStat label="Уровень" value={`${character.level} -> ${targetLevel}`} />
+                  <InlineStat label="Уровень" value={`${character.level} → ${targetLevel}`} />
                   <InlineStat label="Мастерство" value={applicationInput.proficiency ?? character.proficiency} />
                   <InlineStat label="Пороги" value={`${character.thresholds.major} / ${character.thresholds.severe} → ${applicationInput.thresholdBonus?.major} / ${applicationInput.thresholdBonus?.severe}`} />
                   <InlineStat label="Карты" value={`${selectedDomainCards.length}/${plan.requiredDomainCards}`} />
                 </div>
-                <div className="stack">
+                <div className={levelUpReviewStyles.changes}>
                   {selections.map((selection, index) => (
                     <ListItem key={`${selection.choice}-${selection.rank}-${index}`} title={`Улучшение — ранг ${selection.rank}`} value={advancementChoiceLabel(selection.choice)} />
                   ))}

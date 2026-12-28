@@ -1,17 +1,71 @@
-.summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
+.summary:global(.stat-strip) {
+  display: grid;
+  grid-template-columns: 1fr 1fr minmax(max-content, 1.5fr) 1fr;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--dh-surface-rail);
+  border-radius: var(--dh-radius);
 }
 
 .summary :global(.inline-stat) {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px;
+  display: grid;
+  gap: 4px;
   min-width: 0;
+  color: var(--dh-text-secondary);
+  font-size: var(--dh-font-meta);
 }
 
 .summary :global(.inline-stat) > strong {
+  color: var(--dh-text-heading);
+  font-size: var(--dh-font-copy);
+  font-variant-numeric: tabular-nums;
+}
+
+.changes {
+  display: grid;
+  min-width: 0;
+}
+
+.changes :global(.dh-list-item) {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  min-height: 42px;
+  padding-block: 9px;
+  border-radius: 0;
   overflow-wrap: anywhere;
+}
+
+.changes :global(.dh-list-item + .dh-list-item) {
+  border-top: 1px solid var(--dh-border);
+}
+
+.changes :global(.dh-list-item__content:only-child) {
+  grid-column: 1/-1;
+}
+
+.changes :global(.dh-list-item__title) {
+  font-weight: 500;
+  color: var(--dh-text-secondary);
+}
+
+.changes :global(.dh-list-item__right-accessory) {
+  display: block;
+}
+
+.changes :global(.dh-list-item__value) {
+  color: var(--dh-text-body);
+  font: 700 var(--dh-font-ui)/1.35 "DH Overpass", sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+}
+
+@media (max-width: 680px) {
+  .summary:global(.stat-strip) {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    padding: 10px 12px;
+    gap: 10px;
+  }
+  .changes :global(.dh-list-item) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  }
 }

@@ -2,8 +2,8 @@ import { cleanLibraryHtmlText } from '../../domain/content/libraryPresentation';
 import { type ContentAccessInput } from '../../domain/content/access';
 import { assetIdFromReference, worldAssetImageSource } from '../../domain/game/assetReferences';
 import { p2pSessionService } from '../../services/serviceRegistry';
-import { Sparkles, Eye, Undo2 } from 'lucide-react';
-import { useState } from 'preact/hooks';
+import { Sparkles, Eye, Undo2, ArrowLeftRight } from 'lucide-react';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { clamp } from '../../core/utils/clamp';
 import type { ContentState, LibraryEquipmentItem } from '../../domain/content/types';
 import {
@@ -75,6 +75,10 @@ export function CharacterBuilderModal({
   const [query, setQuery] = useState('');
   const [fromSummary, setFromSummary] = useState(false);
   const [reading, setReading] = useState('');
+  const [replacement, setReplacement] = useState('');
+  const incoming = options.availableDomainCards.find(item => item.id === replacement);
+  const readingCommunity = step === 'community' && options.builderContent.communities.find(item => item.id === reading);
+  const readingSubclass = step === 'subclass' && options.classSubclasses.find(item => item.id === reading);
   const [pending, setPending] = useState<{ title: string; body: string; apply: () => void } | null>(null);
   const [discard, setDiscard] = useState(false);
   const readingClass = step === 'class' && options.classOptions.find(item => item.id === reading);
@@ -83,8 +87,8 @@ export function CharacterBuilderModal({
     step,
     selectedClass: readingClass || selectedClassOption,
     selectedAncestry: selectedAncestry ?? undefined,
-    selectedCommunity: selectedCommunity ?? undefined,
-    selectedSubclass: selectedSubclass ?? undefined,
+    selectedCommunity: readingCommunity || selectedCommunity || undefined,
+    selectedSubclass: readingSubclass || selectedSubclass || undefined,
     selectedCards,
     availableDomainCards: options.availableDomainCards,
     selectedCardIds: readingCard ? [readingCard.id] : fields.selectedCardIds,
@@ -98,6 +102,21 @@ export function CharacterBuilderModal({
   const choicePreviewKey = choicePreview ? `${step}:${choicePreview.kicker}:${choicePreview.title}:${choicePreview.subtitle ?? ''}` : '';
   const [hiddenChoicePreviewKey, setHiddenChoicePreviewKey] = useState('');
   const visibleChoicePreview = step !== 'ancestry' && choicePreview && (reading || hiddenChoicePreviewKey !== choicePreviewKey) ? choicePreview : null;
+  const workspace = useRef<HTMLDivElement>(null);
+  const readerTrigger = useRef<HTMLElement | null>(null);
+  const read = (id: string, trigger: HTMLElement) => {
+    readerTrigger.current = trigger;
+    setReading(id);
+  };
+  useLayoutEffect(() => {
+    if (reading) {
+      const detail = workspace.current?.querySelector<HTMLElement>('.cinematic-builder-choice-detail-copy');
+      detail?.focus({ preventScroll: true });
+    } else {
+      readerTrigger.current?.focus({ preventScroll: true });
+      readerTrigger.current = null;
+    }
+  }, [reading]);
   const closeDetail = () => {
     setReading('');
     setHiddenChoicePreviewKey(choicePreviewKey);
@@ -109,7 +128,7 @@ export function CharacterBuilderModal({
     handlers.goToStep(next);
   };
   const selectClass = (id: string, name: string) => {
-    if (id === selectedClassOption?.id) { setReading(id); return; }
+    if (id === selectedClassOption?.id) return;
     const apply = () => { handlers.selectClass(id); setQuery(''); setReading(''); setHiddenChoicePreviewKey(''); };
     if (!builder.classLosses) apply();
     else setPending({ title: 'Сменить класс на «' + name + '»?', body: 'Придётся выбрать заново — ' + builder.classLosses + '. Смену можно отменить до следующей правки.', apply });
@@ -133,27 +152,43 @@ export function CharacterBuilderModal({
     // Online creation is cleared by the authoritative snapshot, even after reload.
     if (created !== false && created !== 'queued') builder.saved.clear();
   };
-  const selectCard = (id: string) => {
-    const apply = () => {
-      handlers.toggleCard(id);
-      setReading('');
-      setHiddenChoicePreviewKey('');
-    };
-    if (!fields.selectedCardIds.includes(id) && fields.selectedCardIds.length >= options.requiredDomainCardCount) {
-      const first = selectedCards.find(card => card.id === fields.selectedCardIds[0]);
-      setPending({ title: 'Заменить карту?', body: 'Новая карта займёт место ' + (first ? '«' + first.name + '»' : 'первой выбранной карты') + '.', apply });
-    } else apply();
+  const selectOrigin = (id: string) => {
+    if (step === 'community') handlers.selectCommunity(id);
+    else handlers.selectSubclass(id);
+    setReading('');
+    setHiddenChoicePreviewKey('');
+  };
+  const selectCard = (id: string, replaceId?: string) => {
+    if (!replaceId && !fields.selectedCardIds.includes(id) && fields.selectedCardIds.length >= options.requiredDomainCardCount) {
+      setReplacement(id);
+      return;
+    }
+    handlers.toggleCard(id, replaceId);
+    setReplacement('');
+    setReading('');
+    setHiddenChoicePreviewKey('');
   };
   const handlePortraitUpload = async (file: File) => {
     handlers.setPortraitUrl(await p2pSessionService.savePortraitFile(file));
   };
 
   return (
-    <Dialog aria-label="Новый герой" className={`cinematic-builder ${styles.shell} ${styles.full} ${step === 'ancestry' ? ancestryStyles.ancestryWizard : step === 'traits' ? traitStyles.traitsWizard : ''}`} onClose={close}>
+    <Dialog aria-label="Новый герой" className={`cinematic-builder ${styles.shell} ${styles.full} ${step === 'ancestry' ? ancestryStyles.ancestryWizard : step === 'traits' ? traitStyles.traitsWizard : ''}`} onClose={reading ? closeDetail : close}>
         <HeroSteps current={step} steps={steps} onStep={navigate} onClose={close}
           issues={blockingIssues.map(issue => builderIssueStep(issue.id))}
           error={builder.saved.error || !!blocked} status={builder.saved.error ? builder.saved.status : blocked || builder.saved.status}
           onReset={() => { setReading(''); setQuery(''); setHiddenChoicePreviewKey(''); setFromSummary(false); builder.reset(); }} />
+        {incoming && (
+          <Dialog className={styles.swap} aria-label="Заменить карту?" title={<h3>Какую карту заменить?</h3>} onClose={() => setReplacement('')}>
+            <p>Вместо неё герой получит «{incoming.name}».</p>
+            {fields.selectedCardIds.map((id, index) => (
+              <Button key={id} size="action" iconBefore={<ArrowLeftRight size={16} />} onClick={() => selectCard(incoming.id, id)}>
+                {selectedCards.find(card => card.id === id)?.name ?? `Карта ${index + 1}`}
+              </Button>
+            ))}
+            <Button variant="ghost" onClick={() => setReplacement('')}>Отмена</Button>
+          </Dialog>
+        )}
         {pending && <ConfirmDialog title={pending.title} body={pending.body} confirmLabel="Продолжить" destructive={false}
           onCancel={() => setPending(null)} onConfirm={() => { pending.apply(); setPending(null); }} />}
         {discard && <ConfirmDialog title="Закрыть без сохранения?" body="Последние изменения черновика не сохранены." confirmLabel="Закрыть" onCancel={() => setDiscard(false)} onConfirm={onCancel} />}
@@ -173,7 +208,7 @@ export function CharacterBuilderModal({
             </Button>
           </header>
 
-          <div key={step} className={`cinematic-builder-workspace ${reading ? styles.reading : styles.listFirst} ${visibleChoicePreview ? 'dh-has-choice-detail' : ''}`} role="region" aria-label="Выборы создания героя">
+          <div ref={workspace} key={step} className={`cinematic-builder-workspace ${reading ? styles.reading : styles.listFirst} ${visibleChoicePreview ? 'dh-has-choice-detail' : ''}`} role="region" aria-label="Выборы создания героя">
             {step === 'class' && (
               <section className="cinematic-builder-step" role="group" aria-label="Шаг: Класс">
                 <header className="cinematic-builder-step-head">
@@ -190,14 +225,14 @@ export function CharacterBuilderModal({
                         selected={selectedClassOption?.id === item.id}
                         type="button"
                         aria-pressed={selectedClassOption?.id === item.id}
-                        onClick={() => selectClass(item.id, item.name)}
+                        onClick={event => item.id === selectedClassOption?.id ? read(item.id, event.currentTarget) : selectClass(item.id, item.name)}
                       >
                         {item.imageUrl && <AssetImage src={item.imageUrl} alt="" />}
                         <strong className="cinematic-card-title">{item.name}</strong>
                         <span className="cinematic-card-meta">{item.domains.map(domainLabel).join(' + ')}</span>
                         {item.evasion != null && item.hp != null && <span className={`cinematic-card-body ${styles.stats}`}><span>Уклонение {item.evasion}</span> <span>Раны {item.hp}</span></span>}
                       </ChoiceCard>
-                      <IconButton variant="ghost" aria-label={`Описание класса «${item.name}»`} title="Посмотреть класс" onClick={() => setReading(item.id)}><Eye size={17} /></IconButton>
+                      <IconButton variant="ghost" aria-label={`Описание класса «${item.name}»`} title="Посмотреть класс" onClick={event => read(item.id, event.currentTarget)}><Eye size={17} /></IconButton>
                     </div>
                   ))}
                 </div>
@@ -215,51 +250,28 @@ export function CharacterBuilderModal({
               />
             )}
 
-            {step === 'community' && (
-              <section className="cinematic-builder-step" role="group" aria-label="Шаг: Сообщество">
+            {(step === 'community' || step === 'subclass') && (
+              <section className="cinematic-builder-step" role="group" aria-label={step === 'community' ? 'Шаг: Сообщество' : 'Шаг: Подкласс'}>
                 <header className="cinematic-builder-step-head">
-                  <h3 className="cinematic-builder-title">Сообщество</h3>
+                  <h3 className="cinematic-builder-title">{step === 'community' ? 'Сообщество' : 'Подкласс'}</h3>
                 </header>
                 <div className="dh-choice-grid dh-choice-grid--media cinematic-builder-choice-area dh-scroll">
-                  {options.builderContent.communities.map((item) => (
-                    <ChoiceCard
-                      layout="media"
-                      mediaFallback={item.imageUrl ? undefined : initials(item.name)}
-                      selected={selectedCommunity?.id === item.id}
-                      key={item.id}
-                      type="button"
-                      onClick={() => { handlers.selectCommunity(item.id); setHiddenChoicePreviewKey(''); }}
-                    >
-                      {item.imageUrl && <AssetImage src={item.imageUrl} alt="" />}
-                      <strong className="cinematic-card-title">{item.name}</strong>
-                      <span className="cinematic-card-body">{featureListText(item) || cleanRulesText(item.body)}</span>
-                    </ChoiceCard>
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {step === 'subclass' && (
-              <section className="cinematic-builder-step" role="group" aria-label="Шаг: Подкласс">
-                <header className="cinematic-builder-step-head">
-                  <h3 className="cinematic-builder-title">Подкласс</h3>
-                </header>
-                <div className="dh-choice-grid dh-choice-grid--media cinematic-builder-choice-area dh-scroll">
-                  {options.classSubclasses.map((item) => (
-                    <ChoiceCard
-                      layout="media"
-                      mediaFallback={item.imageUrl ? undefined : initials(item.name)}
-                      selected={selectedSubclass?.id === item.id}
-                      key={item.id}
-                      type="button"
-                      onClick={() => { handlers.selectSubclass(item.id); setHiddenChoicePreviewKey(''); }}
-                    >
-                      {item.imageUrl && <AssetImage src={item.imageUrl} alt="" />}
-                      <strong className="cinematic-card-title">{item.name}</strong>
-                      <span className="cinematic-card-meta">{item.subtitle}</span>
-                      <span className="cinematic-card-body">{cleanLibraryHtmlText(firstFeatureText(item) || cleanRulesText(item.body))}</span>
-                    </ChoiceCard>
-                  ))}
+                  {(step === 'community' ? options.builderContent.communities : options.classSubclasses).map(item => {
+                    const selected = (step === 'community' ? selectedCommunity : selectedSubclass)?.id === item.id;
+                    const description = step === 'community' ? featureListText(item) : firstFeatureText(item);
+                    return (
+                      <div key={item.id} className={styles.option}>
+                        <ChoiceCard layout="media" mediaFallback={item.imageUrl ? undefined : initials(item.name)}
+                          selected={selected} aria-pressed={selected} onClick={() => selectOrigin(item.id)}>
+                          {item.imageUrl && <AssetImage src={item.imageUrl} alt="" />}
+                          <strong className="cinematic-card-title">{item.name}</strong>
+                          <span className="cinematic-card-body">{cleanLibraryHtmlText(description || cleanRulesText(item.body))}</span>
+                        </ChoiceCard>
+                        <IconButton variant="ghost" aria-label={`Описание ${step === 'community' ? 'сообщества' : 'подкласса'} «${item.name}»`}
+                          title="Прочитать описание" onClick={event => read(item.id, event.currentTarget)}><Eye size={17} /></IconButton>
+                      </div>
+                    );
+                  })}
                 </div>
               </section>
             )}
@@ -330,7 +342,7 @@ export function CharacterBuilderModal({
               <section className="cinematic-builder-step" role="group" aria-label="Шаг: Связи">
                 <header className="cinematic-builder-step-head">
                   <h3 className="cinematic-builder-title">Связи</h3>
-                  <p className="cinematic-builder-copy">Ответьте на вопросы связей сейчас или оставьте их для session zero.</p>
+                  <p className="cinematic-builder-copy">Связи можно обсудить с другими игроками на нулевой сессии.</p>
                 </header>
                 <div className="cinematic-card-list cinematic-builder-choice-area dh-scroll">
                   {options.connectionQuestions.map((question, index) => (
@@ -440,7 +452,7 @@ export function CharacterBuilderModal({
                         <strong className="cinematic-card-title">{item.name}</strong>
                         <span className="cinematic-card-body">{cleanLibraryHtmlText(firstFeatureText(item) || cleanRulesText(item.body))}</span>
                       </ChoiceCard>
-                      <IconButton variant="ghost" aria-label={`Описание карты «${item.name}»`} title="Посмотреть карту" onClick={() => setReading(item.id)}><Eye size={17} /></IconButton>
+                      <IconButton variant="ghost" aria-label={`Описание карты «${item.name}»`} title="Посмотреть карту" onClick={event => read(item.id, event.currentTarget)}><Eye size={17} /></IconButton>
                     </div>
                   ))}
                 </div>
@@ -474,7 +486,7 @@ export function CharacterBuilderModal({
             )}
 
             {visibleChoicePreview && (
-              <BuilderChoiceDetail
+              <BuilderChoiceDetail key={choicePreviewKey}
                 preview={visibleChoicePreview}
                 onClose={closeDetail}
               />
@@ -483,11 +495,15 @@ export function CharacterBuilderModal({
 
           <div className="cinematic-builder-actions" role="toolbar" aria-label="Действия создания героя">
             <Button type="button" disabled={!currentStepIndex && !reading} onClick={() => reading ? closeDetail() : navigate(steps[currentStepIndex - 1].id)}>{reading ? 'К списку' : 'Назад'}</Button>
-            {!reading && choicePreview && ['equipment', 'community', 'subclass'].includes(step) &&
-              <IconButton className={visibleChoicePreview ? styles.more : undefined} aria-label="Прочитать описание" title="Прочитать описание" onClick={() => setReading('current')}><Eye size={18} /></IconButton>}
-            {fromSummary && <Button variant="ghost" onClick={() => navigate('loadout')}>К итогу</Button>}
+            {!reading && choicePreview && step === 'equipment' &&
+              <IconButton className={visibleChoicePreview ? styles.more : undefined} aria-label="Прочитать описание" title="Прочитать описание" onClick={event => read('current', event.currentTarget)}><Eye size={18} /></IconButton>}
+            {fromSummary && !reading && <Button variant="ghost" onClick={() => navigate('loadout')}>К итогу</Button>}
             {readingClass && readingClass.id !== selectedClassOption?.id ? (
               <Button variant="primary" onClick={() => selectClass(readingClass.id, readingClass.name)}>Выбрать класс</Button>
+            ) : readingCommunity && readingCommunity.id !== selectedCommunity?.id ? (
+              <Button variant="primary" onClick={() => selectOrigin(readingCommunity.id)}>Выбрать сообщество</Button>
+            ) : readingSubclass && readingSubclass.id !== selectedSubclass?.id ? (
+              <Button variant="primary" onClick={() => selectOrigin(readingSubclass.id)}>Выбрать подкласс</Button>
             ) : readingCard ? (
               <Button variant="primary" onClick={() => selectCard(readingCard.id)}>
                 {fields.selectedCardIds.includes(readingCard.id) ? 'Снять выбор' : 'Выбрать карту'}

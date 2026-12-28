@@ -242,7 +242,7 @@ export class CharacterBuilderService {
         selectSecondaryAncestry: (next: string) => this.updateDraft({ secondaryAncestryId: next }),
         selectCommunity: (next: string) => this.updateDraft({ communityId: next }),
         selectSubclass: (next: string) => this.updateDraft({ subclassId: next }),
-        toggleCard: (cardId: string) => this.toggleCard(cardId, requiredDomainCardCount),
+        toggleCard: (cardId: string, replaceId?: string) => this.toggleCard(cardId, requiredDomainCardCount, replaceId),
         setName: (next: string) => this.updateDraft({ name: next }),
         setPortraitUrl: (next: string) => this.updateDraft({ portraitUrl: next }),
         setPronouns: (next: string) => this.updateDraft({ pronouns: next }),
@@ -298,19 +298,14 @@ export class CharacterBuilderService {
     });
   }
 
-  private toggleCard(cardId: string, limit: number): void {
-    this.previousChoice = undefined;
-    this.draftStore.update((current) => {
-      const selectedCardIds = current.selectedCardIds.includes(cardId)
-        ? current.selectedCardIds.filter((id) => id !== cardId)
-        : current.selectedCardIds.length >= limit
-          ? [...current.selectedCardIds.slice(1), cardId].filter(Boolean)
-          : [...current.selectedCardIds, cardId];
-      return {
-        ...current,
-        selectedCardIds
-      };
-    });
+  private toggleCard(cardId: string, limit: number, replaceId?: string): void {
+    const current = this.draftStore.get().selectedCardIds;
+    const removing = current.includes(cardId);
+    if (!removing && current.length >= limit && (!replaceId || !current.includes(replaceId))) return;
+    const selectedCardIds = removing
+      ? current.filter(id => id !== cardId)
+      : [...current.filter(id => id !== replaceId), cardId];
+    this.updateDraft({ selectedCardIds });
   }
 
   private setTrait(trait: TraitId, value: number | null): void {

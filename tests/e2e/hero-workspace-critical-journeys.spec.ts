@@ -115,3 +115,51 @@ test('GM can resume a creation draft after browser Back and Forward without crea
   await click(builder, 'Закрыть');
   await expect(library).not.toContainText('Ясный рассвет');
 });
+
+for (const width of [390, 1366]) test(`inspect choices without changing the hero and replace a specific starting card at ${width}`, async ({ page }) => {
+  await page.setViewportSize({ width, height: width === 390 ? 844 : 768 });
+  await page.goto('/');
+  await click(page.locator('body'), 'Игрок');
+  await click(page.locator('body'), 'Играть без комнаты');
+  await page.getByRole('button', { name: 'Создать персонажа', exact: true }).last().click();
+  const builder = page.getByRole('dialog', { name: 'Новый герой' });
+  const go = (name: string) => selectWorkspaceOption(builder, 'Шаги создания', name);
+  await click(builder, 'Случайный герой');
+  for (const name of ['Подкласс', 'Сообщество']) {
+    await go(name);
+    const list = builder.getByRole('group', { name: 'Шаг: ' + name });
+    const header = list.getByRole('heading', { name, exact: true });
+    const workspace = builder.getByLabel('Выборы создания героя');
+    expect((await header.boundingBox())!.y - (await workspace.boundingBox())!.y).toBeLessThan(30);
+    const chosen = list.locator('[aria-pressed=true] .cinematic-card-title');
+    const before = await chosen.innerText();
+    const other = list.locator('[aria-pressed=false] .cinematic-card-title').first();
+    const target = await other.innerText();
+    const eye = list.getByRole('button', { name: new RegExp('^Описание .*«' + target + '»') });
+    await eye.press('Enter');
+    await expect(builder.getByLabel('Описание выбора')).toContainText(target);
+    await page.keyboard.press('Escape');
+    await expect(eye).toBeFocused();
+    await expect(chosen).toHaveText(before);
+    await eye.click();
+    await click(builder, name === 'Сообщество' ? 'Выбрать сообщество' : 'Выбрать подкласс');
+    await expect(chosen).toHaveText(target);
+  }
+  await go('Карты');
+  const cards = builder.getByRole('group', { name: 'Шаг: Стартовые карты доменов' });
+  const selected = cards.locator('[aria-pressed=true] .cinematic-card-title');
+  const original = await selected.allTextContents();
+  expect(original.length).toBeGreaterThanOrEqual(2);
+  const incoming = cards.locator('[aria-pressed=false]').first();
+  const title = await incoming.locator('.cinematic-card-title').innerText();
+  await incoming.click();
+  const swap = page.getByRole('dialog', { name: 'Заменить карту?' });
+  await expect(swap).toContainText(title);
+  await click(swap, original[1]);
+  const expected = [...original.filter((_, i) => i !== 1), title].sort();
+  expect((await selected.allTextContents()).sort()).toEqual(expected);
+  await page.reload();
+  await page.getByRole('button', { name: 'Создать персонажа', exact: true }).last().click();
+  await expect(selected).toHaveCount(expected.length);
+  expect((await selected.allTextContents()).sort()).toEqual(expected);
+});

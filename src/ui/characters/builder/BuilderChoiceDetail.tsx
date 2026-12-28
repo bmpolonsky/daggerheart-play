@@ -24,7 +24,7 @@ export function BuilderChoiceDetail({ preview, onClose }: { preview: CharacterBu
         </IconButton>
       )}
       {preview.imageUrl && <AssetImage src={preview.imageUrl} alt="" />}
-      <div className="cinematic-builder-choice-detail-copy dh-scroll">
+      <div className="cinematic-builder-choice-detail-copy dh-scroll" tabIndex={0} role="region" aria-label={preview.title}>
         <span className="cinematic-card-meta">{preview.kicker}</span>
         <strong>{preview.title}</strong>
         {preview.subtitle && <em>{preview.subtitle}</em>}
