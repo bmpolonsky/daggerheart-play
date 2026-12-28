@@ -1,3 +1,4 @@
+import { cardReader, showSheetCards } from './card-reader-helpers';
 import { selectWorkspaceOption } from './tools-helpers';
 import { expect, test, type Page } from '@playwright/test';
 import { createPopulatedGameDocument, filledCharacterName, importGameDocument } from './filled-game-helpers';
@@ -115,15 +116,16 @@ test.describe('manual custom conditions and armor equipment', () => {
     await expect(thresholds).toContainText('15+');
     await expect(armorPips).toHaveCount(3);
     await expect(armorPips.nth(1)).toHaveAttribute('aria-pressed', 'true');
-    await page.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Инвентарь', exact: true }).click();
+    await showSheetCards(page);
     await expect(sheet.getByText('Тестовый доспех', { exact: true })).toBeVisible();
-    await sheet.getByRole('button', { name: 'Снять броню', exact: true }).click();
-    await expect(sheet.getByRole('button', { name: 'Надеть броню', exact: true })).toBeVisible();
+    await sheet.getByRole('button', { name: 'Тестовый доспех', exact: true }).click();
+    await cardReader(page).getByRole('button', { name: 'Снять броню', exact: true }).click();
+    await expect(cardReader(page).getByRole('button', { name: 'Надеть броню', exact: true })).toBeVisible();
     await expect(sheet.getByText('Тестовый доспех', { exact: true })).toBeVisible();
     await expect(thresholds).toContainText('2+');
     await expect(thresholds).toContainText('4+');
     await expect(armorPips).toHaveCount(0);
-    await sheet.getByRole('button', { name: 'Надеть броню', exact: true }).click();
+    await cardReader(page).getByRole('button', { name: 'Надеть броню', exact: true }).click();
     await expect(thresholds).toContainText('8+');
     await expect(thresholds).toContainText('15+');
     await expect(armorPips).toHaveCount(3);
@@ -136,14 +138,16 @@ test.describe('manual custom conditions and armor equipment', () => {
   test('an unequipped item does not claim the character defenses supplied by Bare Bones', async ({ page }) => {
     const sheet = await openSyntheticSheet(page, true);
     const item = sheet.locator('.dh-list-item').filter({ hasText: 'Стеганый доспех QA' });
-    await sheet.getByRole('button', { name: 'Снять броню', exact: true }).click();
+    await item.click();
+    await cardReader(page).getByRole('button', { name: 'Снять броню', exact: true }).click();
     await expect(sheet.getByLabel('Пороги урона')).toContainText('10+');
     await expect(sheet.getByLabel('Пороги урона')).toContainText('20+');
     await expect(sheet.getByRole('group', { name: 'Броня', exact: true }).getByRole('button')).toHaveCount(5);
     await expect(item).toContainText('Не надета');
     await expect(item).not.toContainText('Пороги');
-    await item.locator('button').first().click();
-    const preview = page.getByRole('complementary', { name: 'Предпросмотр', exact: true });
+    await cardReader(page).getByRole('button', { name: 'Закрыть карту' }).click();
+    await item.click();
+    const preview = cardReader(page);
     await expect(preview).toContainText('Не надета');
     await expect(preview).not.toContainText('Пороги 10 / 20');
   });

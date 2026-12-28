@@ -1,18 +1,29 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openGmGame, openPlayerGame } from './game-route-helpers';
+import { createIsolatedDeterministicP2PRelay, openGmGame, openSharedGmGame, openSharedPlayerGame } from './game-route-helpers';
 import { expectHiddenSurface, expectInsideViewport } from './layout-helpers';
+import { createPopulatedGameDocument, importGameDocument } from './filled-game-helpers';
 import { openGameLibrary } from './tools-helpers';
 
-async function openPlayerView(page: Page, viewport: { width: number; height: number }): Promise<void> {
-  await page.setViewportSize(viewport);
-  await openPlayerGame(page);
-}
-
-async function openAssignedPlayerView(page: Page, viewport: { width: number; height: number }): Promise<void> {
-  await page.setViewportSize(viewport);
-  await openPlayerGame(page);
-  await expect(page.locator('[data-vtt-root]')).toBeVisible();
-}
+// A remembered room without a snapshot is a loading state. Exercise the empty
+// seat only after a GM has actually delivered a roster with no assigned hero.
+const emptySeatTest = test.extend<{ emptySeat: Page }>({
+  emptySeat: async ({ browser }, use) => {
+    const relay = await createIsolatedDeterministicP2PRelay(browser, ['empty-gm', 'empty-player']);
+    const [gm, player] = relay.clients.map(client => client.page);
+    try {
+      await openSharedGmGame(gm);
+      const world = createPopulatedGameDocument();
+      world.files['data/scene-table.json'].participants['e2e-seat-1'].actorIds = [];
+      await importGameDocument(gm, world, 'empty-seat.dhgame');
+      await openSharedPlayerGame(player);
+      await player.getByRole('region', { name: 'Выбор игрока' })
+        .getByRole('button', { name: 'Игрок 1 Персонаж не назначен' }).click();
+      await use(player);
+    } finally {
+      await relay.close();
+    }
+  }
+});
 
 test.describe('Player View empty state', () => {
   test('fresh browser context starts with no hidden campaign data', async ({ page }) => {
@@ -59,8 +70,8 @@ test.describe('Player View empty state', () => {
     await expect(workspace.getByRole('button', { name: 'Создать героя' })).toBeVisible();
   });
 
-  test('assigned desktop player sees a character sheet lane, not GM controls', async ({ page }) => {
-    await openAssignedPlayerView(page, { width: 1280, height: 720 });
+  emptySeatTest('assigned desktop player sees a character sheet lane, not GM controls', async ({ emptySeat: page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
 
     const panel = page.getByLabel('Персонаж игрока');
     await expect(panel).toBeVisible();
@@ -75,8 +86,8 @@ test.describe('Player View empty state', () => {
     await expect(page.locator('body')).toHaveJSProperty('scrollWidth', 1280);
   });
 
-  test('desktop sheet section rail stays visible beside the right sheet', async ({ page }) => {
-    await openAssignedPlayerView(page, { width: 1440, height: 900 });
+  emptySeatTest('desktop sheet section rail stays visible beside the right sheet', async ({ emptySeat: page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
 
     const panel = page.getByLabel('Персонаж игрока');
 
@@ -84,8 +95,8 @@ test.describe('Player View empty state', () => {
     await expectInsideViewport(page, panel);
   });
 
-  test('desktop explains the missing character and opens character creation', async ({ page }) => {
-    await openPlayerView(page, { width: 1440, height: 900 });
+  emptySeatTest('desktop explains the missing character and opens character creation', async ({ emptySeat: page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
 
     const panel = page.getByLabel('Персонаж игрока');
     const cta = panel.getByRole('button', { name: 'Создать персонажа' });
@@ -100,8 +111,8 @@ test.describe('Player View empty state', () => {
     await expect(page.getByRole('dialog', { name: 'Новый герой' })).toBeVisible();
   });
 
-  test('mobile keeps the empty state readable and actionable', async ({ page }) => {
-    await openPlayerView(page, { width: 390, height: 844 });
+  emptySeatTest('mobile keeps the empty state readable and actionable', async ({ emptySeat: page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.getByLabel('Слой интерфейса').getByRole('button', { name: 'Лист' }).click();
 
     const panel = page.getByLabel('Персонаж игрока');

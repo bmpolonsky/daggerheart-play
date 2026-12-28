@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { createPopulatedGameDocument, filledCharacterName } from './filled-game-helpers';
 
-test('the same character cards work from the GM list and map, including a sixth slot', async ({ page }) => {
+test('the same character cards work from the GM list and map, including a sixth slot', async ({ page, browserName }) => {
+  const tab = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
@@ -30,7 +31,7 @@ test('the same character cards work from the GM list and map, including a sixth 
   await expect(unavailable).toBeVisible();
   await expect(unavailable).toBeDisabled();
   await button('Быстрый переход').focus();
-  await page.keyboard.press('Tab');
+  await page.keyboard.press(tab);
   await expect(button('Открыть панель костей')).toBeFocused();
   const initialControls = await controls();
   await scene.getByRole('button', { name: filledCharacterName }).click();
@@ -60,7 +61,7 @@ test('the same character cards work from the GM list and map, including a sixth 
   const middle = await sheetPosition();
   expect(middle[0]).toBeGreaterThan(0);
   await button('Быстрый переход').focus();
-  await page.keyboard.press('Tab');
+  await page.keyboard.press(tab);
   await expect(button('Показать колоду')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(button('Скрыть колоду')).toBeVisible();

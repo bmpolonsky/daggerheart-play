@@ -1,3 +1,4 @@
+import { cardReader, showSheetCards } from './card-reader-helpers';
 import { hasMixedAncestryMode, chooseMixedAncestryMode, chooseAncestryFeature } from './ancestry-selection-helpers';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -74,9 +75,9 @@ test('resource gaps A/B: Chaos refill, repeated activation and full Stress', asy
       tokens: { value: 0, max: 6 }, text: 'В начале сессии поместите на эту карту количество жетонов, равное вашей Характеристике Заклинателя. Отметьте Стресс, чтобы восполнить запас жетонов на этой карте вплоть до вашей Характеристики Заклинателя.' })];
     const variant = fullStress ? 'full-stress' : 'refill';
     await boot(page, baseURL, document, variant); const panel = await sheet(page);
-    await page.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Карты', exact: true }).click();
+    await showSheetCards(page);
     await panel.locator('.dh-list-item').filter({ hasText: 'Высвобождение хаоса' }).click();
-    const preview = page.getByRole('complementary', { name: 'Предпросмотр', exact: true });
+    const preview = cardReader(page);
     const action = preview.getByRole('button', { name: 'Отметьте Стресс', exact: true });
     const supported = await action.count() > 0;
     await capture(page, `chaos-${variant}-before`, preview, { supported });

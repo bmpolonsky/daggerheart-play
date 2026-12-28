@@ -1,3 +1,4 @@
+import { cardReader } from './card-reader-helpers';
 import { expect, test, type Page } from '@playwright/test';
 import { createPopulatedGameDocument, filledCharacterName, importGameDocument } from './filled-game-helpers';
 import { openGmGame } from './game-route-helpers';
@@ -29,8 +30,8 @@ for (const held of [false, true]) test(`Evolution reload protects pending data w
   await importGameDocument(page, document, 'guard-druid.dhgame');
   await page.getByLabel('Участники сцены').locator('.player-roster__item').filter({ hasText: filledCharacterName }).first().click();
   const sheet = page.getByLabel('Персонаж игрока', { exact: true });
-  const entry = sheet.getByRole('button', { name: 'Управление звериной формой', exact: true }); await entry.click();
-  const preview = page.getByLabel('Предпросмотр', { exact: true }); const panel = preview.getByRole('region', { name: 'Звериная форма', exact: true });
+  const entry = sheet.getByRole('button', { name: 'Звериная форма', exact: true }); await entry.click();
+  const preview = cardReader(page); const panel = preview.getByRole('region', { name: 'Звериная форма', exact: true });
   await panel.getByRole('button', { name: 'Звериная форма', exact: true }).click();
   const picker = page.getByRole('dialog', { name: 'Выбор: Звериная форма', exact: true });
   await picker.getByRole('option', { name: /^Водный разведчик/ }).click(); await picker.getByRole('button', { name: /^(Выбрать|Выбрано)$/ }).click();
@@ -42,7 +43,7 @@ for (const held of [false, true]) test(`Evolution reload protects pending data w
   page.on('dialog', dismiss);
   try {
     await panel.getByRole('button', { name: 'Эволюция', exact: true }).click();
-    await expect(entry).toContainText('Активна: Водный разведчик');
+    await expect(entry).toContainText('Водный разведчик');
     // Real browser reload, not a dispatched DOM event: cancel its native warning.
     await page.evaluate(() => { (window as any).__guardOriginalDocument = 'same-document'; });
     await page.reload({ timeout: 1500 }).catch(error => {
@@ -52,7 +53,7 @@ for (const held of [false, true]) test(`Evolution reload protects pending data w
     });
     expect(dialogs).toBe(1);
     expect(await page.evaluate(() => (window as any).__guardOriginalDocument)).toBe('same-document');
-    await expect(entry).toContainText('Активна: Водный разведчик');
+    await expect(entry).toContainText('Водный разведчик');
     if (held) {
       expect((await stored(page)).characters.entities[hero.id].hope.value).toBe(3);
       expect(await guardIsActive(page)).toBe(true);
@@ -64,7 +65,7 @@ for (const held of [false, true]) test(`Evolution reload protects pending data w
   await page.screenshot({ path: info.outputPath(`saved-before-reload-${held}.png`) });
   await page.reload(); expect(dialogs).toBe(1);
   await page.getByLabel('Участники сцены').locator('.player-roster__item').filter({ hasText: filledCharacterName }).first().click();
-  await expect(entry).toContainText('Активна: Водный разведчик');
+  await expect(entry).toContainText('Водный разведчик');
   await info.attach('committed-state', { body: JSON.stringify(await stored(page)), contentType: 'application/json' });
 });
 

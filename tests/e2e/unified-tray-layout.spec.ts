@@ -1,3 +1,4 @@
+import { cardReader, showSheetCards } from './card-reader-helpers';
 import { expect, test, type Page } from '@playwright/test';
 import { createExperience, createWeapon } from '../../src/domain/rules/factories';
 import { createPopulatedGameDocument, filledCharacterName, importGameDocument } from './filled-game-helpers';
@@ -13,9 +14,10 @@ async function openActionTray(page: Page) {
   actor.weapons = [createWeapon({ name: 'Короткий Посох', trait: 'instinct', damageFormula: '1d8+1', damageType: 'magic' }), createWeapon({ name: 'Короткий Меч', damageFormula: '1d8+2' })];
   await importGameDocument(page, document, 'unified-layout.dhgame');
   await page.getByLabel('Участники сцены').locator('.player-roster__item').filter({ hasText: filledCharacterName }).first().click();
-  await page.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Оружие', exact: true }).click();
+  await showSheetCards(page);
   const row = page.getByLabel('Персонаж игрока').locator('#player-sheet-actions .dh-list-item').filter({ hasText: 'Короткий Посох' });
-  await row.getByRole('button', { name: 'Атака', exact: true }).click();
+  await row.click();
+  await cardReader(page).getByRole('button', { name: 'Атака', exact: true }).click();
   return { tray: page.getByRole('region', { name: 'Подготовка броска', exact: true }), row };
 }
 
@@ -26,8 +28,13 @@ test('desktop tray anchors above Dice, clamps after growing and resizing, and le
     const panel = await tray.boundingBox(); const anchor = await dice.boundingBox();
     return panel && anchor ? Math.abs(anchor.y - panel.y - panel.height - 10) : 1000;
   }).toBeLessThan(3);
-  await expect(row.locator('.dh-list-item__title')).toHaveCSS('text-overflow', 'clip');
-  await expect(row.locator('.dh-list-item__subtitle')).toHaveCSS('text-overflow', 'clip');
+  await expect(row.locator('.dh-list-item__title')).toHaveText('Короткий Посох');
+  for (const part of ['title', 'subtitle']) {
+    const label = row.locator('.dh-list-item__' + part);
+    await expect(label).toBeVisible();
+    await expect(label).toHaveText(/\S/);
+    expect(await label.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+  }
   await expect(tray.getByRole('button', { name: 'Убрать кость Надежды', exact: true })).toBeVisible();
   await expect(tray.getByRole('button', { name: 'Убрать кость Страха', exact: true })).toBeVisible();
   const before = (await tray.boundingBox())!;

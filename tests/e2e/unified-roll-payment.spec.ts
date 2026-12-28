@@ -1,3 +1,4 @@
+import { cardReader, showSheetCards } from './card-reader-helpers';
 import { openUnifiedFormulaEditor } from './unified-formula-helpers';
 import { expect, test, type Page } from '@playwright/test';
 import { createExperience, createWeapon } from '../../src/domain/rules/factories';
@@ -18,8 +19,9 @@ async function prepareAction(page: Page) {
   await importGameDocument(page, document, 'unified-payment.dhgame');
   await page.getByLabel('Участники сцены').locator('.player-roster__item').filter({ hasText: filledCharacterName }).first().click();
   const sheet = page.getByLabel('Персонаж игрока');
-  await page.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Оружие', exact: true }).click();
-  await sheet.locator('#player-sheet-actions .dh-list-item').filter({ hasText: 'QA Платёж' }).getByRole('button', { name: 'Атака', exact: true }).click();
+  await showSheetCards(page);
+  await sheet.locator('#player-sheet-actions .dh-list-item').filter({ hasText: 'QA Платёж' }).click();
+  await cardReader(page).getByRole('button', { name: 'Атака', exact: true }).click();
   const tray = page.getByRole('region', { name: 'Подготовка броска', exact: true });
   await openUnifiedFormulaEditor(tray);
   return { sheet, tray };

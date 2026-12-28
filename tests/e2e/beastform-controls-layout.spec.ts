@@ -1,3 +1,4 @@
+import { cardReader, showSheetCards } from './card-reader-helpers';
 import { expect, test } from '@playwright/test';
 import { createPopulatedGameDocument, filledCharacterName, importGameDocument } from './filled-game-helpers';
 import { openGmGame } from './game-route-helpers';
@@ -13,16 +14,16 @@ for (const width of [1181, 500, 390]) test(`beastform controls preserve selectio
   await importGameDocument(page, doc, 'beastform-layout.dhgame');
   await page.getByLabel('Участники сцены').locator('.player-roster__item').filter({ hasText: filledCharacterName }).first().click();
   const sheet = page.getByLabel('Персонаж игрока', { exact: true });
-  const entry = sheet.getByRole('button', {name:'Управление звериной формой',exact:true});
+  const entry = sheet.getByRole('button', {name:'Звериная форма',exact:true});
   if(!before){await expect(entry).toContainText('Не активна');await entry.click();}
-  const preview = page.getByLabel('Предпросмотр',{exact:true});
+  const preview = cardReader(page);
   const panel = (before ? sheet : preview).getByRole('region', { name: 'Звериная форма', exact: true });
   const form = panel.getByRole('button', { name: 'Звериная форма', exact: true });
   await form.click();
   const picker = page.getByRole('dialog', { name: 'Выбор: Звериная форма', exact: true });
   await picker.getByRole('option', { name: /^Водный разведчик/ }).click();
   await picker.getByRole('button', { name: /^(Выбрать|Выбрано)$/ }).click();
-  if(!before)await preview.getByRole('button',{name:'Закрыть предпросмотр',exact:true}).click();
+  if(!before)await preview.getByRole('button',{name:'Закрыть карту',exact:true}).click();
   await page.setViewportSize({ width, height: 757 });
   const layers = page.getByLabel('Слой интерфейса');
   if (await layers.isVisible()) await layers.getByRole('button', { name: 'Лист', exact: true }).click();
@@ -55,8 +56,8 @@ for (const width of [1181, 500, 390]) test(`beastform controls preserve selectio
   await panel.getByRole('button', { name: 'Эволюция', exact: true }).click();
   await expect(hope).toHaveCount(0); await expect(stress).toHaveCount(1);
   await expect(panel).toContainText('Сила +1');
-  await preview.getByRole('button',{name:'Закрыть предпросмотр',exact:true}).click();
-  await expect(entry).toContainText('Активна: Водный разведчик');
+  await preview.getByRole('button',{name:'Закрыть карту',exact:true}).click();
+  await expect(entry).toContainText('Водный разведчик');
   await page.screenshot({path:`${test.info().outputPath()}/active-${width}.png`});
   // This is the committed round-trip case. Immediate reload cancellation under
   // pending/debounced/locked saves is asserted in persistence-navigation-guard.
@@ -70,7 +71,7 @@ for (const width of [1181, 500, 390]) test(`beastform controls preserve selectio
   const layerAfterReload=page.getByLabel('Слой интерфейса');
   if(await layerAfterReload.isVisible())await layerAfterReload.getByRole('button',{name:'Лист',exact:true}).click();
   await roster.click();
-  await expect(entry).toContainText('Активна: Водный разведчик');
+  await expect(entry).toContainText('Водный разведчик');
   await entry.click();
   await panel.getByRole('button', { name: 'Выйти', exact: true }).click();
   await expect(panel.getByRole('button', { name: 'Эволюция', exact: true })).toBeDisabled();
@@ -89,12 +90,12 @@ test('player opens the same ephemeral controller and cancels without spending', 
     const room=`BEAST${Date.now()}`;await openSharedGmGame(gm,room);await importGameDocument(gm,doc,'beast-player.dhgame');await openSharedPlayerGame(player,room);
     await player.getByRole('region',{name:'Выбор игрока'}).getByRole('button',{name:`Игрок 1 ${filledCharacterName}`}).click();
     await player.setViewportSize({width:390,height:844});const layers=player.getByLabel('Слой интерфейса');if(await layers.isVisible())await layers.getByRole('button',{name:'Лист',exact:true}).click();
-    const sheet=player.getByLabel('Персонаж игрока',{exact:true});const entry=sheet.getByRole('button',{name:'Управление звериной формой',exact:true});
-    await entry.scrollIntoViewIfNeeded();await entry.dblclick();const preview=player.getByLabel('Предпросмотр',{exact:true});await expect(preview).toHaveCount(1);
+    const sheet=await showSheetCards(player);const entry=sheet.getByRole('button',{name:'Звериная форма',exact:true});
+    await entry.scrollIntoViewIfNeeded();await entry.dblclick();const preview=cardReader(player);await expect(preview).toHaveCount(1);
     await preview.getByRole('button',{name:'Звериная форма',exact:true}).click();
     const picker=player.getByRole('dialog',{name:'Выбор: Звериная форма',exact:true});await picker.getByRole('option',{name:/^Водный разведчик/}).click();
     await picker.getByRole('button',{name:'Закрыть выбор: Звериная форма',exact:true}).click();
-    await preview.getByRole('button',{name:'Закрыть предпросмотр',exact:true}).click();
+    await preview.getByRole('button',{name:'Закрыть карту',exact:true}).click();
     await expect(entry).toContainText('Не активна');await expect(sheet.getByRole('group',{name:'Стресс',exact:true}).getByRole('button',{pressed:true})).toHaveCount(0);
     await expect(sheet.getByRole('group',{name:'Надежда',exact:true}).getByRole('button',{pressed:true})).toHaveCount(3);
     await entry.click();await preview.getByRole('button',{name:'Форма',exact:true}).click();
@@ -109,9 +110,9 @@ test('feature-granted form remains available and an unrelated class gets no cont
   await openGmGame(page);const doc=createPopulatedGameDocument();const hero=doc.files['data/characters.json'].entities['e2e-character-cadsuane'];
   hero.className='Guardian';hero.hope.value=2;hero.sheetCards=[{id:'qa-beastform',kind:'custom',name:'Дар звериной формы',text:'Звериная форма.'}];hero.domainCards=[];
   await importGameDocument(page,doc,'beast-feature.dhgame');await page.getByLabel('Участники сцены').locator('.player-roster__item').filter({hasText:filledCharacterName}).first().click();
-  const sheet=page.getByLabel('Персонаж игрока',{exact:true});const entry=sheet.getByRole('button',{name:'Управление звериной формой',exact:true});
-  await entry.click();const preview=page.getByLabel('Предпросмотр',{exact:true});await expect(preview.getByRole('button',{name:'Эволюция',exact:true})).toBeDisabled();
-  await preview.getByRole('button',{name:'Закрыть предпросмотр',exact:true}).click();
+  const sheet=page.getByLabel('Персонаж игрока',{exact:true});const entry=sheet.getByRole('button',{name:'Звериная форма',exact:true});
+  await entry.click();const preview=cardReader(page);await expect(preview.getByRole('button',{name:'Эволюция',exact:true})).toBeDisabled();
+  await preview.getByRole('button',{name:'Закрыть карту',exact:true}).click();
   await page.getByRole('group',{name:'Контекст мастера'}).getByRole('button',{name:'Участники',exact:true}).click();
   await page.getByLabel('Участники сцены').locator('.player-roster__item').filter({hasText:'Ири'}).first().click();await expect(entry).toHaveCount(0);
 });

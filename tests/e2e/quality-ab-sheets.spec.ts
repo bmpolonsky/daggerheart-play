@@ -1,3 +1,4 @@
+import { cardReader, showSheetCards } from './card-reader-helpers';
 import { hasMixedAncestryMode } from './ancestry-selection-helpers';
 import { sharedQualityDocument, installQualityClickCounter, qualityClickCount, qualityViewRole } from './quality-ab-fixtures';
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -109,11 +110,12 @@ test('PC sheet resources armor and manual conditions', async ({ page, baseURL })
   await snap(page, 'pc-resources', panel);
   const wounds = panel.getByRole('group', { name: 'Раны', exact: true }).getByRole('button');
   if (await wounds.count() > 1) await wounds.nth(1).click();
-  await page.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Инвентарь', exact: true }).click();
+  await showSheetCards(page);
+  await panel.getByRole('button', { name: 'QA Кожаная броня', exact: true }).click();
   await snap(page, 'armor-equipped', panel);
-  if (await optionalAction(panel.getByRole('button', { name: 'Снять броню', exact: true }), 'unequip armor')) {
+  if (await optionalAction(cardReader(page).getByRole('button', { name: 'Снять броню', exact: true }), 'unequip armor')) {
     await snap(page, 'armor-unequipped', panel);
-    await optionalAction(panel.getByRole('button', { name: 'Надеть броню', exact: true }), 'equip armor');
+    await optionalAction(cardReader(page).getByRole('button', { name: 'Надеть броню', exact: true }), 'equip armor');
   }
   await optionalAction(panel.getByRole('button', { name: 'Изменить состояние QA — Горит', exact: true }), 'edit custom condition');
   const custom = page.getByRole('dialog', { name: /^(Состояние|Изменить состояние)$/, exact: true });
@@ -123,10 +125,11 @@ test('PC sheet resources armor and manual conditions', async ({ page, baseURL })
 
 test('weapon actions and inventory roundtrip', async ({ page, baseURL }) => {
   await open(page, baseURL); const panel = await sheet(page);
-  await page.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Оружие', exact: true }).click();
+  await showSheetCards(page);
+  await panel.getByRole('button', { name: 'QA Короткий посох', exact: true }).click();
   await snap(page, 'weapon-p2', panel);
-  if (await optionalAction(panel.getByRole('button', { name: 'Снять оружие QA Короткий посох', exact: true }), 'unequip weapon')) {
-    await page.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Инвентарь', exact: true }).click();
+  if (await optionalAction(cardReader(page).getByRole('button', { name: 'Снять оружие QA Короткий посох', exact: true }), 'unequip weapon')) {
+    await showSheetCards(page);
     await snap(page, 'weapon-stowed', panel);
     const { panel: edit } = await editor(page, true);
     await selectWorkspaceOption(edit, 'Разделы листа персонажа', 'Снаряжение');
@@ -144,9 +147,11 @@ test('beastform attack is not an inventory item', async ({ page, baseURL }) => {
     };
   });
   const panel = await sheet(page);
-  await page.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Оружие', exact: true }).click();
+  await showSheetCards(page);
   await snap(page, 'beastform-p2', panel);
-  await optionalAction(panel.getByRole('button', { name: /^Снять оружие QA Звероформа/ }), 'unequip synthetic beastform attack');
+  await panel.getByRole('button', { name: /^QA Звероформа: атака/ }).click();
+  await expect(cardReader(page)).toBeVisible();
+  await expect(cardReader(page).getByRole('button', { name: /^Снять оружие/ })).toHaveCount(0);
   await snap(page, 'beastform-after-unequip', panel);
 });
 

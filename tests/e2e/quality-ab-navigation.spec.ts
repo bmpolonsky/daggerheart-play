@@ -1,3 +1,4 @@
+import { cardReader, showSheetCards } from './card-reader-helpers';
 import { sharedQualityDocument, installQualityClickCounter, qualityClickCount, qualityViewRole } from './quality-ab-fixtures';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 test.beforeEach(async ({ page }) => { await installQualityClickCounter(page); });
@@ -64,7 +65,7 @@ async function observe(page: Page, report: Report, stage: string, extra: Record<
   const screenshot = join(directory, `${report.probe}-${stage}.png`);
   await page.screenshot({ path: screenshot });
   const state = await page.evaluate(() => ({ url: location.href, hash: location.hash, historyLength: history.length,
-    previewCount: document.querySelectorAll('[aria-label="Предпросмотр"]').length,
+    previewCount: document.querySelectorAll('article[data-hand]').length,
     navigationIndex: (window as Window & { navigation?: { currentEntry?: { index?: number } } }).navigation?.currentEntry?.index ?? null,
     libraryOpen: Array.from(document.querySelectorAll('[role="dialog"]')).some(element => element.getAttribute('aria-label') === 'Библиотека игры'),
     documentScroll: scrollY, viewport: { width: innerWidth, height: innerHeight } }));
@@ -76,9 +77,9 @@ async function openCard(page: Page) {
   if (await layers.isVisible()) await layers.getByRole('button', { name: 'Сцена', exact: true }).click();
   await page.getByRole('button', { name: filledCharacterName, exact: true }).first().click();
   if (await layers.isVisible()) await layers.getByRole('button', { name: 'Лист', exact: true }).click();
-  await page.getByLabel('Разделы листа персонажа').getByRole('button', { name: 'Карты', exact: true }).click();
+  await showSheetCards(page);
   await page.getByLabel('Персонаж игрока').getByRole('button', { name: 'Заклинание 1', exact: true }).click();
-  await expect(page.getByLabel('Предпросмотр', { exact: true })).toBeVisible();
+  await expect(cardReader(page)).toBeVisible();
 }
 function historyFixture(prefix: string) {
   const document = createPopulatedGameDocument();
@@ -138,15 +139,15 @@ for (const width of [1188, 390]) {
     await openCard(page);
     await observe(page, report, '01-preview-before-back');
     await page.goBack();
-    await page.waitForFunction(() => !document.querySelector('[aria-label="Предпросмотр"]') || location.hash !== '#/game');
+    await page.waitForFunction(() => !document.querySelector('article[data-hand]') || location.hash !== '#/game');
     await observe(page, report, '02-first-back');
     report.differences.firstBackKeepsGameAndClosesPreview = new URL(page.url()).hash === '#/game'
-      && await page.getByLabel('Предпросмотр', { exact: true }).count() === 0;
+      && await cardReader(page).count() === 0;
     // Find the prior actual game entry, leaving a real Library entry in Forward.
     const visibleLibrary = page.getByRole('dialog', { name: 'Библиотека игры' });
     if (await visibleLibrary.isVisible()) await visibleLibrary.getByRole('button', { name: 'Закрыть библиотеку', exact: true }).click();
-    if (await page.getByLabel('Предпросмотр', { exact: true }).count()) {
-      await page.getByRole('button', { name: 'Закрыть предпросмотр', exact: true }).click();
+    if (await cardReader(page).count()) {
+      await page.getByRole('button', { name: 'Закрыть карту', exact: true }).click();
     }
     for (let index = 0; index < 8; index++) {
       await page.goBack();
@@ -162,7 +163,7 @@ for (const width of [1188, 390]) {
     await openCard(page);
     await observe(page, report, '03-preview-with-forward-history');
     await page.goForward();
-    await page.waitForFunction(() => !document.querySelector('[aria-label="Предпросмотр"]') || location.hash !== '#/game');
+    await page.waitForFunction(() => !document.querySelector('article[data-hand]') || location.hash !== '#/game');
     report.differences.forwardAllowedNavigation = new URL(page.url()).hash.startsWith('#/library');
     await observe(page, report, '04-forward-while-preview-open');
     if (process.env.QUALITY_EXPECT_FIXED) {

@@ -1,3 +1,4 @@
+import { cardReader } from './card-reader-helpers';
 import { expect, test } from '@playwright/test';
 import { createPopulatedGameDocument, filledCharacterName, importGameDocument, openFilledGmGame } from './filled-game-helpers';
 import { openGmGame } from './game-route-helpers';
@@ -20,11 +21,13 @@ test('weapon moves to read-only inventory and back without losing editable attac
   await importGameDocument(page, document, 'weapon-equipment.dhgame');
   await page.getByLabel('Участники сцены').locator('.player-roster__item').filter({ hasText: filledCharacterName }).first().click();
   const sheet = page.getByLabel('Персонаж игрока');
-  const unequip = sheet.getByRole('button', { name: `Снять оружие ${name}`, exact: true });
+  await sheet.getByRole('button', { name, exact: true }).click();
+  const unequip = cardReader(page).getByRole('button', { name: `Снять оружие ${name}`, exact: true });
   await expect(unequip).toHaveCount(1);
   await unequip.click();
   await expect(unequip).toHaveCount(0);
-  await expect(sheet.getByRole('button', { name: `Надеть оружие ${name}`, exact: true })).toHaveCount(1);
+  await sheet.getByRole('button', { name, exact: true }).click();
+  await expect(cardReader(page).getByRole('button', { name: `Надеть оружие ${name}`, exact: true })).toHaveCount(1);
 
   const library = await openGameLibrary(page);
   await selectWorkspaceOption(library, 'Разделы библиотеки', 'Персонажи');
@@ -84,9 +87,10 @@ test('a beastform attack shows effective damage and cannot be stowed as an inven
   const sheet = page.getByLabel('Персонаж игрока');
   const attack = sheet.locator('.dh-list-item').filter({ hasText: 'QA Звероформа: атака' });
   await expect(attack).toContainText('2d6+2');
-  await expect(attack.getByRole('button', { name: /^Снять оружие/ })).toHaveCount(0);
-  await expect(attack.getByRole('button', { name: 'Атака', exact: true })).toHaveCount(1);
-  await expect(attack.getByRole('button', { name: 'Урон', exact: true })).toHaveCount(1);
+  await attack.click();
+  await expect(cardReader(page).getByRole('button', { name: /^Снять оружие/ })).toHaveCount(0);
+  await expect(cardReader(page).getByRole('button', { name: 'Атака', exact: true })).toHaveCount(1);
+  await expect(cardReader(page).getByRole('button', { name: 'Урон', exact: true })).toHaveCount(1);
 });
 
 test('stored weapon can be discarded directly while both hands are occupied', async ({ page }) => {

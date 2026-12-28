@@ -1,3 +1,4 @@
+import { cardReader } from './card-reader-helpers';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createExperience, createWeapon } from '../../src/domain/rules/factories';
@@ -38,7 +39,7 @@ async function capture(page: Page, step: string, target?: Locator, extra: Record
   await page.screenshot({ path: `${output}/supplemental-${step}.png` });
 }
 async function closePreview(page: Page) {
-  const close = page.getByRole('button', { name: 'Закрыть предпросмотр', exact: true });
+  const close = page.getByRole('button', { name: 'Закрыть карту', exact: true });
   if (await close.isVisible()) await close.click();
 }
 async function acceptReplacement(tray: Locator) {
@@ -145,17 +146,17 @@ test('supplemental A/B: stored weapon preview supplies and selected custom armor
   await boot(page, baseURL, document);
   await page.locator('.player-roster__item').filter({ hasText: filledCharacterName }).first().click();
   const sheet = page.getByLabel('Персонаж игрока', { exact: true });
-  const stow = sheet.getByRole('button', { name: 'Снять оружие QA Посох просмотра', exact: true });
-  if (await stow.isVisible()) {
-    await stow.click(); await sheet.locator('.dh-list-item').filter({ hasText: 'QA Посох просмотра' }).click();
-    const preview = page.getByRole('complementary', { name: 'Предпросмотр', exact: true });
-    await capture(page, 'stored-weapon-preview', preview);
-    if (fixed) for (const text of ['Инстинкт', rangeLabel('Close'), '1d8+3', 'Контрольное свойство QA', 'Контрольная заметка QA']) await expect(preview).toContainText(text);
-    await closePreview(page);
-  } else { observations.push({ action: 'stow and stored weapon preview unavailable in this version' }); if (fixed) throw new Error('Stored weapon workflow unexpectedly unavailable.'); }
+  await sheet.getByRole('button', { name: 'QA Посох просмотра', exact: true }).click();
+  const stow = cardReader(page).getByRole('button', { name: 'Снять оружие QA Посох просмотра', exact: true });
+  await expect(stow).toBeVisible();
+  await stow.click(); await sheet.locator('.dh-list-item').filter({ hasText: 'QA Посох просмотра' }).click();
+  const preview = cardReader(page);
+  await capture(page, 'stored-weapon-preview', preview);
+  if (fixed) for (const text of ['Инстинкт', rangeLabel('Close'), '1d8+3', 'Контрольное свойство QA', 'Контрольная заметка QA']) await expect(preview).toContainText(text);
+  await closePreview(page);
   const supplies = sheet.locator('.dh-list-item').filter({ hasText: 'Основные припасы' });
   if (await supplies.count()) {
-    await supplies.click(); const preview = page.getByRole('complementary', { name: 'Предпросмотр', exact: true });
+    await supplies.click(); const preview = cardReader(page);
     await capture(page, 'basic-supplies-preview', preview, { limit: 'Description is in the identical imported fixture; this is display evidence, not a test of old new-hero factory output.' });
     if (fixed) await expect(preview).toContainText('Состав уточняется с мастером'); await closePreview(page);
   }
