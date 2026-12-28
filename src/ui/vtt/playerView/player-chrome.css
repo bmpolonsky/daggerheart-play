@@ -1202,6 +1202,7 @@
 }
 
 .feed-rest-move__select {
+  --dh-text-disabled: var(--dh-text-secondary);
   width: 100%;
   max-width: 100%;
   height: auto;

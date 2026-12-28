@@ -37,7 +37,9 @@ for (const width of [1440, 390]) test(`completed rest and disabled selection rem
   pending.rest!.participants[0].choices.forEach(choice => { choice.status = 'selected'; delete choice.result; });
   document.files['data/feed.json'] = [pending]; await importGameDocument(page, document, 'pending-rest.dhgame');
   const selected = page.locator('.player-activity-event--rest'); const disabled = selected.getByRole('button', { name: 'Залечить все Раны', exact: true });
-  await expect(disabled).toBeDisabled(); const selection = await paint(disabled); await selected.screenshot({ path: `${output}/${phase}/rest-selection-${width}.png` });
+  await expect(disabled).toBeDisabled();
+  await expect(disabled).toBeVisible();
+  const selection = await paint(disabled); await selected.screenshot({ path: `${output}/${phase}/rest-selection-${width}.png` });
   if (phase === 'after') { expect(selection.opacity).toBe(1); expect(selection.contrastAtFullOpacity).toBeGreaterThanOrEqual(4.5); await expect(selected.getByRole('button', { name: 'Применить', exact: true })).toHaveCount(2); }
   await writeFile(`${output}/${phase}/rest-${width}.json`, JSON.stringify({ phase, width, completed, selection, caveat: 'Contrast uses computed color/alpha backgrounds. Before opacity0.48 is recorded separately; actual before text contrast is lower. Actual PNGs are visually inspected.' }, null, 2));
 });
