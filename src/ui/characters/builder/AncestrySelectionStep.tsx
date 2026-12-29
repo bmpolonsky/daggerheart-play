@@ -41,7 +41,11 @@ export function AncestrySelectionStep({ ancestries, firstId, secondId, onModeCha
           <SearchField size="sm" aria-label="Поиск родословной" placeholder="Найти родословную…" value={singleQuery} onInput={event => setSingleQuery(event.currentTarget.value)} />
           <div className={`${styles.options} dh-scroll`} role="region" aria-label="Родословные" tabIndex={0}>
             {singleOptions.map(item => <ChoiceCard selectionMark="end" className={styles.option} selected={item.id === firstId} aria-pressed={item.id === firstId}
-              key={item.id} data-ancestry-option onClick={() => onFirstChange(item.id)}>
+              key={item.id} data-ancestry-option onClick={event => {
+                // WebKit can leave focus on the detail being replaced instead of the clicked option.
+                event.currentTarget.focus({ preventScroll: true });
+                onFirstChange(item.id);
+              }}>
               <Avatar src={item.imageUrl ?? undefined} fallback={initials(item.name)} size="sm" />
               <span className={styles.optionCopy}><strong>{item.name}</strong><span>{item.featureNames}</span></span>
             </ChoiceCard>)}
@@ -84,7 +88,10 @@ function FeatureSelection({ title, label, options, selected, onChange }: {
     <SearchField size="sm" aria-label={`Поиск: ${title}`} placeholder="Найти родословную или свойство…" value={query} onInput={event => setQuery(event.currentTarget.value)} />
     <div className={`${styles.options} dh-scroll`} role="region" aria-label={`Варианты: ${label}`} tabIndex={0}>
       {filtered.map(item => <ChoiceCard selectionMark="end" className={styles.option} selected={item.id === selected?.id} aria-pressed={item.id === selected?.id}
-        aria-label={`${item.title} — ${item.subtitle}`} key={item.id} data-ancestry-option onClick={() => onChange(item.id)}>
+        aria-label={`${item.title} — ${item.subtitle}`} key={item.id} data-ancestry-option onClick={event => {
+          event.currentTarget.focus({ preventScroll: true });
+          onChange(item.id);
+        }}>
         <Avatar src={item.imageUrl ?? undefined} fallback={initials(item.title)} size="sm" />
         <span className={styles.optionCopy}><strong>{item.title}</strong><span>{item.subtitle}</span></span>
       </ChoiceCard>)}
