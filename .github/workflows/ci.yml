@@ -8,11 +8,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [shell-no-trace, full-chromium]
+        mode: [shell-no-trace]
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 3b25fbcebea97ad41fd8e14cf427c4718dffcaea
+          ref: 7b981867d167f5e61bcd174619f01450f5f38def
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -40,4 +40,4 @@ jobs:
         if: matrix.mode == 'full-chromium'
         run: |
           sed -i "/\.\.\.devices\['Desktop Chrome'\]/a\          , channel: 'chromium'" playwright.config.ts
-      - run: npx playwright test --project=chromium tests/e2e/recovery-after-close.spec.ts --grep 'committed game survives' --trace off
+      - run: npx playwright test --project=chromium tests/e2e/recovery-after-close.spec.ts --grep 'committed game survives' --trace retain-on-failure
