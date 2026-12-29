@@ -13,6 +13,7 @@ test.beforeEach(async ({ page, baseURL }) => {
 
 test('committed game survives renderer loss and pending edits do not create a second journal', async ({ page, context, browserName }) => {
   test.skip(browserName !== 'chromium');
+  test.setTimeout(60_000);
   await openGmGame(page);
   await button(page, 'Страх 4 из 12').click();
   await expect.poll(async () => (await stored(page))?.game.fear).toBe(4);
@@ -25,9 +26,15 @@ test('committed game survives renderer loss and pending edits do not create a se
   await button(page, 'Страх 7 из 12').click();
   expect(await drafts(page)).toEqual([]);
   const session = await context.newCDPSession(page);
-  const crash = page.waitForEvent('crash');
-  void session.send('Page.crash').catch(() => {});
-  await crash;
+  // A busy CI runner can delay the renderer crash notification. Still
+  // require an actual crash; the CDP command itself may reject on target loss.
+  const crash = page.waitForEvent('crash', { timeout: 30_000 });
+  let commandFailure: unknown;
+  void session.send('Page.crash').catch(error => { commandFailure = error; });
+  try { await crash; } catch (error) {
+    console.error('Page.crash did not emit a crash event.', commandFailure);
+    throw error;
+  }
   const next = await context.newPage();
   await openGmGame(next);
   expect((await stored(next)).game.fear).toBe(4);

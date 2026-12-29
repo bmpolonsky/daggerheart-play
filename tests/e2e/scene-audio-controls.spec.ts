@@ -281,11 +281,13 @@ test('a full asset store preserves the previous scene track across reload', asyn
   await expect(picker).toContainText('Первый.wav');
   await waitForStoredMarker(page, 'Первый.wav');
   await page.evaluate(() => {
-    const put = IDBObjectStore.prototype.put;
-    IDBObjectStore.prototype.put = function (...args) {
-      if (this.name === 'assets') throw new DOMException('Storage full', 'QuotaExceededError');
-      return put.apply(this, args);
-    };
+    for (const method of ['add', 'put'] as const) {
+      const write = IDBObjectStore.prototype[method];
+      IDBObjectStore.prototype[method] = function (...args) {
+        if (this.name === 'assets') throw new DOMException('Storage full', 'QuotaExceededError');
+        return write.apply(this, args);
+      };
+    }
   });
   const change = picker.getByRole('button', { name: 'Сменить трек' });
   await change.click();

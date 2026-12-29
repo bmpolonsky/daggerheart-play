@@ -714,14 +714,17 @@ test('sketch uses the world image format and survives picker, reload and edits w
   test.setTimeout(60000);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.addInitScript(() => {
-    const put = IDBObjectStore.prototype.put;
-    IDBObjectStore.prototype.put = function(value, key) {
-      if (this.transaction.db.name === 'daggerheart-play-assets') {
-        if (sessionStorage.getItem('failBlob')) throw new DOMException('Full', 'QuotaExceededError');
-        sessionStorage.setItem('blobWrites', String(Number(sessionStorage.getItem('blobWrites')) + 1));
-      }
-      return put.call(this, value, key);
-    };
+    // Assets are immutable; writes now use add rather than put.
+    for (const method of ['add', 'put'] as const) {
+      const write = IDBObjectStore.prototype[method];
+      IDBObjectStore.prototype[method] = function(value, key) {
+        if (this.transaction.db.name === 'daggerheart-play-assets') {
+          if (sessionStorage.getItem('failBlob')) throw new DOMException('Full', 'QuotaExceededError');
+          sessionStorage.setItem('blobWrites', String(Number(sessionStorage.getItem('blobWrites')) + 1));
+        }
+        return write.call(this, value, key);
+      };
+    }
   });
   await installDeterministicP2PTransport(page);
   await page.goto('/');

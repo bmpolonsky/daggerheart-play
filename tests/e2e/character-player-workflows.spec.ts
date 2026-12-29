@@ -212,6 +212,13 @@ test.describe('filled-game player character workflows', () => {
       const gmEditor = await openGmCharacterEditor(gm);
       await gmEditor.getByRole('button', { name: 'Править', exact: true }).click();
       const gmPreview = gmEditor.locator('.image-file-picker img');
+      const supportsWebpEncoding = await player.evaluate(() => new Promise<boolean>(resolve => {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 4;
+        canvas.toBlob(blob => resolve(blob?.type === 'image/webp'), 'image/webp', .84);
+      }));
+      const encodedType = supportsWebpEncoding ? 'image/webp' : 'image/jpeg';
+      const encodedFormat = supportsWebpEncoding ? 'webp' : 'jpeg';
       let lastSize = 0;
       for (const source of sources) {
         const count = sent().length;
@@ -219,24 +226,33 @@ test.describe('filled-game player character workflows', () => {
         await expect.poll(() => sent().length, { timeout: 30_000 }).toBe(count + 1);
         const payload = sent().at(-1)!;
         const metadata = await sharp(payload).metadata();
-        const expectedHeight = source.name === 'square-lossless.webp' ? 1024 : 683;
-        expect([metadata.width, metadata.height, metadata.format]).toEqual([1024, expectedHeight, 'webp']);
+        const square = source.name === 'square-lossless.webp';
+        // WebP preserves the full 1024px with this fixture. The supported
+        // JPEG fallback can need one additional downscale to meet the cap.
+        const expectedWidth = supportsWebpEncoding ? 1024 : metadata.width!;
+        expect([1024, 768]).toContain(expectedWidth);
+        const expectedHeight = square ? expectedWidth : Math.round(expectedWidth * 2 / 3);
+        expect([metadata.width, metadata.height, metadata.format]).toEqual([expectedWidth, expectedHeight, encodedFormat]);
         expect(source.buffer.length).toBeGreaterThan(512 * 1024);
         expect(payload.length).toBeLessThanOrEqual(512 * 1024);
         expect(payload.length).toBeLessThan(source.buffer.length / 2);
         lastSize = payload.length;
-        await expect.poll(() => inspectPreview(preview)).toEqual({ width: 1024, height: expectedHeight, size: lastSize, type: 'image/webp' });
-        await expect.poll(() => inspectPreview(gmPreview)).toEqual({ width: 1024, height: expectedHeight, size: lastSize, type: 'image/webp' });
-        await expect.poll(() => readStoredPortraitWidth(gm, 'e2e-character-cadsuane')).toBe(1024);
+        await expect.poll(() => inspectPreview(preview)).toEqual({ width: expectedWidth, height: expectedHeight, size: lastSize, type: encodedType });
+        await expect.poll(() => inspectPreview(gmPreview)).toEqual({ width: expectedWidth, height: expectedHeight, size: lastSize, type: encodedType });
+        await expect.poll(() => readStoredPortraitWidth(gm, 'e2e-character-cadsuane')).toBe(expectedWidth);
         console.log(source.name, source.buffer.length, '->', payload.length, 'bytes');
       }
       const compact = { name: 'compact.webp', mimeType: 'image/webp', buffer: await synthetic().resize(512, 341).webp({ quality: 83 }).toBuffer() };
       const count = sent().length;
       await input.setInputFiles(compact);
       await expect.poll(() => sent().length).toBe(count + 1);
-      expect(sent().at(-1)!.equals(compact.buffer)).toBe(true);
+      // A new untrusted WebP is optimized once. Different browser encoders may
+      // produce a smaller payload or retain the exact input, but never grow it.
+      const compactPayload = sent().at(-1)!;
+      if (!compactPayload.equals(compact.buffer)) expect(compactPayload.length).toBeLessThan(compact.buffer.length);
+      expect(await sharp(compactPayload).metadata()).toMatchObject({ width: 512, height: 341, format: 'webp' });
       await expect.poll(() => readStoredPortraitWidth(gm, 'e2e-character-cadsuane')).toBe(512);
-      await expect.poll(() => inspectPreview(gmPreview)).toEqual({ width: 512, height: 341, size: compact.buffer.length, type: 'image/webp' });
+      await expect.poll(() => inspectPreview(gmPreview)).toEqual({ width: 512, height: 341, size: compactPayload.length, type: 'image/webp' });
       const encode = await player.evaluateHandle(() => HTMLCanvasElement.prototype.toBlob);
       await player.evaluate(() => { HTMLCanvasElement.prototype.toBlob = function (callback) { callback(null); }; });
       await input.setInputFiles(sources[0]);
@@ -247,12 +263,12 @@ test.describe('filled-game player character workflows', () => {
       await input.setInputFiles(sources[0]);
       await expect(player.getByText('Мастер не получил портрет. Прежнее изображение сохранено; попробуйте ещё раз.', { exact: true })).toBeVisible();
       expect(sent().length).toBe(count + 2);
-      await expect.poll(() => inspectPreview(preview)).toEqual({ width: 512, height: 341, size: compact.buffer.length, type: 'image/webp' });
+      await expect.poll(() => inspectPreview(preview)).toEqual({ width: 512, height: 341, size: compactPayload.length, type: 'image/webp' });
       await gm.reload();
       await expect(gm.getByRole('dialog', { name: 'Библиотека игры' })).toBeVisible();
       const reopened = await openGmCharacterEditor(gm);
       await expect.poll(() => inspectPreview(reopened.locator('.character-editor-hero img'))).toEqual({
-        width: 512, height: 341, size: compact.buffer.length, type: 'image/webp'
+        width: 512, height: 341, size: compactPayload.length, type: 'image/webp'
       });
     } finally { await relay.close(); }
   });

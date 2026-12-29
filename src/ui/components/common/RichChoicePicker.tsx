@@ -157,7 +157,12 @@ export function RichChoicePicker({
             )}
             detail={showPreview ? (
               <Surface className={styles.preview} tone="subtle" padding="md">
-                <Button className={styles.back} variant="ghost" size="sm" iconBefore={<ArrowLeft size={15} aria-hidden="true" />} onClick={() => setNarrowDetailOpen(false)}>
+                <Button className={styles.back} variant="ghost" size="sm" iconBefore={<ArrowLeft size={15} aria-hidden="true" />} onClick={(event) => {
+                    // The back button is hidden in the list view; keep keyboard
+                    // focus inside the modal so Escape still closes it.
+                    event.currentTarget.closest('[role="dialog"]')?.querySelector<HTMLElement>('input[type="search"]')?.focus();
+                    setNarrowDetailOpen(false);
+                  }}>
                   К списку
                 </Button>
                 {preview?.imageUrl && <AssetImage className={`${styles.art} ${preview.imageBackdrop === 'paper' ? styles.paperArt : ''}`} src={preview.imageUrl} alt="" />}

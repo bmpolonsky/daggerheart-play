@@ -216,7 +216,7 @@
   width: min(308px, 100vw - 24px);
   height: min(489px, 100dvh - var(--bottom) - var(--top-clearance));
 }
-.reader[data-long-rules="true"] { height: min(570px, 100dvh - var(--bottom) - var(--top-clearance)); }
+.reader[data-long-rules="true"] { height: min(596px, 100dvh - var(--bottom) - var(--top-clearance)); }
 .reader .face { flex: 1; }
 .reader .face:focus-within { outline: 1px solid #e5c080; }
 /* Keep the printed label below the pin and close buttons, including touch targets. */
@@ -265,6 +265,8 @@
 .stats dd { font-size: 13px; font-weight: 800; margin: 3px 0 0; }
 .paper p { margin: .7em 0 0; white-space: pre-line; }
 .reader .face[data-compact-art="true"] .picture { height: max(var(--min-art), min(92px, 24%)); }
+.reader .face[data-compact-art="true"] .paper { padding-bottom: 6px; }
+.reader .face[data-compact-art="true"] .stats { margin-top: 8px; padding-top: 6px; }
 .paper :global(.player-domain-card-macro) { color: #854013; }
 .paper :global(.player-domain-card-macro):hover { color: #301d11; background: #f6d994; }
 .paper :global(.player-domain-card-reference) { color: #432025; }

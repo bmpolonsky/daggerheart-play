@@ -135,3 +135,32 @@ test('fresh animated WebP is not silently flattened into a still image', async (
   await assert.rejects(optimizeImageForStorage(source, 'animated.webp', { ...options, maxBytes: 10 }));
   assert.equal(decode.mock.calls.length, 0);
 });
+
+
+test('budgeted WebKit imports use JPEG only for opaque images, preserve alpha in PNG, and retain compact WebP', async () => {
+  let alpha = 255;
+  const encodings: string[] = [];
+  vi.stubGlobal('createImageBitmap', async () => ({ width: 1024, height: 1024, close() {} }));
+  const context = { drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray([2, 3, 4, alpha]) }) };
+  vi.stubGlobal('document', { createElement: () => ({
+    getContext: () => context,
+    toBlob: (cb: (blob: Blob) => void, type: string) => {
+      encodings.push(type);
+      cb(new Blob([new Uint8Array(type === 'image/jpeg' ? 100000 : 300000)], { type: type === 'image/webp' ? 'image/png' : type }));
+    }
+  }) });
+  const opts = { maxDimension: 1024, maxBytes: 512 * 1024, resizeWebp: true, reencodeWebp: true };
+  const heavy = new Blob([new Uint8Array(1354658)], { type: 'image/webp' });
+  const opaque = await optimizeImageForStorage(heavy, 'opaque.webp', opts);
+  assert.equal(opaque.blob.type, 'image/jpeg');
+  assert.equal(opaque.blob.size, 100000);
+  assert.equal(opaque.name, 'opaque.jpg');
+  assert.deepEqual(encodings, ['image/webp', 'image/jpeg']);
+  alpha = 128;
+  const transparent = await optimizeImageForStorage(heavy, 'transparent.webp', opts);
+  assert.equal(transparent.blob.type, 'image/png');
+  assert.equal(transparent.name, 'transparent.png');
+  assert.deepEqual(encodings.slice(2), ['image/webp']);
+  const small = new Blob(['compact'], { type: 'image/webp' });
+  assert.equal((await optimizeImageForStorage(small, 'small.webp', opts)).blob, small);
+});

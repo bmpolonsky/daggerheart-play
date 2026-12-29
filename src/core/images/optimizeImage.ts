@@ -48,6 +48,7 @@ export async function optimizeImageForStorage(
     if (resizeWebp && scale === 1 && !overBudget && !options.reencodeWebp) return original;
     const quality = options.quality ?? 0.84;
     const canvas = document.createElement('canvas');
+    let encoding = WEBP_MIME_TYPE;
     // Byte-budgeted imports retry, preserving resolution whenever possible.
     const attempts = [[1, quality], ...(options.maxBytes == null ? [] : [
       [1, Math.min(quality, 0.72)], [1, Math.min(quality, 0.60)],
@@ -61,11 +62,26 @@ export async function optimizeImageForStorage(
       const context = canvas.getContext('2d');
       if (!context) return fallback();
       context.drawImage(bitmap, 0, 0, width, height);
-      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, WEBP_MIME_TYPE, attemptQuality));
-      if (!blob?.size || blob.type !== WEBP_MIME_TYPE) return fallback();
+      const encode = () => new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, encoding, attemptQuality));
+      let blob = await encode();
+      if (!blob?.size) return fallback();
+      // Some Safari builds decode WebP but encode PNG when WebP is requested.
+      // For capped uploads use a supported encoder, without discarding alpha
+      // or silently sending the oversized source.
+      if (encoding === WEBP_MIME_TYPE && blob.type === 'image/png' && options.maxBytes != null) {
+        if (resizeWebp && scale === 1 && !overBudget) return original;
+        const pixels = context.getImageData(0, 0, width, height).data;
+        encoding = 'image/jpeg';
+        for (let index = 3; index < pixels.length; index += 4) {
+          if (pixels[index] !== 255) { encoding = 'image/png'; break; }
+        }
+        if (encoding === 'image/jpeg') blob = await encode();
+      }
+      if (!blob?.size || blob.type !== encoding) return fallback();
       if (blob.size <= maxBytes) {
         if (resizeWebp && scale === 1 && !overBudget && blob.size >= source.size) return original;
-        return { blob, name: webpFileName(name), optimized: true };
+        const outputName = webpFileName(name).replace(/\.webp$/, encoding === 'image/jpeg' ? '.jpg' : encoding === 'image/png' ? '.png' : '.webp');
+        return { blob, name: outputName, optimized: true };
       }
     }
     return fallback();
