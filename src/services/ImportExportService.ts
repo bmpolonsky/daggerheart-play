@@ -85,6 +85,7 @@ export class ImportExportService {
       await this.withArchiveAssets(worldResult.document.world.shared.assets, worldResult.entries, async (ids, check) => {
         await this.persistenceService.importWorldDocument(forkWorldForImport(worldResult.document, ids), check);
       });
+      await this.assetService?.normalizeEmbeddedHandoutAssets();
       return { ok: true };
     }
     const result = await this.performReadGameDocumentFromFile(file);
@@ -93,6 +94,7 @@ export class ImportExportService {
     }
     if (options.expectedKind === 'world' && !options.gameAsNewWorld) return { ok: false, message: 'Выбран архив игры. Используйте «Импорт игры».' };
     await this.applyGameArchive(result.document, result.entries, options);
+    await this.assetService?.normalizeEmbeddedHandoutAssets();
     return { ok: true };
   }
 

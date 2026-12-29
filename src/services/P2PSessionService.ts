@@ -471,6 +471,7 @@ export class P2PSessionService {
 
   private async openGmRoom(input: P2PSessionStartInput): Promise<void> {
     await this.stop({ forgetSession: false });
+    await this.assetService.normalizeEmbeddedHandoutAssets();
     const roomId = normalizeSessionRoomId(input.roomId);
     const participant = this.createParticipant('gm', input.participantName, {
       id: input.participantId

@@ -2,7 +2,9 @@ import { collectOrphans, withAssetLock } from '../core/persistence/assetLifetime
 import { createMapAsset } from '../domain/tabletop/factories';
 import type { MapAsset } from '../domain/tabletop/types';
 import { assetResourcePath } from '../domain/game/gameDocument';
-import { gameStore, sceneTableStore } from '../stores/gameStores';
+import { gameStore, feedStore, sceneTableStore } from '../stores/gameStores';
+import { batchStoreUpdates } from '../core/store/Store';
+import { assetReference } from '../domain/game/assetReferences';
 import { createAssetBlobStore, type AssetBlobStore } from '../core/persistence/assetBlobStore';
 import { optimizeImageForStorage } from '../core/images/optimizeImage';
 
@@ -113,8 +115,66 @@ export class AssetService {
     return files;
   }
 
+  /** Legacy archives can embed handout images in both the library and chat snapshots.
+   * Store their original bytes once before publishing; all public frames carry only references. */
+  async normalizeEmbeddedHandoutAssets(): Promise<boolean> {
+    if (!this.blobStore) return false;
+    const gameId = gameStore.get().id;
+    const candidates = new Map<string, string>();
+    for (const item of gameStore.get().handouts) {
+      if (item.imageUrl && isDataUrl(item.imageUrl)) candidates.set(item.imageUrl, item.title);
+    }
+    for (const item of feedStore.get()) {
+      if (item.type === 'handout' && item.handout.imageUrl && isDataUrl(item.handout.imageUrl)) {
+        candidates.set(item.handout.imageUrl, item.handout.title);
+      }
+    }
+    if (!candidates.size) return false;
+    const replacements = new Map<string, MapAsset>();
+    const created = new Set<string>();
+    try {
+      for (const [url, title] of candidates) {
+        if (gameStore.get().id !== gameId) throw Error('Мир изменился.');
+        const blob = dataUrlToBlob(url, 'application/octet-stream');
+        if (!blob) continue;
+        // Preserve original bytes. A saved world file may already contain this image.
+        const existing = await this.findIdenticalFile(blob, () => gameStore.get().id === gameId);
+        const asset = existing ?? await this.createAssetFromDataUrl(title || 'Раздатка', url);
+        if (!asset) continue;
+        if (!existing) created.add(asset.id);
+        replacements.set(url, asset);
+      }
+      if (gameStore.get().id !== gameId) throw Error('Мир изменился.');
+      if (!replacements.size) return false;
+      const ref = (value: string | null | undefined) => {
+        const asset = value ? replacements.get(value) : undefined;
+        return asset ? assetReference(asset.id) : value;
+      };
+      batchStoreUpdates(() => {
+        sceneTableStore.update(current => ({
+          ...current, assets: { ...current.assets, ...Object.fromEntries([...replacements.values()].map(asset => [asset.id, asset])) }
+        }));
+        gameStore.update(current => ({
+          ...current, handouts: current.handouts.map(item => ({ ...item, imageUrl: ref(item.imageUrl) }))
+        }));
+        feedStore.update(current => current.map(item => item.type === 'handout'
+          ? { ...item, handout: { ...item.handout, imageUrl: ref(item.handout.imageUrl) } }
+          : item));
+      });
+      return true;
+    } catch (error) {
+      // No reference was published on a failed migration. Don't delete assets
+      // already registered in the catalog (which other games may reference).
+      for (const id of created) {
+        if (!sceneTableStore.get().assets[id]) await this.deleteBlob(id).catch(() => undefined);
+      }
+      throw error;
+    }
+  }
+
   async normalizeEmbeddedSceneAssets(): Promise<boolean> {
     if (!this.blobStore) return false;
+    const handoutsChanged = await this.normalizeEmbeddedHandoutAssets();
     const state = sceneTableStore.get();
     const assets = { ...state.assets };
     const scenes = { ...state.scenes };
@@ -156,7 +216,7 @@ export class AssetService {
       }
     }
 
-    if (!changed) return false;
+    if (!changed) return handoutsChanged;
     sceneTableStore.update((current) => ({
       ...current,
       assets: {
