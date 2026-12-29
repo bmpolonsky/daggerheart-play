@@ -514,13 +514,9 @@ export class P2PSessionService {
       }
       this.patchSession({ lastRequestAt: nowIso(), message: 'Получена заявка игрока.' });
     }));
-    this.subscriptions.add(this.syncService.subscribeFeedEntries((entry) => {
-      if (entry.type !== 'message') {
-        this.patchSession({ lastRequestAt: nowIso(), message: 'Событие игрока отклонено.' });
-        return;
-      }
-      this.feedService.receiveRemote(entry);
-      this.patchSession({ lastRequestAt: nowIso(), message: 'Получено сообщение игрока.' });
+    this.subscriptions.add(this.syncService.subscribeFeedEntries((entry, _event, context) => {
+      const accepted = this.acceptPlayerChatMessage(entry, remotePeerContext(context));
+      this.patchSession({ lastRequestAt: nowIso(), message: accepted ? 'Получено сообщение игрока.' : 'Событие игрока отклонено.' });
     }));
     this.subscriptions.add(this.syncService.subscribePlayerTokenMoves((move, _event, context) => {
       if (transport.sessionMode() === 'roomstep') {
@@ -1751,6 +1747,26 @@ export class P2PSessionService {
       }
       await this.publishPlayerFeedEntry(entry);
     }
+  }
+
+  private acceptPlayerChatMessage(entry: FeedEntry, peerContext?: RemotePeerContext): boolean {
+    if (entry.type !== 'message' || !this.isCurrentRoomPlayerSource(peerContext)
+      || typeof entry.id !== 'string' || !entry.id || entry.id.length > 200
+      || typeof entry.body !== 'string' || !entry.body.trim()) return false;
+    // The client ID reconciles the optimistic local message, but never grants
+    // permission to replace any existing GM or another player's feed event.
+    if (this.feedService.feed$.get().some(item => item.id === entry.id)) return false;
+    const seats = Object.values(this.sceneTableService.sceneTable$.get().participants)
+      .filter(seat => seat.role === 'player' && seat.peerId === peerContext!.logicalPeerId);
+    const seat = seats.find(item => item.id === entry.participantId) ?? seats[0];
+    const heroes = (seat?.actorIds ?? []).map(id => charactersStore.get().entities[id]).filter(Boolean);
+    const actor = heroes.find(hero => hero.name === entry.authorName) ?? heroes[0];
+    const authorName = actor?.name || seat?.name || 'Игрок';
+    this.feedService.append({
+      id: entry.id, type: 'message', createdAt: nowIso(), visibility: 'public', publication: 'public',
+      participantId: seat?.id, authorName, title: authorName, body: entry.body
+    });
+    return true;
   }
 
   private async publishPlayerFeedEntry(entry: FeedEntry): Promise<void> {

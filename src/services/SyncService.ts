@@ -346,7 +346,7 @@ export class SyncService {
     return this.publishChannel(syncChannels.feed, entry);
   }
 
-  subscribeFeedEntries(listener: (entry: FeedEntry, event: SyncEvent) => void): () => void {
+  subscribeFeedEntries(listener: (entry: FeedEntry, event: SyncEvent, context?: SyncEventContext) => void): () => void {
     return this.subscribeChannel(syncChannels.feed, listener);
   }
 
