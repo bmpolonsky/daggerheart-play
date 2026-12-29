@@ -287,14 +287,16 @@
 }
 
 @media(min-width:1001px) {
-  .full .nav header button { position:absolute; top:clamp(16px,3dvh,32px); right:var(--dh-workspace-pad); z-index:2; }
-  .full :global(.cinematic-builder-stage) { padding-right:56px; }
   .full .nav header { min-height:40px; }
   .full .nav footer { min-height:68px; }
-}
-@media(min-width:1001px) and (max-height:510px) {
-  .full .nav header button { top:4px; }
-  .full :global(.cinematic-builder-panel) { padding-right:calc(var(--dh-workspace-pad) + 44px); }
+  /* Keep the work area centered at its usual width, but carry the
+     header actions through the extra margin on very wide monitors. */
+  .full :global(.cinematic-builder-panel) {
+    --side-room:max(0px, (100vw - var(--dh-workspace-rail) - 1540px) / 2);
+    max-width:none;
+    padding-inline:calc(var(--dh-workspace-pad) + var(--side-room));
+  }
+  .full :global(.cinematic-builder-stage) { margin-right:calc(-1 * var(--side-room)); }
 }
 @media(max-width:1000px) and (min-height:511px) {
   .full .nav footer { min-height:36px; }

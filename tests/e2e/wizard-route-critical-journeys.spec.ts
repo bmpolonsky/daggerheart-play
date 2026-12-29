@@ -17,8 +17,25 @@ for (const [width, height] of [[1440, 900], [390, 844], [320, 568]]) {
     const wizard = await localWizard(page);
     const close = wizard.getByRole('button', { name: 'Закрыть', exact: true });
     const start = page.getByRole('button', { name: 'Создать персонажа', exact: true }).last();
-    await expect(close).toBeVisible();
+    await expect(close).toHaveCount(1);
+    await expect(close).toBeInViewport({ ratio: 1 });
     expect((await close.boundingBox())!.x).toBeGreaterThan(width - 120);
+    if (width === 1440) {
+      for (const viewport of [1440, 2048, 390, 1440]) {
+        await page.setViewportSize({ width: viewport, height });
+        const header = wizard.getByLabel(viewport === 390 ? 'Шаги создания' : 'Сводка героя', { exact: true }).first();
+        await expect(header.getByRole('button', { name: 'Закрыть', exact: true })).toBeVisible();
+        await expect(close).toHaveCount(1);
+        if (viewport === 390) continue;
+        const button = (await close.boundingBox())!;
+        const random = (await wizard.getByRole('button', { name: 'Случайный герой' }).boundingBox())!;
+        const gap = button.x - random.x - random.width;
+        expect(gap).toBeGreaterThan(0);
+        expect(gap).toBeLessThanOrEqual(20);
+        expect(viewport - button.x - button.width).toBeLessThanOrEqual(44);
+        expect(Math.abs(button.y + button.height / 2 - random.y - random.height / 2)).toBeLessThan(1);
+      }
+    }
     await selectWorkspaceOption(wizard, 'Шаги создания', 'Личность');
     const name = wizard.getByRole('textbox', { name: 'Имя', exact: true });
     await name.fill('Северная заря');

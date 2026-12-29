@@ -9,11 +9,15 @@ const icons = {
   choices: ListChecks, details: SlidersHorizontal, review: ClipboardCheck
 };
 
+export function HeroClose({ onClose, level = false }: { onClose: () => void; level?: boolean }) {
+  return <IconButton size="action" variant="ghost" aria-label="Закрыть" title={level ? 'Закрыть повышение уровня' : 'Закрыть создание героя'} onClick={onClose}><X size={19} /></IconButton>;
+}
+
 export function HeroSteps<T extends keyof typeof icons>({ steps, current, onStep, onClose, onReset, status, error, issues = [], level = false }: {
   steps: readonly { id: T; label: string }[];
   current: T;
   onStep: (step: T) => void;
-  onClose: () => void;
+  onClose?: () => void;
   onReset: () => void;
   status: string;
   error: boolean;
@@ -27,7 +31,7 @@ export function HeroSteps<T extends keyof typeof icons>({ steps, current, onStep
   return <nav className={styles.nav} aria-label={label}>
     <header>
       <h2>{title}</h2>
-      <IconButton size="action" variant="ghost" aria-label="Закрыть" title={level ? 'Закрыть повышение уровня' : 'Закрыть создание героя'} onClick={onClose}><X size={19} /></IconButton>
+      {onClose && <HeroClose onClose={onClose} level={level} />}
     </header>
     <div className={styles.progress}>Шаг {index + 1} из {steps.length}</div>
     <WorkspaceNav className={styles.rail} label={label} active={current} variant="rail" items={steps.map(({id, label}, i) => {

@@ -26,7 +26,7 @@ import { Notice } from '../components/common/Notice';
 import { ImageFilePicker } from '../components/common/ImageFilePicker';
 import { RichChoicePicker } from '../components/common/RichChoicePicker';
 import { ConfirmDialog, SearchField } from '../components/common';
-import { HeroSteps } from './builder/HeroSteps';
+import { HeroClose, HeroSteps } from './builder/HeroSteps';
 import { builderIssueStep } from './builder/summaryPresentation';
 import styles from './builder/HeroWorkspace.module.css';
 import type { BuilderStep } from '../../domain/characterBuilder/flow';
@@ -40,6 +40,8 @@ import { StartingGear, type GearSlot } from './builder/StartingGear';
 import { builderTraitValue, domainLabel, initials } from './builder/formatting';
 import { BUILDER_TRAIT_IDS } from './builder/traits';
 import { useCharacterBuilder } from './useCharacterBuilder';
+
+const wideHeaderQuery = '(min-width: 1001px)';
 
 export function CharacterBuilderModal({
   draftKey,
@@ -62,6 +64,15 @@ export function CharacterBuilderModal({
   onCancel: () => void;
   onCreate: (input: Partial<Character> & { className?: DaggerheartClass }, form: string) => void | boolean | 'queued';
 }) {
+  // The narrow step rail is already the top bar. Render a single close
+  // control in the visible header, in the same order as the other actions.
+  const [wideHeader, setWideHeader] = useState(() => typeof window !== 'undefined' && window.matchMedia(wideHeaderQuery).matches);
+  useLayoutEffect(() => {
+    const wide = window.matchMedia(wideHeaderQuery);
+    const sync = () => setWideHeader(wide.matches);
+    wide.addEventListener('change', sync);
+    return () => wide.removeEventListener('change', sync);
+  }, []);
   const builder = useCharacterBuilder({ draftKey, content, classes, equipment, includePlaytest });
   const { step, steps, fields, options, result: builderResult, selections, handlers } = builder;
   const selectedAncestry = selections.ancestry;
@@ -183,7 +194,7 @@ export function CharacterBuilderModal({
 
   return (
     <Dialog aria-label="Новый герой" className={`cinematic-builder ${styles.shell} ${styles.full} ${step === 'ancestry' ? ancestryStyles.ancestryWizard : step === 'traits' ? traitStyles.traitsWizard : ''}`} onClose={reading ? closeDetail : close}>
-        <HeroSteps current={step} steps={steps} onStep={navigate} onClose={close}
+        <HeroSteps current={step} steps={steps} onStep={navigate} onClose={wideHeader ? undefined : close}
           issues={blockingIssues.map(issue => builderIssueStep(issue.id))}
           error={builder.saved.error || !!blocked} status={builder.saved.error ? builder.saved.status : blocked || builder.saved.status}
           onReset={() => { setReading(''); setQuery(''); setHiddenChoicePreviewKey(''); setFromSummary(false); builder.reset(); }} />
@@ -215,6 +226,7 @@ export function CharacterBuilderModal({
             <Button className={styles.random} variant="secondary" aria-label="Случайный герой" title="Случайный герой" iconBefore={<Sparkles size={16} aria-hidden="true" />} onClick={quickStart}>
               <span>Случайный герой</span>
             </Button>
+            {wideHeader && <HeroClose onClose={close} />}
           </header>
 
           <div ref={workspace} key={step} className={`cinematic-builder-workspace ${reading ? styles.reading : styles.listFirst} ${visibleChoicePreview ? 'dh-has-choice-detail' : ''}`} role="region" aria-label="Выборы создания героя">
