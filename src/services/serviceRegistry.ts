@@ -146,6 +146,7 @@ export function startWorldServices() {
 async function loadWorld() {
   persistenceService.start();
   await persistenceService.whenReady();
+  if (persistenceService.blockedRead$.get()) return;
   localWorldBackupService.start();
   sceneTableService.pruneOrphanTokens(characterService.characters$.get(), encounterService.encounter$.get());
   contentService.ensureLoaded();

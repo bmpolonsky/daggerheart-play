@@ -9,6 +9,7 @@ import type { ContentCollectionKey } from '../domain/content/types';
 import { playerLobbyPath, localPlayerMode, appBasePath, currentRoutePathname, isCompendiumPath, routeNavigation, type NavigableRouteId, type RouteId } from './routing';
 import { lazyRoute } from './lazyRoute';
 import { RoleEntry } from '../ui/lobby/RoleEntry';
+import { LibraryRecovery } from '../ui/worlds/LibraryRecovery';
 
 const PlayerViewApp = lazyRoute(async () => {
   const { PlayerViewApp } = await import('../ui/vtt/PlayerViewApp');
@@ -47,6 +48,7 @@ export function AppRouteRenderer({ activeLocation, activeRoute, onNavigateRoute 
   // them, including on browser Back. A fresh entry boot reads the local world.
   const path = currentRoutePathname();
   const finished = useStream(p2pSessionService.finishedPlayer$);
+  const blocked = useStream(persistenceService.blockedRead$);
   const showFinish = path === playerLobbyPath && finished !== null;
   const reboot = localPlayerMode !== (activeRoute === 'local-player')
     || (finished !== null && !showFinish)
@@ -62,6 +64,7 @@ export function AppRouteRenderer({ activeLocation, activeRoute, onNavigateRoute 
   }, [reboot, collection]);
   if (reboot) return <RouteFallback />;
   if (showFinish) return <PlayerRoomFinished hero={finished.hero} />;
+  if (blocked && !reference && (activeRoute === 'entry' || activeRoute === 'game' || activeRoute === 'game-images')) return <LibraryRecovery />;
   if (reference) {
     const select = (key: ContentCollectionKey, slug?: string | null) => {
       window.location.hash = buildRoutedPlayerViewLocation('gm', {

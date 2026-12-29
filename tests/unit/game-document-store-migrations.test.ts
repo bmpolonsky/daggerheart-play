@@ -346,6 +346,7 @@ for (const damage of ['inactive game', 'future format'] as const) test(`unreadab
   const original = structuredClone(value);
   const preWrites = writes;
   await assert.rejects(store.load());
+  assert.deepEqual(await store.readRawLibrary(), original);
   await assert.rejects(store.save(document('New world'), null));
   assert.equal(writes, preWrites);
   assert.deepEqual(value, original);

@@ -48,6 +48,7 @@ export type CheckImportedAssets = () => Promise<void>;
 
 export interface GameDocumentStore {
   load(): Promise<GameDocument | PersistedState | null>;
+  readRawLibrary?(): Promise<unknown>;
   /** Expected is the original load() result; guarded autosaves must recheck it
    * under the same library lock as the write. Imports omit it intentionally. */
   save(document: GameDocument, expected?: GameDocument | null, checkAssets?: CheckImportedAssets): Promise<void>;
@@ -180,6 +181,11 @@ export class BrowserGameDocumentStore implements GameDocumentStore {
   private loadedContexts = new WeakMap<GameDocument, string>();
 
   constructor(private readonly store: KeyValueDocumentStore, private readonly indexedDb: IDBFactory | undefined) {}
+
+  /** Read-only recovery, deliberately bypassing migration and validation. */
+  async readRawLibrary(): Promise<unknown> {
+    return this.store.get<unknown>(GAME_DOCUMENT_STORAGE.key);
+  }
 
   async load(): Promise<GameDocument | null> {
     const library = await this.loadLibrary(true);

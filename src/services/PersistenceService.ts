@@ -59,6 +59,8 @@ export class PersistenceService {
   readonly recoveryDrafts$ = this.recoveryDraftsStore.toStream();
   private saveError = new Store('');
   readonly saveError$ = this.saveError.toStream();
+  private blockedRead = new Store(false);
+  readonly blockedRead$ = this.blockedRead.toStream();
   private recoveryOperations = new Map<string, Promise<boolean>>();
   private started = false;
   private remotePlayer = false;
@@ -158,6 +160,14 @@ export class PersistenceService {
 
   whenReady(): Promise<void> {
     return this.readyPromise;
+  }
+
+  async rawLibraryRecoveryJson(): Promise<string> {
+    if (!this.hydrationError || this.remotePlayer || !this.documentStore?.readRawLibrary)
+      throw new Error('Исходная библиотека недоступна.');
+    const value = await this.documentStore.readRawLibrary();
+    if (value == null) throw new Error('Исходная запись недоступна. Не очищайте данные браузера.');
+    return JSON.stringify(value, null, 2);
   }
 
   hasUnsavedChanges(): boolean {
@@ -679,7 +689,8 @@ export class PersistenceService {
       recordTechnicalEvent({ area: 'persistence', operation: 'read', phase: 'failed', errorCode: persistenceErrorCode(error), durationMs: Math.max(0, Date.now() - startedAt) });
       reportOperationalError(error, { area: 'persistence', operation: 'hydrate-indexed-db' });
       // Never autosave an uninitialized workspace over an unreadable world.
-      this.hydrationError = new Error('Не удалось прочитать миры. Запись отключена. Скачайте изменения и перезагрузите страницу.');
+      this.hydrationError = new Error('Не удалось прочитать миры. Запись отключена.');
+      this.blockedRead.set(true);
       this.setPersistError(this.hydrationError);
       console.warn('Failed to hydrate Daggerheart state from IndexedDB.', error);
       return false;

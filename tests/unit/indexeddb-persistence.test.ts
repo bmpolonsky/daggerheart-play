@@ -558,6 +558,9 @@ test('failed initialization cannot replace a damaged library or overwrite a reco
     await assert.rejects(store.create(JSON.parse(importExportService.exportGameJson(false))));
     service.start();
     await service.whenReady();
+    assert.equal(service.blockedRead$.get(), true);
+    assert.deepEqual(JSON.parse(await service.rawLibraryRecoveryJson()), { kind: 'unreadable' });
+    assert.equal(writes, 0);
     damaged = false;
     service.persistNow();
     await assert.rejects(service.flushPersistNow(), /Запись отключена/);
