@@ -1,4 +1,4 @@
-import { withAssetLock } from '../core/persistence/assetLifetime';
+import { canShareArchiveAssets, withAssetLock } from '../core/persistence/assetLifetime';
 import { sceneResourceIssues } from '../domain/game/sceneResources';
 import { fingerprint, forkSource } from '../domain/game/worldComparison';
 import { readBardLibrary } from '../domain/audio/bardLibrary';
@@ -20,7 +20,7 @@ import type { MapAsset } from '../domain/tabletop/types';
 import type { PersistedState } from '../domain/rules/types';
 import type { AssetService } from './AssetService';
 import type { PersistenceService } from './PersistenceService';
-import { isWorldArchiveDocument, type WorldArchiveDocument } from '../core/persistence/gameDocumentStore';
+import { isWorldArchiveDocument, type CheckImportedAssets, type WorldArchiveDocument } from '../core/persistence/gameDocumentStore';
 import { createId } from '../core/utils/id';
 import { remapAssetReferences } from '../domain/game/assetReferences';
 
@@ -82,8 +82,8 @@ export class ImportExportService {
     if (!worldResult.ok && worldResult.invalidArchive) return { ok: false, message: worldResult.message };
     if (worldResult.ok) {
       if (options.expectedKind === 'game') return { ok: false, message: 'Выбран архив мира. Используйте «Импорт мира».' };
-      await this.withArchiveAssets(worldResult.document.world.shared.assets, worldResult.entries, async ids => {
-        await this.persistenceService.importWorldDocument(forkWorldForImport(worldResult.document, ids));
+      await this.withArchiveAssets(worldResult.document.world.shared.assets, worldResult.entries, async (ids, check) => {
+        await this.persistenceService.importWorldDocument(forkWorldForImport(worldResult.document, ids), check);
       });
       return { ok: true };
     }
@@ -249,23 +249,25 @@ export class ImportExportService {
     const files = document.files['resources/assets.json'];
     const assets = Object.fromEntries(files.map(asset => [asset.id, asset]));
     if (Object.keys(assets).length !== files.length) throw new Error('Повторяется идентификатор файла.');
-    await this.withArchiveAssets(assets, entries, async ids => {
+    await this.withArchiveAssets(assets, entries, async (ids, check) => {
       const fork = !!(options.regenerateGameId || options.gameAsNewWorld);
       const next = fork || Object.keys(ids).some(key => key !== ids[key])
         ? forkGameForImport(document, ids, fork, options.forkNameSuffix ?? '') : document;
-      if (options.gameAsNewWorld) await this.persistenceService.importGameAsWorldDocument(next);
-      else await this.persistenceService.importGameDocument(next, options);
+      if (options.gameAsNewWorld) await this.persistenceService.importGameAsWorldDocument(next, check);
+      else await this.persistenceService.importGameDocument(next, options, check);
     });
   }
 
   private async withArchiveAssets(assets: Record<string, MapAsset>, entries: ZipEntry[],
-    commit: (ids: Record<string, string>) => Promise<void>) {
+    commit: (ids: Record<string, string>, check?: CheckImportedAssets) => Promise<void>) {
     const files = new Map(entries.map(entry => [entry.path, entry.bytes]));
     assertCompleteAssetImport(Object.values(assets), entries, {});
     const created: string[] = [];
     const ids: Record<string, string> = Object.create(null);
     try {
       await withAssetLock(async () => {
+        const shared = new Map<string, Uint8Array>();
+        const isolate = !await canShareArchiveAssets();
         for (const [id, asset] of Object.entries(assets)) {
           if (!id || id !== asset.id || Object.hasOwn(Object.prototype, id)) throw new Error('Некорректный идентификатор файла.');
           ids[id] = id;
@@ -274,7 +276,10 @@ export class ImportExportService {
           const bytes = files.get(assetResourcePath(asset));
           if (!bytes?.length) throw new Error('Отсутствует файл ' + asset.name);
           const blob = new Blob([bytesToBlobPart(bytes)], { type: asset.mimeType || 'application/octet-stream' });
-          let status = await this.assetService.stageArchiveFile(id, blob);
+          // Fall back to pre-sharing import semantics for mixed or unknown clients.
+          if (isolate) ids[id] = createId('asset');
+          let status = await this.assetService.stageArchiveFile(ids[id], blob);
+          if (isolate && status !== 'created') throw new Error('Конфликт идентификаторов файлов.');
           if (status === 'conflict') {
             // Re-importing the same divergent branch should reuse its first
             // remap. Still compare bytes, even on a matching derived key.
@@ -288,8 +293,18 @@ export class ImportExportService {
             }
           }
           if (status === 'created') created.push(ids[id]);
+          else shared.set(ids[id], bytes);
         }
-        await commit(ids);
+        await commit(ids, !shared.size ? undefined : async () => {
+          for (const [id, bytes] of shared) {
+            if (!await this.assetService?.matchesStoredFile(id, bytes)) {
+              throw new Error('Файл изменён или удалён во время импорта. Откройте архив заново.');
+            }
+          }
+          if (!await canShareArchiveAssets()) {
+            throw new Error('Открылась вкладка предыдущей версии. Обновите её и повторите импорт.');
+          }
+        });
       });
     } catch (error) {
       // The document may already have committed even when a later refresh

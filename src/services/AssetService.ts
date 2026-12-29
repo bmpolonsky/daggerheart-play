@@ -191,6 +191,11 @@ export class AssetService {
     }));
   }
 
+  async matchesStoredFile(id: string, bytes: Uint8Array) {
+    const stored = await this.getBlob(id);
+    return !!stored && sameBytes(stored, bytes);
+  }
+
   // Caller holds the import lock until both the blobs and document commit.
   async stageArchiveFile(id: string, blob: Blob): Promise<'created' | 'existing' | 'conflict'> {
     const existing = await this.getBlob(id);
@@ -270,12 +275,13 @@ function base64ToBytes(base64: string): Uint8Array {
   return bytes;
 }
 
-async function sameBytes(a: Blob, b: Blob, current?: () => boolean) {
-  if (a.size !== b.size) return false;
+async function sameBytes(a: Blob, b: Blob | Uint8Array, current?: () => boolean) {
+  if (a.size !== (b instanceof Blob ? b.size : b.length)) return false;
   const step = 1024 * 1024;
   for (let at = 0; at < a.size; at += step) {
     if (current && !current()) throw Error('Импорт отменён');
-    const [left, right] = await Promise.all([a, b].map(async f => new Uint8Array(await f.slice(at, at + step).arrayBuffer())));
+    const chunk = async (f: Blob) => new Uint8Array(await f.slice(at, at + step).arrayBuffer());
+    const [left, right] = await Promise.all([chunk(a), b instanceof Blob ? chunk(b) : b.subarray(at, at + step)]);
     if (!left.every((byte, i) => byte === right[i])) return false;
   }
   return true;

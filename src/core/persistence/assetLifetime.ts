@@ -12,6 +12,23 @@ export function markOpenWorkspace() {
   void navigator.locks.request(client, { mode: 'shared' }, () => new Promise<void>(() => {})).catch(() => {});
 }
 
+// 0d70278 takes this lock before reading the world library, but does not
+// participate in the asset lock. Its delete can race a staged import.
+const legacyOwner = 'daggerheart-play:recovery-owner:';
+function legacyOpen(snapshot: LockManagerSnapshot) {
+  return [...(snapshot.held ?? []), ...(snapshot.pending ?? [])].some(lock => lock.name?.startsWith(legacyOwner));
+}
+
+export async function canShareArchiveAssets(): Promise<boolean> {
+  if (typeof window === 'undefined') return true;
+  try {
+    // The old client skips its ownership lock if localStorage is blocked.
+    if (!window.localStorage) return false;
+    const snapshot = await navigator.locks.query();
+    return !!snapshot.held?.some(lock => lock.name === client) && !legacyOpen(snapshot);
+  } catch { return false; }
+}
+
 // Lock order: file import / collection, then the existing library lock.
 // Ordinary autosaves never need to wait for large archives to be read.
 export async function withAssetLock<T>(work: () => Promise<T>): Promise<T> {
@@ -83,8 +100,8 @@ export async function collectOrphans(candidates: string[], remove: (id: string) 
   if (!candidates.length || typeof navigator === 'undefined' || !navigator.locks?.query) return;
   try {
     await withAssetLock(() => withWorldLibraryLock(async () => {
-      const { held } = await navigator.locks.query();
-      if (held?.filter(lock => lock.name === client).length !== 1) return;
+      const snapshot = await navigator.locks.query();
+      if (legacyOpen(snapshot) || snapshot.held?.filter(lock => lock.name === client).length !== 1) return;
       for (const id of await unreferenced(candidates)) await remove(id);
     }));
   } catch { /* A successful unlink must never trigger a destructive fallback. */ }

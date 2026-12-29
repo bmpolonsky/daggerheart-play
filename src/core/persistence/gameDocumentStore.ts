@@ -44,24 +44,26 @@ export interface StoredWorldSummary {
   games: StoredGameSummary[];
 }
 
+export type CheckImportedAssets = () => Promise<void>;
+
 export interface GameDocumentStore {
   load(): Promise<GameDocument | PersistedState | null>;
   /** Expected is the original load() result; guarded autosaves must recheck it
    * under the same library lock as the write. Imports omit it intentionally. */
-  save(document: GameDocument, expected?: GameDocument | null): Promise<void>;
+  save(document: GameDocument, expected?: GameDocument | null, checkAssets?: CheckImportedAssets): Promise<void>;
   delete(): Promise<void>;
   list(): Promise<StoredGameSummary[]>;
-  create(document: GameDocument): Promise<string>;
+  create(document: GameDocument, checkAssets?: CheckImportedAssets): Promise<string>;
   remove(id: string, replacement?: GameDocument): Promise<GameDocument | PersistedState | null>;
   setActive(id: string): Promise<GameDocument | PersistedState | null>;
   listWorlds(): Promise<StoredWorldSummary[]>;
-  createWorld(document: GameDocument, name?: string): Promise<string>;
+  createWorld(document: GameDocument, name?: string, checkAssets?: CheckImportedAssets): Promise<string>;
   renameWorld(id: string, name: string): Promise<boolean>;
   renameInactiveGame(worldId: string, id: string, name: string): Promise<boolean>;
   removeWorld(id: string, replacement?: GameDocument): Promise<GameDocument | PersistedState | null>;
   setActiveWorld(id: string): Promise<GameDocument | PersistedState | null>;
   exportWorld(id?: string): Promise<WorldArchiveDocument | null>;
-  importWorld(document: WorldArchiveDocument): Promise<string>;
+  importWorld(document: WorldArchiveDocument, checkAssets?: CheckImportedAssets): Promise<string>;
   subscribe(listener: (document: GameDocument | PersistedState | null) => void): () => void;
 }
 
@@ -186,7 +188,7 @@ export class BrowserGameDocumentStore implements GameDocumentStore {
     return document;
   }
 
-  async save(document: GameDocument, expected?: GameDocument | null): Promise<void> {
+  async save(document: GameDocument, expected?: GameDocument | null, checkAssets?: CheckImportedAssets): Promise<void> {
     await this.mutateLibrary((library) => {
       if (expected !== undefined) {
         const current = activeDocument(library);
@@ -209,7 +211,7 @@ export class BrowserGameDocumentStore implements GameDocumentStore {
         }
       }
       return { library: next, result: undefined };
-    });
+    }, checkAssets);
   }
 
   async delete(): Promise<void> {
@@ -235,7 +237,7 @@ export class BrowserGameDocumentStore implements GameDocumentStore {
     });
   }
 
-  async create(document: GameDocument): Promise<string> {
+  async create(document: GameDocument, checkAssets?: CheckImportedAssets): Promise<string> {
     return await this.mutateLibrary((library) => {
       const world = activeWorld(library);
       if (!world) {
@@ -247,7 +249,7 @@ export class BrowserGameDocumentStore implements GameDocumentStore {
       }
       const id = createId('game');
       return { library: updateWorld(library, upsertGame(world, document, id, true, true)), result: id };
-    });
+    }, checkAssets);
   }
 
   async remove(id: string, replacement?: GameDocument): Promise<GameDocument | null> {
@@ -292,7 +294,7 @@ export class BrowserGameDocumentStore implements GameDocumentStore {
     });
   }
 
-  async createWorld(document: GameDocument, name?: string): Promise<string> {
+  async createWorld(document: GameDocument, name?: string, checkAssets?: CheckImportedAssets): Promise<string> {
     return await this.mutateLibrary((library) => {
       const world = worldFromGameDocument(document, name);
       return { library: {
@@ -301,7 +303,7 @@ export class BrowserGameDocumentStore implements GameDocumentStore {
         order: [world.id, ...library.order],
         worlds: { ...library.worlds, [world.id]: world }
       }, result: world.id };
-    });
+    }, checkAssets);
   }
 
   async renameWorld(id: string, name: string): Promise<boolean> {
@@ -366,7 +368,7 @@ export class BrowserGameDocumentStore implements GameDocumentStore {
     return world ? { kind: 'daggerheart-play:world-archive', version: 1, exportedAt: new Date().toISOString(), world } : null;
   }
 
-  async importWorld(document: WorldArchiveDocument): Promise<string> {
+  async importWorld(document: WorldArchiveDocument, checkAssets?: CheckImportedAssets): Promise<string> {
     if (!isWorldArchiveDocument(document)) throw new Error('Invalid world archive document.');
     return await this.mutateLibrary((library) => {
       const id = createId('world');
@@ -376,7 +378,7 @@ export class BrowserGameDocumentStore implements GameDocumentStore {
         library: { ...library, activeWorldId: id, order: [id, ...library.order], worlds: { ...library.worlds, [id]: world } },
         result: id
       };
-    });
+    }, checkAssets);
   }
 
   subscribe(listener: (document: GameDocument | null) => void): () => void {
@@ -424,10 +426,14 @@ export class BrowserGameDocumentStore implements GameDocumentStore {
     await this.store.put(GAME_DOCUMENT_STORAGE.key, library);
   }
 
-  private async mutateLibrary<T>(mutate: (library: WorldLibraryDocument) => { library: WorldLibraryDocument | null; result: T }): Promise<T> {
+  private async mutateLibrary<T>(mutate: (library: WorldLibraryDocument) => { library: WorldLibraryDocument | null; result: T }, checkAssets?: CheckImportedAssets): Promise<T> {
     return await withWorldLibraryLock(async () => {
       const mutation = mutate(await this.loadLibrary(true));
-      if (mutation.library) await this.saveLibrary(mutation.library);
+      if (mutation.library) {
+        // Recheck after waiting for any old writer, just before publishing references.
+        if (checkAssets) await checkAssets();
+        await this.saveLibrary(mutation.library);
+      }
       return mutation.result;
     });
   }

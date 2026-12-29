@@ -5,6 +5,7 @@ import {
   storedGameDocument,
   GameDocumentConflictError,
   type GameDocumentStore,
+  type CheckImportedAssets,
   type StoredGameSummary,
   type StoredWorldSummary,
   type WorldArchiveDocument,
@@ -322,7 +323,7 @@ export class PersistenceService {
     return renamed;
   }
 
-  async importGameDocument(document: GameDocument, options: { asNewGame?: boolean } = {}): Promise<void> {
+  async importGameDocument(document: GameDocument, options: { asNewGame?: boolean } = {}, checkAssets?: CheckImportedAssets): Promise<void> {
     await this.flushPersistNow();
     if (!this.documentStore || typeof window === 'undefined' || this.remotePlayer) {
       applyBrowserCustomContent(gameDocumentCustomContent(document));
@@ -332,8 +333,8 @@ export class PersistenceService {
 
     this.isApplyingStoredDocument = true;
     try {
-      if (options.asNewGame) await this.documentStore.create(document);
-      else await this.documentStore.save(document);
+      if (options.asNewGame) await this.documentStore.create(document, checkAssets);
+      else await this.documentStore.save(document, undefined, checkAssets);
       const storedDocument = storedDocumentToGameDocument(await this.documentStore.load());
       const appliedDocument = storedDocument ?? document;
       applyBrowserCustomContent(gameDocumentCustomContent(appliedDocument));
@@ -344,7 +345,7 @@ export class PersistenceService {
     }
   }
 
-  async importGameAsWorldDocument(document: GameDocument): Promise<void> {
+  async importGameAsWorldDocument(document: GameDocument, checkAssets?: CheckImportedAssets): Promise<void> {
     await this.flushPersistNow();
     if (!this.documentStore || typeof window === 'undefined' || this.remotePlayer) {
       await this.importGameDocument(document);
@@ -352,7 +353,7 @@ export class PersistenceService {
     }
     this.isApplyingStoredDocument = true;
     try {
-      await this.documentStore.createWorld(document, document.manifest.name);
+      await this.documentStore.createWorld(document, document.manifest.name, checkAssets);
       applyBrowserCustomContent(gameDocumentCustomContent(document));
       this.applyStoredDocument(document);
       await this.refreshStoredWorlds();
@@ -419,7 +420,7 @@ export class PersistenceService {
     return true;
   }
 
-  async importWorldDocument(document: WorldArchiveDocument): Promise<void> {
+  async importWorldDocument(document: WorldArchiveDocument, checkAssets?: CheckImportedAssets): Promise<void> {
     await this.flushPersistNow();
     if (!this.documentStore || typeof window === 'undefined' || this.remotePlayer) {
       const activeGameId = document.world.activeGameId;
@@ -437,7 +438,7 @@ export class PersistenceService {
     }
     this.isApplyingStoredDocument = true;
     try {
-      await this.documentStore.importWorld(document);
+      await this.documentStore.importWorld(document, checkAssets);
       const stored = storedDocumentToGameDocument(await this.documentStore.load());
       if (!stored) throw new Error('Imported world has no active game.');
       applyBrowserCustomContent(gameDocumentCustomContent(stored));
