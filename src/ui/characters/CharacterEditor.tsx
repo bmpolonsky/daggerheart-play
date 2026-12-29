@@ -42,7 +42,7 @@ import {
   classFeatureListText,
   classFeatureSheetCards,
   domainCardFromLibrary,
-  featureListText,
+  fullFeatureListText,
   filterBuilderContent,
   isSubclassForClass,
   startingSubclassFeatureSheetCards
@@ -1033,7 +1033,7 @@ function LevelUpPanel({
                       id: subclass.id,
                       title: subclass.name,
                       subtitle: subclass.subtitle,
-                      description: featureListText(subclass, 8),
+                      description: fullFeatureListText(subclass),
                       imageUrl: subclass.imageUrl
                     }))}
                     onChange={setMulticlassSubclassId}

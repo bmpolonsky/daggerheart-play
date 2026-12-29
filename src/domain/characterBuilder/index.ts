@@ -215,24 +215,19 @@ export function firstFeatureText(item: GenericLibraryItem): string {
   return cleanRulesText(text).slice(0, 320);
 }
 
+/** Compact card summaries only; never use this for a full reading panel. */
 export function featureListText(item: GenericLibraryItem, limit = 3): string {
-  const text = libraryItemFeatures(item)
-    .slice(0, Math.max(1, limit))
-    .map((feature) => {
-      const raw = feature as RawFeature;
-      return [
-        typeof raw.name === 'string' ? raw.name : '',
-        typeof raw.main_body === 'string' ? raw.main_body : typeof raw.text === 'string' ? raw.text : ''
-      ].filter(Boolean).join(': ');
-    })
-    .filter(Boolean)
-    .join('\n\n');
-  return cleanRulesText(text).slice(0, 520) || cleanRulesText(item.body).slice(0, 420);
+  const text = formatFeatureList(libraryItemFeatures(item).slice(0, Math.max(1, limit)));
+  return text.slice(0, 520) || cleanRulesText(item.body).slice(0, 420);
 }
 
-export function classFeatureListText(item: LibraryClassItem, limit = 8): string {
+export function fullFeatureListText(item: GenericLibraryItem): string {
+  return formatFeatureList(libraryItemFeatures(item)) || cleanRulesText(item.body);
+}
+
+export function classFeatureListText(item: LibraryClassItem): string {
   const features = Array.isArray(item.raw.features) ? item.raw.features : [];
-  return formatFeatureList(features, limit);
+  return formatFeatureList(features);
 }
 
 function libraryItemFeatures(item: GenericLibraryItem): RawFeature[] {
@@ -242,9 +237,8 @@ function libraryItemFeatures(item: GenericLibraryItem): RawFeature[] {
     .filter((feature): feature is RawFeature => Boolean(feature && typeof feature === 'object'));
 }
 
-function formatFeatureList(features: RawFeature[], limit: number): string {
+function formatFeatureList(features: RawFeature[]): string {
   const text = features
-    .slice(0, Math.max(1, limit))
     .map((feature) => {
       const raw = feature as RawFeature;
       return [
@@ -254,7 +248,7 @@ function formatFeatureList(features: RawFeature[], limit: number): string {
     })
     .filter(Boolean)
     .join('\n\n');
-  return cleanRulesText(text).slice(0, 1_200);
+  return cleanRulesText(text);
 }
 
 export interface CharacterBuilderChoicePreview {
@@ -362,13 +356,13 @@ export function buildCharacterBuilderChoicePreview(input: {
 
 function libraryItemPreview(kicker: string, item?: GenericLibraryItem, facts?: string[]): CharacterBuilderChoicePreview | null {
   if (!item) return null;
-  const features = featureListText(item, 8);
+  const features = fullFeatureListText(item);
   const description = cleanRulesText(item.body);
   return {
     kicker,
     title: item.name,
     subtitle: item.subtitle,
-    body: [description, features].filter(Boolean).join('\n\n'),
+    body: [...new Set([description, features].filter(Boolean))].join('\n\n'),
     imageUrl: item.imageUrl,
     facts
   };

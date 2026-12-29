@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { cleanRulesText } from '../../src/domain/characterBuilder';
+import { cleanLibraryHtmlText } from '../../src/domain/content/libraryPresentation';
 import { openGmGame } from './game-route-helpers';
 import { expectAbove, expectInsideViewport, expectLeftOf, rect } from './layout-helpers';
 import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
@@ -109,6 +111,31 @@ test.describe('character builder composition', () => {
     await selectWorkspaceOption(builder, 'Шаги создания', 'Карты');
     await expect(builder.getByRole('group', { name: 'Шаг: Стартовые карты доменов' })).toContainText('Выберите 3 карты первого уровня');
   });
+
+  for (const width of [1180, 400]) {
+    test(`long class description remains readable to its final feature at ${width}px`, async ({ page, request }) => {
+      await page.setViewportSize({ width, height: 757 });
+      const response = await request.get('/data/classes.json');
+      expect(response.ok()).toBeTruthy();
+      const data = await response.json();
+      const druid = data.data.find((item: { slug: string }) => item.slug === 'druid');
+      expect(druid?.features?.length).toBeGreaterThan(1);
+      const last = druid.features.at(-1);
+      const expected = cleanLibraryHtmlText(cleanRulesText(last.main_body || last.text));
+      expect(expected.length).toBeGreaterThan(10);
+      await openBuilder(page);
+      const builder = page.getByRole('dialog', { name: 'Новый герой' });
+      const close = builder.getByRole('button', { name: 'Закрыть описание' });
+      if (await close.isVisible()) await close.click();
+      await builder.getByRole('button', { name: 'Подробнее о классе «Друид»', exact: true }).click();
+      const detail = builder.getByLabel('Описание выбора').locator('.cinematic-builder-choice-detail-copy');
+      await expect(detail).toBeVisible();
+      const text = await detail.locator('p').textContent();
+      expect(text?.trim().endsWith(expected)).toBeTruthy();
+      await detail.press('End');
+      await expect.poll(() => detail.evaluate(node => Math.abs(node.scrollHeight - node.clientHeight - node.scrollTop))).toBeLessThanOrEqual(2);
+    });
+  }
 
   test('small mobile keeps every wizard choice area usable', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });

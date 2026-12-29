@@ -328,6 +328,41 @@ test('character builder featureListText includes multiple ancestry features', ()
   assert.equal(featureListText(item), 'First: First text\n\nSecond: Second text');
 });
 
+test('full class detail retains long features and their final text', () => {
+  const druid = classItem({
+    slug: 'druid', name: 'Друид', source_slugs: ['core'], domain_slugs: ['arcana', 'sage'],
+    features: [
+      { name: 'Звериная форма', main_body: 'Длинное правило. '.repeat(100) + 'Конец формы.' },
+      { name: 'Касание природы', main_body: 'Следующее свойство полностью.' }
+    ]
+  });
+  const catalog = buildCharacterBuilderCatalog({
+    content: { ancestries: [], communities: [], subclasses: [], domainCards: [] },
+    classes: [druid], equipment: [], className: 'Druid'
+  });
+  const preview = buildCharacterBuilderChoicePreview({ step: 'class', selectedClass: catalog.classOptions[0] });
+  assert.ok(preview);
+  assert.match(preview.body, /Конец формы/);
+  assert.ok(preview.body.endsWith('Следующее свойство полностью.'));
+});
+
+test('full community and subclass details do not inherit compact list limits', () => {
+  const item = genericItem({
+    body: 'Описание',
+    raw: { features: [{ name: 'Первое', main_body: 'Длинное правило. '.repeat(100) + 'Конец первого.' },
+      { name: 'Последнее', main_body: 'Весь текст второго.' }] }
+  });
+  assert.equal(featureListText(item).length, 520);
+  for (const preview of [
+    buildCharacterBuilderChoicePreview({ step: 'community', selectedCommunity: item }),
+    buildCharacterBuilderChoicePreview({ step: 'subclass', selectedSubclass: item })
+  ]) {
+    assert.ok(preview);
+    assert.match(preview.body, /Конец первого/);
+    assert.ok(preview.body.endsWith('Весь текст второго.'));
+  }
+});
+
 test('character builder exposes subclass foundation features and their starting-card effect', () => {
   const subclass = genericItem({
     id: 'school-of-knowledge',
