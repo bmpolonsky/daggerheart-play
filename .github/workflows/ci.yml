@@ -38,5 +38,6 @@ jobs:
           CONTENT_REFRESH_ASSETS: "0"
       - name: Select full Chromium only for diagnostic
         if: matrix.mode == 'full-chromium'
-        run: sed -i "/\.\.\.devices\['Desktop Chrome'\]/a\          , channel: 'chromium'" playwright.config.ts
+        run: |
+          sed -i "/\.\.\.devices\['Desktop Chrome'\]/a\          , channel: 'chromium'" playwright.config.ts
       - run: npx playwright test --project=chromium tests/e2e/recovery-after-close.spec.ts --grep 'committed game survives' --trace off
