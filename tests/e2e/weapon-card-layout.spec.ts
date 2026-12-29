@@ -42,13 +42,18 @@ test('rapier and whip reserve room for stats, rules and macros at the same card 
       await card.click();
       await expect(reader).toHaveAttribute('data-pinned', 'true');
       expect(await paper.boundingBox()).toEqual(box);
-      const overflow = await paper.evaluate((el) => el.scrollHeight - el.clientHeight);
+      expect(await paper.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
       if (width === 320) {
+        // On short screens the artwork and rules scroll together, independently of the controls.
+        const face = paper.locator('..');
+        const overflow = await face.evaluate((el) => el.scrollHeight - el.clientHeight);
         expect(overflow).toBeGreaterThan(0);
         await paper.press('End');
-        await expect.poll(() => paper.evaluate((el) => el.scrollTop)).toBeGreaterThanOrEqual(overflow - 1);
-      } else {
-        expect(overflow).toBe(0);
+        await expect.poll(() => face.evaluate((el) => el.scrollTop)).toBeGreaterThanOrEqual(overflow - 1);
+        await expect(paper.locator('.player-domain-card-macro').last()).toBeInViewport();
+        await expect(reader.getByRole('button', { name: 'Атака', exact: true })).toBeInViewport();
+        await paper.press('Home');
+        await expect.poll(() => face.evaluate((el) => el.scrollTop)).toBe(0);
       }
       const label = reader.getByText('Оружие', { exact: true });
       const close = await button('Закрыть карту').boundingBox();

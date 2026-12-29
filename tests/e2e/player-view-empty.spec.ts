@@ -103,7 +103,11 @@ test.describe('Player View empty state', () => {
 
     await expect(panel).toBeVisible();
     await expect(panel).toContainText('Персонаж не назначен');
-    await expect(panel).toContainText('Создайте героя');
+    // The empty seat initially offers creation only. Wait for the transfer handshake.
+    const choose = panel.getByRole('button', { name: 'Выбрать своего героя', exact: true });
+    await expect(choose).toBeVisible();
+    await expectInsideViewport(page, choose);
+    await expect(panel).toContainText('Создайте нового героя или предложите мастеру готового из этого браузера или файла.');
     await expect(cta).toBeVisible();
     await expectInsideViewport(page, panel);
 
@@ -120,7 +124,11 @@ test.describe('Player View empty state', () => {
 
     await expect(panel).toBeVisible();
     await expect(panel).toContainText('Персонаж не назначен');
-    await expect(panel).toContainText('Создайте героя');
+    // The empty seat initially offers creation only. Wait for the transfer handshake.
+    const choose = panel.getByRole('button', { name: 'Выбрать своего героя', exact: true });
+    await expect(choose).toBeVisible();
+    await expectInsideViewport(page, choose);
+    await expect(panel).toContainText('Создайте нового героя или предложите мастеру готового из этого браузера или файла.');
     await expect(cta).toBeVisible();
     await expectInsideViewport(page, panel);
     await expectInsideViewport(page, cta);
