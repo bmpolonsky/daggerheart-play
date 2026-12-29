@@ -317,3 +317,36 @@ function migrationHandlers() {
     }
   };
 }
+
+for (const damage of ['inactive game', 'future format'] as const) test(`unreadable ${damage} blocks autosave without overwriting any world`, async () => {
+  let value: unknown = null;
+  let writes = 0;
+  const store = new BrowserGameDocumentStore({
+    get: async <T>() => structuredClone(value) as T | null,
+    put: async (_key, next) => { writes++; value = structuredClone(next); },
+    delete: async () => { value = null; },
+    subscribe: () => () => undefined
+  }, undefined);
+  const document = (name: string) => createGameDocument({
+    schemaVersion: 6, game: { ...createGameState(), name },
+    characters: { entities: {}, order: [], selectedId: null, updatedAt: now },
+    encounter: createEncounterState(), rollLog: [], feed: [], ui: createUiState(), sceneTable: createSceneTableState()
+  });
+  for (const name of ['First', 'Second', 'Third']) await store.createWorld(document(name));
+  assert.ok(isWorldLibraryDocument(value));
+  assert.equal(value.order.length, 3);
+  const damaged = structuredClone(value);
+  if (damage === 'inactive game') {
+    const inactive = damaged.worlds[damaged.order[2]];
+    const state = inactive.games[inactive.activeGameId!].state;
+    (state as { feed: unknown }).feed = null;
+  } else (damaged as { version: number }).version++;
+  value = damaged;
+  assert.equal(isWorldLibraryDocument(value), false);
+  const original = structuredClone(value);
+  const preWrites = writes;
+  await assert.rejects(store.load());
+  await assert.rejects(store.save(document('New world'), null));
+  assert.equal(writes, preWrites);
+  assert.deepEqual(value, original);
+});
