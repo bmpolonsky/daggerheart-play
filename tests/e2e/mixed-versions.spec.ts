@@ -7,7 +7,7 @@ import { openGameLibrary, selectWorkspaceOption, waitForStoredMarker } from './t
 import { installDeterministicP2PTransport } from './game-route-helpers';
 
 const legacyPath = process.env.PLAY_LEGACY_DIST;
-test.skip(!legacyPath, 'Set PLAY_LEGACY_DIST to a local build of 0d70278');
+test.skip(!legacyPath, 'Set PLAY_LEGACY_DIST to a local build of 7fbe0f9, 1874fb2 or 0d70278');
 const errorsByContext = new WeakMap<BrowserContext, string[]>();
 test.beforeEach(async ({ context, page }) => {
   const errors: string[] = [];
@@ -25,6 +25,7 @@ async function setup(page: Page, old: boolean) {
   await installDeterministicP2PTransport(page);
   await page.route('**/*', async route => {
     const url = new URL(route.request().url());
+    if (url.protocol === 'blob:' || url.protocol === 'data:') return route.continue();
     if (url.hostname !== '127.0.0.1') return route.abort();
     if (!old) return route.continue();
     const path = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
@@ -92,11 +93,12 @@ async function read(page: Page, id: string) {
     const lib = await get('daggerheart-play-game', 'documents', 'current-game');
     const blob = await get('daggerheart-play-assets', 'assets', id);
     return { worlds: lib.order.map((k: string) => [lib.worlds[k].name, Object.keys(lib.worlds[k].shared.assets)]),
-      exists: !!blob, active: lib.worlds[lib.activeWorldId]?.name, locks: (await navigator.locks.query()).held?.map(l => l.name) };
+      exists: !!blob, active: lib.worlds[lib.activeWorldId]?.name, locks: (await navigator.locks?.query?.())?.held?.map(l => l.name) };
   }, id);
 }
 async function verifyB(p: Page, data: Sample) {
   await p.goto('/');
+  await p.waitForLoadState('networkidle');
   await p.reload();
   console.log('after reload', JSON.stringify(await read(p, data.id)));
   await button(p, 'Мои миры').click();
@@ -121,9 +123,12 @@ async function verifyB(p: Page, data: Sample) {
   }
   await button(p, 'Открыть игру').click();
   await expect(p.locator('[data-vtt-root]')).toBeVisible();
+  await p.waitForLoadState('networkidle');
   await p.reload();
   const lib = await filePanel(p);
   const image = lib.locator('.dh-card').filter({ hasText: 'Pier.webp' }).locator('img');
+  await image.scrollIntoViewIfNeeded();
+  await image.evaluate((el: HTMLImageElement) => el.decode());
   await expect.poll(() => image.evaluate((el: HTMLImageElement) => [el.naturalWidth, el.naturalHeight])).toEqual([97,61]);
 }
 
@@ -137,7 +142,10 @@ test('legacy confirmation after import', async ({ page, context }) => {
   await button(next, 'Миры').click();
   await next.locator('.dh-list-item').filter({ hasText: 'Новый мир' }).getByRole('button', { name: 'Открыть', exact: true }).click();
   await expect.poll(async () => (await read(next, data.id)).active).toBe('Новый мир');
-  console.log('before confirm', JSON.stringify(await read(next,data.id)));
+  const before = await read(next, data.id);
+  expect(before.locks?.some(n => n?.startsWith('daggerheart-play:recovery-owner:'))).toBe(true);
+  expect(before.worlds[0][1][0]).not.toBe(data.id);
+  console.log('before confirm', JSON.stringify(before));
   await button(page, 'Удалить').click();
   await expect(page.getByText('Файл удалён.', { exact: true })).toBeVisible();
   expect((await read(next, data.id)).exists).toBe(false);
@@ -183,6 +191,7 @@ test('a legacy tab appearing during import prevents a shared commit', async ({ p
   const result = await read(next, data.id);
   expect(result.worlds).toHaveLength(1);
   expect(result.exists).toBe(true);
+  await returning.waitForLoadState('networkidle');
   await returning.close();
   await button(next, 'Обновить сравнение').click();
   await button(next, 'Открыть отдельным миром').click();
@@ -257,4 +266,88 @@ test('unknown lock state falls back to independent storage', async ({ page, cont
   expect(result.worlds[0][1][0]).not.toBe(data.id);
   expect(result.exists).toBe(true);
   await verifyB(next, data);
+});
+
+test.describe('without Web Locks', () => {
+  test.beforeEach(async ({ context }) => {
+    await context.addInitScript(() => Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true }));
+  });
+  test('legacy deletion cannot break a new independent import', async ({ page, context }) => {
+    const data = await source(page);
+    await button(page, 'Удалить Pier.webp').click();
+    const next = await context.newPage();
+    await prepare(next, data);
+    await button(next, 'Открыть отдельным миром').click();
+    await expect(next.getByText('Мир импортирован: B.dhworld')).toBeVisible();
+    const state = await read(next, data.id);
+    expect(state.locks).toBeUndefined();
+    expect(state.worlds[0][1][0]).not.toBe(data.id);
+    await button(next, 'Миры').click();
+    await next.locator('.dh-list-item').filter({ hasText: 'Новый мир' }).getByRole('button', { name: 'Открыть', exact: true }).click();
+    await expect.poll(async () => (await read(next, data.id)).active).toBe('Новый мир');
+    await button(page, 'Удалить').click();
+    await expect.poll(async () => (await read(next, data.id)).exists).toBe(false);
+    await verifyB(next, data);
+  });
+  test('an aborted library write is visible and a retry is safe', async ({ page, context }) => {
+    const data = await source(page);
+    const next = await context.newPage();
+    await page.close();
+    await prepare(next, data);
+    await next.evaluate(() => {
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (value, key) {
+        const request = put.call(this, value, key);
+        if (this.transaction.db.name === 'daggerheart-play-game' && value.order?.length === 2) {
+          IDBObjectStore.prototype.put = put;
+          this.transaction.abort();
+        }
+        return request;
+      };
+    });
+    await button(next, 'Открыть отдельным миром').click();
+    await expect(button(next, 'Обновить сравнение')).toBeVisible();
+    await expect(next.getByText('Мир импортирован: B.dhworld')).toHaveCount(0);
+    const state = await read(next, data.id);
+    expect(state.worlds).toHaveLength(1);
+    expect(state.exists).toBe(true);
+    await button(next, 'Обновить сравнение').click();
+    await button(next, 'Открыть отдельным миром').click();
+    await expect(next.getByText('Мир импортирован: B.dhworld')).toBeVisible();
+    await verifyB(next, data);
+  });
+
+  test('concurrent successful imports both persist', async ({ page, context }) => {
+    const data = await source(page);
+    const clients = [await context.newPage(), await context.newPage()];
+    await page.close();
+    await Promise.all(clients.map(p => prepare(p, data)));
+    // Hold a real writer transaction open briefly, without touching the record.
+    // Both tabs can enqueue their reads while the library is busy.
+    await clients[0].evaluate(() => new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open('daggerheart-play-game');
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction('documents','readwrite');
+        const table = tx.objectStore('documents');
+        tx.oncomplete = () => db.close();
+        const until = performance.now() + 550;
+        function hold() {
+          const r = table.getKey('current-game');
+          r.onsuccess = () => { if (performance.now() < until) hold(); };
+        }
+        hold();
+        resolve();
+      };
+    }));
+    await Promise.all(clients.map(p => button(p, 'Открыть отдельным миром').click()));
+    for (const p of clients) await expect(p.getByText('Мир импортирован: B.dhworld')).toBeVisible();
+    const result = await read(clients[0], data.id);
+    console.log('both imports reported success', JSON.stringify(result));
+    expect(result.worlds).toHaveLength(3);
+    expect(new Set(result.worlds.map(([, ids]: [string, string[]]) => ids[0])).size).toBe(3);
+    for (const [, ids] of result.worlds) expect((await read(clients[0], ids[0])).exists).toBe(true);
+    await verifyB(clients[0], data);
+  });
 });

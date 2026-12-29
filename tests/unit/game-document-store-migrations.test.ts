@@ -125,6 +125,21 @@ test('project migration creates one world with per-game characters and shared as
   assert.equal('assets' in world.games['game-1'].state.sceneTable, false);
 });
 
+test('a delayed project migration never replaces a library committed by another tab', async () => {
+  const project = validProjectDocument();
+  const newer = prepareWorldLibraryDocument(project);
+  newer.worlds[newer.activeWorldId!].name = 'Изменён в другой вкладке';
+  let stored: unknown = project;
+  const store = new BrowserGameDocumentStore({
+    get: async <T>() => structuredClone(stored) as T,
+    put: async () => { assert.fail('Stale migration attempted to write'); },
+    writeTransaction: async work => { stored = newer; return work(); },
+    delete: async () => undefined,
+    subscribe: () => () => undefined
+  }, undefined);
+  assert.equal((await store.exportWorld())?.world.name, 'Изменён в другой вкладке');
+});
+
 test('project migration keeps newer custom content from the dedicated browser store', async () => {
   applyBrowserCustomContent({
     ...emptyCustomContent(),

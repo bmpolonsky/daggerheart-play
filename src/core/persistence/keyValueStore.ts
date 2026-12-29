@@ -1,6 +1,7 @@
 import Dexie, { liveQuery, type Table } from 'dexie';
 
 export interface KeyValueDocumentStore {
+  writeTransaction?<T>(work: () => Promise<T>): Promise<T>;
   get<T = unknown>(key: string): Promise<T | null>;
   put<T = unknown>(key: string, value: T): Promise<void>;
   delete(key: string): Promise<void>;
@@ -26,6 +27,10 @@ class BrowserKeyValueStore implements KeyValueDocumentStore {
     this.db = new Dexie(dbName);
     this.db.version(1).stores({ [storeName]: '' });
     this.table = this.db.table(storeName);
+  }
+
+  writeTransaction<T>(work: () => Promise<T>): Promise<T> {
+    return this.db.transaction('rw', this.table, work);
   }
 
   async get<T = unknown>(key: string): Promise<T | null> {

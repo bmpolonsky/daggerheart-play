@@ -398,7 +398,7 @@ export class BrowserGameDocumentStore implements GameDocumentStore {
         let library = libraryFromStored(stored);
         if (!isWorldLibraryDocument(stored)) {
           library = await mergeLegacyBrowserContent(library);
-          await this.saveLibrary(library);
+          return await this.publishMigration(library, stored);
         }
         return library;
       } catch (error) {
@@ -414,11 +414,28 @@ export class BrowserGameDocumentStore implements GameDocumentStore {
     this.migrationPromise ??= readPreviousProjectDocument(this.indexedDb).then(async (document) => {
       if (!document) return null;
       const library = await mergeLegacyBrowserContent(libraryFromStored(document));
-      await this.saveLibrary(library);
+      const published = await this.publishMigration(library, null);
+      if (published !== library) return published;
       await deletePreviousProjectDocuments(this.indexedDb);
       return library;
     });
     return this.migrationPromise;
+  }
+
+  // Migration reads other databases. Never publish its old snapshot over a
+  // library that a second tab has already migrated or started editing.
+  private async publishMigration(library: WorldLibraryDocument, previous: unknown): Promise<WorldLibraryDocument> {
+    if (!this.store.writeTransaction) {
+      await this.saveLibrary(library);
+      return library;
+    }
+    return this.store.writeTransaction(async () => {
+      const current = await this.store.get(GAME_DOCUMENT_STORAGE.key);
+      if (isWorldLibraryDocument(current)) return current;
+      if (JSON.stringify(current) !== JSON.stringify(previous)) throw new GameDocumentConflictError();
+      await this.saveLibrary(library);
+      return library;
+    });
   }
 
   private async saveLibrary(library: WorldLibraryDocument): Promise<void> {
@@ -428,7 +445,23 @@ export class BrowserGameDocumentStore implements GameDocumentStore {
 
   private async mutateLibrary<T>(mutate: (library: WorldLibraryDocument) => { library: WorldLibraryDocument | null; result: T }, checkAssets?: CheckImportedAssets): Promise<T> {
     return await withWorldLibraryLock(async () => {
-      const mutation = mutate(await this.loadLibrary(true));
+      const library = await this.loadLibrary(true);
+      if (!globalThis.navigator?.locks && this.store.writeTransaction) {
+        // The fallback promise queue is local to one tab. Finish migration and
+        // any cross-database work outside the transaction, then read the latest
+        // library and apply the mutation under a single IndexedDB writer.
+        if (checkAssets) await checkAssets();
+        return this.store.writeTransaction(async () => {
+          const current = await this.store.get(GAME_DOCUMENT_STORAGE.key);
+          if (current === null && library.order.length) throw new GameDocumentConflictError();
+          const latest = current ?? emptyLibrary();
+          if (!isWorldLibraryDocument(latest)) throw new GameDocumentConflictError();
+          const mutation = mutate(latest);
+          if (mutation.library) await this.saveLibrary(mutation.library);
+          return mutation.result;
+        });
+      }
+      const mutation = mutate(library);
       if (mutation.library) {
         // Recheck after waiting for any old writer, just before publishing references.
         if (checkAssets) await checkAssets();
