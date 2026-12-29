@@ -1,9 +1,10 @@
+import { collectOrphans, withAssetLock } from '../core/persistence/assetLifetime';
 import { createMapAsset } from '../domain/tabletop/factories';
 import type { MapAsset } from '../domain/tabletop/types';
 import { assetResourcePath } from '../domain/game/gameDocument';
 import { gameStore, sceneTableStore } from '../stores/gameStores';
 import { createAssetBlobStore, type AssetBlobStore } from '../core/persistence/assetBlobStore';
-import { isOptimizableImageType, optimizeImageForStorage } from '../core/images/optimizeImage';
+import { optimizeImageForStorage } from '../core/images/optimizeImage';
 
 interface PutAssetBlobOptions {
   updateSceneTable?: boolean;
@@ -52,11 +53,14 @@ export class AssetService {
       byteSize: storedBlob.size,
       storage: 'indexeddb'
     });
-    await this.putBlob(asset.id, storedBlob);
-    if (isCurrent && !isCurrent()) {
-      await this.deleteBlob(asset.id);
-      throw new Error('Мир изменился.');
-    }
+    await withAssetLock(async () => {
+      await this.putBlob(asset.id, storedBlob);
+      if (isCurrent && !isCurrent()) {
+        // Insert-only, not yet published, and no concurrent importer.
+        await this.deleteBlob(asset.id);
+        throw new Error('Мир изменился.');
+      }
+    });
     if (options.updateSceneTable !== false) {
       sceneTableStore.update((state) => ({
         ...state,
@@ -82,31 +86,16 @@ export class AssetService {
       if (name && asset.name !== name) continue;
       const saved = await this.getBlob(asset.id);
       if (!saved || saved.type !== blob.type || saved.size !== blob.size) continue;
-      const step = 1024 * 1024;
-      let same = true;
-      for (let at = 0; at < blob.size; at += step) {
-        if (current && !current()) throw Error('Импорт отменён');
-        const [a, b] = await Promise.all([blob, saved].map(async f => new Uint8Array(await f.slice(at, at + step).arrayBuffer())));
-        if (!a.every((byte, i) => byte === b[i])) { same = false; break; }
-      }
-      if (same && sceneTableStore.get().assets[asset.id]) return asset;
+      if (await sameBytes(saved, blob, current) && sceneTableStore.get().assets[asset.id]) return asset;
     }
   }
 
   async getObjectUrl(assetId: string): Promise<string | null> {
+    // A dangling reference from an imported document is not a file grant.
+    if (sceneTableStore.get().assets[assetId]?.storage !== 'indexeddb') return null;
     const blob = await this.getBlob(assetId);
     if (!blob) return null;
-    const asset = sceneTableStore.get().assets[assetId];
-    if (!asset) return URL.createObjectURL(blob);
-    const prepared = await this.prepareImageAsset(asset, blob);
-    if (prepared.optimized) {
-      await this.putBlob(assetId, prepared.blob);
-      sceneTableStore.update((state) => ({
-        ...state,
-        assets: { ...state.assets, [assetId]: prepared.asset }
-      }));
-    }
-    return URL.createObjectURL(prepared.blob);
+    return URL.createObjectURL(blob);
   }
 
   async exportAssetFiles(assets: MapAsset[] = Object.values(sceneTableStore.get().assets)): Promise<Array<{ asset: MapAsset; path: string; blob: Blob }>> {
@@ -182,84 +171,32 @@ export class AssetService {
     return true;
   }
 
-  async optimizeStoredImages(): Promise<number> {
-    if (!this.blobStore || typeof document === 'undefined') return 0;
-    const state = sceneTableStore.get();
-    const assets = { ...state.assets };
-    let optimizedCount = 0;
-
-    for (const asset of Object.values(state.assets)) {
-      if (asset.storage !== 'indexeddb') continue;
-      const source = await this.getBlob(asset.id);
-      if (!source) continue;
-      const prepared = await this.prepareImageAsset(asset, source);
-      if (!prepared.optimized) continue;
-      await this.putBlob(asset.id, prepared.blob);
-      assets[asset.id] = prepared.asset;
-      optimizedCount += 1;
-    }
-
-    if (optimizedCount > 0) {
-      sceneTableStore.update((current) => ({ ...current, assets: { ...current.assets, ...assets } }));
-    }
-    return optimizedCount;
-  }
-
+  // A world owns its metadata. An existing ID always identifies immutable
+  // bytes, including during previews, transfers, reloads and archive exports.
   async createAssetBlobTransfer(asset: MapAsset): Promise<{ asset: MapAsset; blob: Blob } | null> {
-    if (asset.storage !== 'indexeddb') {
-      return null;
-    }
+    if (asset.storage !== 'indexeddb') return null;
     const blob = await this.getBlob(asset.id);
-    if (!blob) {
-      return null;
-    }
-    const prepared = await this.prepareImageAsset(asset, blob);
-    if (prepared.optimized) {
-      await this.putBlob(asset.id, prepared.blob);
-      sceneTableStore.update((state) => ({
-        ...state,
-        assets: { ...state.assets, [prepared.asset.id]: prepared.asset }
-      }));
-    }
-    return {
-      asset: prepared.asset,
-      blob: prepared.blob
-    };
+    return blob ? { asset, blob } : null;
   }
 
   async putAssetBlob(asset: MapAsset, blob: Blob, options: PutAssetBlobOptions = {}): Promise<void> {
-    const prepared = await this.prepareImageAsset(asset, blob);
-    const normalized = prepared.asset;
-    await this.putBlob(normalized.id, prepared.blob);
-    if (options.updateSceneTable === false) {
-      return;
-    }
-    sceneTableStore.update((state) => ({
-      ...state,
-      assets: { ...state.assets, [normalized.id]: normalized }
+    await withAssetLock(async () => {
+      const current = await this.getBlob(asset.id);
+      if (!current) await this.putBlob(asset.id, blob);
+      else if (!await sameBytes(current, blob)) throw new Error('Идентификатор занят другим файлом.');
+    });
+    if (options.updateSceneTable === false) return;
+    sceneTableStore.update(state => ({
+      ...state, assets: { ...state.assets, [asset.id]: asset }
     }));
   }
 
-  private async prepareImageAsset(asset: MapAsset, blob: Blob): Promise<{ asset: MapAsset; blob: Blob; optimized: boolean }> {
-    const blobMimeType = blob.type.toLowerCase();
-    const metadataMimeType = asset.mimeType.toLowerCase();
-    const effectiveMimeType = blobMimeType.startsWith('image/') && blobMimeType !== 'image/*'
-      ? blobMimeType
-      : metadataMimeType;
-    const source = isOptimizableImageType(effectiveMimeType) && blob.type !== effectiveMimeType
-      ? blob.slice(0, blob.size, effectiveMimeType)
-      : blob;
-    const optimized = await optimizeImageForStorage(source, asset.name);
-    const normalized: MapAsset = {
-      ...asset,
-      name: optimized.name || asset.name,
-      storage: 'indexeddb',
-      byteSize: optimized.blob.size,
-      mimeType: optimized.blob.type || effectiveMimeType || 'application/octet-stream'
-    };
-    if (optimized.optimized) normalized.resourcePath = undefined;
-    normalized.resourcePath = assetResourcePath(normalized);
-    return { asset: normalized, blob: optimized.blob, optimized: optimized.optimized };
+  // Caller holds the import lock until both the blobs and document commit.
+  async stageArchiveFile(id: string, blob: Blob): Promise<'created' | 'existing' | 'conflict'> {
+    const existing = await this.getBlob(id);
+    if (existing) return await sameBytes(existing, blob) ? 'existing' : 'conflict';
+    await this.putBlob(id, blob);
+    return 'created';
   }
 
   registerRemoteAsset(name: string, url: string, mimeType = 'image/*'): MapAsset {
@@ -276,12 +213,8 @@ export class AssetService {
     return asset;
   }
 
-  async deleteAsset(assetId: string): Promise<void> {
-    await this.deleteBlob(assetId);
-    sceneTableStore.update((state) => {
-      const { [assetId]: _removed, ...assets } = state.assets;
-      return { ...state, assets };
-    });
+  async collectUnused(ids: string[]): Promise<void> {
+    await collectOrphans(ids, id => this.deleteBlob(id));
   }
 
   async getBlob(id: string): Promise<Blob | null> {
@@ -335,4 +268,15 @@ function base64ToBytes(base64: string): Uint8Array {
     bytes[index] = binary.charCodeAt(index);
   }
   return bytes;
+}
+
+async function sameBytes(a: Blob, b: Blob, current?: () => boolean) {
+  if (a.size !== b.size) return false;
+  const step = 1024 * 1024;
+  for (let at = 0; at < a.size; at += step) {
+    if (current && !current()) throw Error('Импорт отменён');
+    const [left, right] = await Promise.all([a, b].map(async f => new Uint8Array(await f.slice(at, at + step).arrayBuffer())));
+    if (!left.every((byte, i) => byte === right[i])) return false;
+  }
+  return true;
 }

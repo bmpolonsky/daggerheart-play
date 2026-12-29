@@ -11,7 +11,7 @@ export function createKeyValueStore(
   dbName: string,
   storeName: string,
   indexedDb: IDBFactory | undefined = globalThis.indexedDB
-): KeyValueDocumentStore | null {
+): BrowserKeyValueStore | null {
   if (!indexedDb) {
     return null;
   }
@@ -31,6 +31,10 @@ class BrowserKeyValueStore implements KeyValueDocumentStore {
   async get<T = unknown>(key: string): Promise<T | null> {
     const value = await this.table.get(key) as T | undefined;
     return value ?? null;
+  }
+
+  async add<T = unknown>(key: string, value: T): Promise<void> {
+    await this.table.add(value, key);
   }
 
   async put<T = unknown>(key: string, value: T): Promise<void> {

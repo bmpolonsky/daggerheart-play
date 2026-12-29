@@ -1,3 +1,4 @@
+import { markOpenWorkspace } from '../core/persistence/assetLifetime';
 import { BackupComparisonService } from './BackupComparisonService';
 import { LocalPlayerService } from './LocalPlayerService';
 import { playerLobbyPath, localPlayerMode, currentRoutePathname, isCompendiumPath } from '../app/routing';
@@ -38,6 +39,7 @@ import { TagTeamService } from './TagTeamService';
 import { NpcGeneratorService } from './NpcGeneratorService';
 
 export const nameGeneratorService = new NameGeneratorService();
+markOpenWorkspace();
 export const assetService = new AssetService();
 export const bardService = new BardService(assetService);
 export const offlineService = new OfflineService(assetService);

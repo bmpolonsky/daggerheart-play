@@ -91,10 +91,10 @@ export function WorldAssetBrowser({ assets, kind = 'all', onSelect, selectedId }
     setPendingDelete(null);
     setBusy(true);
     try {
-      const deleted = await persistenceService.deleteUnusedWorldAsset(asset.id);
+      const deleted = await persistenceService.deleteUnusedWorldAsset(asset.id, asset);
       if (deleted) preview.stop(asset.id);
       setNotice(deleted
-        ? { tone: 'success', message: 'Файл удалён.' }
+        ? { tone: 'success', message: 'Файл удалён из мира.' }
         : { tone: 'warning', message: 'Файл используется в мире и не был удалён.' });
     } catch {
       setNotice({ tone: 'error', message: 'Не удалось безопасно проверить или удалить файл.' });
@@ -192,7 +192,7 @@ export function WorldAssetBrowser({ assets, kind = 'all', onSelect, selectedId }
           target.value = '';
           void upload(files);
         }} />
-      {pendingDelete && <ConfirmDialog title={`Удалить «${pendingDelete.name}»?`} body="Файл будет удалён с этого устройства и из текущего мира."
+      {pendingDelete && <ConfirmDialog title={`Удалить «${pendingDelete.name}»?`} body="Файл исчезнет из текущего мира. В других мирах и у персонажей он останется."
         onCancel={() => setPendingDelete(null)} onConfirm={() => void remove()} />}
     </section>
   );

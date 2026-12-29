@@ -331,7 +331,7 @@ export function WorldLibraryPanel({ onOpen, backups = false }: { onOpen?: () => 
           body={pendingDelete.kind === 'server'
             ? 'Локальный мир останется на устройстве.'
             : pendingDelete.kind === 'world'
-              ? 'Все игры и общие материалы мира будут удалены с этого устройства.'
+              ? 'Игры этого мира будут удалены. Файлы, нужные другим мирам и героям, сохранятся.'
               : 'Игра будет удалена с этого устройства.'}
           confirmLabel="Удалить"
           onCancel={() => setPendingDelete(null)}

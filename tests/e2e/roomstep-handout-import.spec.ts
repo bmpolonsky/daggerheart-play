@@ -70,7 +70,7 @@ test('a private image survives world export, import into a clean profile, reload
     await imageReady(target.locator('.dh-card').filter({ hasText: 'bridge' }));
     await expect.poll(() => stored(gm)).toMatchObject({ visibleToPlayers: false, imageUrl: expect.stringMatching(/^asset:/) });
     const copy = await stored(gm);
-    expect(copy?.imageUrl).not.toEqual(original?.imageUrl);
+    expect(copy?.imageUrl).toEqual(original?.imageUrl);
     await gm.reload();
     await expect(target).toBeVisible();
     await selectWorkspaceOption(target, 'Разделы библиотеки', 'Раздатка');

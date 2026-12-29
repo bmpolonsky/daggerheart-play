@@ -1,5 +1,6 @@
+import { withAssetLock } from '../core/persistence/assetLifetime';
 import { sceneResourceIssues } from '../domain/game/sceneResources';
-import { forkSource } from '../domain/game/worldComparison';
+import { fingerprint, forkSource } from '../domain/game/worldComparison';
 import { readBardLibrary } from '../domain/audio/bardLibrary';
 import { recordTechnicalEvent } from '../core/observability/technicalJournal';
 import { loadBrowserCustomContent, readBrowserCustomContent } from '../core/persistence/browserProjectContent';
@@ -81,15 +82,9 @@ export class ImportExportService {
     if (!worldResult.ok && worldResult.invalidArchive) return { ok: false, message: worldResult.message };
     if (worldResult.ok) {
       if (options.expectedKind === 'game') return { ok: false, message: 'Выбран архив мира. Используйте «Импорт мира».' };
-      const forked = forkWorldForImport(worldResult.document);
-      try {
-        await this.importWorldAssets(forked.document, worldResult.entries, forked.sourcePaths);
-        await this.persistenceService.importWorldDocument(forked.document);
-      } catch (error) {
-        await this.rollbackImportedAssets(Object.values(forked.document.world.shared.assets));
-        throw error;
-      }
-      await this.assetService?.optimizeStoredImages();
+      await this.withArchiveAssets(worldResult.document.world.shared.assets, worldResult.entries, async ids => {
+        await this.persistenceService.importWorldDocument(forkWorldForImport(worldResult.document, ids));
+      });
       return { ok: true };
     }
     const result = await this.performReadGameDocumentFromFile(file);
@@ -97,23 +92,12 @@ export class ImportExportService {
       return options.expectedKind === 'world' ? worldResult : result;
     }
     if (options.expectedKind === 'world' && !options.gameAsNewWorld) return { ok: false, message: 'Выбран архив игры. Используйте «Импорт игры».' };
-    const forked = options.regenerateGameId || options.gameAsNewWorld ? forkGameForImport(result.document, options.forkNameSuffix ?? '') : { document: result.document, sourcePaths: {} };
-    const document = forked.document;
-    try {
-      await this.importGameAssets(document, result.entries, forked.sourcePaths);
-      if (options.gameAsNewWorld) await this.persistenceService.importGameAsWorldDocument(document);
-      else await this.persistenceService.importGameDocument(document, options);
-    } catch (error) {
-      if (options.regenerateGameId || options.gameAsNewWorld) await this.rollbackImportedAssets(document.files['resources/assets.json']);
-      throw error;
-    }
-    await this.assetService?.optimizeStoredImages();
+    await this.applyGameArchive(result.document, result.entries, options);
     return { ok: true };
   }
 
   async exportWorldBundle(id?: string): Promise<Blob> {
     await this.assetService?.normalizeEmbeddedSceneAssets();
-    await this.assetService?.optimizeStoredImages();
     const document = await this.persistenceService.exportWorldDocument(id);
     if (!document) throw new Error('Нет мира для экспорта.');
     return this.packWorld(document);
@@ -149,7 +133,6 @@ export class ImportExportService {
   async exportGameBundle(): Promise<Blob> {
     await loadBrowserCustomContent();
     await this.assetService?.normalizeEmbeddedSceneAssets();
-    await this.assetService?.optimizeStoredImages();
     return this.snapshotGameBundle();
   }
 
@@ -233,8 +216,7 @@ export class ImportExportService {
     if (!document) {
       return { ok: false, message: 'Архив не похож на папку игры Daggerheart Play.' };
     }
-    await this.importGameAssets(document, entries);
-    await this.persistenceService.importGameDocument(document);
+    await this.applyGameArchive(document, entries);
     return { ok: true };
   }
 
@@ -262,33 +244,59 @@ export class ImportExportService {
     return createGameDocument(snapshotPersistedState(), readBrowserCustomContent());
   }
 
-  async importGameAssets(document: GameDocument, entries: ZipEntry[] = [], sourcePaths: Record<string, string> = {}): Promise<void> {
-    if (!this.assetService) return;
-    assertCompleteAssetImport(document.files['resources/assets.json'], entries, sourcePaths);
-    for (const asset of document.files['resources/assets.json']) {
-      if (asset.storage !== 'indexeddb') continue;
-      const path = sourcePaths[asset.id] ?? assetResourcePath(asset);
-      const entry = entries.find((item) => item.path === path);
-      if (!entry) continue;
-      await this.assetService.putAssetBlob(asset, new Blob([bytesToBlobPart(entry.bytes)], { type: asset.mimeType || 'application/octet-stream' }), { updateSceneTable: false });
-    }
+  private async applyGameArchive(document: GameDocument, entries: ZipEntry[],
+    options: { asNewGame?: boolean; gameAsNewWorld?: boolean; regenerateGameId?: boolean; forkNameSuffix?: string } = {}) {
+    const files = document.files['resources/assets.json'];
+    const assets = Object.fromEntries(files.map(asset => [asset.id, asset]));
+    if (Object.keys(assets).length !== files.length) throw new Error('Повторяется идентификатор файла.');
+    await this.withArchiveAssets(assets, entries, async ids => {
+      const fork = !!(options.regenerateGameId || options.gameAsNewWorld);
+      const next = fork || Object.keys(ids).some(key => key !== ids[key])
+        ? forkGameForImport(document, ids, fork, options.forkNameSuffix ?? '') : document;
+      if (options.gameAsNewWorld) await this.persistenceService.importGameAsWorldDocument(next);
+      else await this.persistenceService.importGameDocument(next, options);
+    });
   }
 
-  async importWorldAssets(document: WorldArchiveDocument, entries: ZipEntry[] = [], sourcePaths: Record<string, string> = {}): Promise<void> {
-    if (!this.assetService) return;
-    const assets = Object.values(document.world.shared.assets);
-    assertCompleteAssetImport(assets, entries, sourcePaths);
-    for (const asset of assets) {
-      if (asset.storage !== 'indexeddb') continue;
-      const entry = entries.find((item) => item.path === (sourcePaths[asset.id] ?? assetResourcePath(asset)));
-      if (!entry) continue;
-      await this.assetService.putAssetBlob(asset, new Blob([bytesToBlobPart(entry.bytes)], { type: asset.mimeType || 'application/octet-stream' }), { updateSceneTable: false });
+  private async withArchiveAssets(assets: Record<string, MapAsset>, entries: ZipEntry[],
+    commit: (ids: Record<string, string>) => Promise<void>) {
+    const files = new Map(entries.map(entry => [entry.path, entry.bytes]));
+    assertCompleteAssetImport(Object.values(assets), entries, {});
+    const created: string[] = [];
+    const ids: Record<string, string> = Object.create(null);
+    try {
+      await withAssetLock(async () => {
+        for (const [id, asset] of Object.entries(assets)) {
+          if (!id || id !== asset.id || Object.hasOwn(Object.prototype, id)) throw new Error('Некорректный идентификатор файла.');
+          ids[id] = id;
+          if (asset.storage !== 'indexeddb') continue;
+          if (!this.assetService) throw new Error('Хранилище файлов недоступно.');
+          const bytes = files.get(assetResourcePath(asset));
+          if (!bytes?.length) throw new Error('Отсутствует файл ' + asset.name);
+          const blob = new Blob([bytesToBlobPart(bytes)], { type: asset.mimeType || 'application/octet-stream' });
+          let status = await this.assetService.stageArchiveFile(id, blob);
+          if (status === 'conflict') {
+            // Re-importing the same divergent branch should reuse its first
+            // remap. Still compare bytes, even on a matching derived key.
+            const key = 'asset_' + await fingerprint(id + ':' + await fingerprint(await blob.arrayBuffer()));
+            ids[id] = Object.hasOwn(assets, key) ? createId('asset') : key;
+            status = await this.assetService.stageArchiveFile(ids[id], blob);
+            if (status === 'conflict') {
+              ids[id] = createId('asset');
+              status = await this.assetService.stageArchiveFile(ids[id], blob);
+              if (status === 'conflict') throw new Error('Конфликт идентификаторов файлов.');
+            }
+          }
+          if (status === 'created') created.push(ids[id]);
+        }
+        await commit(ids);
+      });
+    } catch (error) {
+      // The document may already have committed even when a later refresh
+      // failed. Never roll back a shared blob or touch the active catalog.
+      await this.assetService?.collectUnused(created);
+      throw error;
     }
-  }
-
-  private async rollbackImportedAssets(assets: MapAsset[]): Promise<void> {
-    if (!this.assetService) return;
-    await Promise.all(assets.filter((asset) => asset.storage === 'indexeddb').map((asset) => this.assetService?.deleteAsset(asset.id)));
   }
 
   async verifyWorldBundle(file: Blob, worldId: string): Promise<void> {
@@ -369,75 +377,55 @@ function parseImportPayload(value: unknown): GameDocument | null {
   return null;
 }
 
-function forkGameForImport(document: GameDocument, suffix: string): { document: GameDocument; sourcePaths: Record<string, string> } {
+function forkGameForImport(document: GameDocument, ids: Record<string, string>, fork: boolean, suffix: string): GameDocument {
   const state = gameDocumentToPersistedState(document);
-  const { assets, sourcePaths, ids } = forkAssets(state.sceneTable.assets);
   const remapped = remapAssetReferences(state, ids);
-  const now = new Date().toISOString();
-  const game = {
+  const game = fork ? {
     ...remapped.game,
     id: createId('game'),
-    name: `${state.game.name || 'Без названия'}${suffix}`,
-    updatedAt: now
-  };
-  return {
-    document: createGameDocument({
-      ...remapped,
-      game,
-      sceneTable: remapSceneAssets({ ...remapped.sceneTable, assets }, ids)
-    }, remapAssetReferences(gameDocumentCustomContent(document), ids)),
-    sourcePaths
-  };
+    name: (state.game.name || 'Без названия') + suffix,
+    updatedAt: new Date().toISOString()
+  } : remapped.game;
+  const assets = forkAssets(state.sceneTable.assets, ids);
+  return createGameDocument({
+    ...remapped, game,
+    sceneTable: remapSceneAssets({ ...remapped.sceneTable, assets }, ids)
+  }, remapAssetReferences(gameDocumentCustomContent(document), ids));
 }
 
-function forkWorldForImport(document: WorldArchiveDocument): { document: WorldArchiveDocument; sourcePaths: Record<string, string> } {
-  const { assets, sourcePaths, ids } = forkAssets(document.world.shared.assets);
-  const gameIds = Object.fromEntries(document.world.order.map((id) => [id, createId('game')]));
-  const games = Object.fromEntries(document.world.order.map((oldId) => {
+function forkWorldForImport(document: WorldArchiveDocument, ids: Record<string, string>): WorldArchiveDocument {
+  const assets = forkAssets(document.world.shared.assets, ids);
+  const gameIds = Object.fromEntries(document.world.order.map(id => [id, createId('game')]));
+  const games = Object.fromEntries(document.world.order.map(oldId => {
     const record = document.world.games[oldId];
     const id = gameIds[oldId];
     const remapped = remapAssetReferences(record.state, ids);
     return [id, {
-      ...record,
-      id,
+      ...record, id,
       state: {
-        ...remapped,
-        game: { ...remapped.game, id },
+        ...remapped, game: { ...remapped.game, id },
         sceneTable: remapSceneAssets(remapped.sceneTable, ids)
       }
     }];
   }));
   return {
-    document: {
-      ...document,
-      world: {
-        ...document.world,
-        backupSource: forkSource(document.world, gameIds, ids),
-        id: createId('world'),
-        shared: { ...document.world.shared, customContent: remapAssetReferences(document.world.shared.customContent, ids), assets },
-        activeGameId: document.world.activeGameId ? gameIds[document.world.activeGameId] : null,
-        order: document.world.order.map((id) => gameIds[id]),
-        games
-      }
-    },
-    sourcePaths
+    ...document,
+    world: {
+      ...document.world,
+      backupSource: forkSource(document.world, gameIds, ids),
+      id: createId('world'),
+      shared: { ...document.world.shared, customContent: remapAssetReferences(document.world.shared.customContent, ids), assets },
+      activeGameId: document.world.activeGameId ? gameIds[document.world.activeGameId] : null,
+      order: document.world.order.map(id => gameIds[id]), games
+    }
   };
 }
 
-function forkAssets(assets: Record<string, MapAsset>): {
-  assets: Record<string, MapAsset>;
-  sourcePaths: Record<string, string>;
-  ids: Record<string, string>;
-} {
-  const ids = Object.fromEntries(Object.keys(assets).map((id) => [id, createId('asset')]));
-  const sourcePaths: Record<string, string> = {};
-  const forked = Object.fromEntries(Object.entries(assets).map(([oldId, asset]) => {
+function forkAssets(assets: Record<string, MapAsset>, ids: Record<string, string>): Record<string, MapAsset> {
+  return Object.fromEntries(Object.entries(assets).map(([oldId, asset]) => {
     const id = ids[oldId];
-    sourcePaths[id] = assetResourcePath(asset);
-    const next = { ...asset, id, resourcePath: undefined };
-    return [id, next];
+    return [id, { ...asset, id, resourcePath: undefined }];
   }));
-  return { assets: forked, sourcePaths, ids };
 }
 
 function remapSceneAssets<T extends PersistedState['sceneTable'] | Omit<PersistedState['sceneTable'], 'assets'>>(sceneTable: T, ids: Record<string, string>): T {

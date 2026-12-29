@@ -25,7 +25,9 @@ export function forkSource(world: StoredWorld, games: Record<string, string>, as
   const source = sourceOf(world);
   const remap = (ids: Record<string, string>, prior: Record<string, string>) =>
     Object.fromEntries(Object.entries(ids).map(([oldId, id]) => [id, prior[oldId]]));
-  return { world: source.world, games: remap(games, source.games), assets: remap(assets, source.assets) };
+  // Unchanged IDs require no secondary index or per-world alias copy.
+  const changed = Object.entries(remap(assets, source.assets)).filter(([key, original]) => key !== original);
+  return { world: source.world, games: remap(games, source.games), assets: Object.fromEntries(changed) };
 }
 
 // Preserve array order, event identities, state and user data.

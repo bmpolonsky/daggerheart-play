@@ -191,7 +191,8 @@ test('world bundles contain all games, shared content and binary assets', async 
   assert.equal(importedWorld.games[importedGameIds[1]].state.game.name, 'Вторая игра');
   assert.notEqual(importedGameIds[0], 'game-1');
   assert.notEqual(importedWorld.games[importedGameIds[0]].state.game.id, state.game.id);
-  assert.notEqual(importedAssetId, asset.id);
+  assert.equal(importedAssetId, asset.id);
+  assert.equal(blobs.size, 1);
   for (const id of importedGameIds) {
     assert.deepEqual(importedWorld.games[id].state.game.handouts, [{ ...handout, imageUrl: `asset:${importedAssetId}` }]);
   }
@@ -290,11 +291,14 @@ test('game copies remap handout, portrait and undo references and preserve legac
     exportWorldDocument: async () => null, importWorldDocument: async () => {}
   });
   const bundle = await service.exportGameBundle();
+  // Another local world owns this ID with different bytes.
+  blobs.set(image.id, new Blob(['different data']));
   assert.deepEqual(await service.importFile(bundle, { regenerateGameId: true }), { ok: true });
   assert.ok(imported);
   const state = gameDocumentToPersistedState(imported);
   const id = Object.keys(state.sceneTable.assets)[0];
   assert.notEqual(id, image.id);
+  assert.equal(await blobs.get(image.id)?.text(), 'different data');
   assert.deepEqual(state.game.handouts, [{ ...handout, imageUrl: `asset:${id}` }]);
   assert.equal(state.characters.entities.hero.portraitUrl, `asset:${id}`);
   assert.equal(state.characters.entities.hero.changeHistory?.[0].changes[0].after, `asset:${id}`);

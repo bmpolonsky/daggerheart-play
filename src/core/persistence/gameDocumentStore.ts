@@ -196,7 +196,19 @@ export class BrowserGameDocumentStore implements GameDocumentStore {
           throw new GameDocumentConflictError();
         }
       }
-      return { library: upsertActiveGame(library, document), result: undefined };
+      const next = upsertActiveGame(library, document);
+      const before = activeWorld(library);
+      const after = activeWorld(next);
+      if (expected && before && after) {
+        // Another game may have begun using a file without changing the active
+        // game. Check again inside the same lock as the catalog update.
+        const removed = Object.keys(before.shared.assets).filter(id => !Object.hasOwn(after.shared.assets, id));
+        if (removed.length) {
+          const usage = worldAssetUsageCounts(after);
+          if (removed.some(id => usage[id])) throw new GameDocumentConflictError();
+        }
+      }
+      return { library: next, result: undefined };
     });
   }
 
@@ -703,7 +715,7 @@ function validIndex(order: unknown[], records: Record<string, unknown>, activeId
 
 let worldLibraryMutationQueue = Promise.resolve();
 
-async function withWorldLibraryLock<T>(work: () => Promise<T>): Promise<T> {
+export async function withWorldLibraryLock<T>(work: () => Promise<T>): Promise<T> {
   if (typeof navigator !== 'undefined' && navigator.locks) {
     return await navigator.locks.request(WORLD_LIBRARY_LOCK_NAME, work);
   }

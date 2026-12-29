@@ -15,7 +15,7 @@ import { routeFromLocation } from '../app/routing';
 import { forkGameDocument, createGameDocument, emptyCustomContent, isGameDocument, gameDocumentCustomContent, gameDocumentToPersistedState } from '../domain/game/gameDocument';
 import type { GameDocument } from '../domain/game/gameDocument';
 import { createGameState, createEncounterState, createSceneTableState, createUiState } from '../domain/rules/factories';
-import { gameStore, resetAllStores, subscribeToSyncedGameStores } from '../stores/gameStores';
+import { gameStore, sceneTableStore, resetAllStores, subscribeToSyncedGameStores } from '../stores/gameStores';
 import { CURRENT_PERSISTED_STATE_VERSION, migratePersistedState } from '../domain/migrations/persistedState';
 import { hydratePersistedState, isPersistedState, snapshotPersistedState } from '../stores/persistedState';
 import type { PersistedState } from '../domain/rules/types';
@@ -390,26 +390,32 @@ export class PersistenceService {
     if (!active) throw new Error('Текущий мир недоступен.');
     const document = await this.exportWorldDocument(active.id);
     if (!document) throw new Error('Не удалось проверить файлы мира.');
-    const counts = worldAssetUsageCounts(document.world);
-    for (const world of worlds) {
-      if (world.id === active.id) continue;
-      const other = await this.exportWorldDocument(world.id);
-      if (!other) throw new Error('Не удалось проверить файлы другого мира.');
-      for (const assetId of Object.keys(other.world.shared.assets)) {
-        if (document.world.shared.assets[assetId]) counts[assetId] = Math.max(1, counts[assetId] ?? 0);
-      }
-    }
-    return counts;
+    return worldAssetUsageCounts(document.world);
   }
 
-  async deleteUnusedWorldAsset(assetId: string): Promise<boolean> {
-    const world = (await this.listStoredWorlds()).find((candidate) => candidate.active);
-    if (!world || !this.assetService || !snapshotPersistedState().sceneTable.assets[assetId]) return false;
-    const usages = await this.getWorldAssetUsageCounts();
-    const current = (await this.listStoredWorlds()).find((candidate) => candidate.active);
-    if (current?.id !== world.id || usages[assetId]) return false;
-    await this.assetService.deleteAsset(assetId);
+  async deleteUnusedWorldAsset(assetId: string, selected?: PersistedState['sceneTable']['assets'][string]): Promise<boolean> {
+    if (!this.assetService || this.remotePlayer) return false;
     await this.flushPersistNow();
+    const document = await this.documentStore?.exportWorld();
+    if (!document || worldAssetUsageCounts(document.world)[assetId]) return false;
+    const game = document.world.games[document.world.activeGameId ?? ''];
+    const before = sceneTableStore.get();
+    const asset = before.assets[assetId];
+    if (!asset || (selected && selected !== asset) || !document.world.shared.assets[assetId] || game?.state.game.id !== gameStore.get().id || this.hasUnsavedChanges()) return false;
+    // Detach from this catalog first. The normal optimistic save checks the
+    // selected world/game and committed content before allowing a write.
+    const assets = { ...before.assets };
+    delete assets[assetId];
+    sceneTableStore.set({ ...before, assets });
+    try {
+      await this.flushPersistNow();
+    } catch (error) {
+      if (gameStore.get().id === game.state.game.id && !sceneTableStore.get().assets[assetId]) {
+        sceneTableStore.update(state => ({ ...state, assets: { ...state.assets, [assetId]: asset } }));
+      }
+      throw error;
+    }
+    if (asset.storage === 'indexeddb') await this.assetService.collectUnused([assetId]);
     return true;
   }
 
@@ -472,12 +478,6 @@ export class PersistenceService {
     await this.flushPersistNow();
     const worlds = await this.documentStore.listWorlds();
     const removedWorld = await this.documentStore.exportWorld(id);
-    const retainedAssetIds = new Set<string>();
-    for (const world of worlds) {
-      if (world.id === id) continue;
-      const document = await this.documentStore.exportWorld(world.id);
-      Object.keys(document?.world.shared.assets ?? {}).forEach((assetId) => retainedAssetIds.add(assetId));
-    }
     const wasActive = worlds.some((world) => world.id === id && world.active);
     const replacement = worlds.length === 1 ? this.createEmptyGameDocument(true) : undefined;
     const next = await this.documentStore.removeWorld(id, replacement);
@@ -488,9 +488,9 @@ export class PersistenceService {
         applyBrowserCustomContent(gameDocumentCustomContent(document));
       }
     }
-    for (const assetId of Object.keys(removedWorld?.world.shared.assets ?? {})) {
-      if (!retainedAssetIds.has(assetId)) await this.assetService?.deleteAsset(assetId);
-    }
+    const candidates = Object.values(removedWorld?.world.shared.assets ?? {})
+      .filter(asset => asset.storage === 'indexeddb').map(asset => asset.id);
+    await this.assetService?.collectUnused(candidates);
     await this.refreshStoredWorlds();
     await this.refreshStoredGames();
     return true;
@@ -670,7 +670,6 @@ export class PersistenceService {
       this.lastDocumentSignature = stableJsonSignature(document);
       this.applyStoredDocument(document);
       await this.assetService?.normalizeEmbeddedSceneAssets();
-      await this.assetService?.optimizeStoredImages();
       applyBrowserCustomContent(gameDocumentCustomContent(document));
       this.persistNow();
       recordTechnicalEvent({ area: 'persistence', operation: 'read', phase: 'succeeded', durationMs: Math.max(0, Date.now() - startedAt) });
