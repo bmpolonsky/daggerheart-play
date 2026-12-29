@@ -109,3 +109,26 @@ test('saved system messages render heading markup without rewriting stored text 
   assert.ok(chat.includes('###'));
   assert.ok(chat.includes('<p>'));
 });
+
+test('ATX headings render only in rules, and nested macro ranges keep original offsets', async () => {
+  const { RulesMacroText } = await import('../../src/ui/vtt/playerView/domainCards/RulesMacroText');
+  const text = 'Описание\r\n### Калечащий удар\r\nОтметьте Стресс.\n### Стайная охота';
+  const start = text.indexOf('Стресс');
+  const macro: DomainCardTextMacro = { id: 'stress', kind: 'markStress', start, end: start + 'Стресс'.length, label: 'Стресс', amount: 1 };
+  const effect: FeatureRuleEffect = { id: 'grant', kind: 'domainCardGrant', count: 1, summary: 'Проверка эффекта', automatic: true, evidence: { text: text.slice(start, start + 6), start, end: start + 6 } };
+  const calls: DomainCardTextMacro[] = [];
+  const result = RulesMacroText({ text, macros: [macro], effects: [effect], onMacro: value => calls.push(value) });
+  type Node = { props?: { children?: unknown; role?: string; onClick?: (event: { stopPropagation(): void }) => void } };
+  function find(value: unknown, role: string): Node[] {
+    if (!value || typeof value !== 'object') return [];
+    if (Array.isArray(value)) return value.flatMap(child => find(child, role));
+    const node = value as Node;
+    return [...(node.props?.role === role ? [node] : []), ...find(node.props?.children, role)];
+  }
+  assert.deepEqual(find(result, 'heading').map(visibleText), ['Калечащий удар', 'Стайная охота']);
+  assert.ok(!visibleText(result).includes('###'));
+  assert.equal(visibleText(find(result, 'button')[0]), 'Стресс');
+  find(result, 'button')[0].props?.onClick?.({ stopPropagation() {} });
+  assert.deepEqual(calls, [macro]);
+  assert.equal(visibleText(renderRulesText(text)), text);
+});

@@ -3,7 +3,7 @@ import type { JSX } from "preact";
 import type { DomainCardTextMacro } from "../../../../domain/rules/domainCards";
 import type { FeatureRuleEffect } from "../../../../domain/rules/featureEffects";
 import { RuleEffectText } from "../../../components/common";
-import { renderRulesText } from "../sheetText";
+import { renderRulesText, rulesTextSections } from "../sheetText";
 
 export interface RulesTextRange {
   start: number;
@@ -26,17 +26,18 @@ export function RulesMacroText({
   isInteractive?: (macro: DomainCardTextMacro) => boolean;
 }) {
   if (macros.length === 0 && effects.length === 0) return <>{renderRulesText(text, { cleanHtml: true })}</>;
-  const parts: JSX.Element[] = buildRulesTextRanges(text, macros, effects).map((range) => {
+  const ranges = buildRulesTextRanges(text, macros, effects);
+  const renderRange = (range: RulesTextRange): JSX.Element => {
     // Clean markup only while rendering, after slicing the original evidence offsets.
     const rangeText = text.slice(range.start, range.end);
-    let content: JSX.Element = <span>{renderRulesText(rangeText, { cleanHtml: true })}</span>;
+    let content: JSX.Element = <span>{renderRulesText(rangeText, { cleanHtml: true, headings: false })}</span>;
     const macro = range.macro;
     if (macro) {
       const key = `${macro.id}:${range.start}`;
       if (!onMacro || !isInteractive(macro)) {
         content = (
           <strong className="player-domain-card-reference" key={key}>
-            {renderRulesText(rangeText, { cleanHtml: true })}
+            {renderRulesText(rangeText, { cleanHtml: true, headings: false })}
           </strong>
         );
       } else {
@@ -57,7 +58,7 @@ export function RulesMacroText({
               onMacro(macro);
             }}
           >
-            {renderRulesText(rangeText, { cleanHtml: true })}
+            {renderRulesText(rangeText, { cleanHtml: true, headings: false })}
           </span>
         );
       }
@@ -69,6 +70,13 @@ export function RulesMacroText({
         {content}
       </RuleEffectText>
     );
+  };
+  const parts = rulesTextSections(text).map((section) => {
+    const contents = ranges.filter((r) => r.start < section.end && r.end > section.start)
+      .map((r) => renderRange({ ...r, start: Math.max(section.start, r.start), end: Math.min(section.end, r.end) }));
+    return section.level
+      ? <strong key={section.start} role="heading" aria-level={section.level}>{contents}</strong>
+      : contents;
   });
   return <>{parts}</>;
 }

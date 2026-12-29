@@ -103,7 +103,7 @@ export function CardReader({ hero, entry, role, showCoins, pinned, pin, togglePi
     onResourceResult: setResult
   });
   return (
-    <article ref={reader} className={styles.reader} aria-label={source.name} data-hand={handOpen} data-pinned={pinned}
+    <article ref={reader} className={styles.reader} aria-label={source.name} data-hand={handOpen} data-pinned={pinned} data-long-rules={source.text.length > 700}
       style={{ '--rail': right + 'px' }} onPointerDown={pinOnInteraction} onFocusIn={pinOnInteraction}>
       <CardFront entry={entry}>
         {'inHand' in source
@@ -145,6 +145,43 @@ function MiniTitle({ name }: { name: string }) {
 export function CardFront({ entry, mini = false, children }: { entry: HandEntry; mini?: boolean; children?: ComponentChildren }) {
   const { source, ornament, image } = entry;
   const [failedImage, setFailedImage] = useState<string>();
+  const face = useRef<HTMLDivElement>(null);
+  const paper = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const card = face.current;
+    const body = paper.current;
+    if (mini || !source.text || !card || !body) return;
+    // Measure the real wrapped rules, including macros and the available area
+    // after controls resize. Never truncate rules or shrink past a readable floor.
+    const fit = () => {
+      delete card.dataset.compactArt;
+      body.style.removeProperty('--card-rules-size');
+      const fits = () => body.scrollHeight <= body.clientHeight + 1 && card.scrollHeight <= card.clientHeight + 1;
+      if (fits() || !card.clientHeight) return;
+      card.dataset.compactArt = 'true';
+      if (fits()) return;
+      for (let size = 13.5; size >= 11.5; size -= .5) {
+        body.style.setProperty('--card-rules-size', size + 'px');
+        if (fits()) break;
+      }
+    };
+    let frame = 0;
+    let disposed = false;
+    const schedule = () => {
+      if (disposed) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    };
+    fit();
+    const observer = new ResizeObserver(schedule);
+    observer.observe(card);
+    void document.fonts?.ready.then(schedule);
+    return () => {
+      disposed = true;
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [mini, entry.weapon, source.text, source.name, entry.detail]);
   const domain = 'inHand' in source ? source : undefined;
   const type = domain?.cardType?.toLowerCase();
   const label = type && Object.hasOwn(DOMAIN_CARD_TYPE_LABELS, type) ? DOMAIN_CARD_TYPE_LABELS[type] : entry.label;
@@ -152,7 +189,7 @@ export function CardFront({ entry, mini = false, children }: { entry: HandEntry;
   const layout = ornament ? family : entry.layout === 'ancestry' ? 'ancestry' : 'community';
   const divider = ornament ? `./image/${family}/divider/${slug}.webp` : `./image/${layout}/divider.webp`;
   return (
-    <div className={mini ? styles.mini : styles.face} data-brief={!entry.weapon && source.text.length < 145} data-layout={layout} data-kind={entry.special || entry.label}
+    <div ref={face} className={mini ? styles.mini : styles.face} data-brief={!entry.weapon && source.text.length < 145} data-layout={layout} data-kind={entry.special || entry.label}
       data-dark={entry.darkText} aria-hidden={mini || undefined}>
       <span className={styles.picture}>
         {image && image !== failedImage
@@ -170,7 +207,7 @@ export function CardFront({ entry, mini = false, children }: { entry: HandEntry;
         <span className={styles.divider}><AssetImage src={divider} alt="" /><b>{label}</b></span>
       </span>
       {mini ? <MiniTitle name={source.name} /> : (
-        <div className={styles.paper} tabIndex={0} aria-label="Текст карты">
+        <div ref={paper} className={styles.paper} tabIndex={0} aria-label="Текст карты">
           <h3>{source.name}</h3>
           {entry.weapon ? (
             <dl className={styles.stats}>
