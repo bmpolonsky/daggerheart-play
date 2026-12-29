@@ -60,7 +60,7 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Required Roomstep multiplayer smoke
-        run: node scripts/roomstep-qa.mjs --project=chromium roomstep-recovery.spec.ts roomstep-handout-import.spec.ts roomstep-media-preload.spec.ts
+        run: node scripts/roomstep-qa.mjs --project=chromium roomstep-recovery.spec.ts roomstep-handout-import.spec.ts roomstep-media-preload.spec.ts library-recovery.spec.ts
 
   e2e:
     name: E2E tests
