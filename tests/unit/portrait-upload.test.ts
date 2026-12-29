@@ -15,8 +15,11 @@ import type { MapAsset, SyncEventContext } from '../../src/domain/tabletop/types
 beforeEach(() => {
   resetAllStores();
   vi.stubGlobal('window', { setTimeout, clearTimeout });
-  // Compact WebP fixtures deliberately bypass canvas encoding.
-  vi.stubGlobal('document', {});
+  // Fresh compact WebP fixtures enter the encoder; a larger candidate retains the source.
+  vi.stubGlobal('document', { createElement: () => ({
+    getContext: () => ({ drawImage() {} }),
+    toBlob: (callback: (blob: Blob) => void) => callback(new Blob([new Uint8Array(64)], { type: 'image/webp' }))
+  }) });
   vi.stubGlobal('createImageBitmap', async () => ({ width: 32, height: 32, close() {} }));
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
