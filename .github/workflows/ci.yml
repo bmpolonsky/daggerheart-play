@@ -1,30 +1,23 @@
-name: CI
-
-on:
-  pull_request:
-  push:
-  schedule:
-    - cron: "17 3 * * *"
-
+name: Linux renderer crash injector diagnostic
+on: push
 permissions:
   contents: read
-
 jobs:
-  typecheck-and-unit:
-    name: Typecheck and unit tests
+  probe:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [shell-no-trace, full-chromium]
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 3b25fbcebea97ad41fd8e14cf427c4718dffcaea
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-
-      - name: Restore reviewed Daggerheart content cache
-        uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v4
         with:
           path: |
             public/data
@@ -34,120 +27,16 @@ jobs:
           restore-keys: |
             daggerheart-content-${{ runner.os }}-${{ hashFiles('scripts/cache-daggerheart-data.mjs') }}-
             daggerheart-content-${{ runner.os }}-
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Prepare cached Daggerheart content for unit tests
-        run: node scripts/cache-daggerheart-data.mjs
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
         env:
           CONTENT_SOURCE: https://daggerheart.su
           CONTENT_LANG: ru
           CONTENT_CACHE_TTL_HOURS: "0"
           CONTENT_REFRESH: "0"
           CONTENT_REFRESH_ASSETS: "0"
-          CONTENT_ASSET_CONCURRENCY: "8"
-
-      - name: Typecheck
-        run: npm run typecheck
-
-      - name: Unit tests
-        run: npm run test:unit
-
-      # A narrowly scoped real local relay gate: do not publish a build that
-      # cannot start/recover a game or transfer a scene asset to a player.
-      - name: Install Chromium for required multiplayer smoke
-        run: npx playwright install --with-deps chromium
-
-      - name: Required Roomstep multiplayer smoke
-        run: |
-          node scripts/roomstep-qa.mjs --project=chromium roomstep-recovery.spec.ts roomstep-handout-import.spec.ts roomstep-media-preload.spec.ts library-recovery.spec.ts
-          node scripts/roomstep-qa.mjs --project=chromium roomstep-bard.spec.ts --grep "still-preloading"
-
-  e2e:
-    name: E2E tests
-    # Keep broad browser journeys visible, but a browser-engine flake must not
-    # hold back a verified build from reaching the table.
-    continue-on-error: true
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Restore reviewed Daggerheart content cache
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            public/data
-            public/font
-            public/image
-          key: daggerheart-content-${{ runner.os }}-${{ hashFiles('scripts/cache-daggerheart-data.mjs') }}-${{ github.run_id }}
-          restore-keys: |
-            daggerheart-content-${{ runner.os }}-${{ hashFiles('scripts/cache-daggerheart-data.mjs') }}-
-            daggerheart-content-${{ runner.os }}-
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium webkit
-
-      - name: E2E tests
-        id: browser-tests
-        run: npm run test:e2e
-        env:
-          CONTENT_SOURCE: https://daggerheart.su
-          CONTENT_LANG: ru
-          CONTENT_CACHE_TTL_HOURS: "0"
-          CONTENT_REFRESH: "0"
-          CONTENT_REFRESH_ASSETS: "0"
-          RUN_ROOMSTEP_E2E: "0"
-
-      # Only failed synthetic-fixture tests; run before the optional live smoke.
-      # Successful runs and setup failures do not create diagnostic artifacts.
-      - name: Save failed browser diagnostics
-        if: failure() && steps.browser-tests.outcome == 'failure'
-        uses: actions/upload-artifact@v4
-        with:
-          name: e2e-failure-${{ github.sha }}-${{ github.run_attempt }}
-          path: |
-            test-results/**/trace.zip
-            test-results/**/test-failed-*.png
-            test-results/**/error-context.md
-          if-no-files-found: ignore
-          retention-days: 1
-
-      - name: Roomstep SQL and browser smoke
-        if: github.event_name == 'schedule'
-        run: |
-          npm run build
-          node tests/roomstep/local.mjs &
-          relay=$!
-          trap 'kill "$relay"' EXIT
-          npx playwright test --project=chromium --grep "@live-roomstep"
-        env:
-          CONTENT_CACHE_TTL_HOURS: "0"
-          VITE_DAGGERHEART_SUPABASE_URL: http://127.0.0.1:54583
-          VITE_DAGGERHEART_SUPABASE_PUBLISHABLE_KEY: local-roomstep-only
-          RUN_ROOMSTEP_E2E: "1"
-
-  deploy-pages:
-    name: Deploy verified build to GitHub Pages
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || contains(github.event.head_commit.message, '[deploy-pages]'))
-    # Long browser journeys remain advisory; the required local Roomstep
-    # smoke is part of typecheck-and-unit and blocks an unsafe deployment.
-    needs: [typecheck-and-unit]
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    uses: ./.github/workflows/deploy-pages.yml
-    with:
-      ci-verified: true
-    secrets: inherit
+      - name: Select full Chromium only for diagnostic
+        if: matrix.mode == 'full-chromium'
+        run: sed -i "/\.\.\.devices\['Desktop Chrome'\]/a\          , channel: 'chromium'" playwright.config.ts
+      - run: npx playwright test --project=chromium tests/e2e/recovery-after-close.spec.ts --grep 'committed game survives' --trace off
