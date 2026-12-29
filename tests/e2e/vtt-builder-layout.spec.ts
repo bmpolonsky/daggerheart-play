@@ -48,7 +48,7 @@ test.describe('character builder composition', () => {
     await selectWorkspaceOption(builder, 'Шаги создания', 'Карты');
     const choiceArea = builder.getByRole('group', { name: 'Шаг: Стартовые карты доменов' });
     await expect(choiceArea).toBeVisible();
-    await choiceArea.getByRole('button', { name: /^Описание карты/ }).first().click();
+    await choiceArea.getByRole('button', { name: /^Подробнее о карте/ }).first().click();
     await expect(choiceDetail).toBeVisible();
     await expectInsideViewport(page, builder);
     await expectInsideViewport(page, choiceDetail);

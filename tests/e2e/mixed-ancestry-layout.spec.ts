@@ -184,9 +184,11 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
     await expect(first).toBeVisible(); await expect(second).toBeVisible();
     const search = second.getByRole('searchbox', { name: 'Поиск: Второе свойство', exact: true });
     await search.fill('Эльф');
-    await expect(second.getByRole('button')).toHaveCount(1);
+    await expect(second.locator('[data-ancestry-option]')).toHaveCount(1);
+    await expect(second.getByRole('button', { name: /^Подробнее о свойстве/ })).toHaveCount(1);
     await expect(second.getByRole('button', { name: 'Эльф — Небесный транс', exact: true })).toHaveCount(1);
-    await search.fill('транс'); await expect(second.getByRole('button')).toHaveCount(1);
+    await search.fill('транс'); await expect(second.locator('[data-ancestry-option]')).toHaveCount(1);
+    await expect(second.getByRole('button', { name: /^Подробнее о свойстве/ })).toHaveCount(1);
     await search.fill('неттакогосвойства'); await expect(second.getByText('Свойства не найдены.', { exact: true })).toBeVisible();
     await search.fill('');
     await second.getByRole('button', { name: 'Эльф — Небесный транс', exact: true }).click();
@@ -290,7 +292,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
 
 // Switching selection must cancel movement belonging to the previous detail,
 // rather than merely expose a transient scrollTop=0 between animation frames.
-test('changing ancestry during End scroll preserves the new detail, disclosure and focus', async ({ page, baseURL }) => {
+test('changing ancestry during End scroll preserves the new detail, disclosure and focus', async ({ page, baseURL, browserName }) => {
   await page.route(/\/data\/ancestries\.json(?:\?|$)/, async route => {
     const response = await route.fetch();
     const payload = await response.json();
@@ -330,6 +332,11 @@ test('changing ancestry during End scroll preserves the new detail, disclosure a
   expect(heading.y).toBeGreaterThanOrEqual(bounds.y);
   expect(heading.y + heading.height).toBeLessThanOrEqual(bounds.y + bounds.height);
   await page.keyboard.press('Tab');
+  // WebKit skips native buttons in its default macOS tab order.
+  if (browserName !== 'webkit' || process.platform !== 'darwin') {
+    await expect(list.getByRole('button', { name: 'Подробнее о родословной «Эльф»' })).toBeFocused();
+    await page.keyboard.press('Tab');
+  }
   await expect(detail).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(description.locator('summary')).toBeFocused();

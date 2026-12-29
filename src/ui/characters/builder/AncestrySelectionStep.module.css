@@ -71,15 +71,27 @@
   overscroll-behavior: contain;
 }
 
+.row { position: relative; min-width: 0; }
+.preview:global(.dh-dialog) {
+  width: min(520px, calc(100vw - 32px));
+  background: var(--dh-glass-strong);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.preview h3 { margin: 0; font-size: var(--dh-font-section); overflow-wrap: anywhere; }
+.previewBody { overflow: auto; overscroll-behavior: contain; padding-inline: 2px 8px; }
+.previewBody .feature strong { font-size: var(--dh-font-copy); color: var(--dh-text-heading); }
+.previewBody p { font-size: var(--dh-font-ui); color: var(--dh-text-body); }
 .options .option {
+  width: 100%;
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr);
   align-items: center;
   gap: 10px;
   min-width: 0;
   min-height: 54px;
-  padding: 8px;
+  padding: 9px 12px calc(var(--dh-action-size) + 3px) 8px;
 }
+.options .option .optionCopy strong { padding-right: 28px; }
 
 .options .option[aria-pressed='true'] {
   background: var(--dh-surface-selected);
@@ -184,7 +196,7 @@
   display: block;
   width: 12rem;
   max-width: 100%;
-  max-height: 12rem;
+  max-height: clamp(12rem, 32dvh, 17rem);
   margin-top: 8px;
   border-radius: var(--dh-radius);
   object-fit: contain;
@@ -197,7 +209,7 @@
   }
 
   .options {
-    max-height: 12rem;
+    max-height: clamp(12rem, 32dvh, 17rem);
   }
 
   .singleBody {
@@ -211,7 +223,7 @@
   }
 
   .singleList .options {
-    max-height: 12rem;
+    max-height: clamp(12rem, 32dvh, 17rem);
   }
 
   .singleDetail {

@@ -15,7 +15,7 @@ for (const width of [1366, 390]) test(`local creation and level drafts survive c
   const classes = builder.getByRole('group',{name:'Шаг: Класс'});
   await expect(classes).toBeVisible();
   await expect(builder.locator('.cinematic-builder')).toHaveCSS('width', width + 'px');
-  await classes.getByRole('button',{name:'Описание класса «Страж»'}).click();
+  await classes.getByRole('button',{name:'Подробнее о классе «Страж»'}).click();
   await expect(builder.getByLabel('Описание выбора')).toContainText('Страж');
   await click(builder,'К списку');
   await expect(classes.getByRole('button',{name:/^Бард /})).toHaveAttribute('aria-pressed','true');
@@ -27,7 +27,7 @@ for (const width of [1366, 390]) test(`local creation and level drafts survive c
   expect(firstCards.length).toBeGreaterThanOrEqual(2);
   const alternative = cards.locator('button[aria-pressed="false"]').first();
   const cardName = await alternative.locator('.cinematic-card-title').innerText();
-  await click(cards, 'Описание карты «' + cardName + '»');
+  await click(cards, 'Подробнее о карте «' + cardName + '»');
   await expect(builder.getByLabel('Описание выбора')).toContainText(cardName);
   await click(builder, 'Выбрать карту');
   await click(page.getByRole('dialog', { name: 'Заменить карту?' }), 'Отмена');
@@ -140,13 +140,13 @@ for (const width of [390, 1366]) test(`inspect choices without changing the hero
     const before = await chosen.innerText();
     const other = list.locator('[aria-pressed=false] .cinematic-card-title').first();
     const target = await other.innerText();
-    const eye = list.getByRole('button', { name: new RegExp('^Описание .*«' + target + '»') });
-    await eye.press('Enter');
+    const details = list.getByRole('button', { name: new RegExp('^Подробнее о .*«' + target + '»') });
+    await details.press('Enter');
     await expect(builder.getByLabel('Описание выбора')).toContainText(target);
     await page.keyboard.press('Escape');
-    await expect(eye).toBeFocused();
+    await expect(details).toBeFocused();
     await expect(chosen).toHaveText(before);
-    await eye.click();
+    await details.click();
     await click(builder, name === 'Сообщество' ? 'Выбрать сообщество' : 'Выбрать подкласс');
     await expect(chosen).toHaveText(target);
   }

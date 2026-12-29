@@ -2,7 +2,7 @@ import { cleanLibraryHtmlText } from '../../domain/content/libraryPresentation';
 import { type ContentAccessInput } from '../../domain/content/access';
 import { assetIdFromReference, worldAssetImageSource } from '../../domain/game/assetReferences';
 import { p2pSessionService } from '../../services/serviceRegistry';
-import { Sparkles, Eye, Undo2, ArrowLeftRight, Heart, Footprints } from 'lucide-react';
+import { Sparkles, Undo2, ArrowLeftRight, Heart, Footprints } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { clamp } from '../../core/utils/clamp';
 import type { ContentState, LibraryEquipmentItem } from '../../domain/content/types';
@@ -20,7 +20,7 @@ import { AssetImage } from '../components/common/AssetImage';
 import { ChoiceCard } from '../components/common/ChoiceCard';
 import { Dialog } from '../components/common/Dialog';
 import { SelectField, TextAreaField, TextField } from '../components/common/Field';
-import { IconButton } from '../components/common/IconButton';
+import { ChoiceDetails } from './builder/ChoiceDetails';
 import { Notice } from '../components/common/Notice';
 import { ImageFilePicker } from '../components/common/ImageFilePicker';
 import { RichChoicePicker } from '../components/common/RichChoicePicker';
@@ -129,7 +129,11 @@ export function CharacterBuilderModal({
     handlers.goToStep(next);
   };
   const selectClass = (id: string, name: string) => {
-    if (id === selectedClassOption?.id) return;
+    if (id === selectedClassOption?.id) {
+      setReading('');
+      setHiddenChoicePreviewKey('');
+      return;
+    }
     const apply = () => { handlers.selectClass(id); setQuery(''); setReading(''); setHiddenChoicePreviewKey(''); };
     if (!builder.classLosses) apply();
     else setPending({ title: 'Сменить класс на «' + name + '»?', body: 'Придётся выбрать заново — ' + builder.classLosses + '. Смену можно отменить до следующей правки.', apply });
@@ -226,14 +230,14 @@ export function CharacterBuilderModal({
                         selected={selectedClassOption?.id === item.id}
                         type="button"
                         aria-pressed={selectedClassOption?.id === item.id}
-                        onClick={event => item.id === selectedClassOption?.id ? read(item.id, event.currentTarget) : selectClass(item.id, item.name)}
+                        onClick={() => selectClass(item.id, item.name)}
                       >
                         {item.imageUrl && <AssetImage src={item.imageUrl} alt="" />}
                         <strong className="cinematic-card-title">{item.name}</strong>
                         <span className="cinematic-card-meta">{item.domains.map(domainLabel).join(' + ')}</span>
                         {item.evasion != null && item.hp != null && <span className={`cinematic-card-body ${styles.stats}`}><span><Footprints size={14} aria-hidden="true" />Уклонение <b>{item.evasion}</b></span> <span><Heart size={14} aria-hidden="true" />Раны <b>{item.hp}</b></span></span>}
                       </ChoiceCard>
-                      <IconButton variant="ghost" aria-label={`Описание класса «${item.name}»`} title="Посмотреть класс" onClick={event => read(item.id, event.currentTarget)}><Eye size={17} /></IconButton>
+                      <ChoiceDetails label={`о классе «${item.name}»`} onOpen={trigger => read(item.id, trigger)} />
                     </div>
                   ))}
                 </div>
@@ -268,8 +272,8 @@ export function CharacterBuilderModal({
                           <strong className="cinematic-card-title">{item.name}</strong>
                           <span className="cinematic-card-body">{cleanLibraryHtmlText(description || cleanRulesText(item.body))}</span>
                         </ChoiceCard>
-                        <IconButton variant="ghost" aria-label={`Описание ${step === 'community' ? 'сообщества' : 'подкласса'} «${item.name}»`}
-                          title="Прочитать описание" onClick={event => read(item.id, event.currentTarget)}><Eye size={17} /></IconButton>
+                        <ChoiceDetails label={`о ${step === 'community' ? 'сообществе' : 'подклассе'} «${item.name}»`}
+                          onOpen={trigger => read(item.id, trigger)} />
                       </div>
                     );
                   })}
@@ -397,7 +401,7 @@ export function CharacterBuilderModal({
                         <strong className="cinematic-card-title">{item.name}</strong>
                         <span className="cinematic-card-body">{cleanLibraryHtmlText(firstFeatureText(item) || cleanRulesText(item.body))}</span>
                       </ChoiceCard>
-                      <IconButton variant="ghost" aria-label={`Описание карты «${item.name}»`} title="Посмотреть карту" onClick={event => read(item.id, event.currentTarget)}><Eye size={17} /></IconButton>
+                      <ChoiceDetails label={`о карте «${item.name}»`} onOpen={trigger => read(item.id, trigger)} />
                     </div>
                   ))}
                 </div>
@@ -441,7 +445,7 @@ export function CharacterBuilderModal({
           <div className="cinematic-builder-actions" role="toolbar" aria-label="Действия создания героя">
             <Button type="button" disabled={!currentStepIndex && !reading} onClick={() => reading ? closeDetail() : navigate(steps[currentStepIndex - 1].id)}>{reading ? 'К списку' : 'Назад'}</Button>
             {!reading && choicePreview && step === 'equipment' &&
-              <IconButton className={visibleChoicePreview ? styles.more : undefined} aria-label="Прочитать описание" title="Прочитать описание" onClick={event => read('current', event.currentTarget)}><Eye size={18} /></IconButton>}
+              <ChoiceDetails toolbar className={visibleChoicePreview ? styles.more : undefined} label="об экипировке" onOpen={trigger => read('current', trigger)} />}
             {fromSummary && !reading && <Button variant="ghost" onClick={() => navigate('loadout')}>К итогу</Button>}
             {readingClass && readingClass.id !== selectedClassOption?.id ? (
               <Button variant="primary" onClick={() => selectClass(readingClass.id, readingClass.name)}>Выбрать класс</Button>

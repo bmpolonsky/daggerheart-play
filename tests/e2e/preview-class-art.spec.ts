@@ -18,7 +18,7 @@ for(const width of [1180,400])test(`wizard Druid and Seraph portraits and subcla
   await selectWorkspaceOption(builder,'Шаги создания','Подкласс');if(await close.isVisible())await close.click();const choices=builder.getByRole('group',{name:'Шаг: Подкласс',exact:true});
   const subclasses = choices.locator('button[aria-pressed]');
   await expect(subclasses).toHaveCount(2);
-  await expect(choices.getByRole('button', {name: /^Описание подкласса «/})).toHaveCount(2);
+  await expect(choices.getByRole('button', {name: /^Подробнее о подклассе «/})).toHaveCount(2);
   for(const button of await subclasses.all()){await button.scrollIntoViewIfNeeded();await expect.poll(()=>button.locator('img').evaluate((el:HTMLImageElement)=>el.complete&&el.naturalWidth>0)).toBe(true);}
   await builder.locator('.cinematic-builder-stage-art').scrollIntoViewIfNeeded();await page.screenshot({path:info.outputPath(`wizard-art-${name}-${width}.png`)});
  }

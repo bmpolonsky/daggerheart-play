@@ -51,11 +51,24 @@
 .shell :global(.cinematic-builder-workspace.dh-has-choice-detail) { gap:var(--dh-workspace-gap); }
 .shell :global(.dh-choice-grid:has(> .dh-choice-card)) { grid-template-columns:repeat(auto-fill,minmax(min(100%,244px),1fr)); }
 .option { position:relative; min-width:0; }
-.option > :global(.dh-choice-card) { width:100%; height:100%; min-height:104px; max-height:none; grid-template-rows:auto auto auto; padding:12px 38px 12px 12px; grid-template-columns:64px minmax(0,1fr); gap:5px 12px; }
+.details:global(.dh-button) {
+  gap:2px;
+  color:var(--dh-primary-bg);
+  font-size:var(--dh-font-meta);
+  font-weight:700;
+  padding-inline:8px;
+  min-height:var(--dh-action-size);
+}
+.details.inCard { position:absolute; right:5px; bottom:4px; }
+.details:global(.dh-button):focus-visible { outline:2px solid var(--dh-field-focus); outline-offset:-2px; }
+.shell :global(.cinematic-builder-actions):has(.details) { flex-wrap:wrap; }
+@media (max-width:400px) {
+  .shell :global(.cinematic-builder-actions):has(.details) > :global(.dh-button) { padding-inline:6px; }
+}
+.option > :global(.dh-choice-card) { width:100%; height:100%; min-height:104px; max-height:none; grid-template-rows:auto auto auto; padding:12px 12px calc(var(--dh-action-size) + 4px); grid-template-columns:64px minmax(0,1fr); gap:5px 12px; }
 .option > :global(.dh-choice-card) > img { width:64px; height:80px; }
 .option > :global(.dh-choice-card) :global(.cinematic-card-title) { font:800 var(--dh-font-copy)/1.18 "DH Overpass",sans-serif; color:var(--dh-text-heading); text-transform:none; overflow-wrap:anywhere; }
 .option > :global(.dh-choice-card) :global(.cinematic-card-meta) { color:var(--dh-text-secondary); font-size:var(--dh-font-caption); text-transform:none; }
-.option > button:last-child { position:absolute; top:4px; right:3px; }
 .shell .option .stats { display:flex; flex-wrap:wrap; column-gap:12px; align-self:end; color:var(--dh-text-body); font-size:var(--dh-font-caption); line-height:1.3; }
 .shell :global(.dh-choice-grid):has(.option) { grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr)); }
 .shell :global(.dh-choice-grid) :global(.cinematic-card-body) { font-size:var(--dh-font-meta); -webkit-line-clamp:3; display:-webkit-box; -webkit-box-orient:vertical; overflow:hidden; max-height:4.35em; line-height:1.45; }
@@ -98,8 +111,6 @@
   .shell :global(.cinematic-builder-step) { padding-inline:0; }
   .shell :global(.cinematic-builder-choice-area) { padding-right:0; }
   .shell .reading :global(.cinematic-builder-choice-detail:not(.dh-no-choice-image)) { grid-template-rows:minmax(0,min(23dvh,180px)) minmax(0,1fr); }
-  .option > button:last-child { width:44px; height:44px; }
-  .option > :global(.dh-choice-card) { padding-right:46px; }
 }
 @media(max-height:510px) and (max-width:1000px) {
   .nav { grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-rows:auto; }
@@ -132,11 +143,10 @@
 
 .shell :global(.dh-choice-grid--media) .option :global(.cinematic-card-body),
 .shell :global(.dh-choice-grid--cards) .option :global(.cinematic-card-body) {
-  margin-right:-24px;
   grid-column:2;
   color:var(--dh-text-secondary);
 }
-.shell :global(.dh-choice-grid--media) .option > :global(.dh-choice-card) { row-gap:7px; }
+.shell :global(.dh-choice-grid--media) .option > :global(.dh-choice-card) { grid-template-rows:auto auto; row-gap:7px; }
 .shell :global(.dh-choice-grid--media) .option > :global(.dh-choice-card) > img { height:74px; }
 .shell :global(.cinematic-builder-choice-detail-copy) strong { text-transform:none; font:800 var(--dh-font-section)/1.2 "DH Overpass",sans-serif; }
 .shell :global(.cinematic-builder-choice-detail-copy) p { color:var(--dh-text-body); font:400 var(--dh-font-ui)/1.5 "DH Overpass",sans-serif; }
@@ -190,7 +200,7 @@
 .shell .classes :global(.dh-choice-grid) { grid-template-columns:repeat(auto-fill,minmax(min(100%,206px),1fr)); grid-auto-rows:max-content; padding:3px; }
 .classes .option > :global(.dh-choice-card) {
   display:grid;
-  padding:0 0 10px;
+  padding:0 0 calc(var(--dh-action-size) + 4px);
   grid-template-columns:minmax(0,1fr);
   grid-template-rows:clamp(84px,12dvh,122px) auto auto auto;
   gap:5px;
@@ -204,10 +214,6 @@
 .classes .option > :global(.dh-choice-card) > :not(:first-child,[data-selection-mark]) { margin-inline:12px; }
 .classes .option > :global(.dh-choice-card) :global(.cinematic-card-title) { font-size:var(--dh-font-reading); margin-top:5px; }
 .classes .option > :global(.dh-choice-card) :global(.cinematic-card-meta) { font-size:var(--dh-font-meta); font-weight:550; line-height:1.18; }
-.classes .option > button:last-child {
-  display:grid; place-items:center; border-radius:50%; background:var(--dh-surface-base); color:var(--dh-text-heading);
-}
-.classes .option > button:last-child { top:6px; right:6px; }
 .shell .classes .option .stats { display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; font-size:var(--dh-font-caption); color:var(--dh-text-secondary); }
 .classes .stats span { display:inline-flex; align-items:center; gap:4px; }
 .classes .stats b { color:var(--dh-text-heading); font-weight:750; }
@@ -219,12 +225,11 @@
     grid-template-columns:clamp(72px,25cqw,104px) minmax(0,1fr);
     grid-template-rows:auto auto 1fr; padding:0; align-content:center; gap:5px 0; min-height:106px;
   }
-  .classes .option > :global(.dh-choice-card) > :first-child { grid-area:1/1/-1/2; min-height:0; height:106px; }
-  .classes .option > :global(.dh-choice-card) :global(.cinematic-card-title) { margin:12px 48px 0 12px; }
-  .classes .option > :global(.dh-choice-card) :global(.cinematic-card-meta) { margin-right:43px; }
+  .classes .option > :global(.dh-choice-card):not(:has(.stats)) { padding-bottom:var(--dh-action-size); }
+  .classes .option > :global(.dh-choice-card) > :first-child { grid-area:1/1/-1/2; min-height:106px; height:100%; }
+  .classes .option > :global(.dh-choice-card) :global(.cinematic-card-title) { margin:12px 12px 0; }
   .classes [data-selection-mark] { top:auto; bottom:8px; }
-  .classes .option > button:last-child { background:transparent; top:2px; right:1px; }
-  .shell .classes .option .stats { margin-bottom:12px; }
+  .shell .classes .option .stats { margin-bottom:calc(var(--dh-action-size) + 4px); }
 }
 .forecast > div > span { display:flex; align-items:center; gap:7px; }
 .forecast strong > span { font-weight:500; }
@@ -240,7 +245,6 @@
 }
 @media(hover:hover) {
   .classes .option > :global(.dh-choice-card:hover) { background:var(--dh-surface-selected); }
-  .classes .option > button:last-child:hover { background:var(--dh-text-heading); color:var(--dh-surface-base); }
 }
 .classes .option > button:focus-visible { outline:2px solid var(--dh-gold-400); outline-offset:1px; }
 
