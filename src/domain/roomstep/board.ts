@@ -5,6 +5,13 @@ import { isPersistedStateContract } from '../migrations/persistedState';
 
 export const GAME = 'daggerheart.play.v1';
 const MAX_PACKED = 235_000;
+export class BoardSizeError extends Error {
+  readonly code = 'board_too_large';
+  constructor(readonly byteSize: number, readonly limitBytes: number) {
+    super(limitBytes === MAX_PACKED ? 'Слишком большая сцена. Вынесите изображения в файлы.' : 'Слишком много данных в открытой сцене.');
+    this.name = 'BoardSizeError';
+  }
+}
 type Fields = Record<string, string>;
 type Chunk = { type: 'table'; id: string; base: string; index: number; last: boolean; data: string };
 export type Command = Chunk | { type: 'packet'; id: string };
@@ -21,9 +28,9 @@ export function emptyBoard(): Board {
 
 function pack(value: unknown) {
   const raw = strToU8(JSON.stringify(value));
-  if (raw.byteLength > 4_000_000) throw new Error('Слишком много данных в открытой сцене.');
+  if (raw.byteLength > 4_000_000) throw new BoardSizeError(raw.byteLength, 4_000_000);
   const data = btoa(strFromU8(zlibSync(raw, { level: 3 }), true));
-  if (data.length > MAX_PACKED) throw new Error('Слишком большая сцена. Вынесите изображения в файлы.');
+  if (data.length > MAX_PACKED) throw new BoardSizeError(data.length, MAX_PACKED);
   return data;
 }
 

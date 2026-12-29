@@ -8,6 +8,7 @@ export const CONNECTION_STAGE_LABELS: Record<ConnectionStageDiagnostic['id'], st
   'auth-token': 'Получение токена Supabase',
   'roomstep-open': 'Вход в комнату Roomstep',
   'roomstep-exchange': 'Обмен данными Roomstep',
+  'roomstep-board': 'Подготовка состояния стола',
   'auth-bind': 'Авторизация облачного соединения',
   'room-open': 'Открытие облачной комнаты',
   'room-join': 'Вход в облачную комнату',
@@ -30,6 +31,7 @@ export function orderedConnectionStages(stages: ConnectionStageDiagnostic[]): Co
 }
 export function connectionStageErrorLabel(code: unknown): string | null {
   const labels: Record<string, string> = {
+    board_too_large: 'Состояние стола превышает допустимый размер',
     timeout: 'Нет ответа в отведённое время', cancelled: 'Операция отменена', network_error: 'Сетевая ошибка',
     auth_required: 'Требуется вход', auth_failed: 'Ошибка авторизации', room_not_found: 'Комната не найдена',
     master_offline: 'Мастер не в сети', room_in_use: 'Комната уже открыта', participant_in_use: 'Участник уже подключён',
@@ -37,7 +39,7 @@ export function connectionStageErrorLabel(code: unknown): string | null {
   };
   return typeof code === 'string' && Object.hasOwn(labels, code) ? labels[code] : null;
 }
-const SAFE_CODES = new Set(['timeout', 'cancelled', 'network_error', 'auth_failed', 'auth_required', 'room_not_found', 'master_offline', 'room_in_use', 'participant_in_use', 'rate_limited', 'server_error', 'realtime_error', 'realtime_closed', 'unknown_error', 'operation_failed']);
+const SAFE_CODES = new Set(['timeout', 'cancelled', 'network_error', 'auth_failed', 'auth_required', 'room_not_found', 'master_offline', 'room_in_use', 'participant_in_use', 'rate_limited', 'server_error', 'realtime_error', 'realtime_closed', 'unknown_error', 'operation_failed', 'board_too_large']);
 const safeCode = (value: unknown) => typeof value === 'string' && SAFE_CODES.has(value) ? value : value ? 'unknown_error' : undefined;
 const finite = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? Math.max(0, value) : null;
 const enumValue = (value: unknown, values: readonly string[]) => typeof value === 'string' && values.includes(value) ? value : 'unknown';
@@ -62,6 +64,7 @@ export function connectionDiagnosticHint(session: Pick<P2PSessionState, 'connect
     const label = CONNECTION_STAGE_LABELS[active.id] ?? 'Подключение';
     const prefix = failure ? `Остановилось: ${label}.` : `Сейчас: ${label}.`;
     if (!failure) return prefix;
+    if (active.errorCode === 'board_too_large') return `${prefix} Состояние стола превышает допустимый размер${active.byteSize && active.limitBytes ? ` (${active.byteSize} / ${active.limitBytes} байт)` : ''}. Вынесите изображения в файлы.`;
     if (active.errorCode === 'room_not_found' || active.errorCode === 'master_offline') return `${prefix} Попросите мастера проверить, что сетевая игра запущена и ссылка актуальна.`;
     if (active.errorCode === 'auth_required') return `${prefix} Для мастера требуется вход в аккаунт.`;
     if (active.id.startsWith('p2p-')) return `${prefix} Это запуск одного прямого маршрута, а не проверка связи с участником. Другие маршруты показаны отдельно; в облачном режиме игра может продолжать работать через сервер.`;
@@ -110,6 +113,8 @@ export function createSafeDiagnosticReport(session: P2PSessionState, now: number
         elapsedMs: finite(stageElapsedMs(stage, now)),
         timeoutMs: finite(stage.timeoutMs),
         httpStatus: Number.isInteger(stage.httpStatus) && stage.httpStatus! >= 100 && stage.httpStatus! <= 599 ? stage.httpStatus : undefined,
+        byteSize: finite(stage.byteSize) ?? undefined,
+        limitBytes: finite(stage.limitBytes) ?? undefined,
         errorCode: safeCode(stage.errorCode)
       })),
       routes: session.routes.map(route => ({
@@ -134,6 +139,8 @@ export function technicalJournalOperationLabel(event: TechnicalJournalEntry): st
       if (event.operation === 'auth-post-logout') return 'Supabase POST /logout';
       if (event.operation === 'roomstep-exchange-peak') return 'Самый долгий успешный обмен Roomstep за период';
       if (event.operation === 'roomstep-sync') return 'Синхронизация Roomstep';
+      if (event.operation === 'roomstep-file-upload') return 'Отправка файла Roomstep';
+      if (event.operation === 'roomstep-file-download') return 'Скачивание файла Roomstep';
       if (event.operation === 'roomstep-file') return 'Получение файла Roomstep';
       return CONNECTION_STAGE_LABELS[event.operation];
     case 'startup': return 'Запуск приложения';

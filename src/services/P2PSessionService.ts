@@ -77,7 +77,7 @@ import { reportOperationalError } from '../core/observability/sentry';
 import { applyCharacterPatch, createCharacterPatch, createCharacterRollbackPatch, rollbackRejectedCharacterPatch, isCharacterPatch, type CharacterPatch } from '../domain/p2p/characterPatch';
 import { isPlayerCharacterUpdateMessage, playerCharacterUpdateOperationHash, playerRollIntentOperationHash } from './SyncService';
 
-import type { ConnectionStageDiagnostic } from '../domain/p2p/connectionDiagnostics';
+import { connectionErrorCode, type ConnectionStageDiagnostic } from '../domain/p2p/connectionDiagnostics';
 
 export type P2PSessionRole = 'gm' | 'player';
 export type P2PConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'degraded' | 'error';
@@ -501,7 +501,9 @@ export class P2PSessionService {
       if (this.activeRoomConnection === transport) {
         this.subscriptions.clear();
         await this.syncService.disconnect().catch(() => undefined);
-        this.patchSession({ connected: false, status: 'error', message: 'Не удалось запустить сетевую игру. Проверьте диагностику соединения.' });
+        this.patchSession({ connected: false, status: 'error', message: connectionErrorCode(error) === 'board_too_large'
+          ? 'Состояние стола слишком большое для сетевой игры. Вынесите изображения в файлы.'
+          : 'Не удалось запустить сетевую игру. Проверьте диагностику соединения.' });
       }
       throw error;
     }
@@ -963,7 +965,15 @@ export class P2PSessionService {
       return false;
     }
     const snapshot = { ...snapshotPersistedState(), bard: outgoingBard.get() };
-    const ok = await this.syncService.publishSnapshot(snapshot, options.targetPeer);
+    let ok: boolean;
+    try {
+      ok = await this.syncService.publishSnapshot(snapshot, options.targetPeer);
+    } catch (error) {
+      this.patchSession({ status: 'error', message: connectionErrorCode(error) === 'board_too_large'
+        ? 'Состояние стола слишком большое. Игроки пока видят предыдущее состояние.'
+        : 'Не удалось отправить состояние стола. Проверьте диагностику.' });
+      return false;
+    }
     if (ok) {
       this.patchSession({
         lastSnapshotAt: nowIso(),
@@ -2306,8 +2316,9 @@ export class P2PSessionService {
         routePeers,
         transportMode,
         directPeers,
-        status: session.role === 'gm' || isGmRestored ? 'connected' : session.status,
-        message: session.role === 'gm' ? 'Игрок подключился.' : isGmRestored ? 'Соединение восстановлено.' : session.message
+        status: (session.role === 'gm' || isGmRestored) && !connectionDiagnostics.some(stage => stage.id === 'roomstep-board' && stage.status === 'failed') ? 'connected' : session.status,
+        message: connectionDiagnostics.some(stage => stage.id === 'roomstep-board' && stage.status === 'failed') ? session.message
+          : session.role === 'gm' ? 'Игрок подключился.' : isGmRestored ? 'Соединение восстановлено.' : session.message
       });
       return;
     }
@@ -2379,7 +2390,7 @@ export class P2PSessionService {
       // the GM showing an error even after changes reach the player.
       const recovered = transportMode === 'roomstep' && previous.connected && previous.role === 'gm'
         && previous.status === 'error' && previous.connectionDiagnostics?.some(old =>
-          old.id === 'roomstep-exchange' && (old.status === 'failed' || old.status === 'timed-out')
+          (old.id === 'roomstep-exchange' || old.id === 'roomstep-board') && (old.status === 'failed' || old.status === 'timed-out')
           && connectionDiagnostics.some(next => next.id === old.id && next.attempt === old.attempt && next.status === 'succeeded'));
       this.patchSession((state) => ({
         ...state,

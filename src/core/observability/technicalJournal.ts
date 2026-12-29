@@ -1,16 +1,16 @@
 import type { ConnectionStageDiagnostic } from '../../domain/p2p/connectionDiagnostics';
 
 const OPERATIONS = {
-  network: ['auth-session', 'auth-sign-in', 'auth-bind', 'auth-token', 'auth-get-user', 'auth-post-refresh', 'auth-post-signup', 'auth-post-logout', 'roomstep-open', 'roomstep-exchange', 'roomstep-exchange-peak', 'roomstep-sync', 'roomstep-file', 'room-open', 'room-join', 'realtime', 'state', 'events', 'roster', 'handshake', 'p2p-supabase', 'p2p-nostr', 'p2p-torrent'],
+  network: ['auth-session', 'auth-sign-in', 'auth-bind', 'auth-token', 'auth-get-user', 'auth-post-refresh', 'auth-post-signup', 'auth-post-logout', 'roomstep-open', 'roomstep-exchange', 'roomstep-exchange-peak', 'roomstep-sync', 'roomstep-board', 'roomstep-file', 'roomstep-file-upload', 'roomstep-file-download', 'room-open', 'room-join', 'realtime', 'state', 'events', 'roster', 'handshake', 'p2p-supabase', 'p2p-nostr', 'p2p-torrent'],
   startup: ['initialize'],
   persistence: ['read', 'write'],
   import: ['validate', 'apply'],
   media: ['acquire', 'publish']
 } as const;
 const PHASES = ['pending', 'running', 'succeeded', 'failed', 'timed-out', 'cancelled'] as const;
-const CODES = ['timeout', 'cancelled', 'network_error', 'auth_required', 'auth_failed', 'room_not_found', 'master_offline', 'room_in_use', 'participant_in_use', 'rate_limited', 'realtime_closed', 'realtime_error', 'server_error', 'operation_failed', 'storage_unavailable', 'quota_exceeded', 'storage_conflict', 'storage_aborted', 'invalid_data', 'media_denied', 'media_unavailable'] as const;
+const CODES = ['timeout', 'cancelled', 'network_error', 'auth_required', 'auth_failed', 'room_not_found', 'master_offline', 'room_in_use', 'participant_in_use', 'rate_limited', 'realtime_closed', 'realtime_error', 'server_error', 'operation_failed', 'board_too_large', 'storage_unavailable', 'quota_exceeded', 'storage_conflict', 'storage_aborted', 'invalid_data', 'media_denied', 'media_unavailable'] as const;
 type JournalArea = keyof typeof OPERATIONS;
-export type JournalInput = { [A in JournalArea]: { area: A; operation: (typeof OPERATIONS)[A][number]; phase: (typeof PHASES)[number]; attempt?: number; httpStatus?: number; durationMs?: number; errorCode?: (typeof CODES)[number] } }[JournalArea];
+export type JournalInput = { [A in JournalArea]: { area: A; operation: (typeof OPERATIONS)[A][number]; phase: (typeof PHASES)[number]; attempt?: number; httpStatus?: number; durationMs?: number; byteSize?: number; limitBytes?: number; errorCode?: (typeof CODES)[number] } }[JournalArea];
 export type TechnicalJournalEntry = JournalInput & { at: number; level: 'info' | 'warn' | 'error' };
 
 /** Runtime allowlist, even when an untyped caller or a future integration passes extra fields. */
@@ -26,6 +26,9 @@ export function sanitizeTechnicalJournalEntry(value: unknown): TechnicalJournalE
   if (Number.isSafeInteger(source.attempt) && (source.attempt as number) > 0) safe.attempt = source.attempt as number;
   if (Number.isInteger(source.httpStatus) && (source.httpStatus as number) >= 100 && (source.httpStatus as number) <= 599) safe.httpStatus = source.httpStatus as number;
   if (typeof source.durationMs === 'number' && Number.isFinite(source.durationMs) && source.durationMs >= 0) safe.durationMs = source.durationMs;
+  for (const field of ['byteSize', 'limitBytes'] as const) {
+    if (Number.isSafeInteger(source[field]) && (source[field] as number) >= 0) safe[field] = source[field] as number;
+  }
   if (typeof source.errorCode === 'string' && (CODES as readonly string[]).includes(source.errorCode)) safe.errorCode = source.errorCode as (typeof CODES)[number];
   return safe;
 }
@@ -76,9 +79,9 @@ export class TechnicalJournal {
     try { this.options.storage?.removeItem(TECHNICAL_JOURNAL_STORAGE_KEY); }
     catch { this.storageAvailable = false; }
   }
-  private maxBytes(): number { return this.options.maxBytes ?? 256 * 1024; }
+  private maxBytes(): number { return this.options.maxBytes ?? 768 * 1024; }
   private trim(): void {
-    while (this.entries.length > 0 && (this.entries.length > (this.options.maxEvents ?? 500) || this.bytes() > this.maxBytes())) this.entries.shift();
+    while (this.entries.length > 0 && (this.entries.length > (this.options.maxEvents ?? 3500) || this.bytes() > this.maxBytes())) this.entries.shift();
   }
   private persist(): void {
     if (!this.options.storage || !this.storageReadable) return;
@@ -110,7 +113,7 @@ export function recordNetworkStage(stage: ConnectionStageDiagnostic): void {
   journal.record({
     area: 'network', operation: stage.id, phase: stage.status, attempt: stage.attempt,
     durationMs: stage.startedAt === null ? undefined : Math.max(0, (stage.finishedAt ?? Date.now()) - stage.startedAt),
-    errorCode: stage.errorCode, httpStatus: stage.httpStatus
+    errorCode: stage.errorCode, httpStatus: stage.httpStatus, byteSize: stage.byteSize, limitBytes: stage.limitBytes
   });
 }
 export function getTechnicalJournal(): TechnicalJournalEntry[] { return journal.read(); }

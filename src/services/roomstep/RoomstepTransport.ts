@@ -46,13 +46,14 @@ export class RoomstepTransport implements P2PTransportAdapter {
   private readonly packets = new Map<string, Packet>();
   private readonly deliveries = new Map<number, P2PWireEnvelope>();
   private readonly downloads = new Map<string, {
-    prefix: Blob; next: number; ready: number; reading: boolean; timeout?: ReturnType<typeof setTimeout>;
+    prefix: Blob; next: number; ready: number; reading: boolean; startedAt: number; timeout?: ReturnType<typeof setTimeout>;
   }>();
   private audioClock = new AudioClock();
   private watermark = -1;
   private displayed = 'empty';
   private queued?: { state: PersistedState & { bard?: RoomBard | null }; force: boolean };
   private publishing = false;
+  private blocked = false;
 
   constructor(private context: P2PTransportFactoryContext, private call: Call) {
     this.peerId = context.participantId;
@@ -82,7 +83,7 @@ export class RoomstepTransport implements P2PTransportAdapter {
     if (this.context.role === 'gm') {
       this.queued = { state: this.context.initialSnapshot as PersistedState, force: true };
     }
-    this.update();
+    this.update(true);
     client.run({
       intervalMs: 350, idleMs: 1300, checkpointMs: 15000,
       onUpdate: () => this.update(), onError: e => this.error(e)
@@ -105,7 +106,7 @@ export class RoomstepTransport implements P2PTransportAdapter {
     return reply.result;
   }
 
-  private update() {
+  private update(throwOnError = false) {
     const client = this.session;
     if (!client) return;
     const status = client.status;
@@ -134,19 +135,29 @@ export class RoomstepTransport implements P2PTransportAdapter {
     // publishing locked until that revision is applied to the local board.
     if (!client.status.pending) {
       this.publishing = false;
-      this.flush();
+      this.flush(throwOnError);
     }
   }
 
-  private flush() {
+  private flush(throwOnError = false) {
     const client = this.session;
-    if (!client || !this.queued || this.publishing || !client.status.caughtUp || client.status.pending > 128) return;
+    if (!client || !this.queued || this.blocked || this.publishing || !client.status.caughtUp || client.status.pending > 128) return;
     const { state, force } = this.queued;
-    this.queued = undefined;
     const bard = state.bard ? { ...state.bard, serverMinusAuthorityMs: this.audioClock.serverMinusLocalMs } : null;
-    const patch = changes(client.state, fields(publicTable(state, bard)), force);
-    for (const chunk of patch) client.send(chunk);
-    this.publishing = patch.length > 0;
+    try {
+      const patch = this.diagnostics.runSync('roomstep-board', () => {
+        const patch = changes(client.state, fields(publicTable(state, bard)), force);
+        for (const chunk of patch) client.send(chunk);
+        return patch;
+      });
+      this.queued = undefined;
+      this.publishing = patch.length > 0;
+    } catch (error) {
+      // Retain the latest local snapshot, but don't retry the same invalid data on every poll.
+      this.blocked = true;
+      this.errors.forEach(fn => fn(error instanceof Error ? error.message : 'Не удалось передать состояние стола.'));
+      if (throwOnError) throw error;
+    }
   }
 
   private emit(envelope: P2PWireEnvelope) {
@@ -176,7 +187,8 @@ export class RoomstepTransport implements P2PTransportAdapter {
     if (envelope.channel === 'data' && event.kind === 'snapshot') {
       if (this.context.role !== 'gm') throw Error('Only the GM can publish a table');
       this.queued = { state: event.value as PersistedState, force: Boolean(target || this.queued?.force) };
-      this.flush();
+      this.blocked = false;
+      this.flush(true);
       return;
     }
     const id = token();
@@ -209,25 +221,34 @@ export class RoomstepTransport implements P2PTransportAdapter {
     const transfer = token();
     const count = Math.ceil(blob.size / CHUNK);
     if (!count || count > 384) throw Error('Файл пуст или превышает 144 МиБ.');
-    const stream = this.context.role === 'gm' && isObject(metadata) && metadata.type === 'asset' &&
-      isObject(metadata.asset) && typeof metadata.asset.mimeType === 'string' && metadata.asset.mimeType.startsWith('audio/');
-    let lastProgress = 0;
-    for (let part = 0; part < count; part++) {
-      const bytes = new Uint8Array(await blob.slice(part * CHUNK, (part + 1) * CHUNK).arrayBuffer());
-      await this.transferPart({ action: 'upload', room: member.room, transfer, other: target, part,
-        data: btoa(strFromU8(bytes, true)) }, this.controller.signal);
-      const sent = (part + 1) / count;
-      progress?.(sent, target, metadata);
-      // The receiver's idle timer also covers the first leg (GM -> relay).
-      if (this.context.role === 'gm' && count > 1 && sent < 1 && Date.now() - lastProgress >= (stream ? 500 : 3000)) {
-        lastProgress = Date.now();
-        await this.send({ version: 2, channel: 'control', sender: { role: 'gm', peerId: this.peerId },
-          id: token(), sentAt: new Date().toISOString(), payload: { type: 'file-progress', metadata,
-            ...(stream ? { transfer, count, ready: part + 1 } : { fraction: sent / 2 }) } }, target);
+    const startedAt = Date.now();
+    let sentBytes = 0;
+    try {
+      const stream = this.context.role === 'gm' && isObject(metadata) && metadata.type === 'asset' &&
+        isObject(metadata.asset) && typeof metadata.asset.mimeType === 'string' && metadata.asset.mimeType.startsWith('audio/');
+      let lastProgress = 0;
+      for (let part = 0; part < count; part++) {
+        const bytes = new Uint8Array(await blob.slice(part * CHUNK, (part + 1) * CHUNK).arrayBuffer());
+        await this.transferPart({ action: 'upload', room: member.room, transfer, other: target, part,
+          data: btoa(strFromU8(bytes, true)) }, this.controller.signal);
+        sentBytes += bytes.byteLength;
+        const sent = (part + 1) / count;
+        progress?.(sent, target, metadata);
+        // The receiver's idle timer also covers the first leg (GM -> relay).
+        if (this.context.role === 'gm' && count > 1 && sent < 1 && Date.now() - lastProgress >= (stream ? 500 : 3000)) {
+          lastProgress = Date.now();
+          await this.send({ version: 2, channel: 'control', sender: { role: 'gm', peerId: this.peerId },
+            id: token(), sentAt: new Date().toISOString(), payload: { type: 'file-progress', metadata,
+              ...(stream ? { transfer, count, ready: part + 1 } : { fraction: sent / 2 }) } }, target);
+        }
       }
+      await this.send({ version: 2, channel: 'control', sender: { role: this.context.role, peerId: this.peerId },
+        id: token(), sentAt: new Date().toISOString(), payload: { type: 'file', transfer, count, metadata } }, target);
+      this.recordFileTransfer('roomstep-file-upload', startedAt, sentBytes, 'succeeded');
+    } catch (error) {
+      this.recordFileTransfer('roomstep-file-upload', startedAt, sentBytes, 'failed', error);
+      throw error;
     }
-    await this.send({ version: 2, channel: 'control', sender: { role: this.context.role, peerId: this.peerId },
-      id: token(), sentAt: new Date().toISOString(), payload: { type: 'file', transfer, count, metadata } }, target);
   }
 
   // One sequential reader per transfer. The first committed audio chunk is
@@ -242,7 +263,7 @@ export class RoomstepTransport implements P2PTransportAdapter {
     const keyId = peer + '/' + transfer;
     let job = this.downloads.get(keyId);
     if (!job) {
-      job = { prefix: new Blob(), next: 0, ready, reading: false };
+      job = { prefix: new Blob(), next: 0, ready, reading: false, startedAt: Date.now() };
       this.downloads.set(keyId, job);
     }
     job.ready = Math.max(job.ready, ready);
@@ -262,13 +283,27 @@ export class RoomstepTransport implements P2PTransportAdapter {
       }
       if (job.next === count) {
         const data = await job.prefix.arrayBuffer();
-        if (!signal.aborted) this.binary.forEach(fn => fn(data, peer, metadata));
+        if (!signal.aborted) {
+          this.recordFileTransfer('roomstep-file-download', job.startedAt, job.prefix.size, 'succeeded');
+          this.binary.forEach(fn => fn(data, peer, metadata));
+        }
       }
+    } catch (error) {
+      this.recordFileTransfer('roomstep-file-download', job.startedAt, job.prefix.size, 'failed', error);
+      throw error;
     } finally {
       job.reading = false;
       if (job.next === count || signal.aborted) this.downloads.delete(keyId);
       else job.timeout = setTimeout(() => this.downloads.delete(keyId), 30000);
     }
+  }
+
+  private recordFileTransfer(operation: 'roomstep-file-upload' | 'roomstep-file-download', startedAt: number, byteSize: number,
+      phase: 'succeeded' | 'failed', error?: unknown) {
+    const errorCode = phase === 'failed' ? connectionErrorCode(error) : undefined;
+    recordTechnicalEvent({ area: 'network', operation,
+      phase: errorCode === 'timeout' ? 'timed-out' : errorCode === 'cancelled' ? 'cancelled' : phase,
+      attempt: this.diagnostics.snapshot()[0]?.attempt, durationMs: Math.max(0, Date.now() - startedAt), byteSize, errorCode });
   }
 
   private error(e: unknown, operation: 'roomstep-sync' | 'roomstep-file' = 'roomstep-sync') {
@@ -300,6 +335,7 @@ export class RoomstepTransport implements P2PTransportAdapter {
     this.member = undefined;
     this.queued = undefined;
     this.publishing = false;
+    this.blocked = false;
     this.displayed = 'empty';
     this.audioClock = new AudioClock();
     this.watermark = -1;

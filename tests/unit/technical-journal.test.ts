@@ -127,3 +127,17 @@ it('does not claim reload retention when storage can write but cannot read', () 
 it('rejects timestamps outside the JavaScript date range', () => {
   expect(sanitizeTechnicalJournalEntry({ ...input, at: 8.64e15 + 1 })).toBeNull();
 });
+
+it('retains a five-hour journal at the observed live-game rate and only safe byte counts', () => {
+  let now = 1000;
+  const journal = new TechnicalJournal({ now: () => now });
+  for (let i = 0; i < 1800; i++, now += 10000) {
+    journal.record({ area: 'persistence', operation: 'write', phase: 'succeeded', durationMs: 60 });
+  }
+  expect(journal.read()).toHaveLength(1800);
+  expect(journal.read()[0].at).toBe(1000);
+  const safe = sanitizeTechnicalJournalEntry({ at: now, area: 'network', operation: 'roomstep-board', phase: 'failed',
+    errorCode: 'board_too_large', byteSize: 241000, limitBytes: 235000, imageUrl: 'SECRET' });
+  expect(safe).toMatchObject({ byteSize: 241000, limitBytes: 235000, errorCode: 'board_too_large' });
+  expect(JSON.stringify(safe)).not.toContain('SECRET');
+});

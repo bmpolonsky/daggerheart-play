@@ -108,3 +108,54 @@ test('a private image survives world export, import into a clean profile, reload
     await Promise.all(contexts.map(c => c.close()));
   }
 });
+
+test('a legacy oversized public handout does not prevent a fresh room or player reload', async ({ browser }) => {
+  test.skip(!process.env.ROOMSTEP_QA_PORT, 'Disposable local Roomstep only');
+  test.setTimeout(120000);
+  const contexts = await Promise.all([0, 1].map(() => browser.newContext({ serviceWorkers: 'block' })));
+  try {
+    for (const context of contexts) await context.route('**/*', route =>
+      new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+    const [gm, player] = await Promise.all(contexts.map(c => c.newPage()));
+    const pixels = Buffer.alloc(512 * 512 * 3);
+    let seed = 94521;
+    for (let i = 0; i < pixels.length; i++) {
+      seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+      pixels[i] = seed & 255;
+    }
+    const bytes = await sharp(pixels, { raw: { width: 512, height: 512, channels: 3 } }).webp({ lossless: true }).toBuffer();
+    expect(bytes.length).toBeGreaterThan(235000);
+    const imageUrl = 'data:image/webp;base64,' + bytes.toString('base64');
+    const original = { id: 'legacy-map', title: 'Legacy map', body: 'Visible', imageUrl, visibleToPlayers: true, createdAt: '', updatedAt: '' };
+    const document = createPopulatedGameDocument();
+    document.files['data/game.json'].handouts = [original, { ...original, id: 'hidden-map', title: 'Hidden map', visibleToPlayers: false }];
+    await enter(gm);
+    await importGameDocument(gm, document, 'legacy-handouts.dhgame');
+    await expect.poll(async () => (await readStoredGameState(gm))?.game.handouts[0].imageUrl).toMatch(/^asset:/);
+    await gm.getByRole('button', { name: /Сетевая игра:/ }).click();
+    const network = gm.getByRole('dialog', { name: 'Сетевая игра' });
+    const start = network.getByRole('button', { name: 'Запустить сетевую игру' });
+    if (await start.isVisible()) await start.click();
+    const invite = network.getByRole('textbox', { name: 'Ссылка приглашения' });
+    await expect(invite).toHaveValue(/^http:\/\/127\.0\.0\.1:\d+\/#\/join\//, { timeout: 25000 });
+    await player.goto(await invite.inputValue());
+    const lobby = player.getByLabel('Лобби игрока');
+    await lobby.getByRole('button', { name: 'Игрок 1 ' + filledCharacterName }).click({ timeout: 25000 });
+    await lobby.getByRole('button', { name: 'Войти в игру' }).click();
+    await expect(player.getByLabel('Персонаж игрока')).toContainText(filledCharacterName, { timeout: 25000 });
+    const assertImage = async () => {
+      const shared = await handouts(player);
+      await expect.poll(() => shared.getByRole('article', { name: original.title }).locator('img')
+        .evaluate((image: HTMLImageElement) => image.naturalWidth), {timeout: 30000}).toBe(512);
+      await expect(shared.getByText('Hidden map', { exact: true })).toHaveCount(0);
+    };
+    await assertImage();
+    await player.reload();
+    await expect(player.getByLabel('Персонаж игрока')).toContainText(filledCharacterName, { timeout: 25000 });
+    await assertImage();
+    expect(await player.evaluate(() => JSON.parse(sessionStorage.getItem('daggerheart.technical-journal.v1') || '[]')))
+      .toContainEqual(expect.objectContaining({ operation: 'roomstep-file-download', phase: 'succeeded', byteSize: bytes.length }));
+  } finally {
+    await Promise.all(contexts.map(c => c.close()));
+  }
+});

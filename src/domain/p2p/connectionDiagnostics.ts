@@ -1,6 +1,6 @@
-export type ConnectionStageId = 'auth-session' | 'auth-sign-in' | 'auth-bind' | 'auth-token' | 'roomstep-open' | 'roomstep-exchange' | 'room-open' | 'room-join' | 'realtime' | 'state' | 'events' | 'roster' | 'handshake' | 'p2p-supabase' | 'p2p-nostr' | 'p2p-torrent';
+export type ConnectionStageId = 'auth-session' | 'auth-sign-in' | 'auth-bind' | 'auth-token' | 'roomstep-open' | 'roomstep-exchange' | 'roomstep-board' | 'room-open' | 'room-join' | 'realtime' | 'state' | 'events' | 'roster' | 'handshake' | 'p2p-supabase' | 'p2p-nostr' | 'p2p-torrent';
 export type ConnectionStageStatus = 'pending' | 'running' | 'succeeded' | 'failed' | 'timed-out' | 'cancelled';
-export type ConnectionErrorCode = 'timeout' | 'cancelled' | 'network_error' | 'auth_required' | 'auth_failed' | 'room_not_found' | 'master_offline' | 'room_in_use' | 'participant_in_use' | 'rate_limited' | 'realtime_closed' | 'realtime_error' | 'server_error';
+export type ConnectionErrorCode = 'timeout' | 'cancelled' | 'network_error' | 'auth_required' | 'auth_failed' | 'room_not_found' | 'master_offline' | 'room_in_use' | 'participant_in_use' | 'rate_limited' | 'realtime_closed' | 'realtime_error' | 'server_error' | 'board_too_large';
 export interface ConnectionStageDiagnostic {
   id: ConnectionStageId;
   attempt?: number;
@@ -10,11 +10,13 @@ export interface ConnectionStageDiagnostic {
   timeoutMs: number;
   errorCode?: ConnectionErrorCode;
   httpStatus?: number;
+  byteSize?: number;
+  limitBytes?: number;
 }
 export const CONNECTION_STAGE_TIMEOUT_MS = 15_000;
 export function connectionErrorCode(error: unknown): ConnectionErrorCode {
   const value = error as { code?: unknown; name?: unknown; status?: unknown } | null;
-  const known: ConnectionErrorCode[] = ['timeout', 'cancelled', 'network_error', 'auth_required', 'auth_failed', 'room_not_found', 'master_offline', 'room_in_use', 'participant_in_use', 'rate_limited', 'realtime_closed', 'realtime_error'];
+  const known: ConnectionErrorCode[] = ['timeout', 'cancelled', 'network_error', 'auth_required', 'auth_failed', 'room_not_found', 'master_offline', 'room_in_use', 'participant_in_use', 'rate_limited', 'realtime_closed', 'realtime_error', 'board_too_large'];
   if (known.includes(value?.code as ConnectionErrorCode)) return value!.code as ConnectionErrorCode;
   if (value?.name === 'TimeoutError') return 'timeout';
   if (value?.name === 'AbortError') return 'cancelled';

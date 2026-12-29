@@ -31,6 +31,33 @@ export class ConnectionDiagnostics {
     this.active.forEach(controller => controller.abort());
     this.active.clear();
   }
+  /** Local board packing can fail after all HTTP stages have succeeded. */
+  runSync<T>(id: ConnectionStageId, operation: () => T): T {
+    const previous = this.stages.get(id);
+    const stage: ConnectionStageDiagnostic = { id, attempt: this.attempt, status: 'running', startedAt: Date.now(), finishedAt: null, timeoutMs: CONNECTION_STAGE_TIMEOUT_MS };
+    try {
+      const result = operation();
+      stage.status = 'succeeded';
+      return result;
+    } catch (error) {
+      stage.errorCode = connectionErrorCode(error);
+      stage.status = 'failed';
+      if (stage.errorCode === 'board_too_large' && error && typeof error === 'object') {
+        const size = error as { byteSize?: number; limitBytes?: number };
+        stage.byteSize = size.byteSize;
+        stage.limitBytes = size.limitBytes;
+      }
+      throw error;
+    } finally {
+      stage.finishedAt = Date.now();
+      // Do not evict useful failures with every successful board update.
+      if (!previous || previous.status !== stage.status || previous.errorCode !== stage.errorCode) {
+        this.stages.set(id, stage);
+        recordNetworkStage(stage);
+        this.changed();
+      }
+    }
+  }
   async run<T>(
     id: ConnectionStageId,
     operation: (signal: AbortSignal) => PromiseLike<T>,

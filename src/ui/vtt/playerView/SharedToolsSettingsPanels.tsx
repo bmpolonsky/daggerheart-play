@@ -312,7 +312,7 @@ export function SharedToolsDiagnosticsSettingsPanel({ compact = false, role }: {
           {[...journal].reverse().map((event, index) => <li key={`${event.at}:${index}`}>
             <time dateTime={new Date(event.at).toISOString()}>{new Date(event.at).toLocaleTimeString('ru-RU')}</time>
             <div><strong>{technicalJournalOperationLabel(event)}</strong>
-              <small>{JOURNAL_EVENT_LABELS[event.phase]}{event.attempt ? ` — попытка ${event.attempt}` : ''}{event.durationMs !== undefined ? ` — ${(event.durationMs / 1000).toFixed(1)} с` : ''}{event.httpStatus ? ` — HTTP ${event.httpStatus}` : ''}{event.errorCode ? ` — ${technicalJournalErrorLabel(event.errorCode)}` : ''}</small>
+              <small>{JOURNAL_EVENT_LABELS[event.phase]}{event.attempt ? ` — попытка ${event.attempt}` : ''}{event.durationMs !== undefined ? ` — ${(event.durationMs / 1000).toFixed(1)} с` : ''}{event.byteSize !== undefined ? ` — ${Math.round(event.byteSize / 1024)} КиБ${event.limitBytes !== undefined ? ` / ${Math.round(event.limitBytes / 1024)} КиБ` : ''}` : ''}{event.httpStatus ? ` — HTTP ${event.httpStatus}` : ''}{event.errorCode ? ` — ${technicalJournalErrorLabel(event.errorCode)}` : ''}</small>
             </div>
           </li>)}
         </ol>
