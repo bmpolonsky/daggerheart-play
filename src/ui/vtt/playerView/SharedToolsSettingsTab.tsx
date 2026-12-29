@@ -64,6 +64,7 @@ export function SharedToolsSettingsTab({
   characterOptions,
   game,
   playerSeats,
+  actorId,
   role
 }: {
   activeSection: SettingsSectionId;
@@ -71,6 +72,7 @@ export function SharedToolsSettingsTab({
   game: GameState;
   characterOptions: Character[];
   playerSeats: TableParticipant[];
+  actorId?: string | null;
   role: TableViewRole;
 }) {
   const section = normalizeSettingsSection(activeSection, role);
@@ -101,7 +103,7 @@ export function SharedToolsSettingsTab({
         ) : <SharedToolsConnectionSettingsPanel game={game} role={role} />)}
         {section === 'diagnostics' && (localPlayerMode
           ? <p>Локальная игра. Подключения к комнате нет.</p>
-          : <SharedToolsDiagnosticsSettingsPanel role={role} />)}
+          : <SharedToolsDiagnosticsSettingsPanel role={role} actorId={actorId} />)}
         {section === 'about' && <AudioLicenses />}
         {section === 'files' && role === 'gm' && (
           <SharedToolsAssetsTab assets={assets} />

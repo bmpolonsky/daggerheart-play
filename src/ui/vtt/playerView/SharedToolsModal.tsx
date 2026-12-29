@@ -235,7 +235,7 @@ export function SharedToolsModal({
             <SharedToolsHandoutsTabHost role={role} handoutId={routedHandoutId} onHandoutChange={onHandoutChange} />
           )}
           {activeTab === 'settings' && (
-            <SharedToolsSettingsTabHost activeSection={normalizedSettingsSection} role={role} />
+            <SharedToolsSettingsTabHost activeSection={normalizedSettingsSection} role={role} actorId={targetCharacterId} />
           )}
         </div>
     </Dialog>
@@ -321,9 +321,11 @@ function SharedToolsHandoutsTabHost({ role, handoutId, onHandoutChange }: { role
 
 function SharedToolsSettingsTabHost({
   activeSection,
+  actorId,
   role
 }: {
   activeSection: SettingsSectionId;
+  actorId?: string | null;
   role: TableViewRole;
 }) {
   const game = useStream(gameService.game$);
@@ -339,6 +341,7 @@ function SharedToolsSettingsTabHost({
       game={game}
       characterOptions={characterOptions}
       playerSeats={playerSeats}
+      actorId={actorId}
       role={role}
     />
   );

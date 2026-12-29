@@ -6,6 +6,7 @@ import { contentAccessForGame, normalizeContentAccess } from '../../../domain/co
 import { Copy, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'preact/hooks';
 import { useStream } from '../../../core/hooks/useStream';
+import { CharacterSyncJournal } from './CharacterSyncStatus';
 import { HeroPreparationLink } from './HeroPreparationLink';
 import { inferBasePathFromWorkspacePath, parsePlayerSessionLocation } from '../../../domain/p2p/sessionLinks';
 import type { P2PSessionState } from '../../../services/P2PSessionService';
@@ -257,7 +258,7 @@ export function SharedToolsConnectionSettingsPanel({
   );
 }
 
-export function SharedToolsDiagnosticsSettingsPanel({ compact = false, role }: { compact?: boolean; role: TableViewRole }) {
+export function SharedToolsDiagnosticsSettingsPanel({ compact = false, role, actorId }: { compact?: boolean; role: TableViewRole; actorId?: string | null }) {
   const liveSession = useStream(p2pSessionService.session$);
   const session = e2eP2PDiagnosticsFixture() ?? liveSession;
   const {
@@ -318,6 +319,7 @@ export function SharedToolsDiagnosticsSettingsPanel({ compact = false, role }: {
         </ol>
         {journal.length === 0 && <p className="player-tools-diagnostics__route-note">В этой вкладке ещё нет записанных событий.</p>}
       </details>
+      <CharacterSyncJournal role={role} actorId={actorId} />
       <details className="player-tools-scene-framing__advanced">
         <summary>Технические данные</summary>
         <div className="player-tools-scene-framing__controls player-tools-technical-report__content">

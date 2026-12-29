@@ -2,7 +2,7 @@
   position: absolute;
   top: 68px;
   right: 12px;
-  z-index: 45;
+  z-index: calc(var(--dh-z-dialog, 900) - 1);
   max-width: min(340px, calc(100vw - 24px));
   display: grid;
   gap: 4px;
@@ -28,4 +28,11 @@
 .journal li time {
   display: block;
   color: var(--dh-paper-muted);
+}
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
 }
