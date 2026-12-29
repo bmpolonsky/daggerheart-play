@@ -173,6 +173,12 @@ export class PersistenceService {
 
   private flushScheduledPersistOnHide = () => this.flushScheduledPersist();
 
+  // A pristine GM table has no IndexedDB record yet. Anchor its generated ID
+  // before opening the first draft, without marking a hero or a world edit.
+  ensureGameForDraft(): void {
+    if (this.documentStore && this.lastDocumentSignature === stableJsonSignature(null)) this.persistNow();
+  }
+
   persistNow(): void {
     if (typeof window === 'undefined') {
       return;

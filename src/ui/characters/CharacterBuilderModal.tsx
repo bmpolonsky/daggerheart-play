@@ -1,3 +1,4 @@
+import { equipmentPickerImageBackdrop } from '../../domain/content/equipmentPresentation';
 import { cleanLibraryHtmlText } from '../../domain/content/libraryPresentation';
 import { type ContentAccessInput } from '../../domain/content/access';
 import { assetIdFromReference, worldAssetImageSource } from '../../domain/game/assetReferences';
@@ -35,7 +36,7 @@ import { AncestrySelectionStep } from './builder/AncestrySelectionStep';
 import traitStyles from './builder/TraitDistribution.module.css';
 import ancestryStyles from './builder/AncestrySelectionStep.module.css';
 import { TraitSelection } from './builder/TraitSelection';
-import { StartingGear } from './builder/StartingGear';
+import { StartingGear, type GearSlot } from './builder/StartingGear';
 import { builderTraitValue, domainLabel, initials } from './builder/formatting';
 import { BUILDER_TRAIT_IDS } from './builder/traits';
 import { useCharacterBuilder } from './useCharacterBuilder';
@@ -75,6 +76,8 @@ export function CharacterBuilderModal({
   const stagePortraitUrl = builderResult.draft.portraitUrl || selectedClassOption?.imageUrl || '';
   const [query, setQuery] = useState('');
   const [fromSummary, setFromSummary] = useState(false);
+  const [gearSlot, setGearSlot] = useState<GearSlot>('armor');
+  const activeSlot = gearSlot === 'secondary' && !options.showSecondaryWeapon ? 'primary' : gearSlot;
   const [reading, setReading] = useState('');
   const [replacement, setReplacement] = useState('');
   const incoming = options.availableDomainCards.find(item => item.id === replacement);
@@ -94,6 +97,7 @@ export function CharacterBuilderModal({
     availableDomainCards: options.availableDomainCards,
     selectedCardIds: readingCard ? [readingCard.id] : fields.selectedCardIds,
     requiredDomainCardCount: options.requiredDomainCardCount,
+    gearSlot: activeSlot,
     selectedArmor,
     selectedPrimaryWeapon,
     selectedSecondaryWeapon: options.showSecondaryWeapon ? selectedSecondaryWeapon : null,
@@ -288,23 +292,29 @@ export function CharacterBuilderModal({
                 <header className="cinematic-builder-step-head">
                   <h3 className="cinematic-builder-title">Личность</h3>
                 </header>
-                <div className="cinematic-builder-form cinematic-builder-identity-form cinematic-builder-choice-area dh-scroll">
-                  <TextField className="character-builder-name-field" label="Имя" value={fields.name} onInput={(event) => handlers.setName(event.currentTarget.value)} />
-                  <TextField className="character-builder-pronouns-field" label="Местоимения" value={fields.pronouns} onInput={(event) => handlers.setPronouns(event.currentTarget.value)} />
-                  <ImageFilePicker
-                    className="character-builder-portrait-picker"
-                    label="Портрет"
-                    hideLabel
-                    imageUrl={fields.portraitUrl}
-                    size="compact"
-                    onFileSelect={handlePortraitUpload}
-                    selectedAssetId={assetIdFromReference(fields.portraitUrl) ?? undefined}
-                    onAssetSelect={allowWorldAssets ? (asset) => handlers.setPortraitUrl(worldAssetImageSource(asset)) : undefined}
-                    onClear={() => handlers.setPortraitUrl('')}
-                  />
-                  <TextAreaField className="character-builder-appearance-field" label="Внешность" value={fields.appearance} onInput={(event) => handlers.setAppearance(event.currentTarget.value)} />
-                  <TextField className="character-builder-experience-one-field" label="Опыт 1" value={fields.experienceOne} onInput={(event) => handlers.setExperienceOne(event.currentTarget.value)} />
-                  <TextField className="character-builder-experience-two-field" label="Опыт 2" value={fields.experienceTwo} onInput={(event) => handlers.setExperienceTwo(event.currentTarget.value)} />
+                <div className={`${styles.identity} cinematic-builder-choice-area dh-scroll`}>
+                  <div className={styles.profile}>
+                    <ImageFilePicker
+                      className={styles.portrait}
+                      label="Портрет"
+                      imageUrl={fields.portraitUrl}
+                      size="compact"
+                      onFileSelect={handlePortraitUpload}
+                      selectedAssetId={assetIdFromReference(fields.portraitUrl) ?? undefined}
+                      onAssetSelect={allowWorldAssets ? (asset) => handlers.setPortraitUrl(worldAssetImageSource(asset)) : undefined}
+                      onClear={() => handlers.setPortraitUrl('')}
+                    />
+                    <div className={styles.names}>
+                      <TextField className="character-builder-name-field" label="Имя" value={fields.name} onInput={(event) => handlers.setName(event.currentTarget.value)} />
+                      <TextField className="character-builder-pronouns-field" label="Местоимения" value={fields.pronouns} onInput={(event) => handlers.setPronouns(event.currentTarget.value)} />
+                    </div>
+                    <TextAreaField className={styles.appearance} label="Внешность" value={fields.appearance} onInput={(event) => handlers.setAppearance(event.currentTarget.value)} />
+                  </div>
+                  <section className={styles.experiences} aria-label="Опыт">
+                    <h4>Опыт</h4>
+                    <TextField className="character-builder-experience-one-field" label="Опыт 1" value={fields.experienceOne} onInput={(event) => handlers.setExperienceOne(event.currentTarget.value)} />
+                    <TextField className="character-builder-experience-two-field" label="Опыт 2" value={fields.experienceTwo} onInput={(event) => handlers.setExperienceTwo(event.currentTarget.value)} />
+                  </section>
                 </div>
               </section>
             )}
@@ -315,7 +325,7 @@ export function CharacterBuilderModal({
                   <h3 className="cinematic-builder-title">Предыстория</h3>
                   <p className="cinematic-builder-copy">Вопросы берутся из выбранного класса и сохраняются в лист персонажа.</p>
                 </header>
-                <div className="cinematic-builder-form cinematic-builder-choice-area dh-scroll">
+                <div className={`${styles.writing} cinematic-builder-form cinematic-builder-choice-area dh-scroll`}>
                   <TextAreaField className="dh-label--wide" label="Краткая предыстория" value={fields.backstory} onInput={(event) => handlers.setBackstory(event.currentTarget.value)} />
                   <div className="cinematic-card-list dh-label--wide">
                     {options.backgroundQuestions.map((question, index) => (
@@ -336,7 +346,7 @@ export function CharacterBuilderModal({
                   <h3 className="cinematic-builder-title">Связи</h3>
                   <p className="cinematic-builder-copy">Связи можно обсудить с другими игроками на нулевой сессии.</p>
                 </header>
-                <div className="cinematic-card-list cinematic-builder-choice-area dh-scroll">
+                <div className={`${styles.writing} cinematic-card-list cinematic-builder-choice-area dh-scroll`}>
                   {options.connectionQuestions.map((question, index) => (
                     <section className="cinematic-builder-question" key={question}>
                       <span className="cinematic-card-meta">Связь {index + 1}</span>
@@ -350,7 +360,11 @@ export function CharacterBuilderModal({
             )}
 
             {step === 'equipment' && (
-              <StartingGear fields={fields} handlers={handlers} options={options}
+              <StartingGear active={activeSlot} onSlotChange={slot => {
+                setGearSlot(slot);
+                setReading('');
+                setHiddenChoicePreviewKey('');
+              }} fields={fields} handlers={handlers} options={options}
                 armor={selectedArmor?.name} primary={selectedPrimaryWeapon?.name} secondary={selectedSecondaryWeapon?.name}>
                 <div className="dh-equipment-row">
                   <SelectField label="Предмет класса" value={fields.classItem || options.classItems[0]} onChange={(event) => handlers.selectClassItem(event.currentTarget.value)}>
@@ -365,7 +379,8 @@ export function CharacterBuilderModal({
                       title: item.name,
                       subtitle: item.uses ? `${item.uses} использование` : undefined,
                       description: cleanRulesText(item.text),
-                      imageUrl: item.imageUrl
+                      imageUrl: item.imageUrl,
+                      imageBackdrop: equipmentPickerImageBackdrop(item.imageUrl ?? null)
                     }))}
                     onChange={handlers.selectConsumable}
                   />
@@ -436,7 +451,7 @@ export function CharacterBuilderModal({
 
             {visibleChoicePreview && (
               <BuilderChoiceDetail key={choicePreviewKey}
-                preview={visibleChoicePreview}
+                equipment={step === 'equipment'} preview={visibleChoicePreview}
                 onClose={closeDetail}
               />
             )}

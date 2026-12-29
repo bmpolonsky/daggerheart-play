@@ -1,10 +1,12 @@
+import { equipmentPickerImageBackdrop } from '../../../domain/content/equipmentPresentation';
+import styles from './StartingGear.module.css';
 import { cleanLibraryHtmlText } from '../../../domain/content/libraryPresentation';
 import { X } from 'lucide-react';
 import type { CharacterBuilderChoicePreview } from "../../../domain/characterBuilder";
 import { AssetImage } from '../../components/common/AssetImage';
 import { IconButton } from '../../components/common/IconButton';
 
-export function BuilderChoiceDetail({ preview, onClose }: { preview: CharacterBuilderChoicePreview; onClose?: () => void }) {
+export function BuilderChoiceDetail({ preview, onClose, equipment }: { equipment?: boolean; preview: CharacterBuilderChoicePreview; onClose?: () => void }) {
   return (
     <aside
       className={`cinematic-builder-choice-detail${preview.imageUrl ? '' : ' dh-no-choice-image'}`}
@@ -23,7 +25,7 @@ export function BuilderChoiceDetail({ preview, onClose }: { preview: CharacterBu
           <X size={18} aria-hidden="true" />
         </IconButton>
       )}
-      {preview.imageUrl && <AssetImage src={preview.imageUrl} alt="" />}
+      {preview.imageUrl && <AssetImage className={equipment && equipmentPickerImageBackdrop(preview.imageUrl) ? styles.ink : undefined} src={preview.imageUrl} alt="" />}
       <div className="cinematic-builder-choice-detail-copy dh-scroll" tabIndex={0} role="region" aria-label={preview.title}>
         <span className="cinematic-card-meta">{preview.kicker}</span>
         <strong>{preview.title}</strong>

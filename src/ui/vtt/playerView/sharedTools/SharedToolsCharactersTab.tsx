@@ -1,8 +1,9 @@
 /** @jsxImportSource preact */
+import { HeroPreparationLink } from '../HeroPreparationLink';
 import { ImportHero } from '../HeroTransfer';
 import { type ContentAccessInput } from '../../../../domain/content/access';
 import { useEffect, useState } from 'preact/hooks';
-import { ChevronDown, ChevronLeft, MinusCircle, Plus, UserRound } from 'lucide-react';
+import { ChevronDown, ChevronLeft, MinusCircle, Link2, Plus, UserRound } from 'lucide-react';
 import type { ContentState } from '../../../../domain/content/types';
 import type { Character, CharacterChangeActor, DaggerheartClass, SceneTableState } from '../../../../domain/rules/types';
 import { characterClassLabel } from '../../../../domain/rules/constants';
@@ -39,6 +40,7 @@ export function SharedToolsCharactersTab({
 }) {
   const [selectedCharacterId, setSelectedCharacterId] = useState(characterOptions[0]?.id ?? '');
   const [query, setQuery] = useState('');
+  const [showLink, setShowLink] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const selectedCharacter = characterOptions.find((character) => character.id === selectedCharacterId) ?? characterOptions[0] ?? null;
   const activeScene = sceneTable.scenes[sceneTable.activeSceneId];
@@ -74,6 +76,14 @@ export function SharedToolsCharactersTab({
           <span className="create-hero-label">Создать героя</span>
         </Button>
       </Toolbar>} />
+          {actor.role === 'gm' && <div className={styles.preparation}>
+            <Button size="sm" variant="ghost" aria-expanded={showLink} iconBefore={<Link2 size={16} aria-hidden="true" />}
+              onClick={() => setShowLink(!showLink)}>Ссылка для создания героя</Button>
+            {showLink && <div>
+              <p>Игрок сможет создать героя заранее. Открывать комнату не нужно.</p>
+              <HeroPreparationLink />
+            </div>}
+          </div>}
           <SearchField aria-label="Поиск персонажей" placeholder="Герой или игрок" value={query} onInput={e => setQuery(e.currentTarget.value)} />
           {hasCharacters && !matches.length && <EmptyState tone="transparent" title="Никого не найдено" />}
           {matches.map((character) => {

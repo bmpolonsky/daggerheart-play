@@ -55,10 +55,16 @@ for (const [width, height] of [[320, 568], [390, 844], [1366, 768]]) {
     const giant = button('Подробнее о родословной «Великан»');
     await expectSeparateAction(giant);
     await giant.press('Enter');
-    const preview = page.getByRole('dialog', { name: 'Великан', exact: true });
+    const modal = page.getByRole('dialog', { name: 'Великан', exact: true });
+    const inline = width === 1366;
+    const preview = inline ? wizard.getByRole('region', { name: 'Просмотр родословной' }) : modal;
+    if (inline) {
+      await expect(modal).toHaveCount(0);
+      await expect(preview).toContainText('Выбрано');
+    }
     await expect(preview).toContainText('Выносливость');
     await expect(preview).toContainText('Размах');
-    await expect(preview.getByRole('button', { name: 'К списку' })).toBeFocused();
+    await expect(inline ? preview : modal.getByRole('button', { name: 'К списку' })).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(giant).toBeFocused();
     await expect(first).toHaveAttribute('aria-pressed', 'true');
@@ -68,9 +74,11 @@ for (const [width, height] of [[320, 568], [390, 844], [1366, 768]]) {
     const feature = button('Подробнее о свойстве «Выносливость» родословной «Великан»');
     await expectSeparateAction(feature);
     await feature.click();
-    await expect(preview).toContainText('Выносливость');
-    await expect(preview).not.toContainText('Размах');
-    await preview.getByRole('button', { name: 'К списку' }).click();
+    const panel = inline ? wizard.getByRole('region', { name: 'Описание свойств' }) : modal;
+    await expect(panel).toContainText('Выносливость');
+    await expect(panel).not.toContainText('Размах');
+    if (inline) await expect(modal).toHaveCount(0);
+    await panel.getByRole('button', { name: inline ? 'Закрыть просмотр' : 'К списку' }).click();
     await expect(feature).toBeFocused();
     await expect(selected).toHaveText(pair, { useInnerText: true });
     await go('Карты');

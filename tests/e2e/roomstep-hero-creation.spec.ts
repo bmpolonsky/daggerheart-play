@@ -66,6 +66,12 @@ for (const scenario of ['assignment', 'reload', 'recovery', 'stop', 'reassigned'
       await button('Случайный герой').click();
       await button('Личность').click();
       await name.fill(marker);
+      if (scenario === 'reload') {
+        await player.reload();
+        await expect(name).toHaveValue(marker, { timeout: 20000 });
+        await expect.poll(() => saved(player)).toEqual({ form: true, request: undefined });
+        expect(sent).toBe(0);
+      }
       await button('Итог').click();
       await expect(button('Создать')).toBeEnabled();
       await expect.poll(() => saved(player)).toEqual({ form: true, request: undefined });
@@ -157,6 +163,7 @@ for (const scenario of ['assignment', 'reload', 'recovery', 'stop', 'reassigned'
       expect((await readStoredGameState(gm)).sceneTable.participants[seatId].actorIds).toEqual([hero.id]);
       await player.reload();
       await expect(sheet).toContainText(marker, { timeout: 20000 });
+      await expect(builder).toHaveCount(0);
       expect(await heroes()).toHaveLength(1);
     } finally { await Promise.all(contexts.map(c => c.close())); }
   });

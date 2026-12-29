@@ -8,14 +8,13 @@ import type { useCharacterBuilder } from '../useCharacterBuilder';
 import styles from './StartingGear.module.css';
 
 type Gear = Pick<ReturnType<typeof useCharacterBuilder>, 'fields' | 'options' | 'handlers'> & {
+  active: GearSlot; onSlotChange: (slot: GearSlot) => void;
   armor?: string; primary?: string; secondary?: string; children: ReactNode;
 };
-type Slot = 'armor' | 'primary' | 'secondary';
+export type GearSlot = 'armor' | 'primary' | 'secondary';
 
-export function StartingGear({ options, fields, handlers, armor, primary, secondary, children }: Gear) {
-  const [slot, setSlot] = useState<Slot>('armor');
+export function StartingGear({ active, onSlotChange, options, fields, handlers, armor, primary, secondary, children }: Gear) {
   const [query, setQuery] = useState('');
-  const active = slot === 'secondary' && !options.showSecondaryWeapon ? 'primary' : slot;
   const slots = [
     { id: 'armor', label: 'Броня', icon: Shield, value: armor },
     { id: 'primary', label: 'Оружие', icon: Sword, value: primary },
@@ -47,9 +46,9 @@ export function StartingGear({ options, fields, handlers, armor, primary, second
       {children}
       <div className={styles.slots} role="group" aria-label="Комплект">
         {slots.map(({ id, icon: Icon, label, value }) =>
-          <Button key={id} aria-pressed={active === id} disabled={id === 'secondary' && !options.showSecondaryWeapon}
+          <Button key={id} variant="ghost" aria-pressed={active === id} disabled={id === 'secondary' && !options.showSecondaryWeapon}
             aria-label={label + ' — ' + (value || 'Выбрать')} title={value}
-            onClick={() => { setSlot(id); setQuery(''); }}>
+            onClick={() => { onSlotChange(id); setQuery(''); }}>
             <span><Icon size={15} aria-hidden="true" />{label}</span>
             <strong>{value || 'Выбрать'}</strong>
           </Button>)}
@@ -57,7 +56,7 @@ export function StartingGear({ options, fields, handlers, armor, primary, second
       {active !== 'armor' && <SearchField aria-label="Поиск оружия" placeholder="Название, характеристика или свойство" value={query}
         onInput={e => setQuery(e.currentTarget.value)} />}
     </header>
-    <div key={active + query} className={`${styles.catalog} cinematic-builder-choice-area dh-scroll`}>
+    <div key={active + query} role="region" aria-label={slots.find(item => item.id === active)?.label} className={`${styles.catalog} cinematic-builder-choice-area dh-scroll`}>
       {!matches.length && <p className="cinematic-builder-copy">Оружие не найдено. Попробуйте другой запрос.</p>}
       {matches.map(item => <ChoiceCard selectionMark="end" key={item.id} selected={item.selected} aria-pressed={item.selected} onClick={item.apply}>
         <strong>{item.name}</strong>

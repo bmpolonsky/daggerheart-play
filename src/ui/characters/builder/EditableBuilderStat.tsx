@@ -20,11 +20,12 @@ export function EditableBuilderStat({
   return (
     <label className={`dh-stat ${cleared ? styles.cleared : ''}`}>
       <span className="dh-stat-label">{label}</span>
-      <SelectControl aria-label={label} value={value ?? ''} onChange={(event) => onChange(event.currentTarget.value === '' ? null : Number(event.currentTarget.value))}>
+      <SelectControl aria-label={label} aria-invalid={cleared || undefined}
+        aria-describedby={cleared ? 'trait-help-' + trait : undefined} value={value ?? ''} onChange={(event) => onChange(event.currentTarget.value === '' ? null : Number(event.currentTarget.value))}>
         <option value="">—</option>
         {STARTING_TRAIT_OPTIONS.map((option) => <option key={option} value={option}>{formatTraitValue(option)}</option>)}
       </SelectControl>
-      {cleared && <span className={styles.hint}>Выберите значение</span>}
+      <span id={'trait-help-' + trait} className={styles.hint}>{cleared && 'Выберите значение'}</span>
     </label>
   );
 }

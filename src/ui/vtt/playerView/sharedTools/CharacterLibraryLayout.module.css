@@ -108,3 +108,9 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.preparation { min-width:0; }
+.preparation > button { width:100%; justify-content:start; padding-inline:8px; min-height:var(--dh-action-size); white-space:normal; font-size:var(--dh-font-meta); text-align:left; }
+.preparation > div { background:var(--dh-surface-rail); padding:10px; border-radius:var(--dh-radius); }
+.preparation p { margin:0 0 8px; color:var(--dh-text-secondary); line-height:1.45; font-size:var(--dh-font-meta); }
+.preparation :global(.player-tools-invite-link) { display:grid; align-items:center; grid-template-columns:minmax(0,1fr) auto; gap:4px; }

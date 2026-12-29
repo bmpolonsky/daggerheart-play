@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
-import { openGmGame } from './game-route-helpers';
+import { installDeterministicP2PTransport, openGmGame } from './game-route-helpers';
 import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 
 const click = (scope: Locator, name: string) => scope.getByRole('button', { name, exact: true }).click();
@@ -37,7 +37,7 @@ for (const width of [1366, 390]) test(`local creation and level drafts survive c
   const name = builder.getByRole('textbox',{name:'Имя',exact:true});
   await name.fill('Лира');
   await page.reload();
-  await start();
+  await expect(builder).toBeVisible();
   await expect(name).toHaveValue('Лира');
   await expect(builder).toContainText('Черновик восстановлен');
   await go('Итог');
@@ -56,6 +56,9 @@ for (const width of [1366, 390]) test(`local creation and level drafts survive c
   await go('Итог');
   expect(await summary.innerText()).toEqual(before);
   await click(builder,'Создать');
+  await expect(builder).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('button',{name:'Редактировать',exact:true})).toBeVisible();
   await expect(builder).toHaveCount(0);
   const level = page.getByRole('dialog',{name:'Повышение уровня',exact:true});
   const advance = async () => {
@@ -100,7 +103,9 @@ for (const width of [1366, 390]) test(`local creation and level drafts survive c
 
 
 test('GM can resume a creation draft after browser Back and Forward without creating a hero', async ({ page }) => {
-  await openGmGame(page);
+  await installDeterministicP2PTransport(page);
+  await page.goto('/');
+  for (const name of ['Мастер', 'Открыть игру']) await page.getByRole('button', { name, exact: true }).click();
   const library = await openGameLibrary(page);
   const start = async () => {
     await selectWorkspaceOption(library, 'Разделы библиотеки', 'Персонажи');
@@ -111,14 +116,19 @@ test('GM can resume a creation draft after browser Back and Forward without crea
   await selectWorkspaceOption(builder, 'Шаги создания', 'Личность');
   const name = builder.getByRole('textbox', { name: 'Имя', exact: true });
   await name.fill('Ясный рассвет');
+  await page.reload();
+  await expect(name).toHaveValue('Ясный рассвет');
   await page.goBack();
   await expect(builder).not.toBeVisible();
   await page.goForward();
   await expect(library).toBeVisible();
-  if (!await builder.isVisible()) await start();
+  await expect(builder).toBeVisible();
   await expect(name).toHaveValue('Ясный рассвет');
   await click(builder, 'Закрыть');
   await expect(library).not.toContainText('Ясный рассвет');
+  await page.reload();
+  await expect(library).toBeVisible();
+  await expect(builder).toHaveCount(0);
 });
 
 for (const width of [390, 1366]) test(`inspect choices without changing the hero and replace a specific starting card at ${width}`, async ({ page }) => {
@@ -172,7 +182,7 @@ for (const width of [390, 1366]) test(`inspect choices without changing the hero
   const expected = [...original.filter((_, i) => i !== 1), title].sort();
   expect((await selected.allTextContents()).sort()).toEqual(expected);
   await page.reload();
-  await page.getByRole('button', { name: 'Создать персонажа', exact: true }).last().click();
+  await expect(builder).toBeVisible();
   await expect(selected).toHaveCount(expected.length);
   expect((await selected.allTextContents()).sort()).toEqual(expected);
 });
@@ -205,7 +215,7 @@ for (const width of [1366, 390]) test(`swap two traits, inspect gear by slot and
   await expect(stat(a)).toHaveValue('2');
   await swap();
   await page.reload();
-  await button('Создать персонажа');
+  await expect(builder).toBeVisible();
   await expect(stat(b)).toHaveValue('2');
   await go('Экипировка');
   await builder.getByRole('button', { name: /^Оружие —/ }).click();

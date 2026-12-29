@@ -1,14 +1,14 @@
-.explanation,
-.announcement {
+.explanation {
   margin: 0;
   font-size: 0.8125rem;
   line-height: 1.4;
   color: var(--dh-paper-muted);
 }
-.announcement:empty { display: none; }
-.announcement { color: var(--dh-gold-400); }
-.cleared { background: var(--dh-gold-soft); }
+.pair .cleared :global(.dh-select) { box-shadow:inset 0 0 0 1px var(--dh-gold-400); }
 .hint {
+  min-height:1.2em;
+  white-space:nowrap;
+  width:max-content;
   font-size: 0.6875rem;
   line-height: 1.2;
   color: var(--dh-gold-400);
@@ -36,6 +36,9 @@
 
 .traitsWizard :global(.dh-stat-grid) {
   grid-auto-rows: max-content;
+  width:min(100%, 760px);
+  justify-self:start;
+  gap:12px;
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
@@ -57,14 +60,23 @@
   background-color: var(--dh-ink-800);
 }
 
-.swapHelp { display:flex; align-items:center; gap:9px; margin:0; font-size:var(--dh-font-meta); color:var(--dh-text-heading); }
+.swapHelp[data-notice=true] { color:var(--dh-gold-400); }
+.swapHelp { line-height:1.35; min-height:1.35em; display:flex; align-items:center; gap:9px; margin:0; font-size:var(--dh-font-meta); color:var(--dh-text-heading); }
 .swapHelp svg { flex:none; }
 .pair { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; min-width:0; border-radius:10px; padding:6px; background:var(--dh-surface-rail); }
 .pair[data-selected=true] { box-shadow:inset 0 0 0 2px var(--dh-text-heading); }
-.pair :global(.dh-stat) { display:grid; grid-template-columns:1fr; border:none; padding:4px; background:transparent; min-width:0; }
+.pair :global(.dh-stat) { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; border:none; padding:4px; background:transparent; min-width:0; }
 .pair :global(.dh-stat-label) { font-size:var(--dh-font-meta); text-transform:none; }
-.pair > button { align-self:end; margin-bottom:4px; }
+.pair > button { align-self:end; margin-bottom:calc(10px + 0.825rem); }
 @media(max-width:400px) {
   .pair { padding:3px; }
   .pair :global(.dh-stat-label) { font-size:12px; }
+}
+
+@media(max-width:780px) {
+  .swapHelp { min-height:2.7em; }
+  .traitsWizard :global(.dh-stat-grid) { gap:8px; }
+}
+@media(max-width:380px) {
+  .swapHelp { min-height:4.05em; }
 }

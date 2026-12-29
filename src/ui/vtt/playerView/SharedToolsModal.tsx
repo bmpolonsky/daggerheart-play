@@ -1,11 +1,13 @@
 /** @jsxImportSource preact */
+import { useHeroCreationRoute } from '../../../app/useHeroCreationRoute';
+import { wizardDraftKey } from '../../../services/WizardDraft';
 import { localPlayerMode } from '../../../app/routing';
 import { contentAccessForGame } from '../../../domain/content/access';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { Backpack, BookOpen, ExternalLink, GitBranch, House, Layers, PawPrint, Swords, Trees, User, Users, X } from 'lucide-react';
 import { useStream } from '../../../core/hooks/useStream';
 import type { Character, DaggerheartClass } from '../../../domain/rules/types';
-import { characterService, contentService, gameService, sceneTableService, tabletopService } from '../../../services/serviceRegistry';
+import { characterService, contentService, gameService, persistenceService, sceneTableService, tabletopService } from '../../../services/serviceRegistry';
 import { Dialog } from '../../components/common/Dialog';
 import { IconButton } from '../../components/common/IconButton';
 import { Button, WorkspaceNav } from '../../components/common';
@@ -276,27 +278,28 @@ function SharedToolsCharactersTabHost() {
   const sceneTable = useStream(sceneTableService.sceneTable$);
   const characterOptions = characters.order.map((id) => characters.entities[id]).filter(Boolean);
   const playerSeats = Object.values(sceneTable.participants).filter((participant) => participant.role === 'player');
-  const [characterBuilderOpen, setCharacterBuilderOpen] = useState(false);
+  const actor = { id: 'local-gm', name: game.gmName || 'Мастер', role: 'gm' as const };
+  const creation = useHeroCreationRoute('roster', wizardDraftKey(game.id, actor));
   const createCharacterFromBuilder = (input: Partial<Character> & { className?: DaggerheartClass }) => {
     const { character } = tabletopService.createCharacterOnActiveScene(input);
     sceneTableService.createPlayerSeat({
       name: character.name,
       characterId: character.id
     });
-    setCharacterBuilderOpen(false);
+    creation.close();
     return character.id;
   };
 
   return (
     <SharedToolsCharactersTab
-      actor={{ id: 'local-gm', name: game.gmName || 'Мастер', role: 'gm' }}
-      characterBuilderOpen={characterBuilderOpen}
+      actor={actor}
+      characterBuilderOpen={creation.open}
       characterOptions={characterOptions}
       content={content}
       includePlaytest={contentAccessForGame(game)}
-      onCharacterBuilderClose={() => setCharacterBuilderOpen(false)}
+      onCharacterBuilderClose={() => creation.close()}
       onCharacterBuilderCreate={createCharacterFromBuilder}
-      onCharacterBuilderOpen={() => setCharacterBuilderOpen(true)}
+      onCharacterBuilderOpen={() => { persistenceService.ensureGameForDraft(); creation.show(); }}
       playerSeats={playerSeats}
       sceneTable={sceneTable}
     />

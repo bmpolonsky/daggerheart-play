@@ -21,10 +21,11 @@ import { resolveTableSessionContext } from '../../domain/p2p/sessionPresentation
 import { diceAnimationContextKey, shouldAnimateInitialDiceRoll } from '../../domain/tabletop/diceAnimation';
 import { nowIso } from '../../core/utils/date';
 import { normalizeSceneBackgroundFraming, sceneBackgroundTransform } from '../../domain/tabletop/sceneBackground';
-import { localPlayers, bardService, gameService, characterService, contentService, encounterService, feedService, p2pSessionService, rollLogService, sceneTableService } from '../../services/serviceRegistry';
+import { localPlayers, bardService, gameService, characterService, contentService, encounterService, feedService, p2pSessionService, persistenceService, rollLogService, sceneTableService } from '../../services/serviceRegistry';
 import { creationDraftKey } from '../../services/p2p/PlayerHeroCreation';
 import { toastService } from '../../services/ToastService';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
+import { useHeroCreationRoute } from '../../app/useHeroCreationRoute';
 import { wizardDraftKey } from '../../services/WizardDraft';
 import { CharacterBuilderModal } from '../characters/CharacterBuilderModal';
 import { CharacterEditor } from '../characters/CharacterEditor';
@@ -112,7 +113,6 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
   const quickToolsOpen = role === 'gm' && routedUi.toolsOpen && (routedUi.toolsTab === 'npc' || routedUi.toolsTab === 'names');
   const [stopCreation, setStopCreation] = useState<string | null>(null);
   const creationStatus = useStream(p2pSessionService.playerCreation$);
-  const [playerCharacterBuilderOpen, setPlayerCharacterBuilderOpen] = useState(false);
   const [editingCharacterId, setEditingCharacterId] = useState<string | null>(null);
   const [contentPreviewItem, setContentPreviewItem] = useState<TableFeedItem | null>(null);
   // A conflict can move this tab to a new copy while the inline editor is open.
@@ -384,6 +384,7 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
   const creationKey = remoteCreation && selectedPlayerSeatId
     ? creationDraftKey({ roomId: sessionRoomId, gameId: game.id, participantId: selectedPlayerSeatId })
     : wizardDraftKey(localPlayerMode ? 'local-player' : game.id, mutationActor);
+  const creation = useHeroCreationRoute('table', creationKey);
   const sending = remoteCreation && creationStatus?.key === creationKey ? creationStatus : null;
   const creationBlock = !remoteCreation ? undefined
     : !selectedPlayerSeat || waitingForSheet ? 'Место недоступно'
@@ -396,10 +397,10 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
         toastService.show('Не удалось сохранить запрос. Проверьте место игрока и хранилище браузера.', 'error');
         return false;
       }
-      setPlayerCharacterBuilderOpen(false);
+      creation.close();
       return 'queued' as const;
     }
-    setPlayerCharacterBuilderOpen(false);
+    creation.close(!localPlayerMode);
     if (localPlayerMode) {
       localPlayers.add(input, contentAccessForGame(gameService.game$.get()));
       setPanelOpen(true);
@@ -512,7 +513,7 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
       />}
       {role === 'gm' && <HeroInbox />}
       {localPlayerMode && <LocalPlayersDialog
-        onCreate={() => setPlayerCharacterBuilderOpen(true)}
+        onCreate={() => creation.show()}
         onSelected={() => {
           setContentPreviewItem(null);
           setPanelOpen(true);
@@ -646,12 +647,12 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
             onPreviewScene={previewScene}
             onOpenChronicle={() => { setActivityOpen(true); setMobileLayer('feed'); }}
             onAddToScene={role === 'gm' ? openSceneAddTarget : undefined}
-            onCreateCharacter={role === 'gm' ? () => setPlayerCharacterBuilderOpen(true) : undefined}
+            onCreateCharacter={role === 'gm' ? () => { persistenceService.ensureGameForDraft(); creation.show(); } : undefined}
             onCreateHandout={role === 'gm' ? createHandout : undefined}
             onOpenPlayersSettings={role === 'gm' ? () => changeSettingsSection('players') : undefined}
             onEditCharacter={displayedCharacter ? () => setEditingCharacterId(displayedCharacter.id) : undefined}
             onOpenTool={openTool}
-            onEmptyAction={role === 'player' ? () => sending ? setStopCreation(sending.requestId) : setPlayerCharacterBuilderOpen(true) : undefined}
+            onEmptyAction={role === 'player' ? () => sending ? setStopCreation(sending.requestId) : creation.show() : undefined}
             onOpenActor={openActor}
           />}
         </div>
@@ -691,16 +692,16 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
         confirmLabel="Вернуться к черновику" destructive={false} onCancel={() => setStopCreation(null)}
         onConfirm={() => {
           setStopCreation(null);
-          if (p2pSessionService.stopPlayerHeroRetries(stopCreation)) setPlayerCharacterBuilderOpen(true);
+          if (p2pSessionService.stopPlayerHeroRetries(stopCreation)) creation.show();
         }} />}
-      {playerCharacterBuilderOpen && (
+      {creation.open && (
         <CharacterBuilderModal
           key={creationKey} draftKey={creationKey} blocked={creationBlock}
           content={content.generic}
           classes={content.classes}
           equipment={content.equipment}
           includePlaytest={contentAccessForGame(game)}
-          onCancel={() => setPlayerCharacterBuilderOpen(false)}
+          onCancel={() => creation.close()}
           onCreate={createPlayerCharacterFromBuilder}
         />
       )}

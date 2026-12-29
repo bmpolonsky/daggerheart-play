@@ -27,7 +27,7 @@ export function HeroSteps<T extends keyof typeof icons>({ steps, current, onStep
   return <nav className={styles.nav} aria-label={label}>
     <header>
       <h2>{title}</h2>
-      <IconButton size="action" variant="ghost" aria-label="Закрыть" title="Закрыть" onClick={onClose}><X size={19} /></IconButton>
+      <IconButton size="action" variant="ghost" aria-label="Закрыть" title={level ? 'Закрыть повышение уровня' : 'Закрыть создание героя'} onClick={onClose}><X size={19} /></IconButton>
     </header>
     <div className={styles.progress}>Шаг {index + 1} из {steps.length}</div>
     <WorkspaceNav className={styles.rail} label={label} active={current} variant="rail" items={steps.map(({id, label}, i) => {

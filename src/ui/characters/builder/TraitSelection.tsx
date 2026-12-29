@@ -19,12 +19,11 @@ export function TraitSelection({ fields, handlers }: Props) {
     <header className="cinematic-builder-step-head">
       <h3 className="cinematic-builder-title">Характеристики</h3>
       <p className={styles.explanation}>Распределите +2, +1, +1, 0, 0 и −1. Если значение занято, другая ячейка станет пустой.</p>
-      <p className={styles.swapHelp} role="status">
+      <p className={styles.swapHelp} data-notice={!!fields.traitAnnouncement && !source} role="status" aria-live="polite" aria-atomic="true">
         <ArrowLeftRight size={17} aria-hidden="true" />
         {source && value != null ? `С чем поменять «${TRAIT_LABELS[source]}» (${formatTraitValue(value)})?`
-          : 'Чтобы обменять значения, нажмите стрелки у двух характеристик.'}
+          : fields.traitAnnouncement || 'Чтобы обменять значения, нажмите стрелки у двух характеристик.'}
       </p>
-      <p className={styles.announcement} role="status" aria-live="polite" aria-atomic="true">{!source && fields.traitAnnouncement}</p>
     </header>
     <div className="dh-stat-grid cinematic-builder-choice-area dh-scroll">
       {BUILDER_TRAIT_IDS.map(trait => {

@@ -1,17 +1,9 @@
-.gear .slots { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
-.gear .slots button { display:grid; justify-content:stretch; text-align:left; white-space:normal; height:auto; padding:10px; gap:5px;  }
-.gear .slots button[aria-pressed=true] { background:var(--dh-surface-selected); }
-.slots span { display:flex; gap:6px; align-items:center; color:var(--dh-text-secondary); font-size:var(--dh-font-meta); }
-.slots strong { font-size:var(--dh-font-ui); text-overflow:ellipsis; overflow:hidden; white-space:nowrap; }
 .gear .catalog { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr)); gap:8px; align-content:start; grid-auto-rows:max-content; }
 .catalog :global(.dh-choice-card) { display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:5px; min-height:0; padding:14px; font-size:var(--dh-font-ui); }
 .catalog strong { display:flex; justify-content:space-between; gap:8px; color:var(--dh-text-heading); font-size:1.05em; }
 .catalog span:not([data-selection-mark]) { font-size:var(--dh-font-meta); color:var(--dh-text-secondary); }
 .catalog p { margin:0; line-height:1.35; }
 @media (max-width:600px) {
-  .gear .slots button { padding:9px 6px; }
-  .slots span { font-size:12px; gap:3px; }
-  .slots strong { font-size:13px; white-space:normal; overflow-wrap:anywhere; }
   .gear :global(.cinematic-builder-step-head) { gap:8px; }
   .catalog :global(.dh-choice-card) { padding:11px; }
 }
@@ -19,3 +11,23 @@
   .gear.gear:global(.cinematic-builder-step) { grid-template-rows:auto auto; overflow-y:auto; align-content:start; }
   .gear .catalog { overflow:visible; }
 }
+
+:global(.cinematic-builder-choice-detail) > img.ink {
+  background:var(--dh-paper-200);
+  object-fit:contain;
+  padding:12px;
+}
+.gear .slots { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:2px; padding:4px; background:var(--dh-surface-rail); border-radius:var(--dh-radius); margin:10px 0 6px; }
+.gear .slots button { display:grid; justify-content:stretch; text-align:left; white-space:normal; height:auto; position:relative; gap:3px; min-width:0; padding:10px 12px; border-radius:var(--dh-radius-sm); color:var(--dh-text-secondary); }
+.gear .slots button[aria-pressed=true] { color:var(--dh-text-heading); background:var(--dh-surface-selected); box-shadow:inset 0 -3px var(--dh-primary-bg); }
+.gear .slots button:focus-visible { outline:2px solid var(--dh-field-focus); outline-offset:-2px; }
+.slots button span { display:flex; gap:6px; align-items:center; font-weight:750; color:inherit; font-size:var(--dh-font-ui); }
+.slots button strong { text-overflow:ellipsis; overflow:hidden; white-space:nowrap; min-width:0; font-weight:500; font-size:var(--dh-font-meta); }
+.gear .slots button:disabled { opacity:.76; }
+@media(max-width:680px) {
+  .gear .slots button { padding:7px 5px 9px; gap:4px; }
+  .gear .slots { margin:0; }
+  .slots button span { gap:3px; font-size:13px; }
+  .slots button strong { font-size:12px; }
+}
+@media(max-width:405px) { .slots button svg { display:none; } .slots button span { font-size:12px; } }

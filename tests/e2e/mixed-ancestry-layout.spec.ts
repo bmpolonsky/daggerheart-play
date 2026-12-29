@@ -203,9 +203,17 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
     await capture(page, wizard, `mixed-pair-${viewport.width}x${viewport.height}`);
     await expect(step.getByRole('status', { name: 'Выбранные свойства родословной', exact: true })).toContainText('Выносливость');
     await expect(step.getByRole('status', { name: 'Выбранные свойства родословной', exact: true })).toContainText('Небесный транс');
-    await expect(first.getByLabel('Описание выбранного свойства')).toContainText('Выносливость');
-    await expect(first.getByLabel('Описание выбранного свойства')).not.toContainText('Размах');
-    await expect(second.getByLabel('Описание выбранного свойства')).not.toContainText('Быстрые рефлексы');
+    const pair = step.getByRole('status', { name: 'Выбранные свойства родословной' });
+    const one = viewport.width === 1280 ? pair.getByLabel('Описание первого свойства') : first.getByLabel('Описание выбранного свойства');
+    const two = viewport.width === 1280 ? pair.getByLabel('Описание второго свойства') : second.getByLabel('Описание выбранного свойства');
+    await expect(one).toContainText('Выносливость');
+    await expect(one).not.toContainText('Размах');
+    await expect(two).toContainText('Небесный транс');
+    await expect(two).not.toContainText('Быстрые рефлексы');
+    if (viewport.width === 1280) {
+      expect((await pair.boundingBox())!.x).toBeGreaterThan((await second.boundingBox())!.x);
+      await expect(selectedElf).toHaveAttribute('aria-pressed', 'true');
+    }
     await expect(wizard.getByLabel('Описание выбора', { exact: true })).toHaveCount(0);
     const shell = wizard.locator('.dh-dialog.cinematic-builder');
     // The pre-existing horizontal stepper intentionally contains offscreen
@@ -292,7 +300,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
 
 // Switching selection must cancel movement belonging to the previous detail,
 // rather than merely expose a transient scrollTop=0 between animation frames.
-test('changing ancestry during End scroll preserves the new detail, disclosure and focus', async ({ page, baseURL, browserName }) => {
+test('changing ancestry during End scroll preserves the new detail, disclosure and focus', async ({ page, baseURL }) => {
   await page.route(/\/data\/ancestries\.json(?:\?|$)/, async route => {
     const response = await route.fetch();
     const payload = await response.json();
@@ -332,11 +340,7 @@ test('changing ancestry during End scroll preserves the new detail, disclosure a
   expect(heading.y).toBeGreaterThanOrEqual(bounds.y);
   expect(heading.y + heading.height).toBeLessThanOrEqual(bounds.y + bounds.height);
   await page.keyboard.press('Tab');
-  // WebKit skips native buttons in its default macOS tab order.
-  if (browserName !== 'webkit' || process.platform !== 'darwin') {
-    await expect(list.getByRole('button', { name: 'Подробнее о родословной «Эльф»' })).toBeFocused();
-    await page.keyboard.press('Tab');
-  }
+  await expect(list.getByRole('button', { name: 'Подробнее о родословной «Эльф»' })).toHaveCount(0);
   await expect(detail).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(description.locator('summary')).toBeFocused();

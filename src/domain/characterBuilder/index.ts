@@ -285,6 +285,7 @@ export function buildCharacterBuilderChoicePreview(input: {
   availableDomainCards?: GenericLibraryItem[];
   selectedCardIds?: string[];
   requiredDomainCardCount?: number;
+  gearSlot?: 'armor' | 'primary' | 'secondary';
   selectedArmor?: StartingArmorOption;
   selectedPrimaryWeapon?: StartingWeaponOption;
   selectedSecondaryWeapon?: StartingWeaponOption | null;
@@ -331,6 +332,8 @@ export function buildCharacterBuilderChoicePreview(input: {
       };
     }
     case 'equipment': {
+      const selected = input.gearSlot === 'armor' ? input.selectedArmor :
+        input.gearSlot === 'secondary' ? input.selectedSecondaryWeapon : input.selectedPrimaryWeapon;
       const parts = [
         input.selectedArmor?.feature ? `Броня: ${input.selectedArmor.feature}` : '',
         input.selectedPrimaryWeapon?.feature ? `Основное оружие: ${input.selectedPrimaryWeapon.feature}` : '',
@@ -338,13 +341,16 @@ export function buildCharacterBuilderChoicePreview(input: {
         input.selectedConsumable?.text ? `Расходник: ${input.selectedConsumable.text}` : ''
       ].filter(Boolean);
       return {
-        kicker: 'Экипировка',
-        title: input.selectedPrimaryWeapon?.name ?? input.selectedArmor?.name ?? 'Стартовый набор',
-        subtitle: [input.selectedArmor?.name, input.selectedSecondaryWeapon?.name, input.selectedConsumable?.name, input.classItem].filter(Boolean).join(' — '),
+        kicker: input.gearSlot === 'armor' ? 'Броня' : input.gearSlot === 'secondary' ? 'Вторая рука' : input.gearSlot === 'primary' ? 'Оружие' : 'Экипировка',
+        title: selected?.name ?? (input.gearSlot === 'secondary' ? 'Без второго оружия' : input.selectedArmor?.name ?? 'Стартовый набор'),
+        subtitle: [input.selectedArmor, input.selectedPrimaryWeapon, input.selectedSecondaryWeapon]
+          .filter(item => item && item !== selected).map(item => item?.name)
+          .concat(input.selectedConsumable?.name, input.classItem).filter(Boolean).join(' — '),
         body: cleanRulesText(parts.join('\n\n') || 'Выберите броню, оружие, предмет класса и расходник. Итоговые значения будут собраны в лист персонажа автоматически.'),
-        imageUrl: input.selectedPrimaryWeapon?.source.imageUrl ?? input.selectedArmor?.source.imageUrl ?? null,
+        imageUrl: selected?.source.imageUrl ?? (input.gearSlot ? null : input.selectedArmor?.source.imageUrl ?? null),
         facts: [
           input.selectedPrimaryWeapon ? `${TRAIT_LABELS[input.selectedPrimaryWeapon.trait]} — ${input.selectedPrimaryWeapon.range} — ${input.selectedPrimaryWeapon.damageFormula}` : '',
+          input.selectedSecondaryWeapon ? `Вторая рука — ${input.selectedSecondaryWeapon.damageFormula}` : '',
           input.selectedArmor ? `Пороги ${input.selectedArmor.baseMajor}/${input.selectedArmor.baseSevere} — Броня ${input.selectedArmor.score}` : ''
         ].filter(Boolean)
       };

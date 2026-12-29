@@ -256,3 +256,42 @@
     max-height: 8rem;
   }
 }
+
+.columns {
+  grid-template-columns:repeat(2,minmax(0,1fr)) minmax(280px,1.1fr);
+  grid-template-rows:minmax(0,1fr);
+  align-content:stretch;
+  overflow:hidden;
+  gap:16px;
+}
+.columns .featureBlock {
+  min-height:0;
+  grid-template-rows:auto auto minmax(0,1fr);
+  align-content:stretch;
+}
+.columns .options { max-height:none; }
+.panel {
+  background:var(--dh-surface-rail);
+  padding:16px;
+  border-radius:var(--dh-radius);
+}
+.singleDetail h4 { font-size:var(--dh-font-reading); color:var(--dh-text-heading); }
+.feature > strong { color:var(--dh-text-heading); font-size:var(--dh-font-ui); }
+.feature p, .description p { font-size:var(--dh-font-meta); color:var(--dh-text-body); }
+.optionCopy strong, .featureBlock h4 { font-size:var(--dh-font-meta); }
+.optionCopy > span { font-size:var(--dh-font-caption); }
+.source { display:flex; align-items:center; gap:8px; color:var(--dh-text-secondary); margin-bottom:7px; font-size:var(--dh-font-meta); font-weight:650; overflow-wrap:anywhere; }
+.source b { display:grid; place-items:center; flex:none; width:24px; height:24px; border-radius:50%; color:var(--dh-text-heading); background:var(--dh-surface-selected); }
+.panel .feature { margin-top:10px; padding:8px 0 4px; }
+.panel .feature + .feature { border-top:1px solid var(--dh-border); padding-top:16px; }
+.sample { padding-bottom:12px; border-bottom:1px solid var(--dh-border); }
+.previewHeading { display:flex; gap:4px 8px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+.previewHeading strong { color:var(--dh-primary-bg); font-size:var(--dh-font-meta); }
+.previewHeading span { width:100%; color:var(--dh-text-secondary); font-size:var(--dh-font-meta); overflow-wrap:anywhere; }
+.singleDetail:focus-visible { outline:2px solid var(--dh-field-focus); outline-offset:-2px; }
+@media (min-width:641px) {
+  .singleBody { grid-template-columns:minmax(0, 0.86fr) minmax(0, 1.14fr); }
+  .singleDetail:not(.panel) { padding:16px; background:var(--dh-surface-rail); border-radius:var(--dh-radius); }
+  .singleDetail:not(.panel) p { max-width:67ch; }
+  .options .option:only-child { padding-bottom:9px; min-height:64px; }
+}
