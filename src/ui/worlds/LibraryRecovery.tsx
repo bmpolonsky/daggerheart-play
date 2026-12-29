@@ -24,7 +24,7 @@ export function LibraryRecovery() {
     }
   };
   return <div className="app-loading">
-    <Surface padding="lg" style={{ width: 'min(92vw, 560px)', textAlign: 'left' }}>
+    <Surface padding="md" style={{ width: 'min(92vw, 560px)', textAlign: 'left' }}>
       <h1>Не удалось открыть библиотеку миров</h1>
       <Notice tone="error" role="alert">Запись отключена. Исходные данные не перезаписаны.</Notice>
       <p>Причина может быть в повреждении записи или несовместимой версии приложения. Не очищайте данные браузера. Скачайте исходную запись для восстановления и попробуйте актуальную версию приложения.</p>

@@ -1,4 +1,5 @@
 /** @jsxImportSource preact */
+import type { ComponentChildren } from "preact";
 import { cleanLibraryHtmlText } from "../../../domain/content/libraryPresentation";
 import { cleanMarkdownText } from "../../../core/utils/markdownText";
 
@@ -19,7 +20,7 @@ export function rulesTextSections(text: string) {
   return sections;
 }
 
-export function renderRulesText(value: string, options: { cleanHtml?: boolean; headings?: boolean } = {}) {
+export function renderRulesText(value: string, options: { cleanHtml?: boolean; headings?: boolean } = {}): ComponentChildren {
   // Chat uses the default literal mode; authored rules opt into headings.
   if (options.headings ?? options.cleanHtml) {
     return rulesTextSections(value).map(({ start, end, level }) => {
