@@ -72,7 +72,7 @@ export class PortraitUploadService {
     const generation = this.generation;
     const asset = await this.assets.saveFile(file, {
       updateSceneTable: false,
-      imageOptimization: { maxDimension: 1024, quality: 0.84, resizeWebp: true,
+      imageOptimization: { maxDimension: 1024, maxBytes: 512 * 1024, quality: 0.84, resizeWebp: true,
         failureMessage: 'Не удалось сжать портрет. Прежнее изображение сохранено.' }
     });
     const blob = await this.assets.getBlob(asset.id);

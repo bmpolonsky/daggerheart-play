@@ -57,3 +57,47 @@ test('portrait encoding failure rejects rather than sending the original; other 
   assert.equal((await optimizeImageForStorage(source, 'map.png')).blob, source);
   assert.equal(bitmap.close.mock.calls.length, 2);
 });
+
+test('byte budget recompresses a heavy WebP even at 1024px, preserving resolution first', async () => {
+  const qualities: number[] = [];
+  const bitmap = { width: 1024, height: 1024, close: vi.fn() };
+  const canvas = { width: 0, height: 0, getContext: () => ({ drawImage: vi.fn() }),
+    toBlob: (cb: (blob: Blob) => void, _type: string, quality: number) => {
+      qualities.push(quality);
+      cb(new Blob([new Uint8Array(quality > 0.60 ? 530000 : 400000)], { type: 'image/webp' }));
+    } };
+  vi.stubGlobal('document', { createElement: () => canvas });
+  vi.stubGlobal('createImageBitmap', async () => bitmap);
+  const source = new Blob([new Uint8Array(1354658)], { type: 'image/webp' });
+  const options = { maxBytes: 512 * 1024, maxDimension: 1024, resizeWebp: true };
+  const result = await optimizeImageForStorage(source, 'heavy.webp', options);
+  assert.equal(result.optimized, true);
+  assert.equal(result.blob.size, 400000);
+  assert.equal(canvas.width, 1024);
+  assert.equal(canvas.height, 1024);
+  assert.deepEqual(qualities, [0.84, 0.72, 0.60]);
+  assert.equal((await optimizeImageForStorage(source, 'map.webp')).blob, source);
+  const light = new Blob(['original'], { type: 'image/webp' });
+  assert.equal((await optimizeImageForStorage(light, 'compact.webp', options)).blob, light);
+  assert.equal(qualities.length, 3);
+});
+
+test('portrait budget retries downscaling and never returns an oversize original or result', async () => {
+  const sizes: number[] = [];
+  let impossible = false;
+  const canvas = { width: 0, height: 0, getContext: () => ({ drawImage: vi.fn() }),
+    toBlob: (cb: (blob: Blob) => void) => {
+      sizes.push(canvas.width);
+      cb(new Blob([new Uint8Array(impossible || canvas.width > 768 ? 600000 : 300000)], { type: 'image/webp' }));
+    } };
+  vi.stubGlobal('document', { createElement: () => canvas });
+  vi.stubGlobal('createImageBitmap', async () => ({ width: 1024, height: 1024, close() {} }));
+  const options = { maxBytes: 512 * 1024, maxDimension: 1024, resizeWebp: true, failureMessage: 'Portrait compression failed' };
+  const source = new Blob([new Uint8Array(1354658)], { type: 'image/webp' });
+  const result = await optimizeImageForStorage(source, 'heavy.webp', options);
+  assert.equal(result.blob.size, 300000);
+  assert.deepEqual(sizes, [1024, 1024, 1024, 768]);
+  impossible = true;
+  await assert.rejects(optimizeImageForStorage(source, 'heavy.webp', options), /Portrait compression failed/);
+  assert.deepEqual(sizes.slice(4), [1024, 1024, 1024, 768, 512]);
+});

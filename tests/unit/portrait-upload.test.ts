@@ -214,3 +214,18 @@ test('a connected player can upload for a new character draft but cannot use ano
   assert.match(await pending, /^asset:/);
   h.service.clear();
 });
+
+test('an encoder unable to satisfy the portrait byte budget never publishes an offer or persists an oversize asset', async () => {
+  const h = harness('player');
+  vi.stubGlobal('createImageBitmap', async () => ({ width: 1024, height: 1024, close() {} }));
+  vi.stubGlobal('document', { createElement: () => ({
+    getContext: () => ({ drawImage() {} }),
+    toBlob: (callback: (blob: Blob) => void) => callback(new Blob([new Uint8Array(600000)], { type: 'image/webp' }))
+  }) });
+  const source = new File([new Uint8Array(1354658)], 'oversize.webp', { type: 'image/webp' });
+  await assert.rejects(h.service.save(source, { participantId: 'seat', actorId: 'hero' }), /Прежнее изображение сохранено/);
+  assert.equal(h.blobs.size, 0);
+  assert.deepEqual(h.messages, []);
+  assert.equal(h.connection.sendBinary.mock.calls.length, 0);
+  h.service.clear();
+});

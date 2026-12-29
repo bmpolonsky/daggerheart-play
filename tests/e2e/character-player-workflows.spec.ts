@@ -206,7 +206,8 @@ test.describe('filled-game player character workflows', () => {
       const sources = [
         { name: 'detailed.webp', mimeType: 'image/webp', buffer: await synthetic().webp({ quality: 95 }).toBuffer() },
         { name: 'detailed.png', mimeType: 'image/png', buffer: await synthetic().png().toBuffer() },
-        { name: 'detailed.jpg', mimeType: 'image/jpeg', buffer: await synthetic().jpeg({ quality: 95 }).toBuffer() }
+        { name: 'detailed.jpg', mimeType: 'image/jpeg', buffer: await synthetic().jpeg({ quality: 95 }).toBuffer() },
+        { name: 'square-lossless.webp', mimeType: 'image/webp', buffer: await synthetic().resize(1024, 1024).webp({ lossless: true }).toBuffer() }
       ];
       const gmEditor = await openGmCharacterEditor(gm);
       await gmEditor.getByRole('button', { name: 'Править', exact: true }).click();
@@ -218,11 +219,14 @@ test.describe('filled-game player character workflows', () => {
         await expect.poll(() => sent().length, { timeout: 30_000 }).toBe(count + 1);
         const payload = sent().at(-1)!;
         const metadata = await sharp(payload).metadata();
-        expect([metadata.width, metadata.height, metadata.format]).toEqual([1024, 683, 'webp']);
+        const expectedHeight = source.name === 'square-lossless.webp' ? 1024 : 683;
+        expect([metadata.width, metadata.height, metadata.format]).toEqual([1024, expectedHeight, 'webp']);
+        expect(source.buffer.length).toBeGreaterThan(512 * 1024);
+        expect(payload.length).toBeLessThanOrEqual(512 * 1024);
         expect(payload.length).toBeLessThan(source.buffer.length / 2);
         lastSize = payload.length;
-        await expect.poll(() => inspectPreview(preview)).toEqual({ width: 1024, height: 683, size: lastSize, type: 'image/webp' });
-        await expect.poll(() => inspectPreview(gmPreview)).toEqual({ width: 1024, height: 683, size: lastSize, type: 'image/webp' });
+        await expect.poll(() => inspectPreview(preview)).toEqual({ width: 1024, height: expectedHeight, size: lastSize, type: 'image/webp' });
+        await expect.poll(() => inspectPreview(gmPreview)).toEqual({ width: 1024, height: expectedHeight, size: lastSize, type: 'image/webp' });
         await expect.poll(() => readStoredPortraitWidth(gm, 'e2e-character-cadsuane')).toBe(1024);
         console.log(source.name, source.buffer.length, '->', payload.length, 'bytes');
       }
