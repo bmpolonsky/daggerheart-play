@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import { Check, Download, File, FolderOpen, ImageOff, Image as ImageIcon, Library, Link2, Trash2, X, ZoomIn } from 'lucide-react';
 import type { MapAsset } from '../../../domain/tabletop/types';
 import { catalogGroups } from '../../../domain/tabletop/builtinAssets';
 import { standardTrack } from '../../../domain/audio/standardTracks';
 import { assetKind, assetMetadata, assetUsage } from '../../../domain/tabletop/worldAssets';
-import { assetService } from '../../../services/serviceRegistry';
+import { worldAssetImageSource } from '../../../domain/game/assetReferences';
+import { useThumbnailSource } from './useThumbnailSource';
 import type { useAudioPreview } from '../../audio/useAudioPreview';
 import { AssetImage } from './AssetImage';
 import { Badge } from './Badge';
@@ -29,42 +30,13 @@ export interface AssetCatalogProps {
         download: (asset: MapAsset) => void; remove: (asset: MapAsset) => void };
 }
 
-// Read only the visible thumbnails. getObjectUrl can optimise and replace a stored
-// image, which a passive preview must never do.
 function Thumbnail({ asset }: { asset: MapAsset }) {
-  const root = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [url, setUrl] = useState('');
-  useEffect(() => {
-    if (asset.storage !== 'indexeddb') return;
-    let cancelled = false;
-    let objectUrl = '';
-    async function load() {
-      const blob = await assetService.getBlob(asset.id).catch(() => null);
-      if (cancelled) return;
-      if (!blob) { setFailed(true); return; }
-      objectUrl = URL.createObjectURL(blob);
-      setUrl(objectUrl);
-    }
-    const observer = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(entries => {
-      if (!entries.some(entry => entry.isIntersecting)) return;
-      observer?.disconnect();
-      void load();
-    }, { rootMargin: '120px' });
-    if (observer) observer.observe(root.current!);
-    else void load();
-    return () => {
-      cancelled = true;
-      observer?.disconnect();
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [asset.id, asset.storage]);
-  const src = asset.storage === 'remote' ? asset.url : url;
+  const { root, src, failed, onError } = useThumbnailSource<HTMLDivElement>(worldAssetImageSource(asset));
   const label = failed ? 'Файл недоступен' : 'Увеличить ' + asset.name;
   return <div ref={root} className={styles.art}>
     <IconButton className={styles.thumbnail} title={label} aria-label={label} disabled={!src || failed} onClick={() => setOpen(true)}>
-      {failed ? <ImageOff size={18} /> : src ? <AssetImage src={src} alt="" onError={() => setFailed(true)} /> : <ImageIcon size={18} />}
+      {failed ? <ImageOff size={18} /> : src ? <AssetImage src={src} alt="" onError={onError} /> : <ImageIcon size={18} />}
       {src && !failed && <span className={styles.lens}><ZoomIn size={18} aria-hidden="true" /></span>}
     </IconButton>
     {open && src && <Dialog aria-label="Просмотр изображения" title={<strong>{asset.name}</strong>}

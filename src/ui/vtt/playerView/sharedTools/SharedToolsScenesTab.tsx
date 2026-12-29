@@ -3,10 +3,10 @@ import { Clapperboard } from 'lucide-react';
 import { useEffect, useState } from 'preact/hooks';
 import type { SceneTableState } from '../../../../domain/rules/types';
 import { sceneTableService } from '../../../../services/serviceRegistry';
-import { AssetImage, WorkspaceBrowser } from '../../../components/common';
+import { WorkspaceBrowser } from '../../../components/common';
 import { EmptyState } from '../../../components/common/EmptyState';
 import { ListItem } from '../../../components/common/ListItem';
-import { publicAssetUrl } from '../../../../domain/content/publicAssets';
+import { SceneThumbnail } from '../SceneThumbnail';
 import { SceneEditorRow } from './SceneEditorRow';
 
 export function SharedToolsScenesTab({
@@ -43,9 +43,7 @@ export function SharedToolsScenesTab({
               key={scene.id}
               title={scene.name || 'Без названия'}
               subtitle={[sceneTable.liveSceneId === scene.id && 'У игроков', sceneTable.activeSceneId === scene.id && 'Рабочая', scene.music.title].filter(Boolean).join(' / ')}
-              leftAccessory={scene.backgroundAssetId || scene.backgroundUrl
-                ? <AssetImage className="scene-index-art" src={scene.backgroundAssetId ? `asset:${scene.backgroundAssetId}` : publicAssetUrl(scene.backgroundUrl)} alt="" />
-                : <Clapperboard size={17} aria-hidden="true" />}
+              leftAccessory={<SceneThumbnail scene={scene} assets={sceneTable.assets} />}
               onClick={() => { selectScene(scene.id); open(); }}
             />
           ))}

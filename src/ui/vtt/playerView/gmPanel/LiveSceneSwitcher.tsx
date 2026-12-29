@@ -1,5 +1,6 @@
 /** @jsxImportSource preact */
 import type { SceneTableState } from "../../../../domain/rules/types";
+import { SceneThumbnail } from "../SceneThumbnail";
 import { ChoiceCard } from "../../../components/common";
 
 export function LiveSceneSwitcher({ sceneTable, onPreview }: { sceneTable: SceneTableState; onPreview: (id: string) => void }) {
@@ -15,10 +16,11 @@ export function LiveSceneSwitcher({ sceneTable, onPreview }: { sceneTable: Scene
           key={scene.id}
           onClick={() => onPreview(scene.id)}
         >
-          <span>
+          <SceneThumbnail scene={scene} assets={sceneTable.assets} />
+          <span className="player-scene-switcher__label">
             <strong>{scene.name || 'Без названия'}</strong>
             {sceneTable.liveSceneId === scene.id && <small>У игроков</small>}
-            {sceneTable.liveSceneId !== scene.id && sceneTable.activeSceneId === scene.id && <small>Предпросмотр</small>}
+            {sceneTable.liveSceneId !== scene.id && sceneTable.activeSceneId === scene.id && <small className="player-scene-switcher__preview">Предпросмотр</small>}
           </span>
         </ChoiceCard>
       ))}

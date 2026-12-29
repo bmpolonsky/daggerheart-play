@@ -75,6 +75,8 @@ test('GM previews privately, including weather on a custom map, until the scene 
     await picker(gm).press('Enter');
     await expect(druid(gm)).toBeVisible();
     const editor = await sceneSettings(gm);
+    const binaryTransfers = () => relay.messages.filter(message => message.type === 'binary').length;
+    const beforeUpload = binaryTransfers();
     await editor.locator('input[accept="image/*"]').setInputFiles(resolve('public/image/community/card/ridgeborne.webp'));
     await expect(editor.getByRole('button', { name: 'Убрать карта поля' })).toBeVisible();
     await editor.getByRole('button', { name: 'Эффект', exact: true }).click();
@@ -83,6 +85,11 @@ test('GM previews privately, including weather on a custom map, until the scene 
     await editor.getByRole('button', { name: 'Сохранить эффект' }).click();
     await closeLibrary(gm);
     await expect(stage(gm).locator('canvas[data-weather=snow]')).toBeVisible();
+    const privateMap = gm.getByRole('button', { name: 'Посмотреть сцену «QA классы 4»' }).locator('img');
+    await expect.poll(() => privateMap.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    await expect(player.getByLabel('Смена сцены', { exact: true })).toHaveCount(0);
+    await expect(player.locator('.scene-index-art')).toHaveCount(0);
+    expect(binaryTransfers()).toBe(beforeUpload);
     await expect(assassin).toBeVisible();
     await expect(player.locator('canvas[data-weather]')).toHaveCount(0);
     await player.getByRole('button', { name: 'Быстрый переход' }).click();
@@ -307,4 +314,38 @@ test('both roles share the table, sheet and portal theme on desktop and mobile',
     await compare('.player-character-panel-shell', '.player-character-panel__card-heading',
       'article[data-hand]', 'article[data-hand] [aria-label="Действия карты"]');
   } finally { await relay.close(); }
+});
+
+test('scene thumbnails keep one compact GM button per scene on desktop and mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Открыть игру' }).click();
+  const editor = await sceneSettings(page);
+  const library = page.getByRole('dialog', { name: 'Библиотека игры' });
+  await library.getByRole('button', { name: 'Новая сцена' }).click();
+  await editor.getByLabel('Название').fill('Перевал');
+  await editor.getByRole('button', { name: 'Из хранилища' }).first().click();
+  await page.getByRole('button', { name: 'Выбрать Снежный перевал' }).click();
+  await library.getByRole('button', { name: 'Новая сцена' }).click();
+  await editor.getByLabel('Название').fill('Без фона');
+  await closeLibrary(page);
+  await page.getByLabel('Контекст мастера').getByRole('button', { name: 'Сцены' }).click();
+  const rail = page.getByLabel('Смена сцены', { exact: true });
+  const art = rail.getByRole('button', { name: 'Посмотреть сцену «Перевал»' });
+  const empty = rail.getByRole('button', { name: 'Посмотреть сцену «Без фона»' });
+  for (const width of [1440, 390]) {
+    if (width === 390) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.getByLabel('Слой интерфейса').getByRole('button', { name: 'Лист' }).click();
+    }
+    await expect(art).toBeVisible();
+    await expect(art.locator('img')).toHaveAttribute('src', /ridgeborne\.webp/);
+    await expect(empty.locator('img')).toHaveCount(0);
+    await expect(empty.locator('svg')).toBeVisible();
+    await expect(art).toHaveCSS('height', '58px');
+    await expect(empty).toHaveCSS('height', '58px');
+    expect(await rail.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+  await art.press('Enter');
+  await expect(page.getByLabel('Предпросмотр сцены', { exact: true })).toContainText('Перевал');
 });

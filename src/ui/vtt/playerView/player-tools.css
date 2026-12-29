@@ -3522,7 +3522,6 @@ textarea.player-compendium-statblock__weapon {
   height:100%; padding:0; overflow:hidden; grid-template-rows:minmax(0,1fr); grid-template-columns:minmax(0,1fr);
 }
 .player-tools-modal__body .player-tools-master-detail__list { max-height:none; grid-auto-rows:max-content; }
-.scene-index-art { width:50px; height:38px; object-fit:cover; border-radius:var(--dh-radius-sm); }
 .scene-live-name,.handout-sharing p { margin:0 0 10px; color:var(--dh-paper-muted); font-size:var(--dh-font-ui); line-height:1.45; }
 .scene-effect-fields,.handout-text-first,.handout-sharing { display:grid; gap:12px; }
 .handout-sharing { border-top:1px solid var(--dh-border); padding-block:16px; }
