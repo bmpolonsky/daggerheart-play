@@ -1,4 +1,9 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { unzipSync, zipSync, strFromU8, strToU8 } from 'fflate';
+import sharp from 'sharp';
+import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
+import { readStoredGameState } from './persistence-helpers';
 import { openGmGame } from './game-route-helpers';
 
 async function openCombatBuilder(context: BrowserContext): Promise<Page> {
@@ -74,4 +79,43 @@ test.describe('combat builder sync', () => {
     await expect(builder.locator('.combat-encounter-panel')).toContainText('В бою 0');
     await expect(gm.getByLabel('Противники')).toContainText('На сцене нет противников');
   });
+});
+
+test('combat uses an imported world portrait in the list, token and GM sheet after reload', async ({ page }) => {
+  const files = unzipSync(readFileSync('tests/fixtures/synthetic-qa-world.dhworld'));
+  const world = JSON.parse(strFromU8(files['data/world.json']));
+  const id = 'asset_guard';
+  const name = 'Дозорный маяка';
+  world.shared.assets[id] = { id, name: 'guard.png', mimeType: 'image/png', storage: 'indexeddb', createdAt: world.createdAt };
+  world.shared.customContent.adversaries = [
+    { id: -101, name, image_url: 'asset:' + id },
+    { id: -102, name: 'Без портрета', image_url: 'asset:asset_missing' }
+  ];
+  files['data/world.json'] = strToU8(JSON.stringify(world));
+  files['resources/images/' + id + '.png'] = new Uint8Array(await sharp({ create: {
+    width: 101, height: 131, channels: 3, background: '#3d6858'
+  } }).png().toBuffer());
+  await openGmGame(page);
+  const library = await openGameLibrary(page);
+  await selectWorkspaceOption(library, 'Разделы библиотеки', 'Настройки');
+  await selectWorkspaceOption(library, 'Разделы настроек', 'Миры');
+  await library.locator('input[type=file][accept*=".dhworld"]').setInputFiles({
+    name: 'guard.dhworld', mimeType: 'application/zip', buffer: Buffer.from(zipSync(files, { level: 0 }))
+  });
+  await expect(library.getByText('Мир импортирован: guard.dhworld')).toBeVisible();
+  await selectWorkspaceOption(library, 'Разделы библиотеки', 'Бой');
+  const card = library.locator('.player-combat-card').filter({ hasText: name });
+  const fallback = library.locator('.player-combat-card').filter({ hasText: 'Без портрета' });
+  await expect(fallback.locator('.player-combat-card__media svg')).toBeVisible();
+  await expect(card.locator('img')).toHaveJSProperty('naturalWidth', 101);
+  await card.getByRole('button', { name: 'Добавить ' + name }).click();
+  await library.getByRole('button', { name: 'Закрыть библиотеку' }).click();
+  const token = page.locator('.player-token--adversary').filter({ hasText: name });
+  await expect(token.locator('img')).toHaveJSProperty('naturalWidth', 101);
+  await expect.poll(async () => Object.values((await readStoredGameState(page)).encounter.adversaries)
+    .find(item => item.name === name)?.imageUrl).toMatch(/^asset:asset_/);
+  await page.reload();
+  await expect(token.locator('img')).toHaveJSProperty('naturalWidth', 101);
+  await token.press('Enter');
+  await expect(page.getByLabel('Противник мастера').locator('.player-character-panel__hero img')).toHaveJSProperty('naturalWidth', 101);
 });

@@ -112,6 +112,7 @@ Props:
 - Standard `img` props.
 - `loading`: defaults to `lazy`.
 - `decoding`: defaults to `async`.
+- `fallback`: optional content while a source is unavailable or if decoding fails.
 
 Guidance:
 

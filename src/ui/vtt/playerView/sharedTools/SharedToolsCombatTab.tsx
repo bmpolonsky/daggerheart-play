@@ -303,7 +303,7 @@ function AdversaryChoice({ adversary, selected, onSelect }: { adversary: Adversa
         onClick={onSelect}
       >
         <div className="player-combat-card__media" aria-hidden="true">
-          {adversary.image ? <AssetImage src={adversary.image} alt="" /> : <Shield size={28} />}
+          <AssetImage src={adversary.image ?? ''} alt="" fallback={<Shield size={28} />} />
         </div>
         <div className="player-combat-card__body">
           <div className="player-combat-card__meta">

@@ -296,7 +296,7 @@ export function normalizePersistedPublicAssetUrls(state: PersistedState): Persis
         id,
         {
           ...adversary,
-          imageUrl: migrateRequiredNullableAssetUrl(adversary.imageUrl)
+          imageUrl: migrateAdversaryPortrait(adversary.imageUrl)
         }
       ])),
       environments: Object.fromEntries(Object.entries(state.encounter.environments).map(([id, environment]) => [
@@ -349,6 +349,12 @@ function migrateSceneLayerAssetUrl(layer: SceneLayer): SceneLayer {
     ...layer,
     url: migrateOptionalAssetUrl(layer.url)
   };
+}
+
+function migrateAdversaryPortrait(value: string | null): string | null {
+  // Older combat builders prefixed world portraits with the app's deployment path.
+  const legacy = value?.match(/^\/(?:daggerheart-play\/)?(asset:asset_[a-zA-Z0-9_-]+)$/);
+  return legacy?.[1] ?? migrateRequiredNullableAssetUrl(value);
 }
 
 function migrateRequiredNullableAssetUrl(value: string | null): string | null {

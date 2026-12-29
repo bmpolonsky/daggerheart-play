@@ -13,6 +13,7 @@ import {
   IconSword,
   IconZap,
 } from "@combat/components/icons";
+import { useAssetUrl } from "../../../../ui/components/common/useAssetUrl";
 import { Button } from "../../../../ui/components/common/Button";
 import { IconButton } from "../../../../ui/components/common/IconButton";
 import { rangeLabel } from "../../../../domain/rules/constants";
@@ -59,9 +60,10 @@ export function AdversaryDetailsModal({
   onEdit,
   onDuplicate,
 }: AdversaryDetailsModalProps) {
-  const [imageError, setImageError] = useState(false);
+  const portrait = useAssetUrl(adversary.image ?? "");
+  const [failedPortrait, setFailedPortrait] = useState("");
   const onCloseRef = useRef(onClose);
-  const imageUrl = adversary.image && !imageError ? adversary.image : null;
+  const imageUrl = portrait !== failedPortrait ? portrait : null;
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -95,7 +97,7 @@ export function AdversaryDetailsModal({
               src={imageUrl}
               alt={adversary.name}
               className="h-full w-full object-cover opacity-40 blur-[2px]"
-              onError={() => setImageError(true)}
+              onError={() => setFailedPortrait(imageUrl)}
             />
             <div className="absolute inset-0 bg-gradient-to-b from-transparent via-slate-900/60 to-dagger-panel" />
           </div>

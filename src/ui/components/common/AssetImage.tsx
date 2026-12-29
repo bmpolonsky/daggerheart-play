@@ -1,4 +1,6 @@
-import type { ImgHTMLAttributes } from 'react';
+import type { VNode } from 'preact';
+import { useState } from 'preact/hooks';
+import type { ImgHTMLAttributes, ReactNode } from 'react';
 import { useAssetUrl } from './useAssetUrl';
 import styles from './AssetImage.module.css';
 
@@ -6,10 +8,13 @@ export type AssetImageProps = Omit<ImgHTMLAttributes<HTMLImageElement>, 'decodin
   decoding?: 'async' | 'auto' | 'sync';
   loading?: 'eager' | 'lazy';
   src: string;
+  fallback?: ReactNode | VNode;
 };
 
-export function AssetImage({ className = '', decoding = 'async', loading = 'lazy', src, ...props }: AssetImageProps) {
+export function AssetImage({ className = '', decoding = 'async', loading = 'lazy', src, fallback, onError, ...props }: AssetImageProps) {
   const url = useAssetUrl(src);
+  const [failedUrl, setFailedUrl] = useState('');
+  if (fallback !== undefined && (!url || url === failedUrl)) return <>{fallback}</>;
   return (
     <img
       {...props}
@@ -17,6 +22,10 @@ export function AssetImage({ className = '', decoding = 'async', loading = 'lazy
       decoding={decoding}
       loading={loading}
       src={url || undefined}
+      onError={fallback === undefined ? onError : event => {
+        setFailedUrl(url);
+        onError?.(event);
+      }}
     />
   );
 }

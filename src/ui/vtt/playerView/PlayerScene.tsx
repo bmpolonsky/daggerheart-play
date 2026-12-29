@@ -189,7 +189,8 @@ export function PlayerScene({
                 )
               } as JSX.CSSProperties}
             >
-              {token.imageUrl ? <AssetImage src={token.imageUrl} alt="" draggable={false} onDragStart={(event) => event.preventDefault()} /> : <span>{initials(token.name)}</span>}
+              <AssetImage src={token.imageUrl} alt="" fallback={<span>{initials(token.name)}</span>}
+                draggable={false} onDragStart={(event) => event.preventDefault()} />
               <footer className={token.subtitle ? '' : 'player-token__label--compact'}>
                 <strong>{token.name}</strong>
                 {hasDefeatedStatus ? <small>{defeatedLabel}</small> : token.subtitle && <small>{token.subtitle}</small>}

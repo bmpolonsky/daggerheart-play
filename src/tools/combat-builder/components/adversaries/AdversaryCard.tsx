@@ -96,6 +96,7 @@ export function AdversaryCard({
             <div className="absolute inset-0 z-10 bg-gradient-to-t from-dagger-panel via-transparent to-transparent opacity-80" />
             <AssetImage
               src={imageUrl}
+              fallback={<Shield className="builder-fallback" aria-hidden="true" />}
               alt={adversary.name}
               className="h-full w-full object-contain object-bottom opacity-90 transition-all duration-500 group-hover:scale-[1.03] group-hover:opacity-100"
               onError={() => setImageError(true)}

@@ -1,5 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
+import { normalizeRawCustomAdversary, customAdversaryToRaw } from "../../src/tools/combat-builder/lib/customAdversaries";
 import { createEncounterState } from "../../src/domain/rules/factories";
 import { migratePersistedState } from "../../src/domain/migrations/persistedState";
 import { snapshotPersistedState } from "../../src/stores/persistedState";
@@ -204,4 +205,31 @@ test('combat builder bridge keeps adversary raw fields stable across round trips
   assert.equal(secondImport.adversaries[0]?.motives, adversary.motives);
   assert.equal(secondImport.adversaries[0]?.mainBody, adversary.mainBody);
   assert.equal(secondImport.adversaries[0]?.imageUrl, adversary.imageUrl);
+});
+
+test('combat additions keep the same world portrait as prepared opponents', () => {
+  const raw = { id: -44, name: 'Капитан', tier: 1, type_slug: 'standard', image_url: 'asset:asset_captain' };
+  const opponent = normalizeRawCustomAdversary(raw, new Set(), { keepId: true });
+  assert.ok(opponent);
+  const prepared = createAdversaryFromLibrary(mapRawAdversary(raw));
+  const direct = buildCoreAdversariesFromCombatBuilder({
+    entries: [{ count: 1, adversary: opponent, instances: [{ id: 'direct', currentHp: 0, currentStress: 0 }] }]
+  }).adversaries[0];
+  assert.equal(direct.imageUrl, raw.image_url);
+  assert.equal(direct.imageUrl, prepared.imageUrl);
+  assert.equal(customAdversaryToRaw(opponent).image_url, raw.image_url);
+});
+
+test('restoring a combat actor repairs only legacy app-prefixed world portraits', () => {
+  const actor = createAdversaryFromLibrary(mapRawAdversary({ id: -42, name: 'Страж' }));
+  const state = snapshotPersistedState();
+  const ref = 'asset:asset_hero-2';
+  for (const [value, expected] of [
+    ['/' + ref, ref], ['/daggerheart-play/' + ref, ref], [ref, ref], [null, null],
+    ['https://example.org/' + ref, 'https://example.org/' + ref], ['/other/' + ref, '/other/' + ref]
+  ]) {
+    const encounter = { ...createEncounterState(), order: [actor.id], adversaries: { [actor.id]: { ...actor, imageUrl: value } } };
+    const loaded = migratePersistedState({ ...state, encounter });
+    assert.equal(loaded.encounter.adversaries[actor.id].imageUrl, expected);
+  }
 });

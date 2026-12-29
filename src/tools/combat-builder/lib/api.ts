@@ -1,4 +1,5 @@
 import { API_BASE_URL, ASSET_BASE_PATH } from "@combat/lib/constants";
+import { assetIdFromReference } from "../../../domain/game/assetReferences";
 import { cleanMarkdownValue } from "../../../core/utils/markdownText";
 
 export interface AdversaryFeature {
@@ -94,7 +95,7 @@ function resolveImage(imageUrl?: string | null) {
     return null;
   }
 
-  if (/^(?:https?:|blob:|data:)/i.test(imageUrl)) {
+  if (assetIdFromReference(imageUrl) || /^(?:https?:|blob:|data:)/i.test(imageUrl)) {
     return imageUrl;
   }
 
