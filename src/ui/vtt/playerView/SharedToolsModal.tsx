@@ -3,7 +3,7 @@ import { useHeroCreationRoute } from '../../../app/useHeroCreationRoute';
 import { wizardDraftKey } from '../../../services/WizardDraft';
 import { localPlayerMode } from '../../../app/routing';
 import { contentAccessForGame } from '../../../domain/content/access';
-import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Backpack, BookOpen, ExternalLink, GitBranch, House, Layers, PawPrint, Swords, Trees, User, Users, X } from 'lucide-react';
 import { useStream } from '../../../core/hooks/useStream';
 import type { Character, DaggerheartClass } from '../../../domain/rules/types';
@@ -280,6 +280,9 @@ function SharedToolsCharactersTabHost() {
   const playerSeats = Object.values(sceneTable.participants).filter((participant) => participant.role === 'player');
   const actor = { id: 'local-gm', name: game.gmName || 'Мастер', role: 'gm' as const };
   const creation = useHeroCreationRoute('roster', wizardDraftKey(game.id, actor));
+  useLayoutEffect(() => {
+    if (creation.open) persistenceService.ensureGameForDraft();
+  }, [creation.open]);
   const createCharacterFromBuilder = (input: Partial<Character> & { className?: DaggerheartClass }) => {
     const { character } = tabletopService.createCharacterOnActiveScene(input);
     sceneTableService.createPlayerSeat({
@@ -299,7 +302,7 @@ function SharedToolsCharactersTabHost() {
       includePlaytest={contentAccessForGame(game)}
       onCharacterBuilderClose={() => creation.close()}
       onCharacterBuilderCreate={createCharacterFromBuilder}
-      onCharacterBuilderOpen={() => { persistenceService.ensureGameForDraft(); creation.show(); }}
+      onCharacterBuilderOpen={creation.show}
       playerSeats={playerSeats}
       sceneTable={sceneTable}
     />

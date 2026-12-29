@@ -2,7 +2,7 @@ import { localLevelDraftKey } from './WizardDraft';
 import { roomHeroCopy } from '../domain/rules/localHeroFile';
 import type { CharacterService } from './CharacterService';
 import Dexie, { liveQuery, type Table } from 'dexie';
-import { localPlayerLocation, localPlayerTarget } from '../app/routing';
+import { currentHeroCreation, localPlayerLocation, localPlayerTarget } from '../app/routing';
 import { batchStoreUpdates, Store } from '../core/store/Store';
 import { createId } from '../core/utils/id';
 import type { ContentAccess } from '../domain/content/access';
@@ -277,7 +277,10 @@ export class LocalPlayerService {
       id = null;
     }
     const url = localPlayerLocation(id, path);
-    if (window.location.hash !== url.hash) window.history.replaceState({}, '', url.url);
+    // A restored wizard still belongs to this local roster or selected hero.
+    if (window.location.hash !== url.hash && currentHeroCreation()?.parent !== url.routePath) {
+      window.history.replaceState({}, '', url.url);
+    }
     if (this.journal && this.activeId === id) return;
     this.activeId = id;
     this.journal?.unsubscribe();

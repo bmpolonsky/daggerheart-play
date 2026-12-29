@@ -1,3 +1,4 @@
+import { BUILDER_STEPS } from '../domain/characterBuilder/flow';
 import type { SessionConnectionMode } from '../domain/p2p/serverSession';
 
 export type WorkspaceId = 'play' | 'combat' | 'cards';
@@ -41,7 +42,7 @@ export function routeFromLocation(): RouteId {
 
 export function routePathFromLocation(location: LocationLike, basePath = appBasePath()): string {
   const hashPath = routePathFromHash(location.hash ?? '');
-  if (hashPath) return hashPath;
+  if (hashPath) return heroCreationRoute(hashPath)?.parent ?? hashPath;
 
   const path = normalizeRoutePath(stripBasePath(location.pathname ?? '/', basePath));
   return legacyRouteTarget(path) ?? path;
@@ -89,6 +90,23 @@ export function currentRoutePathname(): string {
 export function routePathFromHash(hash: string): string | null {
   const value = hash.replace(/^#/, '');
   return value.startsWith('/') ? normalizeRoutePath(value) : null;
+}
+
+// The workspace router keeps rendering the parent behind the wizard. Only
+// these three entry points accept a creation suffix, never a compendium slug.
+export function heroCreationRoute(path: string) {
+  const match = /^(\/library\/characters|\/game|\/local-player(?:\/pc_[a-zA-Z0-9_-]+)?)\/create(?:\/([^/]+))?$/.exec(path);
+  if (!match) return null;
+  return {
+    parent: match[1],
+    host: match[1] === '/library/characters' ? 'roster' as const : 'table' as const,
+    step: BUILDER_STEPS.find(item => item.id === match[2])?.id
+  };
+}
+
+export function currentHeroCreation() {
+  const path = typeof window === 'undefined' ? null : routePathFromHash(window.location.hash);
+  return path ? heroCreationRoute(path) : null;
 }
 
 export function replaceLegacyRoute(): boolean {

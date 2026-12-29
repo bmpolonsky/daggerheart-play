@@ -3,7 +3,7 @@ import { HeroInbox } from './playerView/HeroTransfer';
 import { LocalPlayersDialog } from './playerView/LocalPlayerTools';
 import { consumeMobilePreviewHistory } from '../../app/mobilePreviewHistory';
 import { contentAccessForGame } from '../../domain/content/access';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ImageGeneratorDialog } from '../../tools/image-generator/ImageGeneratorDialog';
 import { isLocalPlayerPath, localPlayerMode, localPlayerTarget, currentRoutePathname, locationSignature } from '../../app/routing';
 import { BookOpenText, ScrollText, Swords } from 'lucide-react';
@@ -384,7 +384,11 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
   const creationKey = remoteCreation && selectedPlayerSeatId
     ? creationDraftKey({ roomId: sessionRoomId, gameId: game.id, participantId: selectedPlayerSeatId })
     : wizardDraftKey(localPlayerMode ? 'local-player' : game.id, mutationActor);
-  const creation = useHeroCreationRoute('table', creationKey);
+  const creation = useHeroCreationRoute('table', creationKey,
+    waitingForSheet ? 'waiting' : role === 'gm' || localPlayerMode ? 'direct' : 'scoped');
+  useLayoutEffect(() => {
+    if (creation.open && role === 'gm') persistenceService.ensureGameForDraft();
+  }, [creation.open, role]);
   const sending = remoteCreation && creationStatus?.key === creationKey ? creationStatus : null;
   const creationBlock = !remoteCreation ? undefined
     : !selectedPlayerSeat || waitingForSheet ? 'Место недоступно'
@@ -647,7 +651,7 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
             onPreviewScene={previewScene}
             onOpenChronicle={() => { setActivityOpen(true); setMobileLayer('feed'); }}
             onAddToScene={role === 'gm' ? openSceneAddTarget : undefined}
-            onCreateCharacter={role === 'gm' ? () => { persistenceService.ensureGameForDraft(); creation.show(); } : undefined}
+            onCreateCharacter={role === 'gm' ? creation.show : undefined}
             onCreateHandout={role === 'gm' ? createHandout : undefined}
             onOpenPlayersSettings={role === 'gm' ? () => changeSettingsSection('players') : undefined}
             onEditCharacter={displayedCharacter ? () => setEditingCharacterId(displayedCharacter.id) : undefined}

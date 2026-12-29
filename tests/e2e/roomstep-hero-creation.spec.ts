@@ -67,8 +67,11 @@ for (const scenario of ['assignment', 'reload', 'recovery', 'stop', 'reassigned'
       await button('Личность').click();
       await name.fill(marker);
       if (scenario === 'reload') {
+        await expect(player).toHaveURL(/#\/game\/create\/identity$/);
         await player.reload();
         await expect(name).toHaveValue(marker, { timeout: 20000 });
+        await name.click();
+        await expect(name).toBeFocused();
         await expect.poll(() => saved(player)).toEqual({ form: true, request: undefined });
         expect(sent).toBe(0);
       }

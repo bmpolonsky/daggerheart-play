@@ -1,3 +1,4 @@
+import type { BuilderStep } from '../../domain/characterBuilder/flow';
 import { type ContentAccessInput } from '../../domain/content/access';
 import { useMemo } from 'preact/hooks';
 import { useStream } from '../../core/hooks/useStream';
@@ -8,19 +9,21 @@ import { CharacterBuilderService, createDefaultCharacterBuilderDraft, isCharacte
 
 export function useCharacterBuilder({
   draftKey,
+  initialStep,
   content,
   classes,
   equipment,
   includePlaytest = false
 }: {
   draftKey: string;
+  initialStep?: BuilderStep;
   content: ContentState['generic'];
   classes: LibraryClassItem[];
   equipment: LibraryEquipmentItem[];
   includePlaytest?: ContentAccessInput;
 }) {
   const slot = useMemo(() => new WizardDraft(draftKey, createDefaultCharacterBuilderDraft(), isCharacterBuilderDraft), [draftKey]);
-  const service = useMemo(() => new CharacterBuilderService(slot.initial), [slot]);
+  const service = useMemo(() => new CharacterBuilderService(initialStep ? { ...slot.initial, step: initialStep } : slot.initial), [slot, initialStep]);
   const draft = useStream(service.draft$);
   const saved = useWizardDraft(slot, draft);
   return {

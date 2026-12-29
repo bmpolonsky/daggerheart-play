@@ -1,3 +1,5 @@
+import { currentHeroCreation } from '../../app/routing';
+import { reflectCreationStep } from '../../app/useHeroCreationRoute';
 import { equipmentPickerImageBackdrop } from '../../domain/content/equipmentPresentation';
 import { cleanLibraryHtmlText } from '../../domain/content/libraryPresentation';
 import { type ContentAccessInput } from '../../domain/content/access';
@@ -73,8 +75,20 @@ export function CharacterBuilderModal({
     wide.addEventListener('change', sync);
     return () => wide.removeEventListener('change', sync);
   }, []);
-  const builder = useCharacterBuilder({ draftKey, content, classes, equipment, includePlaytest });
+  const [initialRoute] = useState(currentHeroCreation);
+  const initialStep = initialRoute?.step;
+  const builder = useCharacterBuilder({ draftKey, content, classes, equipment, includePlaytest, initialStep });
   const { step, steps, fields, options, result: builderResult, selections, handlers } = builder;
+  useLayoutEffect(() => reflectCreationStep(draftKey, step), [draftKey, step]);
+  useLayoutEffect(() => {
+    // Editing only the hash can move between steps without remounting us.
+    const followStep = () => {
+      const route = currentHeroCreation();
+      if (route?.step && route.parent === initialRoute?.parent && route.step !== step) handlers.goToStep(route.step);
+    };
+    window.addEventListener('hashchange', followStep);
+    return () => window.removeEventListener('hashchange', followStep);
+  }, [handlers, initialRoute, step]);
   const selectedAncestry = selections.ancestry;
   const selectedCommunity = selections.community;
   const selectedSubclass = selections.subclass;

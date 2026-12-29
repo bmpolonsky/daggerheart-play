@@ -254,3 +254,14 @@ test('direct player library links use the same collections as quick search', () 
     assert.equal(parseRoutedPlayerViewState('/library/' + tab, 'player').toolsOpen, false);
   }
 });
+
+test('creation routes keep the correct parent and leave unrelated paths alone', () => {
+  const parent = (hash: string) => routePathFromLocation({ pathname: '/play/', hash, search: '' }, '/play');
+  for (const path of ['/library/characters', '/local-player', '/local-player/pc_42', '/game']) {
+    assert.equal(parent('#' + path + '/create/class'), path);
+    assert.equal(parent('#' + path + '/create/identity'), path);
+  }
+  for (const path of ['/library/compendium/rules/create', '/join/create', '/local-player/lobby/create/identity']) {
+    assert.equal(parent('#' + path), path);
+  }
+});

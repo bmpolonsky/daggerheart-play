@@ -39,10 +39,13 @@ for (const [width, height] of [[1440, 900], [390, 844], [320, 568]]) {
     await selectWorkspaceOption(wizard, 'Шаги создания', 'Личность');
     const name = wizard.getByRole('textbox', { name: 'Имя', exact: true });
     await name.fill('Северная заря');
-    expect(page.url()).toMatch(/#\/local-player$/);
+    await expect(page).toHaveURL(/#\/local-player\/create\/identity$/);
     await page.reload();
     await expect(name).toHaveValue('Северная заря');
+    await name.click();
+    await expect(name).toBeFocused();
     await page.goBack();
+    await expect(page).toHaveURL(/#\/local-player$/);
     await expect(start).toBeVisible();
     await expect(wizard).toHaveCount(0);
     await page.reload();
@@ -161,4 +164,73 @@ test('a restored entry never applies a GM draft to another world or local player
   await page.getByRole('button', { name: 'Создать персонажа', exact: true }).last().click();
   await identity();
   await expect(name).not.toHaveValue('Только первый мир');
+});
+
+async function expectWizardInFront(page: Page) {
+  const wizard = page.getByRole('dialog', { name: 'Новый герой', exact: true });
+  await expect(wizard).toHaveCount(1);
+  // An obscured portal still passes toBeVisible and toHaveValue.
+  await expect.poll(() => wizard.evaluate(el => el.contains(document.elementFromPoint(innerWidth / 2, innerHeight / 2)))).toBe(true);
+  await expect.poll(() => wizard.evaluate(el => el.contains(document.activeElement))).toBe(true);
+  return wizard;
+}
+
+for (const width of [1440, 390]) test('GM can use the restored wizard above the roster and reopen with plus at ' + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+  await page.goto('/');
+  for (const name of ['Мастер', 'Открыть игру']) await page.getByRole('button', { name, exact: true }).click();
+  const library = await openGameLibrary(page);
+  await selectWorkspaceOption(library, 'Разделы библиотеки', 'Персонажи');
+  const plus = library.getByRole('button', { name: 'Создать героя', exact: true });
+  await plus.click();
+  await expect(page).toHaveURL(/#\/library\/characters\/create\/class$/);
+  await page.reload();
+  const wizard = await expectWizardInFront(page);
+  await selectWorkspaceOption(wizard, 'Шаги создания', 'Личность');
+  const name = wizard.getByRole('textbox', { name: 'Имя', exact: true });
+  await name.fill('Тайя');
+  await expect(page).toHaveURL(/#\/library\/characters\/create\/identity$/);
+  await page.reload();
+  await expectWizardInFront(page);
+  await name.click();
+  await expect(name).toBeFocused();
+  await expect(name).toHaveValue('Тайя');
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/library\/characters$/);
+  await expect(wizard).toHaveCount(0);
+  await page.goForward();
+  await expectWizardInFront(page);
+  await wizard.getByRole('button', { name: 'Закрыть', exact: true }).click();
+  await expect(page).toHaveURL(/#\/library\/characters$/);
+  await page.reload();
+  await expect(plus).toBeVisible();
+  await expect(wizard).toHaveCount(0);
+  await plus.click();
+  await expectWizardInFront(page);
+  await expect(name).toHaveValue('Тайя');
+  await expect(page).toHaveURL(/#\/library\/characters\/create\/identity$/);
+  await name.click();
+  await page.keyboard.press('Escape');
+  await expect(wizard).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/library\/characters$/);
+});
+
+test('a direct GM creation URL uses the requested step and closes to the roster', async ({page}) => {
+  await page.goto('/#/library/characters/create/identity');
+  const wizard = await expectWizardInFront(page);
+  const name = wizard.getByRole('textbox', { name: 'Имя', exact: true });
+  await name.fill('Домашний мир');
+  await page.goto('/#/library/characters/create/traits');
+  await expect(wizard.getByRole('group', { name: 'Шаг: Характеристики' })).toBeVisible();
+  await page.goBack();
+  await expect(name).toHaveValue('Домашний мир');
+  await page.reload();
+  await expectWizardInFront(page);
+  await expect(name).toHaveValue('Домашний мир');
+  await wizard.getByRole('button', { name: 'Закрыть', exact: true }).click();
+  await expect(page).toHaveURL(/#\/library\/characters$/);
+  await expect(wizard).toHaveCount(0);
+  await page.getByRole('button', { name: 'Создать героя', exact: true }).click();
+  await expectWizardInFront(page);
+  await expect(name).toHaveValue('Домашний мир');
 });
