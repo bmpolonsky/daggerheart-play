@@ -4,11 +4,13 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { ChevronRight } from 'lucide-react';
 import { AssetImage, Avatar, Button, ChoiceCard, Dialog, Notice, SearchField, SegmentedControl } from '../../components/common';
 import { ancestrySelectionPresentation, filterAncestryOptions, type AncestryFeatureOption } from './ancestrySelectionPresentation';
+import { ChoiceGallery, GallerySwitch, type GalleryView } from './ChoiceGallery';
 import { ChoiceDetails } from './ChoiceDetails';
 import { initials } from './formatting';
 import styles from './AncestrySelectionStep.module.css';
 
 export interface AncestrySelectionStepProps {
+  viewMode: GalleryView;
   ancestries: GenericLibraryItem[];
   firstId: string;
   secondId?: string;
@@ -17,7 +19,7 @@ export interface AncestrySelectionStepProps {
   onSecondChange: (id: string) => void;
 }
 
-export function AncestrySelectionStep({ ancestries, firstId, secondId, onModeChange, onFirstChange, onSecondChange }: AncestrySelectionStepProps) {
+export function AncestrySelectionStep({ viewMode, ancestries, firstId, secondId, onModeChange, onFirstChange, onSecondChange }: AncestrySelectionStepProps) {
   const view = ancestrySelectionPresentation(ancestries, firstId, secondId);
   const [singleQuery, setSingleQuery] = useState('');
   const step = useRef<HTMLElement>(null);
@@ -73,10 +75,13 @@ export function AncestrySelectionStep({ ancestries, firstId, secondId, onModeCha
       <header className={styles.header}>
         <div className={styles.heading}>
           <h3 className="cinematic-builder-title">Родословная</h3>
+          {!view.mixed && <GallerySwitch view={{ cards: viewMode.cards, change: cards => { setPreview(null); viewMode.change(cards); } }} />}
           <SegmentedControl label="Тип родословной" value={view.mixed ? 'mixed' : 'single'}
             options={[{ value: 'single', label: 'Одна родословная' }, { value: 'mixed', label: 'Смешанная' }]}
             onChange={mode => { setPreview(null); onModeChange(mode === 'mixed'); }} />
         </div>
+        {!view.mixed && viewMode.cards && <SearchField size="sm" aria-label="Поиск родословной" placeholder="Найти родословную…" value={singleQuery} onInput={event => setSingleQuery(event.currentTarget.value)} />}
+        {!view.mixed && viewMode.cards && view.issue && <Notice tone="error" role="alert">{view.issue}</Notice>}
         {view.mixed && !inline && <div className={styles.pair} role="status" aria-label="Выбранные свойства родословной">
           {view.pair.map((text, index) => <span key={index}>{index + 1}. {text}</span>)}
         </div>}
@@ -103,7 +108,9 @@ export function AncestrySelectionStep({ ancestries, firstId, secondId, onModeCha
           <FeatureDescription feature={feature} />
         </AncestryPreview>}
         {!inline && view.issue && <Notice tone="error" role="alert">{view.issue}</Notice>}
-      </div> : <div className={`${styles.body} ${styles.singleBody} dh-scroll`} role="region" aria-label="Выбор родословной">
+      </div> : viewMode.cards ? <ChoiceGallery kind="ancestry" items={singleOptions}
+        selected={[firstId]} choose={id => choose(id, 0)} />
+        : <div className={`${styles.body} ${styles.singleBody} dh-scroll`} role="region" aria-label="Выбор родословной">
         <div className={`${styles.featureBlock} ${styles.singleList}`}>
           <SearchField size="sm" aria-label="Поиск родословной" placeholder="Найти родословную…" value={singleQuery} onInput={event => setSingleQuery(event.currentTarget.value)} />
           <div className={`${styles.options} dh-scroll`} role="region" aria-label="Родословные" tabIndex={0}>

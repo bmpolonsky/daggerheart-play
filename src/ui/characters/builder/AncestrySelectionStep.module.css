@@ -295,3 +295,5 @@
   .singleDetail:not(.panel) p { max-width:67ch; }
   .options .option:only-child { padding-bottom:9px; min-height:64px; }
 }
+.heading > :global(.dh-segmented) { order:1; }
+@media(min-width:740px) { .heading > :global(.dh-segmented) { order:0; } .heading > button { order:1; } }

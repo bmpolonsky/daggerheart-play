@@ -178,7 +178,7 @@ function extractFeatures(category: TemplateCategoryId, item: RawTemplateItem): T
   return features;
 }
 
-function mapTemplateItem(category: TemplateCategoryId, item: RawTemplateItem): TemplateCard {
+export function mapTemplateItem(category: TemplateCategoryId, item: RawTemplateItem): TemplateCard {
   const features = extractFeatures(category, item);
 
   return {

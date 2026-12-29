@@ -8,7 +8,7 @@ import { createContentState } from "../../src/stores/contentStore";
 import { snapshotPersistedState } from "../../src/stores/persistedState";
 import { cleanRulesText, coerceDomainName, domainCardFromLibrary, isDomainCardForDomains, isSubclassForClass } from "../../src/domain/characterBuilder/index";
 import { queryLibraryContent } from "../../src/domain/content/query";
-import { createAdversaryFromLibrary, mapGenericItem, mapRawAdversary, mapRawClassItem, mapRawEquipmentItem, mapRawRuleItem } from "../../src/domain/content/mappers";
+import { createAdversaryFromLibrary, mapGenericItem, printSourceFor, mapRawAdversary, mapRawClassItem, mapRawEquipmentItem, mapRawRuleItem } from "../../src/domain/content/mappers";
 import { buildApiCollectionUrl, createContentManifest, summarizeContentSources } from "../../src/domain/content/source";
 import { genericItem } from "./helpers";
 import { createGameDocument, emptyCustomContent } from "../../src/domain/game/gameDocument";
@@ -42,6 +42,16 @@ test('character builder maps and cleans library items without UI state', () => {
   assert.equal(mapped.cost, '');
   assert.equal(mapped.recallCost, 'Стресс 1');
   assert.equal(domainCardFromLibrary(structuredCostCard, true).cost, 'Надежда 1');
+});
+
+test('print templates keep the original rule labels outside the serialized library item', () => {
+  const source = { slug: 'book-of-ava', name: 'Книга Авы', features: [{ main_body: 'Против [Сложности](/rule/difficulty) цели.' }] };
+  const item = mapGenericItem(source, 'domain-card');
+  assert.equal(printSourceFor({ ...item }), source);
+  assert.equal(item.raw.features?.[0].main_body, 'Против **Сложности** цели.');
+  assert.equal(JSON.stringify(item).includes('/rule/difficulty'), false);
+  const restored = JSON.parse(JSON.stringify(item));
+  assert.equal(printSourceFor(restored), restored.raw);
 });
 
 test('content mappers retain both summaries and full rule text', () => {

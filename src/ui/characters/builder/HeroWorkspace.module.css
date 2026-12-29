@@ -301,3 +301,5 @@
 @media(max-width:1000px) and (min-height:511px) {
   .full .nav footer { min-height:36px; }
 }
+.galleryHeading { display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; }
+.galleryHeading > h3 { min-width:0; overflow-wrap:anywhere; }

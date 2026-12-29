@@ -8,16 +8,16 @@ import { stripInlineMarkers } from "@cards/lib/text";
 import { publicAssetUrl } from "../../../../domain/content/publicAssets";
 
 interface CardPreviewProps {
-  cardRef: RefObject<HTMLDivElement>;
-  fileInputRef: RefObject<HTMLInputElement>;
+  cardRef?: RefObject<HTMLDivElement>;
+  fileInputRef?: RefObject<HTMLInputElement>;
   cardFields: CardFields;
   typeConfig: CardTypeConfig;
   cardLabel: string;
   cardImage: string | null;
   customImage: string | null;
   selectedCard: TemplateCard | null;
-  onImageUpload: (event: TargetedEvent<HTMLInputElement, Event>) => void;
-  onRequestImageUpload: () => void;
+  onImageUpload?: (event: TargetedEvent<HTMLInputElement, Event>) => void;
+  onRequestImageUpload?: () => void;
   preludeHtml: string;
   descriptionHtml: string;
   spellcastHtml: string;
@@ -59,7 +59,7 @@ export function CardPreview({
         <div
           ref={cardRef}
           key={cardFields.slug || cardFields.title || "card"}
-          id={cardFields.slug || undefined}
+          id={cardRef ? cardFields.slug || undefined : undefined}
           className={[
             "card",
             ...typeConfig.baseClasses,
@@ -79,23 +79,23 @@ export function CardPreview({
             "data-domain": cardFields.dataDomain,
           })}
         >
-          <a
+          {onRequestImageUpload && <a
             href={cardFields.buttonHref || undefined}
             className="button"
             aria-label="Открыть оригинал"
             style={{ pointerEvents: "none" }}
-          />
+          />}
           <div
             className="image card-preview__image"
-            role="button"
-            tabIndex={0}
+            role={onRequestImageUpload ? "button" : undefined}
+            tabIndex={onRequestImageUpload ? 0 : undefined}
             onClick={onRequestImageUpload}
-            onKeyDown={(event) => {
+            onKeyDown={onRequestImageUpload && ((event) => {
               if (event.key === "Enter" || event.key === " ") {
                 event.preventDefault();
                 onRequestImageUpload();
               }
-            }}
+            })}
           >
             {cardImage ? (
               <img
@@ -180,13 +180,13 @@ export function CardPreview({
         </div>
       </div>
 
-      <input
+      {onImageUpload && <input
         ref={fileInputRef}
         type="file"
         accept="image/*"
         onChange={onImageUpload}
         hidden
-      />
+      />}
     </div>
   );
 }

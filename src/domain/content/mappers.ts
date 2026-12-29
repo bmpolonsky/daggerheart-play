@@ -516,8 +516,17 @@ function equipmentFeatureFromBody(body: string): string {
   return /^[-—–]+$/.test(readableFeature) ? '' : cleanImportedRulesText(featureText);
 }
 
-export function mapGenericItem(raw: RawContentItem, prefix: string): GenericLibraryItem {
-  raw = cleanMarkdownValue(raw);
+// The text list emphasizes rule links. Print templates need the original
+// Markdown without adding another payload to exported characters or worlds.
+const printSources = new WeakMap<RawContentItem, RawContentItem>();
+
+export function printSourceFor(item: GenericLibraryItem): RawContentItem {
+  return printSources.get(item.raw) ?? item.raw;
+}
+
+export function mapGenericItem(source: RawContentItem, prefix: string): GenericLibraryItem {
+  const raw = cleanMarkdownValue(source);
+  printSources.set(raw, source);
   const name = asString(raw.name ?? raw.title, 'Без названия');
   const slug = asString(raw.slug, slugify(name));
   const subtitleParts = [
