@@ -236,3 +236,27 @@ test('recovery autofocus preserves keyboard focus moved before its deferred fram
     await expect(dismiss).toBeFocused();
   } finally { await release().catch(() => {}); }
 });
+
+test('one GM tab reopens a committed game after interrupted journal cleanup without a recovery warning', async ({ page, context }) => {
+  await openGmGame(page);
+  const prefix = 'daggerheart-play:recovery:v1:';
+  // Leave the real snapshot in place after the real IndexedDB transaction.
+  // Reload restores the browser's normal Storage prototype.
+  await page.evaluate(prefix => {
+    const remove = Storage.prototype.removeItem;
+    Storage.prototype.removeItem = function (key: string) {
+      if (!key.startsWith(prefix)) remove.call(this, key);
+    };
+  }, prefix);
+  await page.getByRole('button', { name: 'Страх 5 из 12', exact: true }).click();
+  await expect.poll(async () => (await readStoredGameState(page))?.game.fear).toBe(5);
+  const draftKey = await page.evaluate(prefix => Object.keys(localStorage).find(key => key.startsWith(prefix)), prefix);
+  expect(draftKey).toBeTruthy();
+  await page.reload();
+  await expect(page.locator('[data-vtt-root]')).toBeVisible();
+  await expect.poll(() => page.evaluate(key => localStorage.getItem(key), draftKey!)).toBeNull();
+  await expect(page.getByRole('dialog', { name: 'Восстановление изменений' })).toHaveCount(0);
+  expect((await readStoredGameState(page)).game.fear).toBe(5);
+  expect(Object.keys((await libraryState(page)).worlds)).toHaveLength(1);
+  expect(context.pages()).toHaveLength(1);
+});

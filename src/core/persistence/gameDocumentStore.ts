@@ -556,7 +556,11 @@ function activeWorld(library: WorldLibraryDocument): StoredWorld | null {
 function activeDocument(library: WorldLibraryDocument): GameDocument | null {
   const world = activeWorld(library);
   const record = world?.activeGameId ? world.games[world.activeGameId] : null;
-  return world && record ? createGameDocument(composePersistedState(world, record), world.shared.customContent) : null;
+  return world && record ? storedGameDocument(world, record) : null;
+}
+
+export function storedGameDocument(world: StoredWorld, record: WorldGameRecord): GameDocument {
+  return createGameDocument(composePersistedState(world, record), world.shared.customContent);
 }
 
 function composePersistedState(world: StoredWorld, record: WorldGameRecord): PersistedState {

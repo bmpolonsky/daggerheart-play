@@ -2,6 +2,7 @@ import { recordTechnicalEvent } from '../core/observability/technicalJournal';
 import { browserRecoveryJournal, recoveryGameId, type RecoveryJournal, type RecoveryDraft } from '../core/persistence/recoveryJournal';
 import {
   createGameDocumentStore,
+  storedGameDocument,
   GameDocumentConflictError,
   type GameDocumentStore,
   type StoredGameSummary,
@@ -23,6 +24,7 @@ import { Store } from '../core/store/Store';
 import { readActiveSession, readWorkspaceRole } from './p2p/P2PSessionPersistence';
 import { reportOperationalError } from '../core/observability/sentry';
 import { toastService } from './ToastService';
+import { contentAccessForGame } from '../domain/content/access';
 import { unsavedGameContentSignature } from '../domain/game/unsavedGameContent';
 
 // Dexie preserves the underlying DOMException name. Never copy database or world details.
@@ -511,12 +513,10 @@ export class PersistenceService {
     try {
       const drafts = await this.recovery?.pending() ?? [];
       if (!drafts.length) { this.recoveryDraftsStore.set([]); return; }
-      const recovered = await this.recoveredWorlds();
-      const stored = storedDocumentToGameDocument(await this.documentStore?.load());
-      const signature = stored ? unsavedGameContentSignature(stored) : null;
+      const matches = await this.savedRecoveryDrafts(drafts);
       if (this.remotePlayer) return;
       const pending = drafts.filter(draft => {
-        if (!recovered.has(recoveryGameId(draft)) && signature !== unsavedGameContentSignature(draft.document)) return true;
+        if (!matches.has(draft)) return true;
         // A crash can occur after the transaction commits but before cleanup.
         // These exact game contents already exist durably; do not offer a stale duplicate.
         this.recovery?.removeUnchanged(draft);
@@ -535,14 +535,33 @@ export class PersistenceService {
     return operation;
   }
 
-  private async recoveredWorlds(): Promise<Map<string, string>> {
+  private async savedRecoveryDrafts(drafts: RecoveryDraft[]): Promise<Map<RecoveryDraft, string | null>> {
+    const matches = new Map<RecoveryDraft, string | null>();
+    if (!this.documentStore) return matches;
+    const sources = new Set(drafts.map(draft => draft.document.files['data/game.json'].id));
     const recovered = new Map<string, string>();
-    if (!this.documentStore) return recovered;
+    const saved = new Map<string, string | null>();
     for (const world of await this.documentStore.listWorlds()) {
       const archive = await this.documentStore.exportWorld(world.id);
-      for (const game of Object.values(archive?.world.games ?? {})) recovered.set(game.state.game.id, world.name);
+      if (!archive) continue;
+      for (const game of Object.values(archive.world.games)) {
+        const id = game.state.game.id;
+        recovered.set(id, world.name);
+        if (!sources.has(id)) continue;
+        // A draft has no world key. Imported copies can share a game id.
+        // If those records disagree, keep the draft even if one matches.
+        const signature = recoverySignature(storedGameDocument(archive.world, game));
+        saved.set(id, saved.has(id) && saved.get(id) !== signature ? null : signature);
+      }
     }
-    return recovered;
+    for (const draft of drafts) {
+      const fork = recovered.get(recoveryGameId(draft));
+      if (fork) matches.set(draft, fork);
+      else if (saved.get(draft.document.files['data/game.json'].id) === recoverySignature(draft.document)) {
+        matches.set(draft, null);
+      }
+    }
+    return matches;
   }
 
   private async performRecovery(id: string): Promise<boolean> {
@@ -554,13 +573,12 @@ export class PersistenceService {
       const draft = await this.recovery?.inactive(id);
       if (!draft) { await this.refreshRecoveryDrafts(); return false; }
       const restoredId = recoveryGameId(draft);
-      const recovered = await this.recoveredWorlds();
-      const existing = recovered.get(restoredId);
-      if (existing) {
-        try { this.recovery?.removeUnchanged(draft); } catch { /* Durable marker prevents a duplicate fork. */ }
+      const existing = (await this.savedRecoveryDrafts([draft])).get(draft);
+      if (existing !== undefined) {
+        try { this.recovery?.removeUnchanged(draft); } catch { /* Recheck durable contents on next startup. */ }
         this.recoveryDraftsStore.update(drafts => drafts.filter(item => item.id !== id));
         await this.refreshRecoveryDrafts();
-        toastService.show(`Эта копия уже восстановлена в отдельном мире «${existing}».`, 'info', 8000);
+        toastService.show(existing ? `Эта копия уже восстановлена в отдельном мире «${existing}».` : 'Эти изменения уже сохранены.', 'info', 8000);
         return true;
       }
       const suffix = ` — восстановленная копия (${new Date(draft.updatedAt).toLocaleString('ru-RU')})`;
@@ -899,6 +917,16 @@ export class PersistenceService {
       this.setSavedContentBaseline(gameDocument);
     } finally { this.isApplyingStoredDocument = wasApplying; }
   }
+}
+
+// Snapshot migration fills this legacy default before IndexedDB's startup
+// write necessarily commits. Only recovery treats the two encodings as equal.
+function recoverySignature(document: GameDocument): string {
+  const game = document.files['data/game.json'];
+  if (game.contentAccess !== undefined) return unsavedGameContentSignature(document);
+  return unsavedGameContentSignature({ ...document, files: {
+    ...document.files, 'data/game.json': { ...game, contentAccess: contentAccessForGame(game) }
+  } });
 }
 
 async function withPersistenceLock(work: () => Promise<void>): Promise<void> {

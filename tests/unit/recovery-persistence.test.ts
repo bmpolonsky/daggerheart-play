@@ -197,3 +197,77 @@ test('a sibling tab commit clears only an identical local recovery revision', as
     assert.equal(local.getItem(key), null);
   });
 });
+
+for (const scope of ['world', 'game'] as const) {
+  test(`a committed snapshot in a non-active ${scope} is not an unsaved edit`, async () => {
+    await fixture(async (store, journal, local) => {
+      const state = snapshotPersistedState();
+      const original = createGameDocument(state);
+      await store.createWorld(original);
+      const abandoned = new RecoveryJournal(local);
+      abandoned.writeSnapshot(state, emptyCustomContent(), 2);
+      const other = createGameDocument({ ...state, game: { ...state.game, id: 'other', fear: 7 } });
+      if (scope === 'world') await store.createWorld(other);
+      else await store.create(other);
+      const service = new PersistenceService(store, undefined, journal);
+      await service.refreshRecoveryDrafts();
+      assert.deepEqual(service.recoveryDrafts$.get().map(d => d.id), []);
+      assert.equal(local.getItem(RECOVERY_PREFIX + abandoned.id), null);
+      assert.equal((await store.load())?.files['data/game.json'].fear, 7);
+    });
+  });
+}
+
+test('shared catalog differences and divergent imports with the same game id keep the draft', async () => {
+  await fixture(async (store, journal, local) => {
+    const source = createGameDocument(snapshotPersistedState());
+    const edited = structuredClone(source);
+    edited.files['content/custom-adversaries.json'].push({ id: -1, name: 'Только в копии' });
+    await store.createWorld(source);
+    const abandoned = new RecoveryJournal(local);
+    abandoned.write(edited, 8);
+    const raw = local.getItem(RECOVERY_PREFIX + abandoned.id);
+    const service = new PersistenceService(store, undefined, journal);
+    for (const duplicate of [false, true]) {
+      if (duplicate) await store.createWorld(edited);
+      await service.refreshRecoveryDrafts();
+      assert.deepEqual(service.recoveryDrafts$.get().map(d => d.id), [abandoned.id]);
+      assert.equal(local.getItem(RECOVERY_PREFIX + abandoned.id), raw);
+    }
+  });
+});
+
+test('a matching commit after the offer but before restore does not fork another world', async () => {
+  await fixture(async (store, journal, local) => {
+    const original = createGameDocument(snapshotPersistedState());
+    await store.createWorld(original);
+    const edited = structuredClone(original);
+    edited.files['data/game.json'].fear = 5;
+    const abandoned = new RecoveryJournal(local);
+    abandoned.write(edited, 6);
+    const service = new PersistenceService(store, undefined, journal);
+    await service.refreshRecoveryDrafts();
+    assert.equal(service.recoveryDrafts$.get().length, 1);
+    await store.save(edited);
+    assert.equal(await service.restoreRecoveryDraft(abandoned.id), true);
+    assert.equal(service.recoveryDrafts$.get().length, 0);
+    assert.equal((await store.listWorlds()).length, 1);
+    assert.equal((await store.load())?.files['data/game.json'].fear, 5);
+  });
+});
+
+test('startup compares legacy content access with the migrated snapshot and keeps a real access change', async () => {
+  await fixture(async (store, journal, local) => {
+    const state = snapshotPersistedState();
+    delete state.game.contentAccess;
+    await store.createWorld(createGameDocument(state));
+    const same = new RecoveryJournal(local), edited = new RecoveryJournal(local);
+    same.writeSnapshot(state, emptyCustomContent(), 1);
+    edited.writeSnapshot({ ...state, game: { ...state.game, contentAccess: 'core', includeVoidContent: false } }, emptyCustomContent(), 2);
+    const service = new PersistenceService(store, undefined, journal);
+    await service.refreshRecoveryDrafts();
+    assert.deepEqual(service.recoveryDrafts$.get().map(d => d.id), [edited.id]);
+    assert.equal(local.getItem(RECOVERY_PREFIX + same.id), null);
+    assert.ok(local.getItem(RECOVERY_PREFIX + edited.id));
+  });
+});
