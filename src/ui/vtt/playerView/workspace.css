@@ -40,7 +40,11 @@
 .player-tools-modal__body .player-tools-notes-workspace:has(.notes-search) { grid-template-rows:auto auto minmax(0,1fr); }
 .player-tools-notes-workspace > .dh-section-header { border-bottom:1px solid var(--dh-border); padding-bottom:22px; }
 .player-tools-notes-workspace > .dh-section-header p { font-size:var(--dh-font-ui); }
-.notes-reading { overflow:auto; min-height:0; overflow-wrap:anywhere; white-space:pre-wrap; }
+.notes-reading {
+  align-self:stretch; min-height:0; min-width:0;
+  overflow:auto; overscroll-behavior:contain; scrollbar-gutter:stable;
+  overflow-wrap:anywhere; white-space:pre-wrap;
+}
 .notes-reading section { margin-bottom:26px; }
 .notes-reading h3 { font-size:var(--dh-font-section); color:var(--dh-field-focus); margin:0 0 8px; }
 .notes-reading p,.player-tools-modal__body .player-tools-notes-editor { font-size:var(--dh-font-reading); font-weight:550; margin:0; line-height:1.62; }
