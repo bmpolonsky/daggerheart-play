@@ -51,9 +51,10 @@ export class RoomstepTransport implements P2PTransportAdapter {
   private audioClock = new AudioClock();
   private watermark = -1;
   private displayed = 'empty';
-  private queued?: { state: PersistedState & { bard?: RoomBard | null }; force: boolean };
+  private queued?: { state: PersistedState & { bard?: RoomBard | null; preloadRoomMedia?: boolean }; force: boolean };
   private publishing = false;
   private blocked = false;
+  private lastRejectedMediaPlan = '';
 
   constructor(private context: P2PTransportFactoryContext, private call: Call) {
     this.peerId = context.participantId;
@@ -146,7 +147,20 @@ export class RoomstepTransport implements P2PTransportAdapter {
     const bard = state.bard ? { ...state.bard, serverMinusAuthorityMs: this.audioClock.serverMinusLocalMs } : null;
     try {
       const patch = this.diagnostics.runSync('roomstep-board', () => {
-        const patch = changes(client.state, fields(publicTable(state, bard)), force);
+        const view = publicTable(state, bard, state.preloadRoomMedia === true);
+        let patch;
+        try {
+          patch = changes(client.state, fields(view), force);
+        } catch (error) {
+          if (!view.roomMediaV1) throw error;
+          // Optional warm-up metadata must never make a room unjoinable.
+          patch = changes(client.state, fields(publicTable(state, bard)), force);
+          const signature = JSON.stringify(view.roomMediaV1);
+          if (signature !== this.lastRejectedMediaPlan) {
+            this.lastRejectedMediaPlan = signature;
+            recordTechnicalEvent({ area: 'media', operation: 'publish', phase: 'failed', errorCode: 'invalid_data' });
+          }
+        }
         for (const chunk of patch) client.send(chunk);
         return patch;
       });
@@ -336,6 +350,7 @@ export class RoomstepTransport implements P2PTransportAdapter {
     this.queued = undefined;
     this.publishing = false;
     this.blocked = false;
+    this.lastRejectedMediaPlan = '';
     this.displayed = 'empty';
     this.audioClock = new AudioClock();
     this.watermark = -1;

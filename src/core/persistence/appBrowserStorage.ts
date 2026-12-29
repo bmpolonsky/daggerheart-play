@@ -18,6 +18,7 @@ export interface StoredP2PSession {
   transportPeerId?: string;
   actorIds?: string[];
   connectionMode?: 'p2p' | 'server';
+  preloadRoomMedia?: boolean;
   updatedAt: string;
 }
 

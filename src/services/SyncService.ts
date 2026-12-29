@@ -177,7 +177,7 @@ export interface PlayerDecisionMessage {
   decision: PlayerDecision;
 }
 
-export type AssetRequestReason = 'scene-background' | 'scene-music' | 'portrait';
+export type AssetRequestReason = 'scene-background' | 'scene-music' | 'portrait' | 'preload';
 
 export interface AssetRequestMessage {
   type: 'request';
@@ -797,7 +797,7 @@ function isAssetMessage(value: unknown): value is AssetMessage {
 }
 
 function isAssetRequestReason(value: unknown): value is AssetRequestReason {
-  return value === 'scene-background' || value === 'scene-music' || value === 'portrait';
+  return value === 'scene-background' || value === 'scene-music' || value === 'portrait' || value === 'preload';
 }
 
 /** Stable operation digest, independent of object insertion order and transport metadata.

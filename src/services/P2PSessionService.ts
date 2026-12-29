@@ -4,6 +4,8 @@ import { hashRouteLocation, localPlayerMode, playerLobbyPath, routeFromLocation 
 import { contentAccessForGame } from '../domain/content/access';
 import { localPortrait, type LocalHero } from './LocalPlayerService';
 import { incomingBard, outgoingBard } from '../stores/roomBard';
+import { readRoomMediaPlan, roomMediaBlobMatches, type RoomMediaAsset, type RoomMediaPlan } from '../domain/roomstep/roomMedia';
+import { RoomMediaPreloader } from './roomstep/RoomMediaPreloader';
 import { readRoomBard } from '../domain/roomstep/roomBard';
 import { readSessionFeatures, withSessionFeatures } from '../domain/p2p/sessionFeatures';
 import { isSharedTagTeam } from '../domain/rules/teamwork';
@@ -107,6 +109,7 @@ export interface P2PSessionState {
   routes: P2PTransportRouteDiagnostic[];
   routePeers: P2PTransportPeerDiagnostic[];
   transportMode?: P2PSessionTransportMode;
+  preloadRoomMedia?: boolean;
   directPeers?: string[];
   rollPending?: boolean;
   pendingRollIntentId?: string | null;
@@ -117,6 +120,7 @@ export interface P2PSessionState {
 }
 
 export interface P2PSessionStartInput {
+  preloadRoomMedia?: boolean;
   roomId: string;
   participantName?: string;
   participantId?: string;
@@ -130,6 +134,7 @@ export interface P2PSessionInvite {
 }
 
 export interface P2PStoredSessionSummary {
+  preloadRoomMedia?: boolean;
   transportPeerId?: string;
   role: P2PSessionRole;
   roomId: string;
@@ -226,6 +231,8 @@ export class P2PSessionService {
   private assetTransferService: P2PAssetTransferService;
   private portraitUploadService: PortraitUploadService;
   private assetDownloads = new Map<string, Promise<boolean>>();
+  readonly mediaPreloader: RoomMediaPreloader;
+  private pendingRoomMedia: RoomMediaPlan | null = null;
   private publishedPlayerFeedEntrySignatures = new Map<string, string>();
   private publishingPlayerFeedEntryIds = new Set<string>();
   private playerCharacterFullSignatures = new Map<string, string>();
@@ -278,13 +285,16 @@ export class P2PSessionService {
         const session = this.sessionStore.get();
         return session.role === 'gm' && session.connected && !!this.activeRoomConnection?.peers().includes(peer);
       }, () => { void this.publishSnapshot(); });
+    this.mediaPreloader = new RoomMediaPreloader(id => this.assetService.getBlob(id),
+      asset => this.requestAsset(asset.id, 'preload', asset));
     this.assetTransferService = new P2PAssetTransferService(
       syncService,
       assetService,
       sceneTableService,
       () => this.sessionStore.get(),
       () => this.activeRoomConnection,
-      (patch) => this.patchSession(patch)
+      (patch) => this.patchSession(patch),
+      (id, bytes) => this.mediaPreloader.receivedBytes(id, bytes)
     );
     this.portraitUploadService = new PortraitUploadService(
       assetService, syncService, () => this.activeRoomConnection, () => this.sessionStore.get(),
@@ -326,6 +336,15 @@ export class P2PSessionService {
       connectionMode: this.isActiveGmRoom(roomId) ? this.activeConnectionMode() : readSessionConnectionMode(),
       networkSettings: this.isActiveGmRoom(roomId) ? undefined : readP2PNetworkSettings()
     });
+  }
+
+  setGmRoomMediaPreload(enabled: boolean): void {
+    const session = this.sessionStore.get();
+    if (session.role !== 'gm' || !session.connected || session.preloadRoomMedia === enabled) return;
+    this.patchSession({ preloadRoomMedia: enabled });
+    const saved = this.storedSessionForRoom(session.roomId, 'gm');
+    if (saved) this.persistActiveSession('gm', session.roomId, saved.participantName, saved.participantId, saved.actorIds, saved.connectionMode);
+    this.scheduleSnapshot();
   }
 
   getGmRoomId(): string {
@@ -382,7 +401,8 @@ export class P2PSessionService {
       ...(saved.participantId ? { participantId: saved.participantId } : {}),
       ...(saved.transportPeerId ? { transportPeerId: saved.transportPeerId } : {}),
       ...(saved.actorIds ? { actorIds: saved.actorIds } : {}),
-      ...(saved.connectionMode ? { connectionMode: saved.connectionMode } : {})
+      ...(saved.connectionMode ? { connectionMode: saved.connectionMode } : {}),
+      ...(typeof saved.preloadRoomMedia === 'boolean' ? { preloadRoomMedia: saved.preloadRoomMedia } : {})
     };
   }
 
@@ -391,7 +411,7 @@ export class P2PSessionService {
     return saved?.roomId === roomId && (!role || saved.role === role) ? saved : null;
   }
 
-  async createGmInviteFromDraft(input: P2PInviteContext & { participantName?: string; connectionMode?: SessionConnectionMode }): Promise<P2PSessionInvite> {
+  async createGmInviteFromDraft(input: P2PInviteContext & { participantName?: string; connectionMode?: SessionConnectionMode; preloadRoomMedia?: boolean }): Promise<P2PSessionInvite> {
     const draft = this.inviteStore.get();
     try {
       const active = this.sessionStore.get();
@@ -402,6 +422,7 @@ export class P2PSessionService {
         await this.startGmRoom({
           roomId,
           participantName: input.participantName,
+          preloadRoomMedia: input.preloadRoomMedia,
           connectionMode
         });
       }
@@ -472,6 +493,7 @@ export class P2PSessionService {
   private async openGmRoom(input: P2PSessionStartInput): Promise<void> {
     await this.stop({ forgetSession: false });
     await this.assetService.normalizeEmbeddedHandoutAssets();
+    this.patchSession({ preloadRoomMedia: input.preloadRoomMedia === true });
     const roomId = normalizeSessionRoomId(input.roomId);
     const participant = this.createParticipant('gm', input.participantName, {
       id: input.participantId
@@ -720,6 +742,8 @@ export class P2PSessionService {
           });
           this.transfers.reconcile((event.value as { heroOffersV1?: boolean }).heroOffersV1 === true);
           this.recoverPlayerCreation(state);
+          this.pendingRoomMedia = readRoomMediaPlan(event.value);
+          this.syncPlayerRoomMedia();
         } finally {
           this.suppressPlayerStoreForwarding = false;
         }
@@ -788,6 +812,7 @@ export class P2PSessionService {
       lastRequestAt: state.role === 'player' && state.roomId === roomId ? state.lastRequestAt : null,
       message: state.lastSnapshotAt ? 'Соединение установлено.' : 'Получаем данные игры.'
     }));
+    this.syncPlayerRoomMedia();
     this.recoverPlayerCreation();
     this.startPlayerProductRecoveryPolling();
     this.requestSessionCapabilities();
@@ -881,6 +906,8 @@ export class P2PSessionService {
     this.playerRollAckTimer = undefined;
     this.stopPlayerProductRecoveryPolling();
     this.activeRoomConnection = null;
+    this.mediaPreloader.clear();
+    this.pendingRoomMedia = null;
     this.assetTransferService.clear(false);
     this.portraitUploadService.clear();
     this.assetDownloads.clear();
@@ -936,7 +963,8 @@ export class P2PSessionService {
       participantName: participantName?.trim() || saved.participantName,
       participantId: saved.participantId,
       actorIds: saved.actorIds,
-      connectionMode: saved.connectionMode
+      connectionMode: saved.connectionMode,
+      preloadRoomMedia: saved.preloadRoomMedia
     };
     if (role === 'gm') {
       await this.startGmRoom(input);
@@ -960,7 +988,7 @@ export class P2PSessionService {
       }
       return false;
     }
-    const snapshot = { ...snapshotPersistedState(), bard: outgoingBard.get() };
+    const snapshot = { ...snapshotPersistedState(), bard: outgoingBard.get(), preloadRoomMedia: session.preloadRoomMedia === true };
     let ok: boolean;
     try {
       ok = await this.syncService.publishSnapshot(snapshot, options.targetPeer);
@@ -1025,17 +1053,26 @@ export class P2PSessionService {
     return null;
   }
 
-  async requestAsset(assetId: string, reason: AssetRequestReason = 'scene-background'): Promise<boolean> {
+  private syncPlayerRoomMedia(): void {
+    const session = this.sessionStore.get();
+    if (session.role === 'player' && session.connected && session.transportMode === 'roomstep') {
+      this.mediaPreloader.setPlan(session.roomId + '/' + gameStore.get().id, this.pendingRoomMedia,
+        Object.keys(this.sceneTableService.sceneTable$.get().assets));
+    }
+  }
+
+  async requestAsset(assetId: string, reason: AssetRequestReason = 'scene-background', expected?: RoomMediaAsset): Promise<boolean> {
     const existing = this.assetDownloads.get(assetId);
     if (existing) return existing;
-    const download = this.downloadAsset(assetId, reason);
+    const download = this.downloadAsset(assetId, reason, expected);
     this.assetDownloads.set(assetId, download);
     try { return await download; }
     finally { if (this.assetDownloads.get(assetId) === download) this.assetDownloads.delete(assetId); }
   }
 
-  private async downloadAsset(assetId: string, reason: AssetRequestReason): Promise<boolean> {
-    if (await this.assetService.getBlob(assetId)) return true;
+  private async downloadAsset(assetId: string, reason: AssetRequestReason, expected?: RoomMediaAsset): Promise<boolean> {
+    const blob = await this.assetService.getBlob(assetId);
+    if (expected ? roomMediaBlobMatches(blob, expected) : blob) return true;
     const connection = this.activeRoomConnection;
     const session = this.sessionStore.get();
     if (session.transportMode === 'hybrid') {
@@ -1049,7 +1086,7 @@ export class P2PSessionService {
         }
       }
     }
-    return await this.assetTransferService.request(assetId, reason);
+    return await this.assetTransferService.request(assetId, reason, expected);
   }
 
   async submitPlayerRequest(input: SubmitPlayerActionRequestInput): Promise<PlayerActionRequest> {
@@ -2267,7 +2304,7 @@ export class P2PSessionService {
         displayName: participant.name,
         worldId: gameStore.get().id,
         connectionMode,
-        ...(participant.role === 'gm' ? { initialSnapshot: { ...withSessionFeatures(snapshotPersistedState(), participant.id), bard: outgoingBard.get() } } : {}),
+        ...(participant.role === 'gm' ? { initialSnapshot: { ...withSessionFeatures(snapshotPersistedState(), participant.id), bard: outgoingBard.get(), preloadRoomMedia: this.sessionStore.get().preloadRoomMedia === true } } : {}),
         readCustomContent: readBrowserCustomContent,
         applyCustomContent: (content) => applyBrowserCustomContent(content as GameCustomContent)
       }
@@ -2296,7 +2333,8 @@ export class P2PSessionService {
       transportPeerId: role === 'player' && this.sessionStore.get().transportMode !== 'p2p'
         ? this.sessionStore.get().peerId ?? undefined : undefined,
       actorIds,
-      connectionMode
+      connectionMode,
+      preloadRoomMedia: role === 'gm' ? this.sessionStore.get().preloadRoomMedia === true : undefined
     });
   }
 

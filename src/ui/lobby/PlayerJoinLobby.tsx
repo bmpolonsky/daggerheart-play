@@ -23,6 +23,7 @@ export function PlayerJoinLobby({ onBackToLobby, onEnterPlayerRoom, roomId, base
   const { entities: characterEntities } = useStream(characterService.characters$);
   const { participants } = useStream(sceneTableService.sceneTable$);
   const session = useStream(p2pSessionService.session$);
+  const media = useStream(p2pSessionService.mediaPreloader.progress$);
   const { hasSnapshot, seats: visiblePlayerSeats } = useMemo(
     () => playerSeatAvailability(session, roomId, participants),
     [session.role, session.roomId, session.lastSnapshotAt, roomId, participants]
@@ -74,6 +75,7 @@ export function PlayerJoinLobby({ onBackToLobby, onEnterPlayerRoom, roomId, base
 
   const enterPlayerTable = () => {
     if (!selectedSeat) return;
+    if (media.active) p2pSessionService.mediaPreloader.continueInBackground();
     writeStoredPlayerSeatId(roomId, selectedSeat.id);
     onEnterPlayerRoom(roomId, selectedSeat.id);
   };
@@ -123,6 +125,18 @@ export function PlayerJoinLobby({ onBackToLobby, onEnterPlayerRoom, roomId, base
                 />
               )}
             </div>
+            {connectedToRoom && (media.active || media.failed > 0) && (
+              <div className="role-entry__inline-actions" role="status" aria-live="polite">
+                <div>
+                  <strong>{media.active ? 'Загружаем медиа игры' : 'Часть медиа не загружена'}</strong>
+                  <div>{media.completed - media.failed} / {media.total} файлов</div>
+                  {media.active && media.totalBytes > 0 && <progress className="player-room-media-progress" aria-label="Файлы мира" max={media.totalBytes} value={media.bytes} />}
+                  {media.active && <progress className="player-room-media-progress" aria-label="Все медиафайлы" max={media.total} value={media.completed} />}
+                  <p>{media.active ? 'Можно войти сейчас, загрузка продолжится в фоне.' : 'Войти можно в любом случае.'}</p>
+                </div>
+                {!media.active && <Button size="xs" onClick={() => p2pSessionService.mediaPreloader.retry()}>Повторить</Button>}
+              </div>
+            )}
             {selectedSeat && (
               <Toolbar className="role-entry__inline-actions">
                 <Button variant="primary" type="button" onClick={enterPlayerTable}>

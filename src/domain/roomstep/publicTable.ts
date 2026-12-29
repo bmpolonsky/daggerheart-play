@@ -1,3 +1,4 @@
+import { roomMediaPlan, type RoomMediaPlan } from './roomMedia';
 import { readRoomBard, type RoomBard } from './roomBard';
 import { createSceneMusicState } from '../audio/sceneAudio';
 import { assetIdFromReference } from '../game/assetReferences';
@@ -20,7 +21,7 @@ export function publicRoomAsset({ resourcePath, ...asset }: MapAsset): MapAsset 
 }
 
 /** A player's view is disposable. Never hydrate this back into the GM's document. */
-export function publicTable(source: PersistedState, frame?: RoomBard | null): PersistedState & { bard?: RoomBard } {
+export function publicTable(source: PersistedState, frame?: RoomBard | null, preloadRoomMedia = false): PersistedState & { bard?: RoomBard; roomMediaV1?: RoomMediaPlan } {
   const { schemaVersion, sceneTable: table, encounter, game, characters } = source;
   const live = table.scenes[table.liveSceneId];
   // A missing live scene must never reveal the GM's current preview.
@@ -94,6 +95,6 @@ export function publicTable(source: PersistedState, frame?: RoomBard | null): Pe
   });
   view.sceneTable.assets = Object.fromEntries(Object.entries(table.assets)
     .filter(([id]) => ids.has(id) && !id.startsWith('bard:')).map(([id, asset]) => [id, publicRoomAsset(asset)]));
-  const advertised = { ...view, heroOffersV1: true };
+  const advertised = { ...view, heroOffersV1: true, ...(preloadRoomMedia ? { roomMediaV1: roomMediaPlan(source) } : {}) };
   return bard ? { ...advertised, bard } : advertised;
 }

@@ -13,6 +13,7 @@ export interface PersistedP2PSession {
   transportPeerId?: string;
   actorIds?: string[];
   connectionMode?: 'p2p' | 'server';
+  preloadRoomMedia?: boolean;
   updatedAt: string;
 }
 
@@ -74,6 +75,7 @@ export function persistActiveSession(input: {
   transportPeerId?: string;
   actorIds?: string[];
   connectionMode?: 'p2p' | 'server';
+  preloadRoomMedia?: boolean;
 }): void {
   const activeSession: PersistedP2PSession = {
     version: 1,
@@ -85,6 +87,7 @@ export function persistActiveSession(input: {
     ...(input.transportPeerId?.trim() ? { transportPeerId: input.transportPeerId.trim() } : {}),
     ...(input.actorIds ? { actorIds: input.actorIds.filter(Boolean) } : {}),
     ...(input.connectionMode ? { connectionMode: input.connectionMode } : {}),
+    ...(input.role === 'gm' && typeof input.preloadRoomMedia === 'boolean' ? { preloadRoomMedia: input.preloadRoomMedia } : {}),
     updatedAt: nowIso()
   };
   localAppStorageStore.reload();

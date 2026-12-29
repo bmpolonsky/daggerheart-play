@@ -1,5 +1,6 @@
 import { bufferTrack } from './roomstep/bufferedTrack';
 import { outgoingBard } from '../stores/roomBard';
+import { roomMediaPlan, roomMediaBlobMatches, type RoomMediaAsset } from '../domain/roomstep/roomMedia';
 import { publicRoomAsset, publicTable } from '../domain/roomstep/publicTable';
 import { snapshotPersistedState } from '../stores/persistedState';
 import { nowIso } from '../core/utils/date';
@@ -16,6 +17,7 @@ const ASSET_REQUEST_HARD_TIMEOUT_MS = 5 * 60_000;
 interface AssetSessionState {
   connected: boolean;
   role: 'gm' | 'player' | null;
+  preloadRoomMedia?: boolean;
 }
 
 interface AssetSessionPatch {
@@ -26,6 +28,7 @@ interface AssetSessionPatch {
 interface PendingAssetRequest {
   assetId: string;
   reason: AssetRequestReason;
+  expected?: RoomMediaAsset;
   sourcePeerId: string;
   idleTimeout: number;
   hardTimeout: number;
@@ -49,7 +52,8 @@ export class P2PAssetTransferService {
     private sceneTableService: SceneTableService,
     private getSession: () => AssetSessionState,
     private getConnection: () => P2PRoomConnection | null,
-    private patchSession: (patch: AssetSessionPatch) => void
+    private patchSession: (patch: AssetSessionPatch) => void,
+    private receivedBytes: (assetId: string, bytes: number) => void = () => undefined
   ) {}
 
   subscribeGm(): () => void {
@@ -68,8 +72,9 @@ export class P2PAssetTransferService {
     ];
   }
 
-  async request(assetId: string, reason: AssetRequestReason = 'scene-background'): Promise<boolean> {
-    if (await this.assetService.getBlob(assetId)) {
+  async request(assetId: string, reason: AssetRequestReason = 'scene-background', expected?: RoomMediaAsset): Promise<boolean> {
+    const cached = await this.assetService.getBlob(assetId);
+    if (expected ? roomMediaBlobMatches(cached, expected) : cached) {
       return true;
     }
     const session = this.getSession();
@@ -91,7 +96,7 @@ export class P2PAssetTransferService {
       });
     }
     return new Promise<boolean>((resolve) => {
-      this.startRequest({ assetId, reason, sourcePeerId: gmPeerId, resolve, failOnPublishError: true });
+      this.startRequest({ assetId, reason, expected, sourcePeerId: gmPeerId, resolve, failOnPublishError: true });
     });
   }
 
@@ -104,6 +109,7 @@ export class P2PAssetTransferService {
       this.startRequest({
         assetId: request.assetId,
         reason: request.reason,
+        expected: request.expected,
         sourcePeerId: request.sourcePeerId,
         resolve: request.resolve,
         failOnPublishError: false,
@@ -137,8 +143,17 @@ export class P2PAssetTransferService {
       reason
     }, requesterPeerId);
 
-    if (this.getConnection()?.sessionMode() === 'roomstep' &&
-        !Object.hasOwn(publicTable(snapshotPersistedState(), outgoingBard.get()).sceneTable.assets, message.assetId)) {
+    if (this.getConnection()?.sessionMode() === 'roomstep') {
+      const state = snapshotPersistedState();
+      const allowed = message.reason === 'preload'
+        ? session.preloadRoomMedia === true && roomMediaPlan(state).assets.some(asset => asset.id === message.assetId)
+        : Object.hasOwn(publicTable(state, outgoingBard.get()).sceneTable.assets, message.assetId);
+      if (!allowed) {
+        await unavailable('asset-not-found');
+        return;
+      }
+    } else if (message.reason === 'preload') {
+      // Older transports do not implement this new permission.
       await unavailable('asset-not-found');
       return;
     }
@@ -155,10 +170,14 @@ export class P2PAssetTransferService {
     }
     const { resourcePath, ...publicAsset } = connection.sessionMode() === 'roomstep'
       ? publicRoomAsset(transfer.asset) : transfer.asset;
+    const metadataAsset: MapAsset = message.reason === 'preload'
+      ? { id: publicAsset.id, name: 'Медиа игры', mimeType: publicAsset.mimeType, byteSize: publicAsset.byteSize,
+        storage: 'indexeddb', createdAt: '' }
+      : publicAsset;
     try {
       await connection.sendBinary(
         transfer.blob,
-        { type: 'asset', requestId: message.requestId, asset: publicAsset } satisfies AssetBinaryMetadata,
+        { type: 'asset', requestId: message.requestId, asset: metadataAsset } satisfies AssetBinaryMetadata,
         requesterPeerId,
         (percent) => this.patchSession({ lastRequestAt: nowIso(), message: `Ресурс сцены отправляется: ${Math.round(percent * 100)}%.` })
       );
@@ -193,8 +212,15 @@ export class P2PAssetTransferService {
     // transfer and remains protected only by the absolute hard deadline.
     window.clearTimeout(pending.idleTimeout);
     try {
-      await this.assetService.putAssetBlob(metadata.asset, new Blob([data], { type: metadata.asset.mimeType || 'application/octet-stream' }),
-        { updateSceneTable: pending.reason !== 'scene-music' });
+      const blob = new Blob([data], { type: metadata.asset.mimeType || 'application/octet-stream' });
+      if (pending.expected && !roomMediaBlobMatches(blob, pending.expected)) {
+        this.finish(metadata.requestId, false);
+        return;
+      }
+      await this.assetService.putAssetBlob(metadata.asset, blob,
+        { updateSceneTable: pending.reason !== 'scene-music' && pending.reason !== 'preload' });
+      if (this.pending.get(metadata.requestId) !== pending) return;
+      this.receivedBytes(pending.assetId, data.byteLength);
       this.finish(metadata.requestId, true);
       this.patchSession({ lastRequestAt: nowIso(), message: 'Ресурс сцены получен.' });
     } catch (error) {
@@ -214,8 +240,10 @@ export class P2PAssetTransferService {
     if (!Number.isFinite(percent) || percent <= pending.lastProgress) {
       return;
     }
-    if (prefix && pending.reason === 'scene-music' && pending.assetId === metadata.asset.id)
-      bufferTrack(pending.assetId, prefix);
+    if (prefix && pending.assetId === metadata.asset.id) {
+      this.receivedBytes(pending.assetId, prefix.size);
+      if (pending.reason === 'scene-music') bufferTrack(pending.assetId, prefix);
+    }
     pending.lastProgress = percent;
     this.resetIdleTimeout(metadata.requestId);
     this.patchSession({ lastRequestAt: nowIso(), message: `Ресурс сцены загружается: ${Math.round(percent * 100)}%.` });
@@ -235,6 +263,7 @@ export class P2PAssetTransferService {
   private startRequest(input: {
     assetId: string;
     reason: AssetRequestReason;
+    expected?: RoomMediaAsset;
     sourcePeerId: string;
     resolve: (ok: boolean) => void;
     failOnPublishError: boolean;
@@ -248,6 +277,7 @@ export class P2PAssetTransferService {
     this.pending.set(requestId, {
       assetId: input.assetId,
       reason: input.reason,
+      expected: input.expected,
       sourcePeerId: input.sourcePeerId,
       idleTimeout,
       hardTimeout,

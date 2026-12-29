@@ -32,6 +32,7 @@ export function toStoredP2PSession(value: unknown): StoredP2PSession | null {
     ...(value.connectionMode === 'p2p' || value.connectionMode === 'server'
       ? { connectionMode: value.connectionMode }
       : {}),
+    ...(value.role === 'gm' && typeof value.preloadRoomMedia === 'boolean' ? { preloadRoomMedia: value.preloadRoomMedia } : {}),
     updatedAt: value.updatedAt
   };
 }

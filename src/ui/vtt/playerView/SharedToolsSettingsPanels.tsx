@@ -124,9 +124,11 @@ export function SharedToolsConnectionSettingsPanel({
     message: p2pMessage,
     peers: p2pPeers,
     roomId: p2pActiveRoomId,
-    status: p2pStatus
+    status: p2pStatus,
+    preloadRoomMedia
   } = useStream(p2pSessionService.session$);
   const [playerRoomId, setPlayerRoomId] = useState(() => initialPlayerRoomId());
+  const [preloadDraft, setPreloadDraft] = useState(true);
   const settingsInviteContext = currentSettingsInviteContext();
   const displayedInviteLink = role === 'gm' && p2pConnected ? p2pSessionService.previewInviteUrl(settingsInviteContext) : '';
   const syncRoomId = role === 'gm' ? p2pSessionService.getGmRoomId() : playerRoomId;
@@ -143,6 +145,7 @@ export function SharedToolsConnectionSettingsPanel({
     try {
       await p2pSessionService.createGmInviteFromDraft({
         participantName: game.gmName,
+        preloadRoomMedia: preloadDraft,
         ...currentSettingsInviteContext()
       });
     } catch {
@@ -159,7 +162,7 @@ export function SharedToolsConnectionSettingsPanel({
     if (!syncRoomId) return;
     await p2pSessionService.stop({ forgetSession: false });
     if (role === 'gm') {
-      await p2pSessionService.startGmRoom({ roomId: syncRoomId, participantName: game.gmName, connectionMode: 'server' });
+      await p2pSessionService.startGmRoom({ roomId: syncRoomId, participantName: game.gmName, connectionMode: 'server', preloadRoomMedia });
       return;
     }
     await p2pSessionService.startPlayerRoom({ roomId: playerRoomId || syncRoomId, connectionMode: 'server' });
@@ -173,6 +176,16 @@ export function SharedToolsConnectionSettingsPanel({
           <strong>Подготовка героев</strong>
           <small>Игроки смогут создать героев заранее, даже если комната закрыта.</small>
           <HeroPreparationLink />
+          <Checkbox
+            layout="row"
+            checked={p2pConnected ? preloadRoomMedia === true : preloadDraft}
+            label="Загрузить медиа заранее"
+            disabled={p2pStatus === 'connecting'}
+            onChange={event => p2pConnected
+              ? p2pSessionService.setGmRoomMediaPreload(event.currentTarget.checked)
+              : setPreloadDraft(event.currentTarget.checked)}
+          />
+          <small>Для доверенной группы: игроки заранее получат файлы будущих сцен, противников и раздатки без их названий и заметок. Изображения могут содержать спойлеры. Уже скачанные файлы нельзя отозвать.</small>
           {!p2pConnected ? (
             <div className="player-tools-actions">
               <Button variant="primary" size="sm" type="button" disabled={p2pStatus === 'connecting'} onClick={() => void createInvite()}>

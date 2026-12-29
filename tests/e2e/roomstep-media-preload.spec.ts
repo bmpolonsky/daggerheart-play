@@ -1,0 +1,94 @@
+import { expect, test, type Page } from '@playwright/test';
+import sharp from 'sharp';
+import { createPopulatedGameDocument, importGameDocument, filledCharacterName } from './filled-game-helpers';
+import { createTableScene, createTokenState } from '../../src/domain/tabletop/factories';
+import { createAdversary } from '../../src/domain/rules/factories';
+import { readStoredGameState } from './persistence-helpers';
+import { probeRoomstep } from './roomstep-probe';
+
+test.use({ trace:'off', video:'off', screenshot:'off' });
+
+async function assetSize(page:Page,id:string) {
+  return page.evaluate(async assetId=>{
+    const db=await new Promise<IDBDatabase>((resolve,reject)=>{
+      const r=indexedDB.open('daggerheart-play-assets'); r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
+    });
+    try{
+      if(!db.objectStoreNames.contains('assets')) return 0;
+      const value=await new Promise<Blob|{bytes:ArrayBuffer,type:string}|undefined>((resolve,reject)=>{
+        const r=db.transaction('assets').objectStore('assets').get(assetId);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
+      });
+      return value instanceof Blob?value.size:value?.bytes.byteLength??0;
+    } finally {db.close();}
+  },id);
+}
+
+test('trusted room preloads the next scene before reveal, caches it across reload and keeps names secret',async({browser})=>{
+  test.skip(!process.env.ROOMSTEP_QA_PORT,'Disposable local Roomstep only');
+  test.setTimeout(100000);
+  const contexts=await Promise.all([0,1].map(()=>browser.newContext({viewport:{width:1440,height:900}})));
+  let uploads=0,downloads=0,release!:()=>void;
+  const held=new Promise<void>(resolve=>{release=resolve});
+  try{
+    for(const c of contexts)await c.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
+    await probeRoomstep(contexts[0],probe=>{if(probe.action==='upload')uploads++});
+    await probeRoomstep(contexts[1],async probe=>{if(probe.action==='download'){downloads++;await held;}});
+    const [gm,player]=await Promise.all(contexts.map(c=>c.newPage()));
+    await gm.goto('/');
+    for(const name of ['Мастер','Открыть игру'])await gm.getByRole('button',{name,exact:true}).click();
+    const game=createPopulatedGameDocument();
+    const table=game.files['data/scene-table.json'];
+    const next='future-scene';
+    const image=await sharp({create:{width:600,height:400,channels:3,background:'#8e7c35'}}).webp().toBuffer();
+    const npc=createAdversary({id:'social-npc',name:'Скрытый проводник',type:'Social'});
+    game.files['data/encounter.json'].adversaries[npc.id]=npc;
+    game.files['data/encounter.json'].order.push(npc.id);
+    table.scenes[next]=createTableScene({id:next,name:'SECRET future title',mode:'tactical',backgroundUrl:'data:image/webp;base64,'+image.toString('base64'),
+      tokens:[createTokenState({kind:'adversary',id:npc.id})]});
+    table.sceneOrder.push(next);
+    await importGameDocument(gm,game,'preload-scene.dhgame');
+    await gm.reload();
+    await expect(gm.locator('[data-vtt-root]')).toBeVisible();
+    let futureId='';
+    await expect.poll(async()=>{
+      const state=await readStoredGameState(gm);
+      futureId=Object.values(state.sceneTable.scenes).find(scene=>scene.name==='SECRET future title')?.backgroundAssetId??'';
+      return futureId;
+    }).toMatch(/^asset_/);
+    await gm.getByRole('button',{name:/Сетевая игра:/}).click();
+    const network=gm.getByRole('dialog',{name:'Сетевая игра'});
+    const toggle=network.getByRole('checkbox',{name:'Загрузить медиа заранее'});
+    await expect(toggle).toBeChecked();
+    await expect(network.getByText(/Изображения могут содержать спойлеры/)).toBeVisible();
+    const start=network.getByRole('button',{name:'Запустить сетевую игру'});
+    if(await start.isVisible())await start.click();
+    const link=network.getByRole('textbox',{name:'Ссылка приглашения'});
+    await expect(link).toHaveValue(/^http:\/\/127\.0\.0\.1:\d+\/#\/join\//,{timeout:20000});
+    await player.goto(await link.inputValue());
+    await network.getByRole('button',{name:'Закрыть',exact:true}).click();
+    const lobby=player.getByLabel('Лобби игрока');
+    await expect(lobby.getByRole('progressbar',{name:'Файлы мира'})).toBeVisible({timeout:20000});
+    await expect(lobby.getByText(/SECRET future title|Скрытый проводник/)).toHaveCount(0);
+    await lobby.getByRole('button',{name:'Игрок 1 '+filledCharacterName}).click();
+    await lobby.getByRole('button',{name:'Войти в игру'}).click();
+    await expect(player.locator('[data-vtt-root]')).toBeVisible();
+    release();
+    await expect.poll(()=>assetSize(player,futureId),{timeout:30000}).toBe(image.length);
+    await expect(player.getByRole('button',{name:npc.name,exact:true})).toHaveCount(0);
+    const count={uploads,downloads};
+    await gm.getByLabel('Контекст мастера').getByRole('button',{name:'Сцены',exact:true}).click();
+    await gm.getByRole('button',{name:'Посмотреть сцену «SECRET future title»'}).click();
+    await gm.getByRole('group',{name:'Предпросмотр сцены'}).getByRole('button',{name:'Показать игрокам'}).click();
+    await expect(player.getByRole('button',{name:npc.name,exact:true})).toBeVisible({timeout:15000});
+    await expect(player.locator('.player-scene-stage__background')).toHaveCSS('background-image',/blob:/);
+    expect({uploads,downloads}).toEqual(count);
+    await player.reload();
+    await expect(player.getByRole('button',{name:npc.name,exact:true})).toBeVisible({timeout:15000});
+    await expect(player.locator('.player-scene-stage__background')).toHaveCSS('background-image',/blob:/);
+    expect({uploads,downloads}).toEqual(count);
+    await gm.reload();
+    await expect(gm.getByRole('button',{name:/Сетевая игра:/})).toBeVisible();
+    await gm.getByRole('button',{name:/Сетевая игра:/}).click();
+    await expect(gm.getByRole('checkbox',{name:'Загрузить медиа заранее'})).toBeChecked();
+  }finally{release();await Promise.all(contexts.map(c=>c.close()));}
+});
