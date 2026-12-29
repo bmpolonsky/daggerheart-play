@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { BookOpen, Check, CircleAlert, ClipboardCheck, Dices, FolderHeart, GitBranch, IdCard, Layers, ListChecks, Package, ScrollText, Shield, SlidersHorizontal, Users, X, RotateCcw } from 'lucide-react';
+import { BookOpen, CircleAlert, ClipboardCheck, Dices, FolderHeart, GitBranch, IdCard, Layers, ListChecks, Package, ScrollText, Shield, SlidersHorizontal, Users, X, RotateCcw } from 'lucide-react';
 import { Button, ConfirmDialog, IconButton, WorkspaceNav } from '../../components/common';
 import styles from './HeroWorkspace.module.css';
 
@@ -34,8 +34,7 @@ export function HeroSteps<T extends keyof typeof icons>({ steps, current, onStep
       const Icon: typeof Shield = icons[id];
       const attention = issues.includes(id) && i < index;
       return { id, label, icon: <><Icon aria-hidden="true" size={18} />
-        {attention && <CircleAlert aria-hidden="true" className={styles.pending} size={15} />}
-        {level && i < index && <Check aria-hidden="true" className={styles.pending} size={15} />}</>,
+        {attention && <CircleAlert aria-hidden="true" className={styles.pending} size={15} />}</>,
         disabled: level && i > index + 1, onSelect: () => onStep(id) };
     })} />
     <footer>

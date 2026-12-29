@@ -55,7 +55,6 @@
 .option > :global(.dh-choice-card) > img { width:64px; height:80px; }
 .option > :global(.dh-choice-card) :global(.cinematic-card-title) { font:800 var(--dh-font-copy)/1.18 "DH Overpass",sans-serif; color:var(--dh-text-heading); text-transform:none; overflow-wrap:anywhere; }
 .option > :global(.dh-choice-card) :global(.cinematic-card-meta) { color:var(--dh-text-secondary); font-size:var(--dh-font-caption); text-transform:none; }
-.option > :global(.dh-choice-card[aria-pressed=true]) { box-shadow:inset 3px 0 var(--dh-text-heading); }
 .option > button:last-child { position:absolute; top:4px; right:3px; }
 .shell .option .stats { display:flex; flex-wrap:wrap; column-gap:12px; align-self:end; color:var(--dh-text-body); font-size:var(--dh-font-caption); line-height:1.3; }
 .shell :global(.dh-choice-grid):has(.option) { grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr)); }
@@ -172,32 +171,9 @@
 .meter { display:flex; gap:4px; margin-top:4px; }
 .meter > span { flex:1; height:4px; border-radius:4px; background:var(--dh-surface-selected); }
 .meter > span[data-used=true] { background:var(--dh-text-heading); }
-.improvements { display:grid; align-content:start; gap:4px; }
-.shell .improvements :global(.dh-list-item) { padding:8px 12px; gap:14px; min-height:60px; }
-.shell .improvements :global(.dh-list-item__left-accessory) { color:var(--dh-text-secondary); }
-.shell .improvements :global(.dh-list-item__subtitle) {
-  display:block;
-  white-space:normal;
-  color:var(--dh-text-secondary);
-  font-size:var(--dh-font-meta);
-  font-weight:500;
-  line-height:1.25;
-}
-.shell .improvements .chosen { background:var(--dh-action-bg); }
-.shell .improvements .chosen :global(.dh-list-item__left-accessory) { color:var(--dh-text-heading); }
-.shell .counter { flex-wrap:nowrap; gap:4px; }
-.counter strong { width:24px; text-align:center; color:var(--dh-text-disabled); font-variant-numeric:tabular-nums; }
-.chosen .counter strong { color:var(--dh-text-heading); }
-@media(max-width:680px) {
-  .shell .improvements :global(.dh-list-item) { padding:7px; gap:8px; }
-  .shell .improvements :global(.dh-list-item__left-accessory) { display:none; }
-  .shell .improvements :global(.dh-list-item__subtitle) { font-size:var(--dh-font-caption); }
-  .shell .counter { gap:2px; }
-  .counter strong { width:20px; }
-}
-
 .forecast { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
 .forecast > div { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; padding:10px 12px; gap:3px; border-radius:8px; background:var(--dh-surface-rail); }
+.shell .otherRank { justify-content:flex-start; height:auto; white-space:normal; text-align:left; padding:8px 10px; background:var(--dh-surface-rail); }
 .forecast span { font-size:var(--dh-font-meta); color:var(--dh-text-secondary); }
 .forecast strong { color:var(--dh-text-heading); font-size:var(--dh-font-reading); font-variant-numeric:tabular-nums; }
 .forecast [data-changed=true] { box-shadow:inset 0 -2px var(--dh-text-heading); background:var(--dh-action-bg); }
@@ -225,15 +201,13 @@
 .classes .option > :global(.dh-choice-card) > :first-child {
   height:100%; width:100%; border-radius:0; grid-area:1/1; object-position:50% 20%; object-fit:cover;
 }
-.classes .option > :global(.dh-choice-card) > :not(:first-child) { margin-inline:12px; }
+.classes .option > :global(.dh-choice-card) > :not(:first-child,[data-selection-mark]) { margin-inline:12px; }
 .classes .option > :global(.dh-choice-card) :global(.cinematic-card-title) { font-size:var(--dh-font-reading); margin-top:5px; }
 .classes .option > :global(.dh-choice-card) :global(.cinematic-card-meta) { font-size:var(--dh-font-meta); font-weight:550; line-height:1.18; }
-.classes .option > :global(.dh-choice-card[aria-pressed=true]) { box-shadow:0 0 0 2px var(--dh-text-heading); }
-.classes .option > button:last-child, .classes .picked {
+.classes .option > button:last-child {
   display:grid; place-items:center; border-radius:50%; background:var(--dh-surface-base); color:var(--dh-text-heading);
 }
 .classes .option > button:last-child { top:6px; right:6px; }
-.classes .picked { position:absolute; top:8px; left:8px; width:25px; height:25px; pointer-events:none; background:var(--dh-text-heading); color:var(--dh-surface-base); }
 .shell .classes .option .stats { display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; font-size:var(--dh-font-caption); color:var(--dh-text-secondary); }
 .classes .stats span { display:inline-flex; align-items:center; gap:4px; }
 .classes .stats b { color:var(--dh-text-heading); font-weight:750; }
@@ -248,13 +222,10 @@
   .classes .option > :global(.dh-choice-card) > :first-child { grid-area:1/1/-1/2; min-height:0; height:106px; }
   .classes .option > :global(.dh-choice-card) :global(.cinematic-card-title) { margin:12px 48px 0 12px; }
   .classes .option > :global(.dh-choice-card) :global(.cinematic-card-meta) { margin-right:43px; }
-  .classes .picked { top:auto; bottom:8px; }
+  .classes [data-selection-mark] { top:auto; bottom:8px; }
   .classes .option > button:last-child { background:transparent; top:2px; right:1px; }
   .shell .classes .option .stats { margin-bottom:12px; }
 }
-.shell .improvements .chosen { box-shadow:inset 3px 0 var(--dh-text-heading); }
-.shell .chosen .counter button:enabled { background:var(--dh-surface-selected); }
-.shell .counter button { border-radius:50%; }
 .forecast > div > span { display:flex; align-items:center; gap:7px; }
 .forecast strong > span { font-weight:500; }
 @media(max-width:680px) {
@@ -263,7 +234,7 @@
   .forecast > div > span { font-size:clamp(10px,3.15vw,12px); }
 }
 @media(prefers-reduced-motion:no-preference) {
-  .classes .option button, .improvements :global(.dh-list-item), .forecast > div {
+  .classes .option button, .forecast > div {
     transition:box-shadow 140ms ease-out,background-color 140ms ease-out;
   }
 }
@@ -272,3 +243,12 @@
   .classes .option > button:last-child:hover { background:var(--dh-text-heading); color:var(--dh-surface-base); }
 }
 .classes .option > button:focus-visible { outline:2px solid var(--dh-gold-400); outline-offset:1px; }
+
+.shell .traitChoices :global(.dh-checkbox) { min-height:52px; padding:10px 14px; background:var(--dh-surface-rail); }
+.shell .traitChoices :global(.dh-checkbox:has(input:checked)) {
+  background:var(--dh-surface-selected);
+  box-shadow:inset 0 0 0 2px var(--dh-text-heading);
+}
+.shell .traitChoices :global(.dh-checkbox:has(input:checked)) > span:last-child {
+  border-radius:50%; background:var(--dh-text-heading); color:var(--dh-surface-base);
+}

@@ -3,7 +3,7 @@ import { normalizeContentAccess, contentAccessForGame, type ContentAccessInput }
 import { AssetImage } from '../components/common/AssetImage';
 import { assetIdFromReference, worldAssetImageSource } from '../../domain/game/assetReferences';
 import { p2pSessionService } from '../../services/serviceRegistry';
-import { ArrowUpCircle, BookOpen, Check, Dices, Footprints, GitBranch, Heart, History, IdCard, Layers, Minus, NotebookPen, Package, Pencil, Plus, ScrollText, SlidersHorizontal, Swords, Trash2, X, Zap } from 'lucide-react';
+import { ArrowUpCircle, Check, Footprints, Heart, History, IdCard, NotebookPen, Package, Pencil, Plus, ScrollText, SlidersHorizontal, Swords, Trash2, X, Zap } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { Avatar } from '../components/common/Avatar';
 import { Badge } from '../components/common/Badge';
@@ -24,6 +24,8 @@ import { SectionHeader } from '../components/common/SectionHeader';
 import { WorkspaceNav } from '../components/common/WorkspaceNav';
 import { Toolbar } from '../components/common/Toolbar';
 import editor from './CharacterEditor.module.css';
+import { AdvancementGrid } from './builder/AdvancementGrid';
+import { advancementOptions } from './builder/advancementOptions';
 import { HeroSteps } from './builder/HeroSteps';
 import styles from './builder/HeroWorkspace.module.css';
 import { localLevelDraftKey, WizardDraft, wizardDraftKey, matchesShape } from '../../services/WizardDraft';
@@ -52,7 +54,7 @@ import {
   levelUpDomainCardCount,
   type CharacterRuleModifier
 } from '../../domain/rules/characterRuleModifiers';
-import { characterLevelRank, advancementChoiceLabel, buildCharacterLevelUpPlan, CHARACTER_ADVANCEMENT_CHOICES, remainingAdvancementChoiceUses, type CharacterAdvancementChoiceId, type CharacterAdvancementSelection, type CharacterLevelUpApplicationInput, type CharacterLevelUpIssueCode } from '../../domain/rules/levelUp';
+import { characterLevelRank, advancementChoiceLabel, buildCharacterLevelUpPlan, type CharacterAdvancementChoiceId, type CharacterAdvancementSelection, type CharacterLevelUpApplicationInput, type CharacterLevelUpIssueCode } from '../../domain/rules/levelUp';
 import type { Character, CharacterChangeActor, CharacterSheetCard, DaggerheartClass, DomainName, TraitId } from '../../domain/rules/types';
 import { characterService, gameService, tabletopService } from '../../services/serviceRegistry';
 import { useStream } from '../../core/hooks/useStream';
@@ -627,11 +629,6 @@ function CharacterLoadoutSummary({ character }: { character: Character }) {
   );
 }
 
-const improvementIcons = {
-  traits: Dices, hp: Heart, stress: Zap, experience: BookOpen, domainCard: Layers,
-  evasion: Footprints, subclass: BookOpen, proficiency: Swords, multiclass: GitBranch
-};
-
 function LevelUpPanel({
   draftKey, onReset, character,
   content,
@@ -718,7 +715,7 @@ function LevelUpPanel({
   }), [character, choices, levelUpSubclassCards, multiclassClass, multiclassDomain, ruleModifiers, selections, targetLevel]);
   const selectedChoiceCost = plan.advancementChoiceCost;
   const automaticBenefits = plan.rankAchievements.filter(item => !item.includes('Новый Опыт'));
-  const choiceDefinitions = CHARACTER_ADVANCEMENT_CHOICES.filter(choice => !choice.minLevel || sourceRank >= 3);
+  const options = advancementOptions(character, sourceRank, selections, plan.requiredAdvancementChoices - selectedChoiceCost);
   const availableSourceRanks = plan.targetRank > 2
     ? [plan.targetRank - 1, plan.targetRank] as Array<2 | 3 | 4>
     : [2] as Array<2 | 3 | 4>;
@@ -839,13 +836,7 @@ function LevelUpPanel({
   }, [isMulticlass]);
 
   const addChoice = (choice: CharacterAdvancementChoiceId) => {
-    const definition = CHARACTER_ADVANCEMENT_CHOICES.find((item) => item.id === choice);
-    const selectedInRank = selections.filter((selection) => selection.choice === choice && selection.rank === sourceRank).length;
-    if (
-      !definition || definition.id === 'manual' ||
-      selectedChoiceCost + definition.cost > plan.requiredAdvancementChoices ||
-      selectedInRank >= remainingAdvancementChoiceUses(character, sourceRank, choice, ruleModifiers)
-    ) return;
+    if (!options.some(item => item.id === choice && item.canAdd)) return;
     setSelections((current) => [...current, { choice, rank: sourceRank }]);
   };
 
@@ -957,38 +948,14 @@ function LevelUpPanel({
                     })}
                   </SelectField>
                 )}
-                <div className={styles.improvements}>
-                  {choiceDefinitions.map((choice) => {
-                    if (choice.id === 'manual') return null;
-                    const count = selections.filter((selection) => selection.choice === choice.id && selection.rank === sourceRank).length;
-                    const remaining = Math.max(0, remainingAdvancementChoiceUses(character, sourceRank, choice.id, ruleModifiers) - count);
-                    const Icon = improvementIcons[choice.id];
-                    const marks = remaining === 0 ? 'отметки закончились' : `доступно отметок: ${remaining}`;
-                    return (
-                      <ListItem
-                        key={choice.id}
-                        className={count ? styles.chosen : ''}
-                        leftAccessory={<Icon aria-hidden="true" size={19} />}
-                        lines={2} density="compact"
-                        title={choice.label}
-                        subtitle={`${choice.cost} ${choice.cost === 1 ? 'очко' : 'очка'}, ${marks}`}
-                        rightAccessory={(
-                          <Toolbar className={styles.counter} aria-label={`Количество: ${choice.label}`}>
-                            <Button size="action" type="button" disabled={count === 0} onClick={() => removeChoice(choice.id)} aria-label={`Убрать: ${choice.label}`}><Minus size={17} aria-hidden="true" /></Button>
-                            <strong>{count}</strong>
-                            <Button
-                              size="action"
-                              type="button"
-                              disabled={remaining === 0 || selectedChoiceCost + choice.cost > plan.requiredAdvancementChoices}
-                              onClick={() => addChoice(choice.id)}
-                              aria-label={`Добавить: ${choice.label}`}
-                            ><Plus size={17} aria-hidden="true" /></Button>
-                          </Toolbar>
-                        )}
-                      />
-                    );
-                  })}
-                </div>
+                {availableSourceRanks.filter(rank => rank !== sourceRank).map(rank => {
+                  const other = selections.filter(item => item.rank === rank);
+                  if (!other.length) return null;
+                  return <Button key={rank} variant="ghost" size="sm" className={styles.otherRank} onClick={() => setSourceRank(rank)}>
+                    Ранг {rank} — {other.map(item => advancementChoiceLabel(item.choice)).join(', ')}
+                  </Button>;
+                })}
+                <AdvancementGrid options={options} add={addChoice} remove={removeChoice} />
               </section>
             )}
 
@@ -1022,7 +989,7 @@ function LevelUpPanel({
                   </SelectField>
                 ))}
                 {plan.requiredTraitBonuses > 0 && (
-                  <div className="grid-3" role="group" aria-label="Характеристики для повышения">
+                  <div className={`grid-3 ${styles.traitChoices}`} role="group" aria-label="Характеристики для повышения">
                     {(Object.keys(TRAIT_LABELS) as TraitId[]).map((trait) => {
                       const selected = selectedTraits.includes(trait);
                       const crossedRank = plan.currentRank !== plan.targetRank;
@@ -1031,6 +998,7 @@ function LevelUpPanel({
                         <Checkbox
                           key={trait}
                           label={TRAIT_LABELS[trait]}
+                          wrapLabel
                           meta={selected ? '+1' : undefined}
                           layout="row"
                           checked={selected}

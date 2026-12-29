@@ -1,0 +1,36 @@
+/* Keep the ring inside scroll boundaries, above edge-to-edge artwork. */
+.entity { position:relative; }
+.entity[aria-pressed=true], .entity[aria-selected=true] { background:var(--dh-surface-selected); }
+.marked::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:2;
+  border-radius:inherit;
+  box-shadow:inset 0 0 0 2px var(--dh-text-heading);
+  pointer-events:none;
+}
+.entity:focus-visible, .entity:has(>button:focus-visible) {
+  outline:2px solid var(--dh-field-focus);
+  outline-offset:-4px;
+}
+.art, .end, .corner {
+  position:absolute;
+  display:grid;
+  place-items:center;
+  width:23px;
+  height:23px;
+  border-radius:50%;
+  background:var(--dh-text-heading);
+  color:var(--dh-surface-base);
+  box-shadow:0 0 0 1px var(--dh-surface-base);
+  pointer-events:none;
+  z-index:2;
+}
+.art { left:8px; top:8px; }
+.end { right:12px; top:calc(50% - 11px); }
+.corner { top:12px; right:12px; }
+.entity.reserve:is(:global(.dh-choice-card), :global(.dh-list-item)) { padding-right:45px; }
+@media (forced-colors:active) {
+  .marked::after { border:2px solid Highlight; }
+}

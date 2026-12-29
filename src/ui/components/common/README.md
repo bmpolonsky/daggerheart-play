@@ -284,7 +284,8 @@ Props:
 
 Guidance:
 
-- Selected state may use accent treatment.
+- Use `selectionMark="art"` on illustrated choices and `selectionMark="end"` on text choices. This opts into a complete inset outline and a check without changing the item's size.
+- On selectable `ListItem` rows set `aria-selected` (listbox) or `aria-pressed` (toggle) to the actual selection. Use `selectionMark="corner"` when a counter occupies the trailing edge. Keep previews, keyboard focus and active navigation distinct from confirmed choices.
 - Unselected choices should stay quiet, usually without a visible border.
 - For `class`, `media`, and `domain` layouts, always provide an image or `mediaFallback`
   so text remains in the content column.

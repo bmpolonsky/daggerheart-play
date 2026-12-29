@@ -1,4 +1,6 @@
 import type { ButtonHTMLAttributes } from 'react';
+import { SelectionMark, type SelectionMarkProps } from './SelectionMark';
+import selection from './EntitySelection.module.css';
 import styles from './ListItem.module.css';
 
 type UiNode = any;
@@ -10,6 +12,7 @@ export type ListItemAlign = 'center' | 'start';
 
 export interface ListItemProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'title'> {
   align?: ListItemAlign;
+  selectionMark?: SelectionMarkProps['position'];
   title: UiNode;
   subtitle?: UiNode;
   detail?: UiNode;
@@ -23,6 +26,7 @@ export interface ListItemProps extends Omit<ButtonHTMLAttributes<HTMLButtonEleme
 }
 
 export function ListItem({
+  selectionMark,
   align = 'center',
   title,
   subtitle,
@@ -41,7 +45,12 @@ export function ListItem({
   ...props
 }: ListItemProps) {
   const rightSlot = rightAccessory ?? (value ? <span className={`dh-list-item__value ${styles.value}`}>{value}</span> : null);
+  const marked = selectionMark && (props['aria-selected'] === true || props['aria-pressed'] === true);
+  const mark = marked && <SelectionMark position={selectionMark} />;
   const itemClassName = [
+    selectionMark && selection.entity,
+    selectionMark === 'end' && selection.reserve,
+    marked && selection.marked,
     'dh-list-item',
     styles.root,
     align === 'start' ? styles.alignStart : '',
@@ -65,6 +74,7 @@ export function ListItem({
       <button className={itemClassName} type={type} title={tooltip} disabled={disabled} onClick={onClick} {...props}>
         {leftAccessory && <span className={`dh-list-item__left-accessory ${styles.leftAccessory}`}>{leftAccessory}</span>}
         <span className={`dh-list-item__content ${styles.content}`}>{content}</span>
+        {mark}
       </button>
     );
   }
@@ -84,6 +94,7 @@ export function ListItem({
       {leftAccessory && <span className={`dh-list-item__left-accessory ${styles.leftAccessory}`}>{leftAccessory}</span>}
       <span className={`dh-list-item__content ${styles.content}`}>{content}</span>
       {rightSlot && <span className={`dh-list-item__right-accessory ${styles.rightAccessory}`}>{rightSlot}</span>}
+      {mark}
     </article>
   );
 }

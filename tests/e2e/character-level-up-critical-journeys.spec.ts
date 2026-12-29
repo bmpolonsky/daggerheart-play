@@ -197,6 +197,10 @@ test.describe('strict character level-up', () => {
     await expect(levelUp.getByRole('button', { name: 'Добавить: Добавить ячейку Ран' })).toBeDisabled();
     await levelUp.getByRole('button', { name: 'Добавить: +1 к двум разным Опытам' }).click();
     await rankSelect.selectOption('3');
+    await levelUp.getByRole('button', { name: 'Ранг 2 — +1 к двум разным Опытам' }).click();
+    await expect(rankSelect).toHaveValue('2');
+    await expect(levelUp.getByRole('button', { pressed: true, name: /двум разным Опытам/ })).toBeVisible();
+    await rankSelect.selectOption('3');
     await levelUp.getByRole('button', { name: 'Добавить: Дополнительная карта домена' }).click();
     await levelUp.getByRole('button', { name: 'Дальше' }).click();
 
@@ -207,6 +211,9 @@ test.describe('strict character level-up', () => {
 
     await chooseRichOption(page, 'Обязательная карта домена');
     await chooseRichOption(page, 'Дополнительная карта домена 1', 1);
+    await chooseRichOption(page, 'Обменять карту из коллекции (необязательно)', 1);
+    await chooseRichOption(page, 'Обменять карту из коллекции (необязательно)', 0);
+    await expect(levelUp.getByRole('button', { name: 'Карта взамен' })).toHaveCount(0);
     await chooseRichOption(page, 'Обменять карту из коллекции (необязательно)', 1);
     await chooseRichOption(page, 'Карта взамен');
     await levelUp.getByRole('button', { name: 'Дальше' }).click();

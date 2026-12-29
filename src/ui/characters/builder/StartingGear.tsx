@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { Check, Shield, Sword, ShieldHalf } from 'lucide-react';
+import { Shield, Sword, ShieldHalf } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cleanRulesText } from '../../../domain/characterBuilder';
 import { TRAIT_LABELS } from '../../../domain/rules/constants';
@@ -59,8 +59,8 @@ export function StartingGear({ options, fields, handlers, armor, primary, second
     </header>
     <div key={active + query} className={`${styles.catalog} cinematic-builder-choice-area dh-scroll`}>
       {!matches.length && <p className="cinematic-builder-copy">Оружие не найдено. Попробуйте другой запрос.</p>}
-      {matches.map(item => <ChoiceCard key={item.id} selected={item.selected} aria-pressed={item.selected} onClick={item.apply}>
-        <strong>{item.name}{item.selected && <Check size={17} aria-hidden="true" />}</strong>
+      {matches.map(item => <ChoiceCard selectionMark="end" key={item.id} selected={item.selected} aria-pressed={item.selected} onClick={item.apply}>
+        <strong>{item.name}</strong>
         {item.stats && <span>{item.stats}</span>}
         {item.description && <p>{item.description}</p>}
       </ChoiceCard>)}

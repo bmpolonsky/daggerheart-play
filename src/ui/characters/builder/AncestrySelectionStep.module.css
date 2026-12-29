@@ -82,7 +82,7 @@
 }
 
 .options .option[aria-pressed='true'] {
-  background: var(--dh-gold-soft);
+  background: var(--dh-surface-selected);
 }
 
 .optionCopy {

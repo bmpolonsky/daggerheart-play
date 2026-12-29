@@ -6,6 +6,7 @@ export * from './Button';
 export * from './Card';
 export * from './Checkbox';
 export * from './ChoiceCard';
+export * from './SelectionMark';
 export * from './ConfirmDialog';
 export * from './DraggableSurface';
 export * from './Dialog';

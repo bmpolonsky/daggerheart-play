@@ -217,8 +217,22 @@ for (const width of [1366, 390]) test(`swap two traits, inspect gear by slot and
     await expect(options.last()).toBeInViewport();
     expect(await options.evaluateAll(items => items.filter(el => el.scrollHeight > el.clientHeight + 2 || el.scrollWidth > el.clientWidth + 2).length)).toBe(0);
   }
+  await expect(builder.locator('nav [data-selection-mark]')).toHaveCount(0);
+  await click(builder, 'Расходник');
+  const picker = page.getByRole('dialog', { name: 'Выбор: Расходник' });
+  const chosen = picker.getByRole('option', { selected: true });
+  await expect(chosen.locator('[data-selection-mark]')).toBeVisible();
+  const chosenName = await chosen.innerText();
+  await picker.getByRole('option', { selected: false }).first().click();
+  const back = picker.getByRole('button', { name: 'К списку' });
+  if (await back.isVisible()) await back.click();
+  await expect(chosen.locator('[data-selection-mark]')).toBeVisible();
+  expect(await chosen.innerText()).toBe(chosenName);
+  await page.keyboard.press('Escape');
   await search.fill('Палаш');
-  await builder.getByRole('button', { name: /^Палаш/ }).click();
+  const sword = builder.getByRole('button', { name: /^Палаш/ });
+  await sword.click();
+  await expect(sword.locator('[data-selection-mark]')).toBeVisible();
   await builder.getByRole('button', { name: /^Вторая рука/ }).click();
   await expect(search).toHaveValue('');
   await click(builder, 'Без второго оружия');
@@ -229,9 +243,22 @@ for (const width of [1366, 390]) test(`swap two traits, inspect gear by slot and
   const level = page.getByRole('dialog', { name: 'Повышение уровня' });
   const preview = level.getByRole('group', { name: 'Базовые показатели после повышения' });
   const baseline = await preview.innerText();
-  await click(level, 'Добавить: Добавить ячейку Ран');
+  await click(level, 'Выбрать — Добавить ячейку Ран');
+  const hp = level.getByRole('button', { pressed: true, name: /ячейку Ран/ });
+  await expect(hp.locator('[data-selection-mark]')).toBeVisible();
   await expect(preview).toContainText('→');
+  await click(level, 'Добавить: Добавить ячейку Ран');
+  await expect(level.getByRole('button', { name: 'Добавить: Добавить ячейку Ран' })).toBeDisabled();
+  await expect(level.getByLabel('Количество: Добавить ячейку Ран')).toContainText('2');
   await click(level, 'Убрать: Добавить ячейку Ран');
+  await hp.click();
+  expect(await preview.innerText()).toEqual(baseline);
+  const evasion = level.getByRole('button', { name: /к Уклонению/ });
+  await evasion.press('Space');
+  await expect(evasion).toHaveAttribute('aria-pressed', 'true');
+  await expect(evasion.locator('[data-selection-mark]')).toBeVisible();
+  expect(await preview.innerText()).not.toEqual(baseline);
+  await evasion.press('Space');
   expect(await preview.innerText()).toEqual(baseline);
 });
 

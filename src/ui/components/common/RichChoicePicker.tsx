@@ -75,11 +75,11 @@ export function RichChoicePicker({
     setNarrowDetailOpen(false);
     setOpen(true);
   };
-  const preview = matches.find((item) => item.id === previewId)
+  const previewEmptyOption = Boolean(emptyOptionLabel && previewId === '');
+  const preview = previewEmptyOption ? null : matches.find((item) => item.id === previewId)
     ?? matches.find((item) => item.id === value)
     ?? matches[0]
     ?? null;
-  const previewEmptyOption = Boolean(emptyOptionLabel && previewId === '');
   const showPreview = preview || previewEmptyOption;
   const previewDescription = preview?.description?.trim() ?? '';
   const showItem = (id: string | null) => {
@@ -128,6 +128,8 @@ export function RichChoicePicker({
                 {emptyOptionLabel && (
                   <ListItem
                     role="option"
+                    selectionMark="end"
+                    className={previewEmptyOption ? styles.previewed : ''}
                     aria-selected={!value}
                     title={emptyOptionLabel}
                     subtitle="Оставить без выбора"
@@ -138,6 +140,8 @@ export function RichChoicePicker({
                   <ListItem
                     key={item.id}
                     role="option"
+                    selectionMark="end"
+                    className={item === preview ? styles.previewed : ''}
                     aria-selected={item.id === value}
                     align="start"
                     lines={2}

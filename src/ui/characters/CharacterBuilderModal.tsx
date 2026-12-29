@@ -2,7 +2,7 @@ import { cleanLibraryHtmlText } from '../../domain/content/libraryPresentation';
 import { type ContentAccessInput } from '../../domain/content/access';
 import { assetIdFromReference, worldAssetImageSource } from '../../domain/game/assetReferences';
 import { p2pSessionService } from '../../services/serviceRegistry';
-import { Sparkles, Eye, Undo2, ArrowLeftRight, Heart, Footprints, Check } from 'lucide-react';
+import { Sparkles, Eye, Undo2, ArrowLeftRight, Heart, Footprints } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { clamp } from '../../core/utils/clamp';
 import type { ContentState, LibraryEquipmentItem } from '../../domain/content/types';
@@ -221,7 +221,7 @@ export function CharacterBuilderModal({
                   {classOptions.map((item) => (
                     <div className={styles.option} key={item.id}>
                       <ChoiceCard
-                        layout="class"
+                        selectionMark="art" layout="class"
                         mediaFallback={item.imageUrl ? undefined : initials(item.name)}
                         selected={selectedClassOption?.id === item.id}
                         type="button"
@@ -233,7 +233,6 @@ export function CharacterBuilderModal({
                         <span className="cinematic-card-meta">{item.domains.map(domainLabel).join(' + ')}</span>
                         {item.evasion != null && item.hp != null && <span className={`cinematic-card-body ${styles.stats}`}><span><Footprints size={14} aria-hidden="true" />Уклонение <b>{item.evasion}</b></span> <span><Heart size={14} aria-hidden="true" />Раны <b>{item.hp}</b></span></span>}
                       </ChoiceCard>
-                      {selectedClassOption?.id === item.id && <span className={styles.picked} aria-hidden="true"><Check size={16} strokeWidth={3}/></span>}
                       <IconButton variant="ghost" aria-label={`Описание класса «${item.name}»`} title="Посмотреть класс" onClick={event => read(item.id, event.currentTarget)}><Eye size={17} /></IconButton>
                     </div>
                   ))}
@@ -263,7 +262,7 @@ export function CharacterBuilderModal({
                     const description = step === 'community' ? featureListText(item) : firstFeatureText(item);
                     return (
                       <div key={item.id} className={styles.option}>
-                        <ChoiceCard layout="media" mediaFallback={item.imageUrl ? undefined : initials(item.name)}
+                        <ChoiceCard selectionMark="art" layout="media" mediaFallback={item.imageUrl ? undefined : initials(item.name)}
                           selected={selected} aria-pressed={selected} onClick={() => selectOrigin(item.id)}>
                           {item.imageUrl && <AssetImage src={item.imageUrl} alt="" />}
                           <strong className="cinematic-card-title">{item.name}</strong>
@@ -386,7 +385,7 @@ export function CharacterBuilderModal({
                   {options.availableDomainCards.map((item) => (
                     <div className={styles.option} key={item.id}>
                       <ChoiceCard
-                        layout="domain"
+                        selectionMark="art" layout="domain"
                         mediaFallback={item.imageUrl ? undefined : initials(item.name)}
                         selected={fields.selectedCardIds.includes(item.id)}
                         type="button"

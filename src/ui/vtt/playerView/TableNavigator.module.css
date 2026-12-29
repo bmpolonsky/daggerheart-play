@@ -33,7 +33,7 @@
   background: transparent;
 }
 
-.results [role="option"][aria-selected="true"] { background: var(--dh-control-hover); box-shadow: inset 2px 0 var(--dh-chrome-accent, var(--dh-gold-400)); }
+.results [role="option"][aria-selected="true"] { background: var(--dh-surface-selected); }
 .results :global(.dh-list-item__left-accessory) { width: 48px; color: var(--dh-chrome-accent, var(--dh-gold-400)); justify-content: center; }
 .results img { width: 48px; height: 42px; object-fit: cover; border-radius: var(--dh-radius-sm); }
 .results :global(.dh-list-item__subtitle) { color: var(--dh-paper-muted); }
