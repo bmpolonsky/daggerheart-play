@@ -15,6 +15,19 @@ export interface LocalHero { character: Character; access: ContentAccess }
 interface SavedHero extends LocalHero { revision: number }
 interface LocalJournal { hero: string; entries: FeedEntry[] }
 
+const pendingRollsKey = 'daggerheart:local-pending-rolls:v1';
+
+function isRecoverableRoll(entry: FeedEntry) {
+  if (entry?.type !== 'roll' || typeof entry.createdAt !== 'string') return false;
+  const roll = entry.roll;
+  if (typeof roll?.id !== 'string' || entry.id !== 'feed-' + roll.id ||
+      !('total' in roll) || !Number.isFinite(roll.total)) return false;
+  if (roll.type === 'action' || roll.type === 'reaction') {
+    return Array.isArray(roll.modifiers) && Array.isArray(roll.advantageRolls) && Array.isArray(roll.disadvantageRolls);
+  }
+  return (roll.type === 'damage' || roll.type === 'manual') && Array.isArray(roll.terms);
+}
+
 class PlayerDatabase extends Dexie {
   heroes!: Table<SavedHero, string>;
   journals!: Table<LocalJournal, string>;
@@ -60,6 +73,7 @@ export class LocalPlayerService {
   private journal?: { unsubscribe(): void };
   private previousFeed: FeedEntry[] = [];
   private feedWrites = 0;
+  private pendingRolls = new Set<LocalJournal>();
   private defaultAccess: ContentAccess = 'all';
   private activeId: string | null = null;
 
@@ -71,6 +85,14 @@ export class LocalPlayerService {
       event.preventDefault();
       event.returnValue = '';
     });
+    // Navigation can abort IndexedDB after a local roll is already on screen.
+    // Only carry uncommitted rolls across a navigation in this tab.
+    window.addEventListener('pagehide', () => {
+      if (!this.pendingRolls.size) return;
+      try { sessionStorage.setItem(pendingRollsKey, JSON.stringify([...this.pendingRolls])); }
+      catch { /* The existing unsaved-work warning still applies. */ }
+    });
+    await this.recoverRolls().catch(() => this.fail());
     try {
       this.receive(await this.db.heroes.toArray());
       const route = localPlayerTarget();
@@ -279,6 +301,35 @@ export class LocalPlayerService {
     rollLogStore.set(entries.flatMap(e => e.type === 'roll' ? [e.roll] : []));
   }
 
+  private async recoverRolls() {
+    let batches: LocalJournal[];
+    try { batches = JSON.parse(sessionStorage.getItem(pendingRollsKey) ?? '[]'); }
+    catch { return; }
+    if (!Array.isArray(batches) || !batches.length) return;
+    for (const batch of batches) {
+      if (typeof batch?.hero !== 'string' || !Array.isArray(batch.entries)) continue;
+      const rolls = batch.entries.filter(isRecoverableRoll);
+      if (rolls.length) await this.writeJournal(batch.hero, rolls);
+    }
+    try { sessionStorage.removeItem(pendingRollsKey); } catch { /* Replay is idempotent. */ }
+  }
+
+  private writeJournal(hero: string, added: FeedEntry[], updated?: Map<string, FeedEntry>) {
+    return this.db.transaction('rw', this.db.heroes, this.db.journals, async () => {
+      // A roll queued by another tab must not recreate a deleted journal.
+      if (hero !== 'free' && !(await this.db.heroes.where(':id').equals(hero).count())) return;
+      const current = (await this.db.journals.get(hero))?.entries ?? [];
+      // A commit may reach disk before the old tab gets its completion event.
+      if (updated === undefined) {
+        const seen = new Set(current.map(entry => entry.id));
+        added = added.filter(entry => !seen.has(entry.id));
+        if (!added.length) return;
+      }
+      const previous = updated ? current.map(e => updated.get(e.id) ?? e) : current;
+      await this.db.journals.put({ hero, entries: [...added, ...previous].slice(0, 200) });
+    });
+  }
+
   private append(entries: FeedEntry[]) {
     if (entries === this.previousFeed) return;
     const hero = this.activeId ?? 'free';
@@ -288,12 +339,10 @@ export class LocalPlayerService {
     this.previousFeed = entries;
     if (!added.length && !updated.size) return;
     this.feedWrites++;
-    this.track(this.db.transaction('rw', this.db.heroes, this.db.journals, async () => {
-      // A roll queued by another tab must not recreate a deleted journal.
-      if (hero !== 'free' && !(await this.db.heroes.where(':id').equals(hero).count())) return;
-      const current = await this.db.journals.get(hero);
-      await this.db.journals.put({ hero, entries: [...added, ...(current?.entries ?? []).map(e => updated.get(e.id) ?? e)].slice(0, 200) });
-    }).catch(() => this.fail()).finally(() => {
+    const pending = { hero, entries: added.filter(entry => entry.type === 'roll') };
+    if (pending.entries.length) this.pendingRolls.add(pending);
+    this.track(this.writeJournal(hero, added, updated).catch(() => this.fail()).finally(() => {
+      this.pendingRolls.delete(pending);
       this.feedWrites--;
       if (!this.feedWrites) {
         const key = this.activeId ?? 'free';

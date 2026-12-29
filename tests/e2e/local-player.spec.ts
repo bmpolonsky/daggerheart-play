@@ -214,6 +214,54 @@ async function localRows(page: Page) {
   }));
 }
 
+test('an immediate reload preserves the actual local roll exactly once while the journal is locked', async ({ page }) => {
+  await enter(page);
+  await create(page, name);
+  const id = page.url().split('/').pop()!;
+  await expect.poll(async () => (await localRows(page))['heroes:' + id]).toBeTruthy();
+  await button(page, 'Открыть панель костей').click();
+
+  const key = 'daggerheart:local-pending-rolls:v1';
+  await page.evaluate(key => window.addEventListener('pagehide', () => {
+    sessionStorage.setItem('captured-rolls', sessionStorage.getItem(key) ?? '[]');
+  }, { once: true }), key);
+
+  // Simulate another reader. No journal write can finish until navigation releases this tab's lock.
+  await page.evaluate(() => new Promise<void>((ready, reject) => {
+    const request = indexedDB.open('daggerheart-local-player');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const store = request.result.transaction('journals').objectStore('journals');
+      const keepReading = () => { store.count().onsuccess = keepReading; };
+      keepReading();
+      ready();
+    };
+  }));
+  await button(page, 'Бросить').click();
+  const rolls = page.locator('.player-activity-list article.player-activity-event--roll');
+  await expect(rolls).toContainText('Бросок действия');
+  await page.reload();
+  await expect(rolls).toHaveCount(1);
+  await expect(rolls).toContainText('Бросок действия');
+  const record = (await localRows(page))['journals:' + id];
+  const captured = await page.evaluate(() => JSON.parse(sessionStorage.getItem('captured-rolls')!));
+  expect(captured).toEqual([JSON.parse(record)]);
+  expect(captured[0].entries).toHaveLength(1);
+  expect(await page.evaluate(key => sessionStorage.getItem(key), key)).toBeNull();
+
+  // A late commit may already be in IndexedDB. Replay must neither replace it nor revive a deleted hero.
+  captured[0].entries[0].title = 'Stale copy';
+  await page.evaluate(({ key, captured }) => {
+    sessionStorage.setItem(key, JSON.stringify([...captured, { ...captured[0], hero: 'pc_deleted' }]));
+  }, { key, captured });
+  await page.reload();
+  await expect(rolls).toHaveCount(1);
+  const rows = await localRows(page);
+  expect(rows['journals:' + id]).toBe(record);
+  expect(rows['journals:pc_deleted']).toBeUndefined();
+  expect(await page.evaluate(key => sessionStorage.getItem(key), key)).toBeNull();
+});
+
 test('delete local heroes with their own journals, cancel, reload and restore a downloaded copy', async ({ page, context }) => {
   await page.goto('/#/local-player');
   const add = async (label: string) => {
