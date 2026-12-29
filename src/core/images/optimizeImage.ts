@@ -19,9 +19,10 @@ export function webpFileName(name: string): string {
 export async function optimizeImageForStorage(
   source: Blob,
   name: string,
-  options: { maxDimension?: number; quality?: number } = {}
+  options: { maxDimension?: number; quality?: number; resizeWebp?: boolean } = {}
 ): Promise<OptimizedImage> {
-  if (!isOptimizableImageType(source.type) || typeof document === 'undefined' || typeof createImageBitmap === 'undefined') {
+  const resizeWebp = options.resizeWebp && source.type.toLowerCase() === WEBP_MIME_TYPE;
+  if ((!isOptimizableImageType(source.type) && !resizeWebp) || typeof document === 'undefined' || typeof createImageBitmap === 'undefined') {
     return { blob: source, name, optimized: false };
   }
 
@@ -30,6 +31,7 @@ export async function optimizeImageForStorage(
     bitmap = await createImageBitmap(source);
     const maxDimension = options.maxDimension ?? 3072;
     const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
+    if (resizeWebp && scale === 1) return { blob: source, name, optimized: false };
     const width = Math.max(1, Math.round(bitmap.width * scale));
     const height = Math.max(1, Math.round(bitmap.height * scale));
     const canvas = document.createElement('canvas');

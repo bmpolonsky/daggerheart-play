@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
-import { isOptimizableImageType, webpFileName } from '../../src/core/images/optimizeImage';
+import { afterEach, test, vi } from 'vitest';
+import { isOptimizableImageType, optimizeImageForStorage, webpFileName } from '../../src/core/images/optimizeImage';
 
 test('only raw JPEG and PNG uploads enter the WebP optimization pipeline', () => {
   assert.equal(isOptimizableImageType('image/png'), true);
@@ -14,4 +14,31 @@ test('only raw JPEG and PNG uploads enter the WebP optimization pipeline', () =>
 test('optimized image names become stable WebP names', () => {
   assert.equal(webpFileName('large.scene.PNG'), 'large.scene.webp');
   assert.equal(webpFileName('portrait'), 'portrait.webp');
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+test('portrait optimization resizes large WebP but preserves an already compact WebP byte for byte', async () => {
+  const canvas = { width: 0, height: 0, getContext: () => ({ drawImage: vi.fn() }),
+    toBlob: (cb: (blob: Blob) => void) => cb(new Blob(['compressed'], { type: 'image/webp' })) };
+  const close = vi.fn();
+  const bitmap = { width: 3072, height: 1536, close };
+  vi.stubGlobal('document', { createElement: () => canvas });
+  const decode = vi.fn(async () => bitmap);
+  vi.stubGlobal('createImageBitmap', decode);
+  const source = new Blob(['original'], { type: 'image/webp' });
+  const result = await optimizeImageForStorage(source, 'portrait.webp', { maxDimension: 1024, resizeWebp: true });
+  assert.equal(result.optimized, true);
+  assert.equal(canvas.width, 1024);
+  assert.equal(canvas.height, 512);
+  assert.equal(await result.blob.text(), 'compressed');
+  bitmap.width = 1024;
+  bitmap.height = 512;
+  const compact = await optimizeImageForStorage(source, 'portrait.webp', { maxDimension: 1024, resizeWebp: true });
+  assert.equal(compact.blob, source);
+  assert.equal(compact.optimized, false);
+  assert.equal(close.mock.calls.length, 2);
+  // Normal image assets still keep already-encoded WebP untouched.
+  assert.equal((await optimizeImageForStorage(source, 'scene.webp')).blob, source);
+  assert.equal(decode.mock.calls.length, 2);
 });

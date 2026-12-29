@@ -70,7 +70,10 @@ export class PortraitUploadService {
       throw new Error('Для загрузки портрета нужно подключиться к мастеру и выбрать своего персонажа.');
     }
     const generation = this.generation;
-    const asset = await this.assets.saveFile(file, { updateSceneTable: false });
+    const asset = await this.assets.saveFile(file, {
+      updateSceneTable: false,
+      imageOptimization: { maxDimension: 1024, quality: 0.84, resizeWebp: true }
+    });
     const blob = await this.assets.getBlob(asset.id);
     if (!blob || generation !== this.generation) throw new Error('Загрузка портрета прервана.');
     if (session.role === 'player') {

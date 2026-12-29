@@ -14,6 +14,7 @@ interface PutAssetBlobOptions {
 
 interface SaveFileOptions extends PutAssetBlobOptions {
   reuseIdentical?: boolean;
+  imageOptimization?: Parameters<typeof optimizeImageForStorage>[2];
   optimizationSignal?: AbortSignal;
   onProgress?: (fraction: number) => void;
   isCurrent?: () => boolean;
@@ -35,7 +36,7 @@ export class AssetService {
         .catch(() => original);
       if (!isCurrent()) throw new Error('Мир изменился.');
     }
-    const optimized = await optimizeImageForStorage(file, file.name);
+    const optimized = await optimizeImageForStorage(file, file.name, options.imageOptimization);
     // Safari/WebKit may reject a File instance when Dexie sends it through
     // IndexedDB's structured clone. Persist a plain Blob for every asset while
     // keeping the original name in MapAsset metadata.
