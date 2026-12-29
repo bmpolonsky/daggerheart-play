@@ -5,7 +5,8 @@ import {
   createIsolatedDeterministicP2PRelay,
   openSharedGmGame,
   openSharedPlayerGame,
-  type IsolatedDeterministicP2PRelay
+  type IsolatedDeterministicP2PRelay,
+  type IsolatedDeterministicP2PRelayOptions
 } from './game-route-helpers';
 import type { Character } from '../../src/domain/rules/types';
 import { backfillAutomaticUsageTrackers } from '../../src/domain/rules/usageTrackers';
@@ -33,12 +34,13 @@ async function openJoinedFilledTable(
   browser: Browser,
   suffix: string,
   viewport = { width: 1440, height: 900 },
-  configureCharacter?: (character: Character) => void
+  configureCharacter?: (character: Character) => void,
+  beforeDelivery?: IsolatedDeterministicP2PRelayOptions['beforeDelivery']
 ): Promise<JoinedTable> {
   const relay = await createIsolatedDeterministicP2PRelay(
     browser,
     [`e2e-gm-${suffix}`, `e2e-player-${suffix}`],
-    { viewport }
+    { viewport, beforeDelivery }
   );
   const [gm, player] = relay.clients.map((client) => client.page);
   const roomId = `${suffix.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5)}${Date.now().toString().slice(-5)}`;
@@ -171,6 +173,83 @@ test.describe('filled-game player character workflows', () => {
       const restored = reopened.locator('.character-editor-hero img');
       await expect(restored).toHaveAttribute('src', /^blob:/);
       await expect.poll(() => restored.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(61);
+    } finally { await relay.close(); }
+  });
+
+  test('compresses detailed portrait bytes before transfer and retains the prior portrait on failure', async ({ browser }) => {
+    let rejectTransfer = false;
+    const { relay, gm, player } = await openJoinedFilledTable(browser, 'portrait-bytes', undefined, undefined, (message) => {
+      if (rejectTransfer && message.type === 'binary' && (message.metadata as { type?: string })?.type === 'portrait') {
+        throw new Error('Test transport failure');
+      }
+    });
+    try {
+      await player.getByLabel('Персонаж игрока').getByRole('button', { name: 'Редактировать' }).click();
+      const editor = player.getByRole('dialog', { name: 'Редактор моего персонажа' });
+      await selectWorkspaceOption(editor, 'Разделы листа персонажа', 'Образ');
+      await editor.getByRole('button', { name: 'Свободное редактирование' }).click();
+      const input = editor.getByLabel('Портрет', { exact: true });
+      const preview = editor.locator('.image-file-picker img');
+      const raw = Buffer.alloc(2304 * 1536 * 3);
+      let seed = 198735;
+      for (let i = 0; i < raw.length; i++) {
+        seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+        raw[i] = seed & 255;
+      }
+      const synthetic = () => sharp(raw, { raw: { width: 2304, height: 1536, channels: 3 } });
+      const sent = () => relay.messages.flatMap(message => message.type === 'binary' &&
+        (message.metadata as { type?: string })?.type === 'portrait' ? [Buffer.from(message.data, 'base64')] : []);
+      const inspectPreview = (locator: Locator) => locator.evaluate(async (image: HTMLImageElement) => {
+        const blob = await (await fetch(image.src)).blob();
+        return { width: image.naturalWidth, height: image.naturalHeight, size: blob.size, type: blob.type };
+      });
+      const sources = [
+        { name: 'detailed.webp', mimeType: 'image/webp', buffer: await synthetic().webp({ quality: 95 }).toBuffer() },
+        { name: 'detailed.png', mimeType: 'image/png', buffer: await synthetic().png().toBuffer() },
+        { name: 'detailed.jpg', mimeType: 'image/jpeg', buffer: await synthetic().jpeg({ quality: 95 }).toBuffer() }
+      ];
+      const gmEditor = await openGmCharacterEditor(gm);
+      await gmEditor.getByRole('button', { name: 'Править', exact: true }).click();
+      const gmPreview = gmEditor.locator('.image-file-picker img');
+      let lastSize = 0;
+      for (const source of sources) {
+        const count = sent().length;
+        await input.setInputFiles(source);
+        await expect.poll(() => sent().length, { timeout: 30_000 }).toBe(count + 1);
+        const payload = sent().at(-1)!;
+        const metadata = await sharp(payload).metadata();
+        expect([metadata.width, metadata.height, metadata.format]).toEqual([1024, 683, 'webp']);
+        expect(payload.length).toBeLessThan(source.buffer.length / 2);
+        lastSize = payload.length;
+        await expect.poll(() => inspectPreview(preview)).toEqual({ width: 1024, height: 683, size: lastSize, type: 'image/webp' });
+        await expect.poll(() => inspectPreview(gmPreview)).toEqual({ width: 1024, height: 683, size: lastSize, type: 'image/webp' });
+        await expect.poll(() => readStoredPortraitWidth(gm, 'e2e-character-cadsuane')).toBe(1024);
+        console.log(source.name, source.buffer.length, '->', payload.length, 'bytes');
+      }
+      const compact = { name: 'compact.webp', mimeType: 'image/webp', buffer: await synthetic().resize(512, 341).webp({ quality: 83 }).toBuffer() };
+      const count = sent().length;
+      await input.setInputFiles(compact);
+      await expect.poll(() => sent().length).toBe(count + 1);
+      expect(sent().at(-1)!.equals(compact.buffer)).toBe(true);
+      await expect.poll(() => readStoredPortraitWidth(gm, 'e2e-character-cadsuane')).toBe(512);
+      await expect.poll(() => inspectPreview(gmPreview)).toEqual({ width: 512, height: 341, size: compact.buffer.length, type: 'image/webp' });
+      const encode = await player.evaluateHandle(() => HTMLCanvasElement.prototype.toBlob);
+      await player.evaluate(() => { HTMLCanvasElement.prototype.toBlob = function (callback) { callback(null); }; });
+      await input.setInputFiles(sources[0]);
+      await expect(player.getByText('Не удалось сжать портрет. Прежнее изображение сохранено.', { exact: true })).toBeVisible();
+      expect(sent().length).toBe(count + 1);
+      await player.evaluate(original => { HTMLCanvasElement.prototype.toBlob = original; }, encode);
+      rejectTransfer = true;
+      await input.setInputFiles(sources[0]);
+      await expect(player.getByText('Мастер не получил портрет. Прежнее изображение сохранено; попробуйте ещё раз.', { exact: true })).toBeVisible();
+      expect(sent().length).toBe(count + 2);
+      await expect.poll(() => inspectPreview(preview)).toEqual({ width: 512, height: 341, size: compact.buffer.length, type: 'image/webp' });
+      await gm.reload();
+      await expect(gm.getByRole('dialog', { name: 'Библиотека игры' })).toBeVisible();
+      const reopened = await openGmCharacterEditor(gm);
+      await expect.poll(() => inspectPreview(reopened.locator('.character-editor-hero img'))).toEqual({
+        width: 512, height: 341, size: compact.buffer.length, type: 'image/webp'
+      });
     } finally { await relay.close(); }
   });
 

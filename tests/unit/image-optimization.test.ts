@@ -42,3 +42,18 @@ test('portrait optimization resizes large WebP but preserves an already compact 
   assert.equal((await optimizeImageForStorage(source, 'scene.webp')).blob, source);
   assert.equal(decode.mock.calls.length, 2);
 });
+
+test('portrait encoding failure rejects rather than sending the original; other images retain their fallback', async () => {
+  const bitmap = { width: 2304, height: 1536, close: vi.fn() };
+  vi.stubGlobal('createImageBitmap', async () => bitmap);
+  vi.stubGlobal('document', { createElement: () => ({
+    getContext: () => ({ drawImage() {} }),
+    toBlob: (callback: (blob: Blob | null) => void) => callback(null)
+  }) });
+  const source = new Blob(['original'], { type: 'image/png' });
+  await assert.rejects(optimizeImageForStorage(source, 'portrait.png', {
+    maxDimension: 1024, resizeWebp: true, failureMessage: 'Portrait compression failed'
+  }), /Portrait compression failed/);
+  assert.equal((await optimizeImageForStorage(source, 'map.png')).blob, source);
+  assert.equal(bitmap.close.mock.calls.length, 2);
+});

@@ -12,7 +12,13 @@ import type { SupabaseAssetService } from '../../src/services/SupabaseAssetServi
 import type { P2PRoomConnection } from '../../src/services/p2p/P2PRoomConnection';
 import type { MapAsset, SyncEventContext } from '../../src/domain/tabletop/types';
 
-beforeEach(() => { resetAllStores(); vi.stubGlobal('window', { setTimeout, clearTimeout }); });
+beforeEach(() => {
+  resetAllStores();
+  vi.stubGlobal('window', { setTimeout, clearTimeout });
+  // Compact WebP fixtures deliberately bypass canvas encoding.
+  vi.stubGlobal('document', {});
+  vi.stubGlobal('createImageBitmap', async () => ({ width: 32, height: 32, close() {} }));
+});
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 const file = () => new File(['portrait bytes'], 'portrait.webp', { type: 'image/webp' });
