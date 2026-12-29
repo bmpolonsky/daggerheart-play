@@ -1,7 +1,6 @@
 /** @jsxImportSource preact */
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Adversary } from "@combat/lib/api";
-import { REMOTE_BASE_URL } from "@combat/lib/constants";
 import { formatDamageRoll } from "@combat/lib/utils";
 import {
   IconClose,
@@ -17,6 +16,7 @@ import { useAssetUrl } from "../../../../ui/components/common/useAssetUrl";
 import { Button } from "../../../../ui/components/common/Button";
 import { IconButton } from "../../../../ui/components/common/IconButton";
 import { rangeLabel } from "../../../../domain/rules/constants";
+import { RichText } from "../../../../ui/components/common/RichText";
 
 interface AdversaryDetailsModalProps {
   adversary: Adversary;
@@ -24,23 +24,6 @@ interface AdversaryDetailsModalProps {
   onAdd: () => void;
   onEdit?: () => void;
   onDuplicate: () => void;
-}
-
-function renderLegacyMarkdown(text: string) {
-  if (!text) return "";
-
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/\*\*(.*?)\*\*/g, '<strong class="font-bold text-white">$1</strong>')
-    .replace(/\*([^*]+)\*/g, '<em class="italic text-slate-300">$1</em>')
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, label, url) => {
-      const fullUrl = url.startsWith("http") ? url : `${REMOTE_BASE_URL}${url}`;
-      return `<a href="${fullUrl}" target="_blank" rel="noopener noreferrer" class="text-dagger-gold hover:underline decoration-dagger-gold/50 cursor-pointer transition-colors">${label}</a>`;
-    })
-    .replace(/^- (.*)$/gm, '<li class="ml-4 list-disc marker:text-dagger-gold">$1</li>')
-    .replace(/\n/g, "<br />");
 }
 
 function shortDamageTypeLabel(value: string) {
@@ -157,9 +140,7 @@ export function AdversaryDetailsModal({
           <div className="grid grid-cols-[minmax(0,1fr)_11rem] gap-4 md:grid-cols-[minmax(0,1fr)_13rem]">
             <div className="min-w-0">
               <div className="text-[0.88rem] italic leading-[1.55] text-slate-300 drop-shadow-xs">
-                <span
-                  dangerouslySetInnerHTML={{ __html: renderLegacyMarkdown(adversary.summary) }}
-                />
+                <RichText text={adversary.summary} />
               </div>
 
               <div className="mt-4 space-y-1.5">
@@ -268,10 +249,9 @@ export function AdversaryDetailsModal({
                   className="border-b border-slate-700/50 pb-3 last:border-b-0 last:pb-0"
                 >
                   <h4 className="mb-1 text-[0.9rem] font-bold text-white">{feature.name}</h4>
-                  <div
-                    className="text-[0.88rem] leading-[1.6] text-slate-300"
-                    dangerouslySetInnerHTML={{ __html: renderLegacyMarkdown(feature.text) }}
-                  />
+                  <div className="text-[0.88rem] leading-[1.6] text-slate-300">
+                    <RichText text={feature.text} />
+                  </div>
                 </div>
               ))}
             </div>
