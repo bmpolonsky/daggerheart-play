@@ -36,7 +36,12 @@ export class AssetService {
         .catch(() => original);
       if (!isCurrent()) throw new Error('Мир изменился.');
     }
-    const optimized = await optimizeImageForStorage(file, file.name, options.imageOptimization);
+    const imageOptimization = options.imageOptimization ?? (
+      /^image\/(?:jpeg|png|webp)$/i.test(file.type)
+        ? { maxDimension: 3072, maxBytes: 3 * 1024 * 1024, resizeWebp: true, reencodeWebp: true }
+        : undefined
+    );
+    const optimized = await optimizeImageForStorage(file, file.name, imageOptimization);
     // Safari/WebKit may reject a File instance when Dexie sends it through
     // IndexedDB's structured clone. Persist a plain Blob for every asset while
     // keeping the original name in MapAsset metadata.

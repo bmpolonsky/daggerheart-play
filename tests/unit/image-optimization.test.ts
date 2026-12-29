@@ -101,3 +101,37 @@ test('portrait budget retries downscaling and never returns an oversize original
   await assert.rejects(optimizeImageForStorage(source, 'heavy.webp', options), /Portrait compression failed/);
   assert.deepEqual(sizes.slice(4), [1024, 1024, 1024, 768, 512]);
 });
+
+test('fresh WebP imports attempt normalization and do not grow a compact file', async () => {
+  const bitmap = { width: 1024, height: 1024, close: vi.fn() };
+  let encodedSize = 500;
+  const encode = vi.fn((cb: (blob: Blob) => void) =>
+    cb(new Blob([new Uint8Array(encodedSize)], { type: 'image/webp' })));
+  vi.stubGlobal('createImageBitmap', async () => bitmap);
+  vi.stubGlobal('document', { createElement: () => ({
+    getContext: () => ({ drawImage() {} }), toBlob: encode
+  }) });
+  const source = new Blob([new Uint8Array(1000)], { type: 'image/webp' });
+  const opts = { maxDimension: 3072, maxBytes: 3 * 1024 * 1024, resizeWebp: true, reencodeWebp: true };
+  assert.equal((await optimizeImageForStorage(source, 'new.webp', opts)).blob.size, 500);
+  encodedSize = 1200;
+  assert.equal((await optimizeImageForStorage(source, 'new.webp', opts)).blob, source);
+  assert.equal(encode.mock.calls.length, 2);
+  assert.equal((await optimizeImageForStorage(source, 'received.webp')).blob, source);
+  assert.equal(encode.mock.calls.length, 2);
+});
+
+test('fresh animated WebP is not silently flattened into a still image', async () => {
+  const header = new Uint8Array(21);
+  header.set(new TextEncoder().encode('RIFF'), 0);
+  header.set(new TextEncoder().encode('WEBPVP8X'), 8);
+  header[20] = 2;
+  const source = new Blob([header], { type: 'image/webp' });
+  const decode = vi.fn();
+  vi.stubGlobal('createImageBitmap', decode);
+  vi.stubGlobal('document', {});
+  const options = { resizeWebp: true, reencodeWebp: true };
+  assert.equal((await optimizeImageForStorage(source, 'animated.webp', options)).blob, source);
+  await assert.rejects(optimizeImageForStorage(source, 'animated.webp', { ...options, maxBytes: 10 }));
+  assert.equal(decode.mock.calls.length, 0);
+});
