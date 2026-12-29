@@ -261,3 +261,30 @@ test('connected people merge call state and hands independently from scene actor
   queueService.removeRequester('peer-tala');
   assert.deepEqual(queueService.queue$.get(), []);
 });
+
+test('connected player rows keep the order of accepted activation requests, not alphabetical order or client clocks', () => {
+  resetAllStores();
+  const queueService = new PlayerActivationQueueService();
+  const heroes = ['Аня', 'Борис', 'Яна', 'Вера'].map(name => characterService.createCharacter({ name }));
+  const presence = Object.fromEntries(heroes.map((hero, i) => [hero.id, {
+    peerId: `peer-${i}`, requesterId: `seat-${i}`, actorId: hero.id,
+    actorName: hero.name, playerName: hero.name, connected: true, updatedAt: '2026-08-09T00:00:00.000Z'
+  }]));
+  const raise = (i: number, requestedAt: string) => queueService.receiveRemote({ type: 'raise', request: {
+    id: `hand-${i}-${requestedAt}`, requesterId: `seat-${i}`, actorId: heroes[i].id,
+    actorName: heroes[i].name, requestedAt
+  } });
+  const names = () => buildConnectedPlayerRows(charactersStore.get(), presence, queueService.queue$.get()).map(row => row.playerName);
+  // Device clocks can disagree; use the authority's accepted queue order.
+  raise(2, '2026-08-09T00:05:00.000Z');
+  raise(0, '2026-08-09T00:00:00.000Z');
+  raise(1, '2026-08-09T00:00:00.000Z');
+  assert.deepEqual(names(), ['Яна', 'Аня', 'Борис', 'Вера']);
+
+  raise(2, '2026-08-09T00:07:00.000Z');
+  assert.deepEqual(names(), ['Яна', 'Аня', 'Борис', 'Вера']);
+  queueService.clear({ requesterId: 'seat-2', actorId: heroes[2].id });
+  assert.deepEqual(names(), ['Аня', 'Борис', 'Вера', 'Яна']);
+  raise(2, '2026-08-09T00:08:00.000Z');
+  assert.deepEqual(names(), ['Аня', 'Борис', 'Яна', 'Вера']);
+});

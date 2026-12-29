@@ -104,6 +104,8 @@ export function buildConnectedPlayerRows(
   presence: Record<string, PlayerPresence>,
   queue: PlayerActivationQueueItem[]
 ): ConnectedPlayerRow[] {
+  const queuePosition = new Map(queue.map((request, index) => [request.id, index]));
+  const rank = (row: ConnectedPlayerRow) => queuePosition.get(row.activationRequest?.id ?? '') ?? queue.length;
   return Object.values(presence)
     .filter((player) => player.connected)
     .map((player) => {
@@ -120,7 +122,7 @@ export function buildConnectedPlayerRows(
         ))
       };
     })
-    .sort((left, right) => Number(Boolean(right.activationRequest)) - Number(Boolean(left.activationRequest)) || left.playerName.localeCompare(right.playerName, 'ru'));
+    .sort((left, right) => rank(left) - rank(right) || left.playerName.localeCompare(right.playerName, 'ru'));
 }
 
 export function groupSceneRosterActors(actors: PlayerRosterActor[]): SceneActorGroups {
