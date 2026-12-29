@@ -678,3 +678,24 @@ test('table token identifies the assigned player instead of repeating the charac
     assert.equal(buildPlayerTokens(tokens, characters, encounter, role)[0].subtitle, 'Previous player');
   }
 });
+
+test('roll feed exposes the actor and assigned player even away from the live scene', () => {
+  resetAllStores();
+  const hero = characterService.createCharacter({ name: 'Вейл', playerName: 'Старое имя' });
+  const seat = createLocalParticipant({ role: 'player', name: 'Саша', actorIds: [hero.id], connected: true });
+  const manual = { type: 'manual' as const, createdAt: '2026-12-29T00:00:00Z', title: 'Проверка', text: '1d6 = 4',
+    formula: '1d6', actorId: hero.id, actorName: hero.name,
+    terms: [{ sign: 1 as const, count: 1, sides: 6, rolls: [4], subtotal: 4 }], total: 4,
+    visibility: 'public' as const, publication: 'public' as const };
+  for (const role of ['gm','player'] as const) {
+    const model = buildPlayerViewModel({
+      game: createGameState(), characters: charactersStore.get(), encounter: encounterService.encounter$.get(),
+      liveScene: createTableScene(), assets: {}, assetUrls: {}, participants: { [seat.id]: seat }, role,
+      rollLog: [{ ...manual, id: 'hero-roll' }, { ...manual, id: 'gm-roll', actorId: undefined, actorName: 'Мастер' }]
+    });
+    assert.equal(model.activity[0].roll?.actorName, 'Вейл');
+    assert.equal(model.activity[0].playerName, 'Саша');
+    assert.equal(model.activity[1].roll?.actorName, 'Мастер');
+    assert.equal(model.activity[1].playerName, undefined);
+  }
+});

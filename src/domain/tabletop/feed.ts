@@ -82,6 +82,7 @@ export interface TableFeedItem {
   kind: TableFeedItemKind;
   createdAt: string;
   authorName: string;
+  playerName?: string;
   kicker: string;
   title: string;
   body: string;

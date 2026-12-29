@@ -26,9 +26,11 @@ export function RollFeedCard({
   const roll = item.roll;
   const canReveal = role === 'gm' && item.publication === 'private' && !waitingForResult;
   const rollDetails = roll ? rollDetailRows(roll) : [];
+  const actorName = roll?.actorName || item.authorName || 'Игра';
+  const header = item.kicker === actorName ? 'Бросок костей' : item.kicker;
   return (
     <>
-      <FeedCardHeader item={item} label={item.kicker}>
+      <FeedCardHeader item={item} label={header}>
         {canReveal && (
           <Button
             className="feed-card-action"
@@ -44,6 +46,10 @@ export function RollFeedCard({
           </Button>
         )}
       </FeedCardHeader>
+      <div className="feed-roll-author">
+        <strong>{actorName}</strong>
+        {item.playerName && <span>{item.playerName}</span>}
+      </div>
       <div className="feed-roll-card">
         {waitingForResult ? <PendingDiceSummary /> : roll?.dice && <DiceSummary dice={roll.dice} />}
         <div className="feed-roll-result">

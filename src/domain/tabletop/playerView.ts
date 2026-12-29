@@ -197,7 +197,7 @@ export function buildPlayerViewModel(input: PlayerViewInput): PlayerViewModel {
   const handout = buildPresentedHandoutOverlay(input.game);
   const role = input.role ?? 'player';
   const actorId = selectedCharacter?.id ?? input.playerCharacterId ?? null;
-  const activity = buildPlayerActivity(input.feed ?? createFeedEntriesFromRollLog(input.rollLog), handout, role, actorId);
+  const activity = buildPlayerActivity(input.feed ?? createFeedEntriesFromRollLog(input.rollLog), handout, role, actorId, input.characters.entities, input.participants);
   const latestRoll = latestVisibleRollLogEntry(input.rollLog, { role, actorId });
   return {
     gameName: input.game.name,
@@ -226,11 +226,17 @@ export function buildPlayerViewModel(input: PlayerViewInput): PlayerViewModel {
   };
 }
 
-function buildPlayerActivity(feed: FeedEntry[], handout: PresentedHandoutOverlay | null, role: 'player' | 'gm', actorId: string | null): TableFeedItem[] {
+function buildPlayerActivity(feed: FeedEntry[], handout: PresentedHandoutOverlay | null, role: 'player' | 'gm', actorId: string | null,
+  characters: Record<string, Character>, participants: Record<string, TableParticipant> = {}): TableFeedItem[] {
   const hasPresentedHandoutFeed = handout
     ? feed.some((entry) => entry.type === 'handout' && entry.handout.id === handout.id && canViewFeedEntry(entry, { role, actorId }))
     : false;
-  const items = buildTableFeedFromEntries({ feed, role, actorId });
+  const items = buildTableFeedFromEntries({ feed, role, actorId }).map(item => {
+    const character = item.roll?.actorId ? characters[item.roll.actorId] : undefined;
+    if (!character) return item;
+    const playerName = characterPlayerName(character, participants);
+    return playerName && playerName !== item.authorName ? { ...item, playerName } : item;
+  });
   if (!handout || hasPresentedHandoutFeed) return items;
   return [
     buildHandoutFeedItem({
@@ -303,6 +309,11 @@ export function buildPlayerRollSummary(entry: RollLogEntry | undefined): PlayerV
   };
 }
 
+function characterPlayerName(character: Character, participants: Record<string, TableParticipant>): string {
+  const assigned = Object.values(participants).filter(seat => seat.role === 'player' && seat.actorIds.includes(character.id));
+  return (assigned.find(seat => seat.connected) ?? assigned[0])?.name?.trim() || character.playerName?.trim() || '';
+}
+
 export function buildPlayerTokens(tokens: TokenState[], characters: Record<string, Character>, encounter: EncounterState, role: 'player' | 'gm', participants: Record<string, TableParticipant> = {}): PlayerViewToken[] {
   const visibleTokens: PlayerViewToken[] = [];
   tokens.forEach((token) => {
@@ -311,8 +322,7 @@ export function buildPlayerTokens(tokens: TokenState[], characters: Record<strin
       const character = characters[token.actor.id];
       if (!character) return;
       const conditions = statusConditions(character.conditions);
-      const assigned = Object.values(participants).filter(seat => seat.role === 'player' && seat.actorIds.includes(character.id));
-      const playerName = (assigned.find(seat => seat.connected) ?? assigned[0])?.name?.trim() || character.playerName?.trim() || '';
+      const playerName = characterPlayerName(character, participants);
       visibleTokens.push({
         id: token.id,
         actorId: character.id,

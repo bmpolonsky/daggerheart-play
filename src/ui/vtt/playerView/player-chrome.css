@@ -724,6 +724,20 @@
   overflow-wrap: anywhere;
 }
 
+.feed-roll-author {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 8px;
+  font-size: .85rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.feed-roll-author > span {
+  color: var(--dh-text-muted, #a9adb5);
+  font-size: .75rem;
+}
+
 .feed-roll-card {
   display: grid;
   gap: 9px;
