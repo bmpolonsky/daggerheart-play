@@ -54,6 +54,14 @@ jobs:
       - name: Unit tests
         run: npm run test:unit
 
+      # A narrowly scoped real local relay gate: do not publish a build that
+      # cannot start/recover a game or transfer a scene asset to a player.
+      - name: Install Chromium for required multiplayer smoke
+        run: npx playwright install --with-deps chromium
+
+      - name: Required Roomstep multiplayer smoke
+        run: node scripts/roomstep-qa.mjs --project=chromium roomstep-recovery.spec.ts roomstep-handout-import.spec.ts roomstep-media-preload.spec.ts
+
   e2e:
     name: E2E tests
     # Keep broad browser journeys visible, but a browser-engine flake must not
@@ -130,8 +138,8 @@ jobs:
   deploy-pages:
     name: Deploy verified build to GitHub Pages
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || contains(github.event.head_commit.message, '[deploy-pages]'))
-    # E2E is deliberately advisory: it exercises valuable long journeys, but
-    # the deployed artifact is gated by deterministic static and unit checks.
+    # Long browser journeys remain advisory; the required local Roomstep
+    # smoke is part of typecheck-and-unit and blocks an unsafe deployment.
     needs: [typecheck-and-unit]
     permissions:
       contents: read
