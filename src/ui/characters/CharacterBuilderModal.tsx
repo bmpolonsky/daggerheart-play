@@ -80,15 +80,24 @@ export function CharacterBuilderModal({
   const builder = useCharacterBuilder({ draftKey, content, classes, equipment, includePlaytest, initialStep });
   const { step, steps, fields, options, result: builderResult, selections, handlers } = builder;
   useLayoutEffect(() => reflectCreationStep(draftKey, step), [draftKey, step]);
+  // The parent router re-renders during event dispatch. Keep the listener
+  // mounted across renders so it still receives the same navigation event.
+  const stepNavigation = useRef({ step, goToStep: handlers.goToStep });
+  stepNavigation.current = { step, goToStep: handlers.goToStep };
   useLayoutEffect(() => {
     // Editing only the hash can move between steps without remounting us.
     const followStep = () => {
       const route = currentHeroCreation();
-      if (route?.step && route.parent === initialRoute?.parent && route.step !== step) handlers.goToStep(route.step);
+      const current = stepNavigation.current;
+      if (route?.step && route.parent === initialRoute?.parent && route.step !== current.step) current.goToStep(route.step);
     };
+    window.addEventListener('popstate', followStep);
     window.addEventListener('hashchange', followStep);
-    return () => window.removeEventListener('hashchange', followStep);
-  }, [handlers, initialRoute, step]);
+    return () => {
+      window.removeEventListener('popstate', followStep);
+      window.removeEventListener('hashchange', followStep);
+    };
+  }, [initialRoute]);
   const selectedAncestry = selections.ancestry;
   const selectedCommunity = selections.community;
   const selectedSubclass = selections.subclass;
