@@ -11,7 +11,7 @@ test.beforeEach(async ({ page, baseURL }) => {
   await page.route('**/*', route => new URL(route.request().url()).origin === new URL(baseURL!).origin ? route.continue() : route.abort());
 });
 
-test('committed game survives renderer loss and pending edits do not create a second journal', async ({ page, context, browserName }) => {
+test('committed game survives renderer loss and pending edits do not create a second journal', async ({ page, context, browser, browserName }) => {
   test.skip(browserName !== 'chromium');
   test.setTimeout(60_000);
   await openGmGame(page);
@@ -25,16 +25,20 @@ test('committed game survives renderer loss and pending edits do not create a se
   }));
   await button(page, 'Страх 7 из 12').click();
   expect(await drafts(page)).toEqual([]);
-  const session = await context.newCDPSession(page);
-  // A busy CI runner can delay the renderer crash notification. Still
-  // require an actual crash; the CDP command itself may reject on target loss.
-  const crash = page.waitForEvent('crash', { timeout: 30_000 });
-  let commandFailure: unknown;
-  void session.send('Page.crash').catch(error => { commandFailure = error; });
-  try { await crash; } catch (error) {
-    console.error('Page.crash did not emit a crash event.', commandFailure);
-    throw error;
-  }
+  // Page.crash stalls in the Linux CI browser even with tracing off.
+  // Kill only renderers of this isolated Playwright browser instead; the
+  // browser process and its IndexedDB storage remain alive. Never use an
+  // externally connected browser or a browser with other test pages.
+  expect(browser.contexts()).toEqual([context]);
+  expect(context.pages()).toEqual([page]);
+  const browserSession = await browser.newBrowserCDPSession();
+  const { processInfo } = await browserSession.send('SystemInfo.getProcessInfo');
+  const renderers = processInfo.filter(process => process.type === 'renderer');
+  expect(renderers.length).toBeGreaterThan(0);
+  const crashed = page.waitForEvent('crash', { timeout: 30_000 });
+  for (const renderer of renderers) process.kill(renderer.id, 'SIGKILL');
+  await crashed;
+  await browserSession.detach();
   const next = await context.newPage();
   await openGmGame(next);
   expect((await stored(next)).game.fear).toBe(4);
