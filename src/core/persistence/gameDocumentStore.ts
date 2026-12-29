@@ -35,6 +35,7 @@ export interface StoredGameSummary {
 }
 
 export interface StoredWorldSummary {
+  sourceId?: string;
   id: string;
   name: string;
   updatedAt: string | null;
@@ -80,6 +81,7 @@ export interface WorldLibraryDocument {
 }
 
 export interface StoredWorld {
+  backupSource?: import('../../domain/game/worldComparison').BackupSource;
   id: string;
   name: string;
   createdAt: string;
@@ -178,7 +180,7 @@ export class BrowserGameDocumentStore implements GameDocumentStore {
   constructor(private readonly store: KeyValueDocumentStore, private readonly indexedDb: IDBFactory | undefined) {}
 
   async load(): Promise<GameDocument | null> {
-    const library = await this.loadLibrary();
+    const library = await this.loadLibrary(true);
     const document = activeDocument(library);
     if (document) this.loadedContexts.set(document, activeGameContextKey(library));
     return document;
@@ -274,7 +276,7 @@ export class BrowserGameDocumentStore implements GameDocumentStore {
           active: active && record.id === world.activeGameId
         }] : [];
       });
-      return [{ id, name: world.name, updatedAt: world.updatedAt || null, gameCount: games.length, active, games }];
+      return [{ id, ...(typeof world.backupSource?.world === 'string' && { sourceId: world.backupSource.world }), name: world.name, updatedAt: world.updatedAt || null, gameCount: games.length, active, games }];
     });
   }
 
@@ -375,9 +377,9 @@ export class BrowserGameDocumentStore implements GameDocumentStore {
     });
   }
 
-  private async loadLibrary(): Promise<WorldLibraryDocument> {
+  private async loadLibrary(requireReadable = false): Promise<WorldLibraryDocument> {
     const stored = await this.store.get<unknown>(GAME_DOCUMENT_STORAGE.key);
-    if (stored) {
+    if (stored != null) {
       try {
         let library = libraryFromStored(stored);
         if (!isWorldLibraryDocument(stored)) {
@@ -385,7 +387,9 @@ export class BrowserGameDocumentStore implements GameDocumentStore {
           await this.saveLibrary(library);
         }
         return library;
-      } catch {
+      } catch (error) {
+        // A damaged library is never a valid starting point for a write.
+        if (requireReadable) throw error;
         return emptyLibrary();
       }
     }
@@ -410,7 +414,7 @@ export class BrowserGameDocumentStore implements GameDocumentStore {
 
   private async mutateLibrary<T>(mutate: (library: WorldLibraryDocument) => { library: WorldLibraryDocument | null; result: T }): Promise<T> {
     return await withWorldLibraryLock(async () => {
-      const mutation = mutate(await this.loadLibrary());
+      const mutation = mutate(await this.loadLibrary(true));
       if (mutation.library) await this.saveLibrary(mutation.library);
       return mutation.result;
     });

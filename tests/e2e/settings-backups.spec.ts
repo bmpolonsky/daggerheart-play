@@ -30,7 +30,17 @@ test('world archives work without sign-in from the lobby and the table', async (
   const chooser = page.waitForEvent('filechooser');
   await button('Из файла').click();
   await (await chooser).setFiles({ name: 'test.dhworld', mimeType: 'application/zip', buffer });
+  await expect(page.getByText('Содержимое совпадает')).toBeVisible();
+  await button('Открыть отдельным миром').click();
   await expect(page.getByText('Мир импортирован: test.dhworld')).toBeVisible();
+  const again = page.waitForEvent('filechooser');
+  await button('Из файла').click();
+  await (await again).setFiles({ name: 'test.dhworld', mimeType: 'application/zip', buffer });
+  const versions = page.getByRole('combobox', { name: 'Сравнить с миром' });
+  await expect(versions.locator('option')).toHaveCount(2);
+  await versions.selectOption({ index: 0 });
+  await expect(page.getByText(/Сравниваем с импортированной копией/)).toBeVisible();
+  await expect(page.getByText('Содержимое совпадает')).toBeVisible();
 });
 
 test('rename a world and a game without switching to the inactive world', async ({ page }) => {

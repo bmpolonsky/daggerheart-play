@@ -63,7 +63,7 @@ test('saved handle, verified rotation, foreign and externally changed files, dis
       await w.close();
     }
   }, three[0]);
-  await versions(page).last().getByRole('button', { name: 'Восстановить' }).click();
+  await versions(page).last().getByRole('button', { name: 'Сравнить' }).click();
   await expect(page.getByText(/Копия была изменена/)).toBeVisible();
   await control(page, 'Создать копию сейчас').click();
   await expect(control(page, 'Создать копию сейчас')).toBeEnabled();
@@ -72,7 +72,9 @@ test('saved handle, verified rotation, foreign and externally changed files, dis
   expect(after).toHaveLength(5);
   expect(after).toContain(three[0]);
   expect(after).toContain('other.dhworld');
-  await versions(page).first().getByRole('button', { name: 'Восстановить' }).click();
+  await versions(page).first().getByRole('button', { name: 'Сравнить' }).click();
+  await expect(page.getByText('Содержимое совпадает')).toBeVisible();
+  await control(page, 'Открыть отдельным миром').click();
   await expect(page.getByText(/Копия восстановлена как отдельный мир/)).toBeVisible();
   const worlds = page.getByRole('combobox', { name: 'Мир для копирования' });
   await expect(worlds.locator('option')).toHaveCount(2);
@@ -112,6 +114,7 @@ test('15 minute clock checks persisted changes only, including a world rename', 
   const event = page.waitForEvent('filechooser');
   await control(page, 'Из файла').click();
   await (await event).setFiles({ name: updated, mimeType: 'application/zip', buffer: Buffer.from(archive) });
+  await control(page, 'Открыть отдельным миром').click();
   await expect(page.getByText(/Мир импортирован/)).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Мир для копирования' }).locator('option')).toHaveCount(2);
   await expect(control(page, 'Выбрать папку')).toBeVisible();

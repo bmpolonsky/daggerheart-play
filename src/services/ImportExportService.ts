@@ -1,3 +1,5 @@
+import { sceneResourceIssues } from '../domain/game/sceneResources';
+import { forkSource } from '../domain/game/worldComparison';
 import { readBardLibrary } from '../domain/audio/bardLibrary';
 import { recordTechnicalEvent } from '../core/observability/technicalJournal';
 import { loadBrowserCustomContent, readBrowserCustomContent } from '../core/persistence/browserProjectContent';
@@ -148,6 +150,15 @@ export class ImportExportService {
     await loadBrowserCustomContent();
     await this.assetService?.normalizeEmbeddedSceneAssets();
     await this.assetService?.optimizeStoredImages();
+    return this.snapshotGameBundle();
+  }
+
+  // Export the live game without attempting a write to a conflicted world.
+  async downloadPendingGame(): Promise<void> {
+    downloadBlob(await this.snapshotGameBundle(), 'play-unsaved.dhgame');
+  }
+
+  private async snapshotGameBundle(): Promise<Blob> {
     const document = this.buildGameDocument();
     const jsonEntries: ZipFileEntry[] = Object.entries(document.files).map(([path, value]) => ({
       path,
@@ -283,9 +294,11 @@ export class ImportExportService {
   async verifyWorldBundle(file: Blob, worldId: string): Promise<void> {
     const document = checkedWorld(await readZipEntries(file));
     if (!document || document.world.id !== worldId) throw new Error('Не удалось проверить копию мира.');
+    const issues = sceneResourceIssues(document.world);
+    if (issues.length) throw new Error(issues.join(' '));
   }
 
-  private async readWorldDocumentFromFile(file: Blob): Promise<{ ok: true; document: WorldArchiveDocument; entries: ZipEntry[] } | { ok: false; message: string; invalidArchive?: boolean }> {
+  async readWorldDocumentFromFile(file: Blob): Promise<{ ok: true; document: WorldArchiveDocument; entries: ZipEntry[] } | { ok: false; message: string; invalidArchive?: boolean }> {
     const prefix = new Uint8Array(await file.slice(0, 2).arrayBuffer());
     const zip = prefix[0] === 0x50 && prefix[1] === 0x4b;
     if (!zip && looksLikeJsonFile(file)) {
@@ -399,6 +412,7 @@ function forkWorldForImport(document: WorldArchiveDocument): { document: WorldAr
       ...document,
       world: {
         ...document.world,
+        backupSource: forkSource(document.world, gameIds, ids),
         id: createId('world'),
         shared: { ...document.world.shared, customContent: remapAssetReferences(document.world.shared.customContent, ids), assets },
         activeGameId: document.world.activeGameId ? gameIds[document.world.activeGameId] : null,
@@ -497,7 +511,15 @@ function gameDocumentFromZipEntries(entries: ZipEntry[]): GameDocument | null {
 
 function checkedWorld(entries: ZipEntry[]): WorldArchiveDocument | null {
   const document = worldDocumentFromZipEntries(entries);
-  if (document) assertCompleteAssetImport(Object.values(document.world.shared.assets), entries, {});
+  if (document) {
+    const paths = new Set(entries.filter(e => e.bytes.byteLength).map(e => e.path));
+    const missing = Object.values(document.world.shared.assets)
+      .filter(a => a.storage === 'indexeddb' && !paths.has(assetResourcePath(a)));
+    if (missing.length) {
+      const issues = sceneResourceIssues(document.world, new Set(missing.map(a => a.id)));
+      throw new Error(issues.join(' ') || 'В архиве отсутствуют файлы: ' + missing.map(a => a.name).join(', '));
+    }
+  }
   return document;
 }
 

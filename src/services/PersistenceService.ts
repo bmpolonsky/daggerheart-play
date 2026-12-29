@@ -56,7 +56,8 @@ export class PersistenceService {
 
   private recoveryDraftsStore = new Store<RecoveryDraft[]>([]);
   readonly recoveryDrafts$ = this.recoveryDraftsStore.toStream();
-  private recoveryErrorToastId: string | null = null;
+  private saveError = new Store('');
+  readonly saveError$ = this.saveError.toStream();
   private recoveryOperations = new Map<string, Promise<boolean>>();
   private started = false;
   private remotePlayer = false;
@@ -76,6 +77,7 @@ export class PersistenceService {
   private persistQueuePromise: Promise<void> | null = null;
   private changeRevision = 0;
   private persistedRevision = 0;
+  private hydrationError: Error | null = null;
   private persistError: Error | null = null;
   private errorToastId: string | null = null;
   private guardPendingPersist = (event: BeforeUnloadEvent) => {
@@ -122,17 +124,18 @@ export class PersistenceService {
       return;
     }
     this.clearLocalStorageSnapshots();
-    this.recovery?.start();
     this.readyPromise = this.hydrateFromIndexedDb().then(() => {
-      this.subscribeDocumentChanges();
-      void this.refreshStoredWorlds();
+      if (!this.hydrationError) {
+        this.subscribeDocumentChanges();
+        void this.refreshStoredWorlds().catch(error => this.setPersistError(error));
+      }
       this.unsubscribeCallbacks = [
-        ...subscribeToSyncedGameStores(key => this.schedulePersist(key)),
+        ...subscribeToSyncedGameStores(() => this.schedulePersist()),
         subscribeCustomContentChanges('all', () => this.schedulePersist())
       ];
       window.addEventListener('pagehide', this.flushScheduledPersistOnHide);
+      if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.flushWhenHidden);
       window.addEventListener('beforeunload', this.guardPendingPersist);
-      void this.refreshRecoveryDrafts();
     });
   }
 
@@ -146,9 +149,9 @@ export class PersistenceService {
     if (typeof window !== 'undefined') {
       this.flushScheduledPersist();
       window.removeEventListener('pagehide', this.flushScheduledPersistOnHide);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.flushWhenHidden);
       window.removeEventListener('beforeunload', this.guardPendingPersist);
     }
-    this.recovery?.stop();
     this.started = false;
   }
 
@@ -171,6 +174,7 @@ export class PersistenceService {
     ) !== current);
   }
 
+  private flushWhenHidden = () => { if (document.hidden) this.flushScheduledPersist(); };
   private flushScheduledPersistOnHide = () => this.flushScheduledPersist();
 
   // A pristine GM table has no IndexedDB record yet. Anchor its generated ID
@@ -180,6 +184,7 @@ export class PersistenceService {
   }
 
   persistNow(): void {
+    if (this.hydrationError) return;
     if (typeof window === 'undefined') {
       return;
     }
@@ -188,13 +193,11 @@ export class PersistenceService {
     }
     const snapshot = snapshotPersistedState();
     if (!this.started) this.changeRevision += 1;
-    // Hydration/no-op persistence is not an unsaved user edit. In particular,
-    // a startup write waiting behind a lock must not create a revision-0 offer.
-    if (this.hasUnsavedChanges()) this.captureRecovery();
     void this.queuePersist(snapshot);
   }
 
   resetEverything(): void {
+    if (this.hydrationError) return;
     if (this.remotePlayer) return;
     this.isApplyingStoredDocument = true;
     try { resetAllStores(); } finally { this.isApplyingStoredDocument = false; }
@@ -203,7 +206,6 @@ export class PersistenceService {
     this.queuedPersistSnapshot = null;
     this.persistedRevision = this.changeRevision;
     this.clearPersistError();
-    try { this.recovery?.clearOwn(); } catch { /* Primary reset still works. */ }
     if (typeof window !== 'undefined') {
       this.clearLocalStorageSnapshots();
     }
@@ -521,13 +523,8 @@ export class PersistenceService {
       if (!drafts.length) { this.recoveryDraftsStore.set([]); return; }
       const matches = await this.savedRecoveryDrafts(drafts);
       if (this.remotePlayer) return;
-      const pending = drafts.filter(draft => {
-        if (!matches.has(draft)) return true;
-        // A crash can occur after the transaction commits but before cleanup.
-        // These exact game contents already exist durably; do not offer a stale duplicate.
-        this.recovery?.removeUnchanged(draft);
-        return false;
-      });
+      // Older clients can still own or update their records. Never delete one.
+      const pending = drafts.filter(draft => !matches.has(draft));
       this.recoveryDraftsStore.set(pending);
     }
     catch { /* IndexedDB remains authoritative if recovery storage is blocked. */ }
@@ -581,7 +578,6 @@ export class PersistenceService {
       const restoredId = recoveryGameId(draft);
       const existing = (await this.savedRecoveryDrafts([draft])).get(draft);
       if (existing !== undefined) {
-        try { this.recovery?.removeUnchanged(draft); } catch { /* Recheck durable contents on next startup. */ }
         this.recoveryDraftsStore.update(drafts => drafts.filter(item => item.id !== id));
         await this.refreshRecoveryDrafts();
         toastService.show(existing ? `Эта копия уже восстановлена в отдельном мире «${existing}».` : 'Эти изменения уже сохранены.', 'info', 8000);
@@ -604,7 +600,6 @@ export class PersistenceService {
         applyBrowserCustomContent(gameDocumentCustomContent(document));
         this.applyStoredDocument(document);
       } finally { this.isApplyingStoredDocument = false; }
-      try { this.recovery?.removeUnchanged(draft); } catch { /* Marker survives interrupted cleanup. */ }
       this.recoveryDraftsStore.update(drafts => drafts.filter(item => item.id !== id));
       await this.refreshRecoveryDrafts();
       await this.refreshStoredWorlds();
@@ -614,17 +609,7 @@ export class PersistenceService {
     });
   }
 
-  private captureRecovery(changed?: keyof PersistedState): void {
-    try {
-      if (!this.recovery) throw new Error('Recovery storage unavailable');
-      this.recovery.writeSnapshot(snapshotPersistedState(), readBrowserCustomContent(), this.changeRevision, changed);
-    } catch {
-      if (this.hasUnsavedChanges() && !this.recoveryErrorToastId) this.recoveryErrorToastId = toastService.show(
-        'Восстановительная копия последней правки недоступна. Не закрывайте вкладку, пока изменения не сохранятся.', 'error', 60_000);
-    }
-  }
-
-  private schedulePersist(changed?: keyof PersistedState): void {
+  private schedulePersist(): void {
     if (this.isApplyingStoredDocument) {
       return;
     }
@@ -635,8 +620,8 @@ export class PersistenceService {
       return;
     }
     this.changeRevision += 1;
-    this.captureRecovery(changed);
-    window.clearTimeout(this.persistTimer);
+    // Bound the wait even during continuous input. Only the newest state is queued.
+    if (this.persistTimer !== undefined) return;
     this.persistTimer = window.setTimeout(() => {
       this.persistTimer = undefined;
       this.persistNow();
@@ -644,6 +629,7 @@ export class PersistenceService {
   }
 
   async flushPersistNow(): Promise<void> {
+    if (this.hydrationError) throw this.hydrationError;
     if (typeof window === 'undefined') {
       return;
     }
@@ -692,6 +678,9 @@ export class PersistenceService {
     } catch (error) {
       recordTechnicalEvent({ area: 'persistence', operation: 'read', phase: 'failed', errorCode: persistenceErrorCode(error), durationMs: Math.max(0, Date.now() - startedAt) });
       reportOperationalError(error, { area: 'persistence', operation: 'hydrate-indexed-db' });
+      // Never autosave an uninitialized workspace over an unreadable world.
+      this.hydrationError = new Error('Не удалось прочитать миры. Запись отключена. Скачайте изменения и перезагрузите страницу.');
+      this.setPersistError(this.hydrationError);
       console.warn('Failed to hydrate Daggerheart state from IndexedDB.', error);
       return false;
     }
@@ -732,11 +721,6 @@ export class PersistenceService {
           this.setSavedContentBaseline(document);
           this.persistedRevision = Math.max(this.persistedRevision, revision);
           this.clearPersistError();
-          // Only the successfully committed revision may clear its own backup.
-          // A newer synchronous edit must survive completion of this older write.
-          try { this.recovery?.clearThrough(revision); } catch { /* Retain a redundant recovery copy. */ }
-          if (this.recoveryErrorToastId) toastService.dismiss(this.recoveryErrorToastId);
-          this.recoveryErrorToastId = null;
           void this.refreshStoredGames();
           void this.refreshStoredWorlds();
         } catch (error) {
@@ -819,12 +803,6 @@ export class PersistenceService {
         this.setPersistError(new Error('Мир изменён в другой вкладке. Ваши изменения ещё не сохранены; оставьте эту вкладку открытой.'));
         return;
       }
-      // A custom-content change is observed in every tab. The first tab to
-      // persist it can satisfy the other tabs' identical pending snapshots.
-      if (document && this.lastObservedContentSignature && this.changeRevision > this.persistedRevision) {
-        try { this.recovery?.clearThrough(this.changeRevision, this.lastObservedContentSignature); }
-        catch { /* A redundant backup is safe if storage is unavailable. */ }
-      }
       this.queuedPersistSnapshot = null;
       this.lastDocumentSignature = signature;
 
@@ -872,13 +850,15 @@ export class PersistenceService {
   private setPersistError(error: Error): void {
     if (this.persistError?.message !== error.message) {
       if (this.errorToastId) toastService.dismiss(this.errorToastId);
-      this.errorToastId = toastService.show(`Изменения не сохранены. ${error.message}`, 'error', 60_000);
+      this.errorToastId = toastService.show(`Изменения не сохранены. ${error.message}`, 'error', 0);
     }
     this.persistError = error;
+    this.saveError.set(error.message);
   }
 
   private clearPersistError(): void {
     this.persistError = null;
+    this.saveError.set('');
     if (this.errorToastId) toastService.dismiss(this.errorToastId);
     this.errorToastId = null;
   }

@@ -1,3 +1,4 @@
+import { fingerprint } from '../domain/game/worldComparison';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { StoredWorldSummary } from '../core/persistence/gameDocumentStore';
 import type { SupabaseSessionConfig } from '../domain/p2p/supabaseSession';
@@ -49,18 +50,40 @@ export class WorldBackupService {
   async save(world: StoredWorldSummary): Promise<void> {
     const userId = await this.userId();
     const archive = await this.importExportService.exportWorldBundle(world.id);
+    await this.upload(world, userId, archive, false);
+  }
+
+  private async upload(world: StoredWorldSummary, userId: string, archive: Blob, replace: boolean) {
     const { error } = await this.storage().upload(this.path(userId, world.id), archive, {
-      upsert: true,
+      upsert: replace,
       contentType: 'application/zip',
       metadata: { worldId: world.id, worldName: world.name, gameCount: world.gameCount }
     });
     if (error) throw this.failure(error, 'save', 'Не удалось сохранить мир на сервере.', world.id, archive.size);
   }
 
-  async restore(worldId: string): Promise<void> {
+  async replaceChecked(world: StoredWorldSummary, reviewed: Blob, prepared: Blob, account: string): Promise<void> {
     const userId = await this.userId();
+    if (userId !== account) throw new Error('Аккаунт изменился.');
+    const latest = await this.downloadFor(userId, world.id);
+    if (await fingerprint(await latest.arrayBuffer()) !== await fingerprint(await reviewed.arrayBuffer())) {
+      throw new Error('Копия в облаке изменилась. Откройте её заново.');
+    }
+    await this.upload(world, userId, prepared, true);
+  }
+
+  async download(worldId: string): Promise<Blob> {
+    return this.downloadFor(await this.userId(), worldId);
+  }
+
+  private async downloadFor(userId: string, worldId: string): Promise<Blob> {
     const { data, error } = await this.storage().download(this.path(userId, worldId));
     if (error || !data) throw this.failure(error, 'download', 'Не удалось скачать мир с сервера.', worldId);
+    return data;
+  }
+
+  async restore(worldId: string): Promise<void> {
+    const data = await this.download(worldId);
     const result = await this.importExportService.importFile(data, { expectedKind: 'world' });
     if (!result.ok) throw new Error(result.message);
   }

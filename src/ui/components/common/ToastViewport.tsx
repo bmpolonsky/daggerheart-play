@@ -30,7 +30,7 @@ export function ToastViewport({ className = '', ...props }: ToastViewportProps) 
   }, [active]);
 
   useEffect(() => {
-    const timers = toasts.map((toast) => window.setTimeout(() => {
+    const timers = toasts.filter(toast => toast.durationMs > 0).map((toast) => window.setTimeout(() => {
       toastService.dismiss(toast.id);
     }, toast.durationMs));
     return () => {

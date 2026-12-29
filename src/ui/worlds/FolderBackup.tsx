@@ -37,7 +37,7 @@ export function FolderBackup({ id, restoring, onRestore }: { id: string; restori
                 <li key={version.name} title={version.name}>
                   <span>{index === 0 ? 'Последняя копия: ' : ''}{formatDateTime(version.saved)} — {Math.ceil(version.size / 1024)} КБ</span>
                   <Button size="xs" variant="ghost" disabled={state.busy || restoring || state.needsPermission}
-                    onClick={() => onRestore(version.name)}>Восстановить</Button>
+                    onClick={() => onRestore(version.name)}>Сравнить</Button>
                 </li>
               ))}
             </ol>

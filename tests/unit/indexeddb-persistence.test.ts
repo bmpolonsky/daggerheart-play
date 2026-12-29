@@ -540,3 +540,30 @@ test('asset usage flushes the first world save before listing worlds', async () 
     Object.defineProperty(globalThis, 'window', { value: originalWindow, configurable: true });
   }
 });
+
+test('failed initialization cannot replace a damaged library or overwrite a recovered store', async () => {
+  const originalWindow = globalThis.window;
+  Object.defineProperty(globalThis, 'window', { value: createFakeWindow(), configurable: true });
+  let writes = 0;
+  let damaged = true;
+  const store = new BrowserGameDocumentStore({
+    get: async <T>() => damaged ? { kind: 'unreadable' } as T : null,
+    put: async () => { writes++; },
+    delete: async () => { writes++; },
+    subscribe: () => () => {}
+  }, undefined);
+  const service = new PersistenceService(store);
+  try {
+    await assert.rejects(store.load());
+    await assert.rejects(store.create(JSON.parse(importExportService.exportGameJson(false))));
+    service.start();
+    await service.whenReady();
+    damaged = false;
+    service.persistNow();
+    await assert.rejects(service.flushPersistNow(), /Запись отключена/);
+    assert.equal(writes, 0);
+  } finally {
+    service.stop();
+    Object.defineProperty(globalThis, 'window', { value: originalWindow, configurable: true });
+  }
+});

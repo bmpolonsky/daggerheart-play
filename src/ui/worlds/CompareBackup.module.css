@@ -1,0 +1,41 @@
+.dialog.dialog {
+  max-height: min(940px, calc(100dvh - 32px));
+  width: min(630px, calc(100vw - 32px));
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  color: var(--dh-text-body);
+}
+.scroll, .footer, .side, .events {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--dh-font-meta);
+}
+.scroll { overflow: auto; padding: 1px 4px; }
+.sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.side, .events { gap: 5px; align-content: start; }
+.side > span { display: flex; align-items: center; gap: 6px; color: var(--dh-primary-bg); }
+.side strong { font-size: var(--dh-font-copy); }
+.dialog p, .dialog small, .events span { margin: 0; color: var(--dh-text-secondary); line-height: 1.4; }
+.stats { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.stats th, .stats td { text-align: right; padding: 5px 9px; overflow-wrap: anywhere; }
+.stats th:first-child { width: 44%; text-align: left; font-weight: 500; }
+.stats thead { font-size: var(--dh-font-caption); color: var(--dh-text-secondary); }
+.stats tr.diff { background: var(--dh-gold-soft); color: var(--dh-gold-400); }
+.stats td { font-weight: 700; }
+.actions { justify-content: flex-end; flex-wrap: wrap; }
+@media(max-width: 520px) {
+  .dialog { padding: 14px; gap: 11px; }
+  .actions > * { flex-grow: 1; }
+  .stats th, .stats td { padding: 5px; }
+}
+.groups { display: grid; gap: 2px; }
+.groups summary { cursor: pointer; padding: 8px 5px; font-weight: 700; }
+.groups summary span { float: right; font-weight: 400; color: var(--dh-text-secondary); }
+.groups details[open] { background: var(--dh-glass-subtle); border-radius: var(--dh-radius-sm); }
+.groups .stats :is(td, th) { text-align: left; width: 50%; }
+.totals { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 10px; padding: 7px 5px; background: var(--dh-gold-soft); color: var(--dh-gold-400); border-radius: var(--dh-radius-sm); }
+@media (max-width: 520px) {
+  .groups summary span { float: none; display: block; font-size: var(--dh-font-caption); margin-left: 14px; }
+  .totals { font-size: var(--dh-font-caption); }
+}

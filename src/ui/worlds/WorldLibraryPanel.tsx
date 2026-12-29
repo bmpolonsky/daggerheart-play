@@ -5,7 +5,10 @@ import type { StoredGameSummary, StoredWorldSummary } from '../../core/persisten
 import { useStream } from '../../core/hooks/useStream';
 import { formatDateTime } from '../../core/utils/date';
 import { readSupabaseSessionConfig } from '../../domain/p2p/supabaseSession';
-import { importExportService, localWorldBackupService, persistenceService, worldBackupService } from '../../services/serviceRegistry';
+import { CompareBackup } from './CompareBackup';
+import { LegacyDrafts } from './LegacyDrafts';
+import type { BackupPreview } from '../../services/BackupComparisonService';
+import { backupComparisonService, importExportService, localWorldBackupService, persistenceService, worldBackupService } from '../../services/serviceRegistry';
 import { supabaseMasterAuth$ } from '../../services/supabaseClient';
 import type { ServerWorldSummary } from '../../services/WorldBackupService';
 import { ActionMenu, Badge, Button, ConfirmDialog, EmptyState, IconButton, ListItem, Notice, SectionHeader, Surface, Toolbar } from '../components/common';
@@ -28,13 +31,15 @@ export function WorldLibraryPanel({ onOpen, backups = false }: { onOpen?: () => 
   const [serverError, setServerError] = useState('');
   const listRequest = useRef(0);
   const [gameImportWorldId, setGameImportWorldId] = useState('');
+  const [preview, setPreview] = useState<BackupPreview | null>(null);
   const [busyId, setBusyId] = useState('');
   const [message, setMessage] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
   const [pendingRename, setPendingRename] = useState<StoredWorldSummary | StoredGameSummary | null>(null);
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
 
-  useEffect(() => { void refreshLocal(); }, []);
+  useEffect(() => { void refreshLocal().catch(error => setMessage({ tone: 'error', text: errorMessage(error) })); }, []);
   useEffect(() => {
+    setPreview(null);
     if (backups && auth.status === 'signedIn') void refreshServer();
     return () => { listRequest.current += 1; };
   }, [backups, auth.status, auth.userId]);
@@ -106,28 +111,54 @@ export function WorldLibraryPanel({ onOpen, backups = false }: { onOpen?: () => 
   });
   const saveToServer = (world: StoredWorldSummary) => run(`backup:${world.id}`, async () => {
     if (!worldBackupService) throw new Error('Серверные копии недоступны.');
+    if (serverWorlds?.some(item => item.id === world.id)) {
+      const file = await worldBackupService.download(world.id);
+      setPreview(await backupComparisonService.preview({ file, expectedId: world.id, source: 'Облако', replace: world, account: auth.userId }));
+      return;
+    }
     await worldBackupService.save(world);
     setMessage({ tone: 'success', text: `Мир «${world.name}» сохранён на сервере.` });
     await refreshServer();
   });
   const restoreVersion = (id: string, name: string) => run('restore-version', async () => {
     const file = await localWorldBackupService.readVersion(id, name);
-    const result = await importExportService.importFile(file, { expectedKind: 'world' });
-    if (!result.ok) throw new Error(result.message);
-    await refreshLocal();
-    setMessage({ tone: 'success', text: 'Копия восстановлена как отдельный мир.' });
+    setPreview(await backupComparisonService.preview({ file, source: 'Папка', expectedId: id }));
   });
   const restoreFromServer = (world: ServerWorldSummary) => run(`restore:${world.id}`, async () => {
     if (!worldBackupService) throw new Error('Серверные копии недоступны.');
-    await worldBackupService.restore(world.id);
-    await refreshLocal();
-    setMessage({ tone: 'success', text: `Мир «${world.name}» скачан на устройство.` });
+    const file = await worldBackupService.download(world.id);
+    setPreview(await backupComparisonService.preview({ file, source: 'Облако', expectedId: world.id, account: auth.userId }));
+  });
+  const applyPreview = (current: BackupPreview) => run('apply-preview', async () => {
+    if (current.source === 'Облако' && current.account !== auth.userId) throw new Error('Аккаунт изменился.');
+    if (current.replace) {
+      if (!worldBackupService || !current.exact) throw new Error('Сначала выберите исходный мир.');
+      if (!current.account) throw new Error('Войдите в аккаунт мастера.');
+      const file = await importExportService.exportWorldBundle(current.replace.id);
+      const prepared = await backupComparisonService.preview({ file, source: 'Файл', expectedId: current.replace.id });
+      if (!prepared.comparison.same || prepared.comparison.backup.fingerprint !== current.comparison.local?.fingerprint) {
+        throw new Error('Мир изменился после сравнения. Сравните версии ещё раз.');
+      }
+      await worldBackupService.replaceChecked(current.replace, current.file, file, current.account);
+      setMessage({ tone: 'success', text: 'Облачная копия обновлена.' });
+      await refreshServer();
+    } else {
+      await backupComparisonService.restore(current);
+      await refreshLocal();
+      setMessage({ tone: 'success', text: current.source === 'Файл' && current.file instanceof File
+        ? 'Мир импортирован: ' + current.file.name : 'Копия восстановлена как отдельный мир.' });
+    }
+    setPreview(null);
   });
   const importFile = async (event: Event, kind: 'world' | 'game') => {
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) return;
     await run(`import-${kind}`, async () => {
+      if (kind === 'world' && backups) {
+        setPreview(await backupComparisonService.preview({ file, source: 'Файл' }));
+        return;
+      }
       if (kind === 'game') {
         const world = worlds.find((item) => item.id === gameImportWorldId);
         if (!world) throw new Error('Мир для импорта не найден.');
@@ -239,6 +270,7 @@ export function WorldLibraryPanel({ onOpen, backups = false }: { onOpen?: () => 
           </div>
         </section>
       )}
+      {backups && <LegacyDrafts />}
       {backups && (
         <BackupOptions worlds={worlds} config={config} signedIn={serverEnabled} busyId={busyId}
           onRestoreVersion={restoreVersion} onDownload={download} onImport={() => worldImportRef.current?.click()} onSave={saveToServer}>
@@ -258,7 +290,7 @@ export function WorldLibraryPanel({ onOpen, backups = false }: { onOpen?: () => 
                     leftAccessory={<CloudDownload size={17} aria-hidden="true" />}
                     rightAccessory={(
                       <Toolbar className={styles.rowActions}>
-                        <Button size="xs" disabled={!!busyId} iconBefore={<CloudDownload size={14} aria-hidden="true" />} onClick={() => void restoreFromServer(world)}>Восстановить</Button>
+                        <Button size="xs" disabled={!!busyId} iconBefore={<CloudDownload size={14} aria-hidden="true" />} onClick={() => void restoreFromServer(world)}>Сравнить</Button>
                         <ActionMenu
                           ariaLabel={`Действия с серверной копией ${world.name}`}
                           items={[{ id: 'delete', label: 'Удалить с сервера', icon: <Trash2 size={14} />, onSelect: () => setPendingDelete({ kind: 'server', item: world }) }]}
@@ -275,9 +307,13 @@ export function WorldLibraryPanel({ onOpen, backups = false }: { onOpen?: () => 
         </BackupOptions>
       )}
 
-      <input ref={worldImportRef} hidden type="file" accept="application/json,application/zip,.json,.zip,.dhworld,.dhgame" onChange={(event) => void importFile(event, 'world')} />
+      <input ref={worldImportRef} hidden type="file" accept={backups ? '.dhworld' : 'application/json,application/zip,.json,.zip,.dhworld,.dhgame'} onChange={(event) => void importFile(event, 'world')} />
       <input ref={gameImportRef} hidden type="file" accept="application/json,application/zip,.json,.zip,.dhgame" onChange={(event) => void importFile(event, 'game')} />
-      {message && <Notice role="status" tone={message.tone}>{message.text}</Notice>}
+      {preview && <CompareBackup preview={preview} busy={!!busyId} cancel={() => { setPreview(null); setMessage(null); }}
+        error={message?.tone === 'error' ? message.text : undefined}
+        select={id => void run('compare', async () => setPreview(await backupComparisonService.preview(preview, id)))}
+        apply={() => void applyPreview(preview)} />}
+      {!preview && message && <Notice role="status" tone={message.tone}>{message.text}</Notice>}
       {pendingRename && (
         <RenameDialog
           key={pendingRename.id}

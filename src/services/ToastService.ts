@@ -40,7 +40,11 @@ class ToastService {
       tone,
       durationMs
     };
-    this.toastStore.update((toasts) => [...toasts, toast].slice(-MAX_VISIBLE_TOASTS));
+    this.toastStore.update(toasts => {
+      const items = [...toasts, toast];
+      const pinned = items.filter(item => item.durationMs === 0);
+      return [...pinned, ...items.filter(item => item.durationMs !== 0).slice(pinned.length - MAX_VISIBLE_TOASTS)];
+    });
     return toast.id;
   }
 

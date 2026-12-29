@@ -1,3 +1,4 @@
+import { BackupComparisonService } from './BackupComparisonService';
 import { LocalPlayerService } from './LocalPlayerService';
 import { playerLobbyPath, localPlayerMode, currentRoutePathname, isCompendiumPath } from '../app/routing';
 import { readWorkspaceRole, shouldResumeActiveSession } from './p2p/P2PSessionPersistence';
@@ -42,6 +43,7 @@ export const bardService = new BardService(assetService);
 export const offlineService = new OfflineService(assetService);
 export const persistenceService = localPlayerMode ? new PersistenceService(null, undefined, null) : new PersistenceService(undefined, assetService);
 export const importExportService = new ImportExportService(assetService, persistenceService);
+export const backupComparisonService = new BackupComparisonService(importExportService, persistenceService, assetService);
 export const gameService = new GameService();
 export const characterService = new CharacterService();
 export const localPlayers = new LocalPlayerService(characterService);

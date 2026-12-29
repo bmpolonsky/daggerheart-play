@@ -33,6 +33,9 @@ test('unsupported browser keeps file export and safe import on mobile', async ({
   await expect(page.getByText(/CRC32/)).toBeVisible();
   await expect(options).toHaveCount(before);
   await restore(data);
+  await expect(page.getByText('Содержимое совпадает')).toBeVisible();
+  await expect(options).toHaveCount(before);
+  await control(page, 'Открыть отдельным миром').click();
   await expect(page.getByText(/Мир импортирован/)).toBeVisible();
   await expect(options).toHaveCount(before + 1);
 });

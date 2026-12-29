@@ -1,3 +1,4 @@
+import { worldContent } from '../domain/game/worldComparison';
 import { Store } from '../core/store/Store';
 import { createKeyValueStore } from '../core/persistence/keyValueStore';
 import type { ImportExportService } from './ImportExportService';
@@ -228,7 +229,7 @@ export class LocalWorldBackupService {
           ? await this.persistence.readCommittedWorld(id)
           : await this.persistence.exportWorldDocument(id);
         if (!snapshot || snapshot.world.id !== id) throw new Error('Missing world');
-        const signature = await digest(new Blob([JSON.stringify(snapshot.world)]));
+        const signature = await digest(new Blob([worldContent(snapshot.world)]));
         if (action === 'auto' && signature === row.signature && row.versions.length && await owned(row.folder, row.versions[0])) {
           await this.db!.put(KEY, [...other, { ...row, checked: now }]);
           return;
