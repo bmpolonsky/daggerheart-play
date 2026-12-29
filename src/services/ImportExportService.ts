@@ -359,18 +359,19 @@ function parseImportPayload(value: unknown): GameDocument | null {
 function forkGameForImport(document: GameDocument, suffix: string): { document: GameDocument; sourcePaths: Record<string, string> } {
   const state = gameDocumentToPersistedState(document);
   const { assets, sourcePaths, ids } = forkAssets(state.sceneTable.assets);
+  const remapped = remapAssetReferences(state, ids);
   const now = new Date().toISOString();
   const game = {
-    ...state.game,
+    ...remapped.game,
     id: createId('game'),
     name: `${state.game.name || 'Без названия'}${suffix}`,
     updatedAt: now
   };
   return {
     document: createGameDocument({
-      ...remapAssetReferences(state, ids),
+      ...remapped,
       game,
-      sceneTable: remapSceneAssets({ ...state.sceneTable, assets }, ids)
+      sceneTable: remapSceneAssets({ ...remapped.sceneTable, assets }, ids)
     }, remapAssetReferences(gameDocumentCustomContent(document), ids)),
     sourcePaths
   };
@@ -382,13 +383,14 @@ function forkWorldForImport(document: WorldArchiveDocument): { document: WorldAr
   const games = Object.fromEntries(document.world.order.map((oldId) => {
     const record = document.world.games[oldId];
     const id = gameIds[oldId];
+    const remapped = remapAssetReferences(record.state, ids);
     return [id, {
       ...record,
       id,
       state: {
-        ...remapAssetReferences(record.state, ids),
-        game: { ...record.state.game, id },
-        sceneTable: remapSceneAssets(record.state.sceneTable, ids)
+        ...remapped,
+        game: { ...remapped.game, id },
+        sceneTable: remapSceneAssets(remapped.sceneTable, ids)
       }
     }];
   }));

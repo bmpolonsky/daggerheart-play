@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { createCharacter, createSceneTableState } from "../../src/domain/rules/factories";
+import { createCharacter, createGameHandout, createSceneTableState } from "../../src/domain/rules/factories";
 import { readZipEntries, writeZip, zipTextEntry } from "../../src/core/archive/zip";
 import { setSceneMusicTrack } from "../../src/domain/audio/sceneAudio";
 import { resetAllStores, sceneTableStore, charactersStore } from "../../src/stores/gameStores";
@@ -132,6 +132,8 @@ test('world bundles contain all games, shared content and binary assets', async 
   };
   await assets.putAssetBlob(asset, new Blob([new Uint8Array([7, 8, 9])], { type: 'image/png' }), { updateSceneTable: false });
   const state = snapshotPersistedState();
+  const handout = createGameHandout({ imageUrl: `asset:${asset.id}`, visibleToPlayers: false });
+  state.game = { ...state.game, handouts: [handout] };
   const character = createCharacter({ id: 'portrait-hero', portraitUrl: `asset:${asset.id}` });
   state.characters = { ...state.characters, entities: { [character.id]: character }, order: [character.id] };
   const { assets: _assets, ...sceneTable } = state.sceneTable;
@@ -190,6 +192,9 @@ test('world bundles contain all games, shared content and binary assets', async 
   assert.notEqual(importedGameIds[0], 'game-1');
   assert.notEqual(importedWorld.games[importedGameIds[0]].state.game.id, state.game.id);
   assert.notEqual(importedAssetId, asset.id);
+  for (const id of importedGameIds) {
+    assert.deepEqual(importedWorld.games[id].state.game.handouts, [{ ...handout, imageUrl: `asset:${importedAssetId}` }]);
+  }
   assert.equal(importedWorld.games[importedGameIds[0]].state.characters.entities['portrait-hero'].portraitUrl, `asset:${importedAssetId}`);
   assert.equal(importedWorld.shared.customContent.ancestries[0]?.image_url, `asset:${importedAssetId}`);
   assert.deepEqual(Array.from(new Uint8Array(await (blobs.get(importedAssetId)?.arrayBuffer() ?? new ArrayBuffer(0)))), [7, 8, 9]);
@@ -267,11 +272,12 @@ test('zip archive helper round-trips utf8 paths and binary payloads', async () =
 });
 
 
-test('game copies remap portrait and undo references and preserve legacy data URLs', async () => {
+test('game copies remap handout, portrait and undo references and preserve legacy data URLs', async () => {
   resetAllStores();
   const blobs = new Map<string, Blob>();
   const assets = new AssetService({ get: async id => blobs.get(id) ?? null, put: async (id, blob) => { blobs.set(id, blob); }, delete: async id => { blobs.delete(id); } });
   const image = await assets.saveFile(new File(['portrait bytes'], 'hero.webp', { type: 'image/webp' }));
+  const handout = gameService.addHandout({ imageUrl: `asset:${image.id}`, visibleToPlayers: false });
   const legacy = 'data:image/png;base64,AQID';
   const hero = createCharacter({ id: 'hero', portraitUrl: `asset:${image.id}`, changeHistory: [{
     id: 'change', actor: { id: 'gm', name: 'GM', role: 'gm' }, changedAt: '2026-09-20', kind: 'edit', summary: 'Portrait',
@@ -289,6 +295,7 @@ test('game copies remap portrait and undo references and preserve legacy data UR
   const state = gameDocumentToPersistedState(imported);
   const id = Object.keys(state.sceneTable.assets)[0];
   assert.notEqual(id, image.id);
+  assert.deepEqual(state.game.handouts, [{ ...handout, imageUrl: `asset:${id}` }]);
   assert.equal(state.characters.entities.hero.portraitUrl, `asset:${id}`);
   assert.equal(state.characters.entities.hero.changeHistory?.[0].changes[0].after, `asset:${id}`);
   assert.equal(state.characters.entities.hero.changeHistory?.[0].changes[0].before, legacy);
