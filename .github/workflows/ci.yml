@@ -12,7 +12,7 @@ permissions:
 jobs:
   typecheck-and-unit:
     name: Typecheck and unit tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -60,7 +60,9 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Required Roomstep multiplayer smoke
-        run: node scripts/roomstep-qa.mjs --project=chromium roomstep-recovery.spec.ts roomstep-handout-import.spec.ts roomstep-media-preload.spec.ts library-recovery.spec.ts
+        run: |
+          node scripts/roomstep-qa.mjs --project=chromium roomstep-recovery.spec.ts roomstep-handout-import.spec.ts roomstep-media-preload.spec.ts library-recovery.spec.ts
+          node scripts/roomstep-qa.mjs --project=chromium roomstep-bard.spec.ts --grep "still-preloading"
 
   e2e:
     name: E2E tests

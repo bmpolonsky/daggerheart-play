@@ -1062,6 +1062,11 @@ export class P2PSessionService {
   }
 
   async requestAsset(assetId: string, reason: AssetRequestReason = 'scene-background', expected?: RoomMediaAsset): Promise<boolean> {
+    // Roomstep already deduplicates pending requests while promoting a warm-up
+    // to live streaming; the outer promise cache would hide that promotion.
+    if (this.sessionStore.get().transportMode === 'roomstep') {
+      return this.assetTransferService.request(assetId, reason, expected);
+    }
     const existing = this.assetDownloads.get(assetId);
     if (existing) return existing;
     const download = this.downloadAsset(assetId, reason, expected);

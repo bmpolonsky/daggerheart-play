@@ -220,3 +220,45 @@ test('only trusted-room linked hidden media can be preloaded; transfer leaks no 
   });
   resetAllStores();
 });
+
+test('playing an audio file already preloading reuses its prefix and does not start another upload', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('window', { setTimeout, clearTimeout });
+  const buffers = await import('../../src/services/roomstep/bufferedTrack');
+  const buffer = vi.spyOn(buffers, 'bufferTrack');
+  const blobs = new Map<string, Blob>();
+  const assets = new AssetService({ get: async id => blobs.get(id) ?? null,
+    put: async (id, blob) => { blobs.set(id, blob); }, delete: async id => { blobs.delete(id); } });
+  const messages: AssetMessage[] = [];
+  let progress = (_fraction: number, _peerId: string, _metadata: unknown, _prefix?: Blob) => undefined;
+  let binary = (_data: ArrayBuffer, _peerId: string, _metadata: unknown) => undefined;
+  const sync = { publishAssetMessage: async (message: AssetMessage) => { messages.push(message); return true; },
+    subscribeAssetMessages: () => () => undefined } as unknown as SyncService;
+  const connection = { gmPeerId: () => 'gm', subscribeBinary: (fn: typeof binary) => { binary = fn; return () => undefined; },
+    subscribeBinaryProgress: (fn: typeof progress) => { progress = fn; return () => undefined; } } as unknown as P2PRoomConnection;
+  const service = new P2PAssetTransferService(sync, assets, new SceneTableService(), () => ({ role: 'player', connected: true }), () => connection, () => undefined);
+  service.subscribePlayer(connection);
+  try {
+    const asset = createMapAsset({ id: 'music', name: 'track.wav', mimeType: 'audio/wav', byteSize: 4, storage: 'indexeddb' });
+    const preload = service.request(asset.id, 'preload', {id: asset.id, mimeType: asset.mimeType, byteSize: 4});
+    await flushMicrotasks();
+    const request = messages[0];
+    assert.equal(request.type, 'request');
+    if (request.type !== 'request') throw new Error('missing request');
+    const metadata = { type: 'asset', requestId: request.requestId, asset };
+    const prefix = new Blob([new Uint8Array([1])], {type: asset.mimeType});
+    progress(0.25, 'gm', metadata, prefix);
+    assert.equal(buffer.mock.calls.length, 0);
+    const playback = service.request(asset.id, 'scene-music');
+    await flushMicrotasks();
+    assert.deepEqual(buffer.mock.calls, [[asset.id, prefix]]);
+    assert.equal(messages.length, 1);
+    const next = new Blob([new Uint8Array([1, 2])], {type: asset.mimeType});
+    progress(0.5, 'gm', metadata, next);
+    assert.deepEqual(buffer.mock.calls.at(-1), [asset.id, next]);
+    binary(new Uint8Array([1, 2, 3, 4]).buffer, 'gm', metadata);
+    assert.equal(await preload, true);
+    assert.equal(await playback, true);
+    assert.equal(messages.length, 1);
+  } finally { buffer.mockRestore(); service.clear(false); }
+});

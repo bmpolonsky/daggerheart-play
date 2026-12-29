@@ -29,6 +29,8 @@ interface PendingAssetRequest {
   assetId: string;
   reason: AssetRequestReason;
   expected?: RoomMediaAsset;
+  streamMusic: boolean;
+  audioPrefix?: Blob;
   sourcePeerId: string;
   idleTimeout: number;
   hardTimeout: number;
@@ -87,6 +89,15 @@ export class P2PAssetTransferService {
     }
     const existing = Array.from(this.pending.values()).find((request) => request.assetId === assetId);
     if (existing) {
+      if (expected && existing.expected && (expected.byteSize !== existing.expected.byteSize ||
+          expected.mimeType.toLowerCase() !== existing.expected.mimeType.toLowerCase())) return false;
+      if (expected && !existing.expected) existing.expected = expected;
+      // Preload and live playback share one transfer. Promote it locally so
+      // the first already-received audio range can play before the tail arrives.
+      if (reason === 'scene-music') {
+        existing.streamMusic = true;
+        if (existing.audioPrefix) bufferTrack(assetId, existing.audioPrefix);
+      }
       return new Promise((resolve) => {
         const previousResolve = existing.resolve;
         existing.resolve = (ok) => {
@@ -110,6 +121,7 @@ export class P2PAssetTransferService {
         assetId: request.assetId,
         reason: request.reason,
         expected: request.expected,
+        streamMusic: request.streamMusic,
         sourcePeerId: request.sourcePeerId,
         resolve: request.resolve,
         failOnPublishError: false,
@@ -242,7 +254,10 @@ export class P2PAssetTransferService {
     }
     if (prefix && pending.assetId === metadata.asset.id) {
       this.receivedBytes(pending.assetId, prefix.size);
-      if (pending.reason === 'scene-music') bufferTrack(pending.assetId, prefix);
+      if (metadata.asset.mimeType.startsWith('audio/') && (pending.reason === 'preload' || pending.streamMusic)) {
+        pending.audioPrefix = prefix;
+        if (pending.streamMusic) bufferTrack(pending.assetId, prefix);
+      }
     }
     pending.lastProgress = percent;
     this.resetIdleTimeout(metadata.requestId);
@@ -264,6 +279,7 @@ export class P2PAssetTransferService {
     assetId: string;
     reason: AssetRequestReason;
     expected?: RoomMediaAsset;
+    streamMusic?: boolean;
     sourcePeerId: string;
     resolve: (ok: boolean) => void;
     failOnPublishError: boolean;
@@ -278,6 +294,7 @@ export class P2PAssetTransferService {
       assetId: input.assetId,
       reason: input.reason,
       expected: input.expected,
+      streamMusic: input.streamMusic ?? input.reason === 'scene-music',
       sourcePeerId: input.sourcePeerId,
       idleTimeout,
       hardTimeout,

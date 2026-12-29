@@ -15,7 +15,7 @@ async function join(page: Page, url: string) {
   await expect(page.locator('[data-vtt-root]')).toBeVisible();
 }
 
-async function openBardRoom(gm: Page) {
+async function openBardRoom(gm: Page, preload = true) {
   await gm.goto('/');
   await gm.getByRole('button', { name: 'Мастер', exact: true }).click();
   await gm.getByRole('button', { name: 'Открыть игру', exact: true }).click();
@@ -24,7 +24,10 @@ async function openBardRoom(gm: Page) {
   await gm.getByRole('button', { name: /Сетевая игра:/ }).click();
   const network = gm.getByRole('dialog', { name: 'Сетевая игра' });
   const start = network.getByRole('button', { name: 'Запустить сетевую игру' });
-  if (await start.isVisible()) await start.click();
+  if (await start.isVisible()) {
+    if (!preload) await network.getByRole('checkbox', { name: 'Загрузить медиа заранее' }).uncheck();
+    await start.click();
+  }
   const link = network.getByRole('textbox', { name: 'Ссылка приглашения' });
   await expect(link).toHaveValue(/^http:\/\/127.0.0.1:\d+\/#\/join\//, { timeout: 15000 });
   const url = await link.inputValue();
@@ -73,7 +76,7 @@ test('Roomstep plays a quarter-file, pauses, seeks, switches, joins late and res
     await listen(gm);
     await listen(player);
     await listen(late, true);
-    const url = await openBardRoom(gm);
+    const url = await openBardRoom(gm, false);
     if (!process.env.ROOMSTEP_QA_PORT && new URL(url).port === '54650') {
       // The local preview offers a second origin for a separate storage partition.
       await player.goto('http://127.0.0.1:54649/');
@@ -375,7 +378,7 @@ test('Bard library keeps scene first and GM preview private across 41 tracks', a
     }
     const [gm, player] = await Promise.all(contexts.map(context => context.newPage()));
     await Promise.all([listen(gm), listen(player)]);
-    const url = await openBardRoom(gm);
+    const url = await openBardRoom(gm, false);
     await join(player, url);
     await gm.getByLabel('Контекст мастера').getByRole('button', { name: 'Музыка' }).click();
     const panel = gm.getByRole('group', { name: 'Бард' });
@@ -526,4 +529,47 @@ test('Roomstep keeps GM, guest and standalone Compendium independent across same
     await profile.close();
     await host.close();
   }
+});
+
+test('playing a still-preloading track uses the existing prefix without a second upload', async ({browser}) => {
+  test.skip(!process.env.ROOMSTEP_QA_PORT, 'Disposable local Roomstep only');
+  test.setTimeout(90000);
+  const contexts = await Promise.all([0, 1].map(() => browser.newContext({viewport: {width: 1440, height: 900}})));
+  let release!: () => void;
+  const heldTail = new Promise<void>(resolve => { release = resolve; });
+  let held = false, uploads = 0, downloads = 0;
+  try {
+    for (const context of contexts) await context.route('**/*', route =>
+      new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+    await probeRoomstep(contexts[0], async body => {
+      if (body.action === 'upload') {
+        uploads++;
+        if (body.part === 1) { held = true; await heldTail; }
+      }
+    });
+    await probeRoomstep(contexts[1], body => { if (body.action === 'download') downloads++; });
+    const [gm, p] = await Promise.all(contexts.map(c => c.newPage()));
+    await Promise.all([listen(gm), listen(p)]);
+    const url = await openBardRoom(gm);
+    await join(p, url);
+    await expect.poll(() => p.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+    await gm.getByLabel('Контекст мастера').getByRole('button', {name:'Музыка'}).click();
+    const panel = gm.getByRole('group', {name:'Бард'});
+    await panel.getByRole('button', {name:'Настроить', exact:true}).click();
+    const dialog = gm.getByRole('dialog', {name:'Фонотека Барда'});
+    await dialog.getByLabel('Загрузить файлы мира').setInputFiles(silentFile('Preloaded', 196));
+    await expect(dialog.getByRole('checkbox', {name:'Preloaded.wav'})).toBeChecked();
+    await dialog.getByRole('button', {name:'Готово'}).click();
+    await expect.poll(() => held, {timeout:15000}).toBe(true);
+    await expect.poll(() => downloads,{timeout:15000}).toBe(1);
+    expect(await status(p)).toEqual([]);
+    await panel.getByRole('button', {name:'Играть: Preloaded.wav'}).click();
+    await expect.poll(async () => (await status(p))[0]?.time, {timeout:10000}).toBeGreaterThan(0.2);
+    expect((await status(p))[0]).toMatchObject({prefix:true,paused:false,duration:196});
+    expect(uploads).toBe(2); // first committed part + one blocked tail, no duplicate part zero
+    expect(downloads).toBe(1);
+    release();
+    await expect.poll(() => downloads,{timeout:15000}).toBe(4);
+    await expect.poll(async () => (await status(p))[0]?.time).toBeGreaterThan(.5);
+  } finally {release();await Promise.all(contexts.map(c=>c.close()));}
 });
