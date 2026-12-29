@@ -179,13 +179,14 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
       encounter,
       liveScene: viewedScene,
       assets: sceneTable.assets,
+      participants: sceneTable.participants,
       assetUrls,
       rollLog,
       feed,
       playerCharacterId,
       role
     }),
-    [assetUrls, game, characters, encounter, feed, viewedScene, playerCharacterId, role, rollLog, sceneTable.assets]
+    [assetUrls, game, characters, encounter, feed, viewedScene, playerCharacterId, role, rollLog, sceneTable.assets, sceneTable.participants]
   );
   const displayedCharacter = useMemo(() => {
     if (role === 'player') return model.character;

@@ -15,7 +15,7 @@ import { canViewFeedEntry, latestVisibleRollLogEntry } from './rollPublication';
 import { defaultCharacterPortraitUrl, defaultSceneImageUrl } from './defaultArt';
 import { normalizeSceneBackgroundFraming } from './sceneBackground';
 import { characterHandSize } from '../rules/characterRuleModifiers';
-import type { MapAsset, TableScene, TokenState } from './types';
+import type { MapAsset, TableParticipant, TableScene, TokenState } from './types';
 
 export interface PlayerViewToken {
   id: string;
@@ -184,6 +184,7 @@ export interface PlayerViewInput {
   encounter: EncounterState;
   liveScene: TableScene;
   assets: Record<string, MapAsset>;
+  participants?: Record<string, TableParticipant>;
   assetUrls: Record<string, string>;
   rollLog: RollLogEntry[];
   feed?: FeedEntry[];
@@ -215,7 +216,7 @@ export function buildPlayerViewModel(input: PlayerViewInput): PlayerViewModel {
       allowTokenOverflow: input.liveScene.allowTokenOverflow ?? false,
       music: input.liveScene.music
     },
-    tokens: buildPlayerTokens(input.liveScene.tokens, input.characters.entities, input.encounter, role),
+    tokens: buildPlayerTokens(input.liveScene.tokens, input.characters.entities, input.encounter, role, input.participants),
     handout,
     activity,
     latestRoll: buildPlayerRollSummary(latestRoll),
@@ -302,7 +303,7 @@ export function buildPlayerRollSummary(entry: RollLogEntry | undefined): PlayerV
   };
 }
 
-export function buildPlayerTokens(tokens: TokenState[], characters: Record<string, Character>, encounter: EncounterState, role: 'player' | 'gm'): PlayerViewToken[] {
+export function buildPlayerTokens(tokens: TokenState[], characters: Record<string, Character>, encounter: EncounterState, role: 'player' | 'gm', participants: Record<string, TableParticipant> = {}): PlayerViewToken[] {
   const visibleTokens: PlayerViewToken[] = [];
   tokens.forEach((token) => {
     if (role !== 'gm' && (token.hidden || token.ownership.visibility !== 'public')) return;
@@ -310,12 +311,14 @@ export function buildPlayerTokens(tokens: TokenState[], characters: Record<strin
       const character = characters[token.actor.id];
       if (!character) return;
       const conditions = statusConditions(character.conditions);
+      const assigned = Object.values(participants).filter(seat => seat.role === 'player' && seat.actorIds.includes(character.id));
+      const playerName = (assigned.find(seat => seat.connected) ?? assigned[0])?.name?.trim() || character.playerName?.trim() || '';
       visibleTokens.push({
         id: token.id,
         actorId: character.id,
         kind: 'character',
         name: character.name,
-        subtitle: `Уровень ${character.level}`,
+        subtitle: playerName,
         imageUrl: defaultCharacterPortraitUrl(character),
         x: token.x,
         y: token.y,

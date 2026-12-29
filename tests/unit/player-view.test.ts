@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { buildPreparedHandoutRows, buildPresentedHandoutOverlay, selectPresentedHandout } from "../../src/domain/rules/handouts";
 import { createGameHandout, createGameState, createInventoryItem } from "../../src/domain/rules/factories";
 import { ActorStatus } from "../../src/domain/rules/statuses";
-import { buildCharacterSummary, buildPlayerViewModel, groupPlayerViewFeatures } from "../../src/domain/tabletop/playerView";
+import { buildCharacterSummary, buildPlayerTokens, buildPlayerViewModel, groupPlayerViewFeatures } from "../../src/domain/tabletop/playerView";
 import { defaultCharacterPortraitUrl, defaultSceneImageUrl } from "../../src/domain/tabletop/defaultArt";
-import { createMapAsset, createTableScene, createTokenState } from "../../src/domain/tabletop/factories";
+import { createLocalParticipant, createMapAsset, createTableScene, createTokenState } from "../../src/domain/tabletop/factories";
 import { resetAllStores, charactersStore, sceneTableStore } from "../../src/stores/gameStores";
 import { gameService, characterService, encounterService, sceneTableService } from "../../src/services/serviceRegistry";
 import { buildSessionRosterActors } from "../../src/ui/vtt/playerView/helpers";
@@ -664,4 +664,17 @@ test('player view model leaves adversary portrait empty when library art is miss
 
   assert.equal(model.tokens[0]?.imageUrl, '');
   assert.equal(model.adversaries[adversary.id]?.portraitUrl, '');
+});
+
+test('table token identifies the assigned player instead of repeating the character level', () => {
+  resetAllStores();
+  const character = characterService.createCharacter({ name: 'Hero', playerName: 'Previous player', level: 4 });
+  const tokens = [createTokenState({ kind: 'character', id: character.id })];
+  const characters = charactersStore.get().entities;
+  const encounter = encounterService.encounter$.get();
+  const seat = createLocalParticipant({ id: 'current-seat', role: 'player', name: 'Current player', actorIds: [character.id], connected: true });
+  for (const role of ['gm','player'] as const) {
+    assert.equal(buildPlayerTokens(tokens, characters, encounter, role, { [seat.id]: seat })[0].subtitle, 'Current player');
+    assert.equal(buildPlayerTokens(tokens, characters, encounter, role)[0].subtitle, 'Previous player');
+  }
 });

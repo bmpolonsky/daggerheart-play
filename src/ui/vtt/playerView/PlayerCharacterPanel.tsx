@@ -66,7 +66,7 @@ export function PlayerCharacterPanel({
   const activationQueue = useStream(playerActivationQueueService.queue$);
   const playerPresence = useStream(playerPresenceService.presence$);
   const scene = sceneTable.scenes[sceneId] ?? sceneTable.scenes[sceneTable.liveSceneId] ?? sceneTable.scenes[sceneTable.activeSceneId] ?? sceneTable.scenes[sceneTable.sceneOrder[0]];
-  const tokens = useMemo(() => scene ? buildPlayerTokens(scene.tokens, characters.entities, encounter, role) : [], [characters.entities, encounter, role, scene, scene?.tokens]);
+  const tokens = useMemo(() => scene ? buildPlayerTokens(scene.tokens, characters.entities, encounter, role, sceneTable.participants) : [], [characters.entities, encounter, role, scene, sceneTable.participants]);
   const actors = useMemo(() => role === 'gm'
     ? buildSessionRosterActors({
       tokens,

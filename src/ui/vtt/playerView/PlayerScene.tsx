@@ -100,6 +100,7 @@ export function PlayerScene({
           const defeatedLabel = statusLabel(ActorStatus.Defeated);
           const hasDefeatedStatus = token.statuses?.some((status) => normalizeStatusTag(status) === ActorStatus.Defeated) ?? false;
           const tokenTitle = hasDefeatedStatus ? `${token.name}: ${defeatedLabel.toLowerCase()}` : token.name;
+          const labelSubtitle = hasDefeatedStatus ? defeatedLabel : token.kind === 'character' ? token.subtitle : '';
           return (
             <button
               {...highlight(token)}
@@ -108,7 +109,7 @@ export function PlayerScene({
               className={`player-token player-token--${token.kind} ${canControlToken ? 'dh-is-player-origin' : ''} ${token.id === selectedPlayerTokenId ? 'dh-is-selected' : ''} ${token.id === draggingTokenId ? 'dh-is-dragging' : ''} ${token.hidden ? 'dh-is-hidden' : ''} ${token.visibility === 'gm' ? 'dh-is-gm-only' : ''} ${hasDefeatedStatus ? 'dh-is-defeated' : ''}`}
               key={token.id}
               tabIndex={canControlToken ? 0 : -1}
-              title={tokenTitle}
+              title={token.subtitle ? `${tokenTitle} — ${token.subtitle}` : tokenTitle}
               type="button"
               onClick={(event) => {
                 if (suppressClickTokenIdRef.current === token.id) {
@@ -191,9 +192,9 @@ export function PlayerScene({
             >
               <AssetImage src={token.imageUrl} alt="" fallback={<span>{initials(token.name)}</span>}
                 draggable={false} onDragStart={(event) => event.preventDefault()} />
-              <footer className={token.subtitle ? '' : 'player-token__label--compact'}>
+              <footer className={labelSubtitle ? '' : 'player-token__label--compact'}>
                 <strong>{token.name}</strong>
-                {hasDefeatedStatus ? <small>{defeatedLabel}</small> : token.subtitle && <small>{token.subtitle}</small>}
+                {labelSubtitle && <small>{labelSubtitle}</small>}
               </footer>
             </button>
           );
