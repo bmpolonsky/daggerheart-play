@@ -14,7 +14,7 @@ for (const width of [1180, 390]) test(`partial trait summary preserves the reass
   await selectWorkspaceOption(builder, 'Шаги создания', 'Экипировка');
   const closeDescription = builder.getByRole('button', { name: 'Закрыть описание', exact: true });
   if (await closeDescription.isVisible()) await closeDescription.click();
-  await builder.getByRole('button', { name: /Стеганый Доспех/i }).click();
+  await builder.getByRole('button', { name: /^Стеганый Доспех\s+Пороги/i }).click();
   await selectWorkspaceOption(builder, 'Шаги создания', 'Характеристики');
   const names = ['Проворность', 'Сила', 'Искусность', 'Инстинкт', 'Влияние', 'Знание'];
   const values = await Promise.all(names.map(name => builder.getByRole('combobox', { name, exact: true }).inputValue()));
