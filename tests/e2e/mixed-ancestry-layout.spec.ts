@@ -34,7 +34,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
     await page.setViewportSize(viewport);
     const wizard = await ancestryWizard(page, baseURL);
     const step = wizard.getByRole('group', { name: 'Шаг: Родословная', exact: true });
-    const list = step.getByRole('region', { name: 'Родословные', exact: true });
+    const list = step.locator('[data-gallery=ancestry]');
     const giant = list.getByRole('button',{name:'Великан',exact:true});
     await giant.click();
     const search = step.getByRole('searchbox', { name: 'Поиск родословной', exact: true });
@@ -289,7 +289,7 @@ test('changing ancestry during End scroll preserves the new reader and focus', a
   await page.setViewportSize({ width: 844, height: 390 });
   const wizard = await ancestryWizard(page, baseURL);
   const step = wizard.getByRole('group', { name: 'Шаг: Родословная', exact: true });
-  const list = step.getByRole('region', { name: 'Родословные', exact: true });
+  const list = step.locator('[data-gallery=ancestry]');
   const giant=list.getByRole('button',{name:'Великан',exact:true});
   await giant.click();
   const detail=step.getByRole('region',{name:'Великан',exact:true});
