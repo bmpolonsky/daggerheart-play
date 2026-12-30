@@ -17,6 +17,9 @@ for (const [width, height] of [[1440, 900], [390, 844], [320, 568]]) {
     const edit = library.getByRole('button', { name: 'Править', exact: true });
     const end = reader.getByText('Последняя строка.', { exact: true });
     await expect(reader).toBeVisible();
+    await expect(reader.locator('p').first()).toHaveCSS('font-size', '15px');
+    await expect(reader.locator('p').first()).toHaveCSS('font-weight', '400');
+    await expect(reader.locator('h3').first()).toHaveCSS('font-size', '16px');
     const header = await edit.boundingBox();
     await expect(end).not.toBeInViewport();
     await reader.press('End');
@@ -27,5 +30,6 @@ for (const [width, height] of [[1440, 900], [390, 844], [320, 568]]) {
     expect(await edit.boundingBox()).toEqual(header);
     await edit.click();
     await expect(editor).toHaveValue(text);
+    await expect(editor).toHaveCSS('font-size', '15px');
   });
 }
