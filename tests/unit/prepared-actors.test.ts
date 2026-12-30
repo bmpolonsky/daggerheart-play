@@ -39,6 +39,17 @@ test('prepared view keeps every hero but scene roster contains only active-scene
   assert.deepEqual(preparedActorService.buildView().heroes.map((row) => row.character.id), [onScene.id, preparedOnly.id]);
 });
 
+test('prepared heroes show and search the assigned player name even before a connection', () => {
+  resetAllStores();
+  const hero = characterService.createCharacter({ name: 'Рид', playerName: 'Старое имя' });
+  const seat = sceneTableService.createPlayerSeat({ name: 'Рома', characterId: hero.id });
+  assert.equal(preparedActorService.buildView().heroes[0]?.playerName, 'Рома');
+  assert.equal(preparedActorService.buildView('рома').heroes[0]?.character.id, hero.id);
+  assert.equal(preparedActorService.buildView('Старое имя').heroes.length, 0);
+  sceneTableService.updatePlayerSeat(seat.id, { name: 'Роман' });
+  assert.equal(preparedActorService.buildView('Роман').heroes[0]?.playerName, 'Роман');
+});
+
 test('characters and companions have one token per scene while sharing their character model', () => {
   resetAllStores();
   const hero = characterService.createCharacter({ name: 'Лея' });

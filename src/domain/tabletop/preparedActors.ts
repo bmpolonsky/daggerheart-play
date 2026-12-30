@@ -1,8 +1,10 @@
 import type { Adversary, Character, CharactersState, EncounterEnvironment, EncounterState, SceneTableState } from '../rules/types';
 import type { TableActorKind, TokenState } from './types';
+import { characterPlayerName } from './playerView';
 
 export interface PreparedHeroRow {
   character: Character;
+  playerName: string;
   onActiveScene: boolean;
   companionOnActiveScene: boolean;
 }
@@ -61,9 +63,12 @@ export function buildPreparedActorsView(
   return {
     heroes: characters.order.flatMap((id) => {
       const character = characters.entities[id];
-      if (!character || !matches(`${character.name} ${character.playerName}`)) return [];
+      if (!character) return [];
+      const playerName = characterPlayerName(character, sceneTable.participants);
+      if (!matches(`${character.name} ${playerName}`)) return [];
       return [{
         character,
+        playerName,
         onActiveScene: hasToken(tokens, 'character', id),
         companionOnActiveScene: hasToken(tokens, 'companion', id)
       }];

@@ -309,7 +309,7 @@ export function buildPlayerRollSummary(entry: RollLogEntry | undefined): PlayerV
   };
 }
 
-function characterPlayerName(character: Character, participants: Record<string, TableParticipant>): string {
+export function characterPlayerName(character: Character, participants: Record<string, TableParticipant>): string {
   const assigned = Object.values(participants).filter(seat => seat.role === 'player' && seat.actorIds.includes(character.id));
   return (assigned.find(seat => seat.connected) ?? assigned[0])?.name?.trim() || character.playerName?.trim() || '';
 }

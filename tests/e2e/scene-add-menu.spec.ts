@@ -44,6 +44,11 @@ test.describe('GM scene context navigation', () => {
     await expect(prepared).toBeVisible();
     await expect(prepared.getByLabel('Поиск подготовленных ресурсов')).toBeVisible();
     await expect(prepared.getByRole('button', { name: 'Создать героя' })).toBeVisible();
+    await expect(prepared.locator('.player-prepared__hero').filter({hasText:'Кадсуанэ'})).toContainText('Игрок 1');
+    await prepared.getByLabel('Поиск подготовленных ресурсов').fill('Игрок 2');
+    await expect(prepared.locator('.player-prepared__hero')).toHaveCount(1);
+    await expect(prepared.locator('.player-prepared__hero')).toContainText('Ран');
+    await prepared.getByLabel('Поиск подготовленных ресурсов').fill('');
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByLabel('Слой интерфейса').getByRole('button', { name: 'Лист' }).click();
