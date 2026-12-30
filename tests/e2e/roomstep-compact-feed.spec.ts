@@ -184,42 +184,49 @@ test('compact dice rows cover action, advantage, disadvantage, reaction, damage 
   await result(18).screenshot({path:info.outputPath('roll-details.png')});
 });
 
-test('chat composer uses one non-overlapping focus ring and common title scale', async ({page}, info) => {
-  await page.setViewportSize({width:1440,height:900});
-  await openGmGame(page);
-  const doc=createPopulatedGameDocument();
-  const createdAt='2026-12-29T08:05:00.000Z';
-  const actors=[{actorId:'e2e-character-cadsuane',actorName:filledCharacterName},{actorId:'e2e-character-ran',actorName:'Ран'}];
-  doc.files['data/feed.json']=[
-    {id:'chat-teamwork',type:'teamwork',createdAt,visibility:'public',authorName:'Мастер',title:'Групповой бросок',body:'',
-      teamwork:{id:'chat-request',kind:'groupAction',status:'collecting',requestedAt:createdAt,difficulty:12,
-      participants:actors.map((actor,index)=>({...actor,role:index===0?'leader':'support'})),availableActors:actors}},
-    {id:'chat-message',type:'message',createdAt:'2026-12-29T08:06:00.000Z',authorName:'Мастер',title:'Мастер',body:'Слышите шум со стороны мельницы?',publication:'public',visibility:'public'}
-  ];
-  await importGameDocument(page,doc,'chat-focus.dhworld');
-  const rail=page.getByLabel('Чат игры',{exact:true});
-  if (!(await rail.isVisible())) await page.getByRole('button',{name:'Показать чат'}).click();
-  const composer=rail.locator('.player-chat-composer'), input=composer.getByRole('textbox',{name:'Сообщение в чат'});
-  const title=rail.locator('.feed-rest-card__title strong');
-  const actor=rail.locator('.feed-actor-header strong').first();
-  await expect(title).toBeVisible();
-  await page.evaluate(()=>document.fonts.ready);
-  await rail.screenshot({path:info.outputPath('chat-idle.png')});
-  await composer.screenshot({path:info.outputPath('composer-idle.png')});
-  await input.focus();await input.fill('10');
-  await composer.screenshot({path:info.outputPath('composer-focus.png')});
-  const size=await input.evaluate(el=>getComputedStyle(el).fontSize);
-  const titleSize=await title.evaluate(el=>getComputedStyle(el).fontSize);
-  const actorSize=await actor.evaluate(el=>getComputedStyle(el).fontSize);
-  const focus=await composer.evaluate(el=>({border:getComputedStyle(el).borderLeftWidth, color:getComputedStyle(el).borderLeftColor, inner:getComputedStyle(el.querySelector('input')!).outlineStyle, padding:getComputedStyle(el).paddingLeft}));
-  console.log('chat geometry',{size,titleSize,actorSize,focus});
-  if(process.env.CHAT_FOCUS_BASELINE)return;
-  expect(size).toBe(actorSize);expect(titleSize).toBe(actorSize);
-  expect(focus.border).toBe('1px');expect(focus.color).not.toBe('rgba(0, 0, 0, 0)');expect(focus.inner).toBe('none');expect(parseFloat(focus.padding)).toBeGreaterThanOrEqual(10);
-  await input.press('Enter');await expect(rail.getByText('10',{exact:true})).toBeVisible();
-  await page.setViewportSize({width:390,height:844});
-  await page.getByLabel('Слой интерфейса').getByRole('button',{name:/^Чат/}).click();
-  await input.focus();await input.fill('Проверка');
-  await expect(input).toBeVisible();await expect.poll(()=>composer.evaluate(e=>e.scrollWidth-e.clientWidth)).toBeLessThanOrEqual(1);
-  await composer.screenshot({path:info.outputPath('composer-mobile.png')});
+test.describe('chat composer appearance', () => {
+  test.use({ deviceScaleFactor: 2 });
+  test('chat composer uses a clean neutral focus and common title scale', async ({page}, info) => {
+    await page.setViewportSize({width:1440,height:900});
+    await openGmGame(page);
+    const doc=createPopulatedGameDocument();
+    const createdAt='2026-12-29T08:05:00.000Z';
+    const actors=[{actorId:'e2e-character-cadsuane',actorName:filledCharacterName},{actorId:'e2e-character-ran',actorName:'Ран'}];
+    doc.files['data/feed.json']=[
+      {id:'chat-teamwork',type:'teamwork',createdAt,visibility:'public',authorName:'Мастер',title:'Групповой бросок',body:'',
+        teamwork:{id:'chat-request',kind:'groupAction',status:'collecting',requestedAt:createdAt,difficulty:12,
+        participants:actors.map((actor,index)=>({...actor,role:index===0?'leader':'support'})),availableActors:actors}},
+      {id:'chat-message',type:'message',createdAt:'2026-12-29T08:06:00.000Z',authorName:'Мастер',title:'Мастер',body:'Слышите шум со стороны мельницы?',publication:'public',visibility:'public'}
+    ];
+    await importGameDocument(page,doc,'chat-focus.dhworld');
+    const rail=page.getByLabel('Чат игры',{exact:true});
+    if (!(await rail.isVisible())) await page.getByRole('button',{name:'Показать чат'}).click();
+    const composer=rail.locator('.player-chat-composer'), input=composer.getByRole('textbox',{name:'Сообщение в чат'});
+    const title=rail.locator('.feed-rest-card__title strong');
+    const actor=rail.locator('.feed-actor-header strong').first();
+    await expect(title).toBeVisible();
+    await page.evaluate(()=>document.fonts.ready);
+    await rail.screenshot({path:info.outputPath('chat-idle.png'),animations:'disabled'});
+    const idleColor=await composer.evaluate(el=>getComputedStyle(el).backgroundColor);
+    await composer.screenshot({path:info.outputPath('composer-idle.png'),animations:'disabled'});
+    await input.focus();await input.fill('10');
+    await expect(composer.getByRole('button',{name:'Отправить сообщение'})).toBeEnabled();
+    await expect.poll(()=>composer.evaluate(el=>getComputedStyle(el).backgroundColor)).not.toBe(idleColor);
+    await composer.screenshot({path:info.outputPath('composer-focus.png'),animations:'disabled',caret:'initial'});
+    const size=await input.evaluate(el=>getComputedStyle(el).fontSize);
+    const titleSize=await title.evaluate(el=>getComputedStyle(el).fontSize);
+    const actorSize=await actor.evaluate(el=>getComputedStyle(el).fontSize);
+    const focus=await composer.evaluate(el=>({border:getComputedStyle(el).borderLeftWidth, color:getComputedStyle(el).borderLeftColor, background:getComputedStyle(el).backgroundColor, iconColor:getComputedStyle(el.querySelector('button')!).color, inner:getComputedStyle(el.querySelector('input')!).outlineStyle, padding:getComputedStyle(el).paddingLeft}));
+    console.log('chat geometry',{size,titleSize,actorSize,focus});
+    if(process.env.CHAT_FOCUS_BASELINE)return;
+    expect(size).toBe(actorSize);expect(titleSize).toBe(actorSize);
+    expect(focus.border).toBe('1px');expect(focus.color).toBe('rgba(0, 0, 0, 0)');expect(focus.background).not.toBe(idleColor);expect(focus.iconColor).toBe('rgb(255, 255, 255)');expect(focus.inner).toBe('none');expect(parseFloat(focus.padding)).toBeGreaterThanOrEqual(10);
+    await input.press('Enter');await expect(rail.getByText('10',{exact:true})).toBeVisible();
+    await page.setViewportSize({width:390,height:844});
+    await page.getByLabel('Слой интерфейса').getByRole('button',{name:/^Чат/}).click();
+    await input.focus();await input.fill('Проверка');
+    await expect(input).toBeVisible();await expect.poll(()=>composer.evaluate(e=>e.scrollWidth-e.clientWidth)).toBeLessThanOrEqual(1);
+    await composer.screenshot({path:info.outputPath('composer-mobile.png'),animations:'disabled',caret:'initial'});
+  });
+
 });

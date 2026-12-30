@@ -1438,7 +1438,7 @@
   background: rgba(7, 9, 12, 0.3);
   box-shadow: none;
   backdrop-filter: blur(14px) saturate(1.12);
-  transition: background 0.16s ease, border-color 0.16s ease;
+  transition: background-color 0.16s ease;
 }
 
 .player-chat-composer > .dh-field {
@@ -1446,10 +1446,18 @@
   line-height: 1.3;
 }
 
-/* The input and send button are one composite field; ring its outer edge. */
+/* The text field belongs to the composer surface. Indicate focus by a
+   neutral surface change rather than drawing a second ring around the button. */
 .player-chat-composer > .dh-field:focus { outline: none; box-shadow: none; }
-.player-view .player-chat-composer:focus-within {
-  border-color: var(--dh-field-focus, var(--dh-gold-400));
+.player-view .player-chat-composer:has(> .dh-field:focus) {
+  background: var(--dh-control-active);
+}
+.player-chat-composer > .dh-icon-button:disabled {
+  background: var(--dh-control);
+}
+.player-chat-composer > .dh-icon-button:not(:disabled) {
+  background: var(--dh-control-hover);
+  color: var(--dh-text-heading);
 }
 
 @media (max-width: 920px) {
