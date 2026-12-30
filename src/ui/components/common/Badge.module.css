@@ -1,6 +1,7 @@
 .badge {
   display: inline-flex;
   min-width: 0;
+  justify-self: start;
   align-items: center;
   justify-content: center;
   border-radius: 6px;
