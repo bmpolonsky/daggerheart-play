@@ -1,7 +1,7 @@
 /** @jsxImportSource preact */
 import { LocalPlayerButton } from './LocalPlayerTools';
 import { localPlayerMode } from '../../../app/routing';
-import { useAssetUrl } from '../../components/common/useAssetUrl';
+import { useDisplayAssetUrl } from '../../components/common/useAssetUrl';
 import { AssetImage } from '../../components/common/AssetImage';
 import type { ComponentChildren, JSX } from "preact";
 import { useRef, useState } from "preact/hooks";
@@ -13,7 +13,7 @@ import { companionDamageFormula } from "../../../domain/rules/rangerCompanion";
 import { CORE_STATUS_TAGS, ActorStatus, normalizeStatusTag } from "../../../domain/rules/statuses";
 import type { TraitId } from "../../../domain/rules/types";
 import { characterService, sceneTableService } from "../../../services/serviceRegistry";
-import { compactDamageTypeLabel, cssImageUrl, signed } from "./helpers";
+import { compactDamageTypeLabel, cssImageUrl, initials, signed } from "./helpers";
 import { CharacterRollDialog, prefillWeaponDamage } from "./CharacterRollDialog";
 import { PlayerSheetSectionRail, SheetSection, TrackRow } from "./PlayerSheetControls";
 import { StatusChips } from "./StatusChips";
@@ -63,9 +63,9 @@ export function CharacterSheet({
   );
   const activeScene = sceneTable.scenes[sceneTable.activeSceneId] ?? null;
   const companionToken = activeScene?.tokens.find((token) => token.actor.kind === 'companion' && token.actor.id === character.id) ?? null;
-  const portraitUrl = useAssetUrl(defaultCharacterPortraitUrl(character));
+  const { url: portraitUrl, onError: onPortraitError } = useDisplayAssetUrl(defaultCharacterPortraitUrl(character));
   const heroStyle = {
-    '--player-character-portrait': `url("${cssImageUrl(portraitUrl)}")`
+    '--player-character-portrait': portraitUrl ? `url("${cssImageUrl(portraitUrl)}")` : 'none'
   } as JSX.CSSProperties;
   const setHpSlots = (next: number) => characterService.markSlots(character.id, 'hp', next - character.hp.marked);
   const addStatus = (name: string) => {
@@ -133,7 +133,7 @@ export function CharacterSheet({
               Редактировать
             </Button>
           )}
-          <img src={portraitUrl || undefined} alt="" />
+          {portraitUrl ? <img src={portraitUrl} alt="" onError={onPortraitError} /> : <div className="player-character-panel__portrait-fallback" aria-hidden="true">{initials(character.name)}</div>}
           <div className="player-character-panel__hero-copy">
             <strong>{character.name}</strong>
             <span>Уровень {character.level} / {character.subtitle || character.className}</span>

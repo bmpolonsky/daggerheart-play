@@ -29,3 +29,10 @@ export function useAssetUrl(source = ''): string {
   }, [source, id, available, session.connected, session.roomId]);
   return id ? (resolved.source === source ? resolved.url : '') : publicAssetUrl(source);
 }
+
+/** A stored image reference may outlive its file or point at missing catalog art. */
+export function useDisplayAssetUrl(source = '') {
+  const url = useAssetUrl(source);
+  const [failed, setFailed] = useState('');
+  return { url: url === failed ? '' : url, onError: () => setFailed(url) };
+}

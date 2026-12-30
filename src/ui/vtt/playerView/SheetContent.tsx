@@ -1,5 +1,5 @@
 /** @jsxImportSource preact */
-import { useAssetUrl } from '../../components/common/useAssetUrl';
+import { useDisplayAssetUrl } from '../../components/common/useAssetUrl';
 import type { JSX } from "preact";
 import type { DomainCardTextMacro } from "../../../domain/rules/domainCards";
 import { parseContextualDiceMacros, type ContextualDiceActor } from '../../../domain/rules/contextualDiceBindings';
@@ -35,14 +35,14 @@ export function SheetHero({
   subtitle?: string;
   title: string;
 }) {
-  const safeImageUrl = useAssetUrl(imageUrl.trim());
+  const { url: safeImageUrl, onError: onPortraitError } = useDisplayAssetUrl(imageUrl.trim());
   const heroStyle = {
     '--player-character-portrait': safeImageUrl ? `url("${cssImageUrl(safeImageUrl)}")` : 'none'
   } as JSX.CSSProperties;
   return (
     <header className={['player-character-panel__hero', className].filter(Boolean).join(' ')} style={heroStyle}>
       {safeImageUrl ? (
-        <img src={cssImageUrl(safeImageUrl)} alt="" />
+        <img src={cssImageUrl(safeImageUrl)} alt="" onError={onPortraitError} />
       ) : (
         <div className="player-character-panel__portrait-fallback" aria-hidden="true">{initials(title)}</div>
       )}

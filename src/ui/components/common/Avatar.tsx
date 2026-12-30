@@ -1,4 +1,4 @@
-import { useAssetUrl } from './useAssetUrl';
+import { useDisplayAssetUrl } from './useAssetUrl';
 import styles from './Avatar.module.css';
 
 export type AvatarSize = 'sm' | 'md' | 'lg';
@@ -18,13 +18,14 @@ const sizeClass: Record<AvatarSize, string> = {
 };
 
 export function Avatar({ alt = '', fallback, src, size = 'md', className = '' }: AvatarProps) {
-  const url = useAssetUrl(src);
+  const { url, onError } = useDisplayAssetUrl(src);
   if (url) {
     return (
       <img
         className={`dh-avatar ${styles.root} ${styles.image} ${sizeClass[size]} ${className}`.trim()}
         src={url}
         alt={alt}
+        onError={onError}
         draggable={false}
         onDragStart={(event) => event.preventDefault()}
       />

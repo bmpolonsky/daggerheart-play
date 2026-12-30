@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { exportHero } from '../../src/domain/rules/localHeroFile';
+import { createCharacter } from '../../src/domain/rules/factories';
 import { selectWorkspaceOption } from './tools-helpers';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -388,4 +390,21 @@ test('sheet and library share one level draft that is removed with its local her
   await button(page, 'Удалить').click();
   await expect(button(page, 'Удалить персонажа ' + name)).toHaveCount(0);
   expect(await drafts()).toEqual([]);
+});
+
+test('imported hero with missing catalog art shows initials instead of a broken portrait', async ({ page }) => {
+  await enter(page);
+  await button(page, 'Выбрать или импортировать').click();
+  const portrait = './image/ancestry/card/skykin.webp';
+  await page.route('**/skykin.webp', route => route.fulfill({status:404,body:''}));
+  const hero = createCharacter({name:'Тест Портрет', portraitUrl:portrait});
+  await page.getByLabel('Файл персонажа').setInputFiles({
+    name:'missing-portrait.json',mimeType:'application/json', buffer:Buffer.from(exportHero({character:hero,access:'all'}))
+  });
+  const header = sheet(page).locator('.player-character-panel__hero');
+  await expect(header.locator('.player-character-panel__portrait-fallback')).toContainText('ТП');
+  await expect(header.locator('img')).toHaveCount(0);
+  await expect(header).toHaveCSS('--player-character-portrait','none');
+  await page.reload();
+  await expect(header.locator('.player-character-panel__portrait-fallback')).toBeVisible();
 });
