@@ -9,7 +9,7 @@ body:has([data-vtt-root]) :is(.player-view, .dh-portal-scope) {
   --dh-paper-200: #d1cfc9;
   --dh-paper-muted: var(--dh-text-secondary);
   --dh-paper-faint: #9ea6af;
-  --dh-glass: rgba(16, 18, 20, .95);
+  --dh-glass: #101214;
   --dh-glass-strong: #191b1e;
   --dh-glass-subtle: transparent;
   --dh-control: var(--dh-action-bg);

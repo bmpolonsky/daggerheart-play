@@ -1,7 +1,7 @@
 /** @jsxImportSource preact */
 import { useState } from 'preact/hooks';
 import { useStream } from '../../core/hooks/useStream';
-import { Badge, Button, Checkbox, Notice, SectionHeader, Surface } from '../../ui/components/common';
+import { Button, Checkbox, Notice, SectionHeader, Surface } from '../../ui/components/common';
 import { experimentalServerImages$, setExperimentalServerImages } from './experimentalFlag';
 import { configureImageGateway } from './imageGateway';
 import { checkServerImageAccess, createServerImageGateway } from './serverGateway';
@@ -33,7 +33,7 @@ export function ImageGenerationSettings() {
   };
   return (
     <Surface className={styles.connection} tone="subtle" padding="md">
-      <SectionHeader title="В этом браузере" subtitle="Эти функции ещё тестируются." actions={<Badge tone={enabled ? 'gold' : 'neutral'}>{enabled ? 'Включено' : 'Выключено'}</Badge>} />
+      <SectionHeader title="В этом браузере" subtitle="Эти функции ещё тестируются." actions={<span className="dh-status-text">{enabled ? 'Включено' : 'Выключено'}</span>} />
       <Checkbox layout="row" boxPosition="end" wrapLabel label="Серверная генерация изображений" checked={enabled} onChange={e => {
         const value = e.currentTarget.checked;
         setExperimentalServerImages(value);

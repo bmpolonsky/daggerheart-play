@@ -1,0 +1,36 @@
+import { expect, test } from '@playwright/test';
+import { openFilledGmGame } from './filled-game-helpers';
+
+test('reading surfaces are opaque and routine prepared statuses are plain text', async ({ page }, info) => {
+  await page.addInitScript(() => { HTMLMediaElement.prototype.play = async () => {}; });
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await openFilledGmGame(page);
+  await page.getByLabel('Контекст мастера').getByRole('button', { name: 'Подготовлено' }).click();
+  const prepared = page.getByRole('region', { name: 'Подготовлено' });
+  await prepared.getByRole('button', { name: 'Открыть справочник противников' }).click();
+  const workspace = page.getByRole('dialog', { name: 'Библиотека игры' });
+  await expect(workspace.locator('.dh-dialog')).toHaveCSS('background-color', 'rgb(14, 16, 18)');
+  await expect(workspace.locator('.dh-dialog')).toHaveCSS('backdrop-filter', 'none');
+  await workspace.locator('.player-library-card').first().click();
+  const detail = workspace.locator('.player-library-detail');
+  const title = (await detail.locator('h3').textContent())?.trim()!;
+  await detail.getByRole('button', { name: 'Подготовить', exact: true }).click();
+  await workspace.getByRole('button', { name: 'Закрыть библиотеку' }).click();
+  const row = prepared.locator('.dh-list-item').filter({ hasText: title }).first();
+  await row.getByRole('button', { name: 'Добавить ' + title + ' на сцену' }).click();
+  await expect(row.getByLabel('Экземпляров: 1')).toHaveClass('dh-count-text');
+  await row.getByRole('button', { name: title, exact: true }).click();
+  const sheet = page.getByLabel('Противник мастера');
+  const panel = sheet.locator('xpath=..');
+  const status = sheet.getByText('Подготовленный шаблон', { exact: true });
+  await expect(status).toHaveClass('dh-status-text');
+  await expect(status).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(panel).toHaveCSS('background-color', 'rgb(16, 18, 20)');
+  await expect(panel).toHaveCSS('backdrop-filter', 'none');
+  await sheet.screenshot({path:info.outputPath('prepared-sheet.png')});
+  await page.getByRole('button', { name: 'Редактировать', exact: true }).click();
+  const dialog = page.locator('.dh-dialog').filter({has:page.getByLabel('Карточка подготовленного противника')});
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveCSS('background-color','rgb(25, 27, 30)');
+  await expect(dialog).toHaveCSS('backdrop-filter','none');
+});

@@ -18,7 +18,7 @@ import { BeastformControls } from './BeastformControls';
 import type { TableFeedItem } from '../../../domain/tabletop/feed';
 import { characterService, contentService, feedService, gameService } from '../../../services/serviceRegistry';
 import { UsageTrackerControl } from '../../characters/UsageTrackerControl';
-import { ActionMenu, Badge, Button, Checkbox, ConfirmDialog, Dialog, IconButton, Notice, ResourcePips, RichChoicePicker, SectionHeader } from '../../components/common';
+import { ActionMenu, Button, Checkbox, ConfirmDialog, Dialog, IconButton, Notice, ResourcePips, RichChoicePicker, SectionHeader } from '../../components/common';
 import { PlayerContextPanel } from './PlayerContextPanel';
 import type { TableViewRole } from './types';
 import styles from './AbilityHand.module.css';
@@ -212,7 +212,7 @@ function DomainCardPreviewControls({ character, card }: { character: Character; 
 
   return (
     <>
-      {card.permanentlyVaulted ? <Badge>Навсегда в Хранилище</Badge> : inHand ? (
+      {card.permanentlyVaulted ? <span className="dh-status-text">Навсегда в Хранилище</span> : inHand ? (
         <Button size="sm" variant="secondary" className={styles.moveCard} iconBefore={<Archive size={16} aria-hidden="true" />} onClick={() => characterService.moveDomainCard(character.id, { cardId: card.id, to: 'vault', context: 'adventure' })}>
           В Хранилище
         </Button>

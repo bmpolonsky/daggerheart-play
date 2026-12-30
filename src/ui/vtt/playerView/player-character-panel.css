@@ -1627,12 +1627,12 @@
   gap: 6px;
   max-width: 100%;
   padding: 3px 4px 3px 9px;
-  border: 0;
-  border-radius: 999px;
-  background: rgba(28, 24, 18, 0.72);
-  color: rgba(255, 247, 231, 0.92);
+  border: 1px solid rgba(255, 255, 255, .56);
+  border-radius: 6px;
+  background: var(--dh-surface-base);
+  color: var(--dh-text-heading);
   font-size: 0.72rem;
-  font-weight: 850;
+  font-weight: 400;
   line-height: 1;
 }
 
@@ -2483,7 +2483,6 @@
 .player-party-statuses { display:flex; flex-wrap:wrap; gap:5px; }
 .player-party-trait { display:grid; text-align:center; align-content:center; gap:3px; min-height:44px; padding:4px; }
 .player-party-trait > span { font-size:.73rem; color:var(--dh-paper-muted); text-transform:none; overflow-wrap:normal; }
-.player-party-readonly-badge { display:inline-flex; background:rgba(7,9,12,.78); border-radius:var(--dh-radius-sm); padding:3px 5px; }
 .player-party-trait > strong { font-size:1.05rem; }
 .player-party-ability { border-bottom:1px solid rgba(243,234,216,.075); }
 .player-party-ability > summary { display:flex; align-items:center; gap:8px; padding:9px 2px; cursor:pointer; list-style:none; min-width:0; }
@@ -2491,6 +2490,6 @@
 .player-party-ability > summary::after { content:'+'; margin-left:auto; color:var(--dh-gold-400); }
 .player-party-ability[open] > summary::after { content:'−'; }
 .player-party-ability > summary > span:not(.dh-avatar) { min-width:0; display:grid; gap:3px; overflow-wrap:anywhere; }
-.player-party-ability > summary > .dh-badge { max-width:42%; white-space:normal; text-align:right; }
+.player-party-ability > summary > .dh-status-text { max-width:42%; white-space:normal; text-align:right; }
 .player-party-ability > summary small { color:var(--dh-paper-muted); font-size:.72rem; }
 .player-party-ability > p { margin:0 2px 12px; white-space:pre-wrap; overflow-wrap:anywhere; font-size:.82rem; line-height:1.45; }

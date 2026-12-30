@@ -8,7 +8,6 @@ import { worldAssetImageSource } from '../../../domain/game/assetReferences';
 import { useThumbnailSource } from './useThumbnailSource';
 import type { useAudioPreview } from '../../audio/useAudioPreview';
 import { AssetImage } from './AssetImage';
-import { Badge } from './Badge';
 import { Button } from './Button';
 import { Card } from './Card';
 import { Checkbox } from './Checkbox';
@@ -56,7 +55,7 @@ export function AssetCatalog({ assets, action, busy, grid, audioOnly, preview }:
       return <section key={title} aria-label={title} className={grid ? styles.grid : styles.list}
         data-action={action.kind} data-audio={audioOnly} data-builtin={builtin}>
         <div className={styles.header}>
-          <h3><Icon size={16} aria-hidden="true" />{title} <Badge>{group.length}</Badge></h3>
+          <h3><Icon size={16} aria-hidden="true" />{title} <span className="dh-count-text">{group.length}</span></h3>
           {!audioOnly && <span>Тип</span>}<span>Формат</span>{!builtin && <span>Размер</span>}{manage && <span>Использование</span>}
         </div>
         {group.map(asset => {

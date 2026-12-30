@@ -11,7 +11,7 @@ import type { BackupPreview } from '../../services/BackupComparisonService';
 import { backupComparisonService, importExportService, localWorldBackupService, persistenceService, worldBackupService } from '../../services/serviceRegistry';
 import { supabaseMasterAuth$ } from '../../services/supabaseClient';
 import type { ServerWorldSummary } from '../../services/WorldBackupService';
-import { ActionMenu, Badge, Button, ConfirmDialog, EmptyState, IconButton, ListItem, Notice, SectionHeader, Surface, Toolbar } from '../components/common';
+import { ActionMenu, Button, ConfirmDialog, EmptyState, IconButton, ListItem, Notice, SectionHeader, Surface, Toolbar } from '../components/common';
 import { BackupOptions } from './BackupOptions';
 import { RenameDialog } from './RenameDialog';
 import styles from './WorldLibraryPanel.module.css';
@@ -218,7 +218,7 @@ export function WorldLibraryPanel({ onOpen, backups = false }: { onOpen?: () => 
                   density="compact"
                   lines={2}
                   tone={world.active ? 'featured' : 'default'}
-                  title={<span className={`${styles.title} ${styles.worldTitle}`}>{world.name || 'Без названия'}{world.active && <Badge size="xs" tone="gold">Текущий</Badge>}</span>}
+                  title={<span className={`${styles.title} ${styles.worldTitle}`}>{world.name || 'Без названия'}{world.active && <span className="dh-status-text">Текущий</span>}</span>}
                   subtitle={`Игр: ${world.gameCount}${world.updatedAt ? `, обновлено: ${formatDateTime(world.updatedAt)}` : ''}`}
                   leftAccessory={<Globe2 size={17} aria-hidden="true" />}
                   rightAccessory={(
@@ -245,7 +245,7 @@ export function WorldLibraryPanel({ onOpen, backups = false }: { onOpen?: () => 
                       density="compact"
                       key={game.id}
                       tone={game.active ? 'featured' : 'default'}
-                      title={<span className={`${styles.title} ${styles.gameTitle}`}>{game.name || 'Без названия'}{game.active && <Badge size="xs" tone="gold">Текущая</Badge>}</span>}
+                      title={<span className={`${styles.title} ${styles.gameTitle}`}>{game.name || 'Без названия'}{game.active && <span className="dh-status-text">Текущая</span>}</span>}
                       subtitle={game.updatedAt ? formatDateTime(game.updatedAt) : 'Без сохранения'}
                       leftAccessory={<FolderOpen size={15} aria-hidden="true" />}
                       rightAccessory={(

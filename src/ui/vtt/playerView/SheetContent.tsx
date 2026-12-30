@@ -9,7 +9,6 @@ import { RulesMacroText } from "./domainCards/RulesMacroText";
 import { cleanRulesTextForInlineMacros, renderRulesText } from "./sheetText";
 import { analyzeFeatureRules } from "../../../domain/rules/featureEffects";
 import { ImagePreview } from "../../components/common/ImagePreview";
-import { Badge } from "../../components/common/Badge";
 
 export interface SheetFeatureView {
   id: string;
@@ -117,7 +116,7 @@ export function SheetFeatureSection({
               <header className="player-sheet-feature-block__header">
                 <div className="player-sheet-feature-block__identity">
                   {feature.name && <strong>{feature.name}</strong>}
-                  {feature.sourceLabel && <Badge size="xs">{feature.sourceLabel}</Badge>}
+                  {feature.sourceLabel && <span className="dh-status-text">{feature.sourceLabel}</span>}
                 </div>
                 {rightAccessory?.(feature)}
               </header>

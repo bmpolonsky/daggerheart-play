@@ -8,7 +8,7 @@ import { stripInlineMarkers } from "@cards/lib/text";
 import type { TemplateGroupView } from "@cards/services/templatesService";
 import type { CustomCardRecord } from "@cards/services/customCardsService";
 import { publicAssetUrl } from "../../../../domain/content/publicAssets";
-import { Badge, ChoiceCard, IconButton, Notice, SearchField, SelectField } from "../../../../ui/components/common";
+import { ChoiceCard, IconButton, Notice, SearchField, SelectField } from "../../../../ui/components/common";
 
 interface TemplateSidebarProps {
   selectedId?: TemplateCard["id"];
@@ -52,7 +52,7 @@ export function TemplateSidebar({
       <Button variant="ghost" className="template-group__toggle" aria-expanded={group.expanded} onClick={group.toggle}>
         <span className="template-group__title">{group.title}</span>
         <div className="template-group__meta">
-          <Badge tone="neutral">{group.filteredItems.length}</Badge>
+          <span className="dh-count-text">{group.filteredItems.length}</span>
           <span
             className={cn(
               "template-group__chevron",
@@ -128,7 +128,7 @@ export function TemplateSidebar({
             <div className="custom-cards">
               <div className="custom-cards__header">
                 <h3>Кастомные карты</h3>
-                <Badge tone="neutral">{filteredCustomCards.length}</Badge>
+                <span className="dh-count-text">{filteredCustomCards.length}</span>
               </div>
               <div className="custom-cards__grid">
                 {filteredCustomCards.map((record) => {

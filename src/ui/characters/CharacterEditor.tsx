@@ -6,7 +6,6 @@ import { p2pSessionService } from '../../services/serviceRegistry';
 import { ArrowUpCircle, Check, Footprints, Heart, History, IdCard, FolderHeart, NotebookPen, Package, Pencil, Plus, ScrollText, SlidersHorizontal, Swords, Trash2, X, Zap } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { Avatar } from '../components/common/Avatar';
-import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { Checkbox } from '../components/common/Checkbox';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
@@ -166,7 +165,7 @@ export function CharacterEditor({
           actions={(
             <Toolbar aria-label="Действия с персонажем">
               {onScene && <span className="hero-stage-label">На сцене</span>}
-              {readOnly && <Badge tone="neutral">Только просмотр</Badge>}
+              {readOnly && <span className="dh-status-text">Только просмотр</span>}
               {onPlay && !readOnly && <Button variant="ghost" onClick={onPlay}>Открыть лист</Button>}
               {!readOnly && <>
               {character.level < 10 && <Button variant={editMode ? 'secondary' : 'primary'} iconBefore={standalone && <ArrowUpCircle size={16} aria-hidden="true" />} onClick={() => setLevelUpOpen(true)}>Новый уровень</Button>}
@@ -455,7 +454,7 @@ function CharacterRuleEffectsSummary({ character, editable, draftKey }: { charac
                 <div>
                   <div className="character-rule-feature__identity">
                     <strong>{card.name}</strong>
-                    <Badge size="xs">{characterSheetCardSourceLabel(card)}</Badge>
+                    <span className="dh-status-text">{characterSheetCardSourceLabel(card)}</span>
                   </div>
                   {card.subtitle && <span>{card.subtitle}</span>}
                 </div>

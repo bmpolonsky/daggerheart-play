@@ -6,7 +6,7 @@ import type { PreparedHandoutRow } from '../../../domain/rules/handouts';
 import { adversaryTypeLabel } from '../../../domain/rules/constants';
 import { defaultCharacterPortraitUrl } from '../../../domain/tabletop/defaultArt';
 import { preparedActorService } from '../../../services/serviceRegistry';
-import { ActionMenu, AssetImage, Avatar, Badge, IconButton, ListItem, SearchField, SectionHeader } from '../../components/common';
+import { ActionMenu, AssetImage, Avatar, IconButton, ListItem, SearchField, SectionHeader } from '../../components/common';
 import { cssImageUrl, initials } from './helpers';
 import type { PlayerViewedActor } from './types';
 
@@ -62,7 +62,7 @@ export function PreparedActorsPanel({ view, handouts, query, onQueryChange, onOp
             rightAccessory={<div className="player-prepared__actions">
               {activeSceneInstances > 0 && <>
                 <IconButton size="xs" variant="ghost" title="Убрать последний экземпляр со сцены" aria-label={`Убрать последнего ${adversary.name} со сцены`} onClick={() => preparedActorService.removeLastAdversaryInstance(adversary.id)}><Minus size={13} aria-hidden="true" /></IconButton>
-                <Badge tone="gold" size="xs">{activeSceneInstances}</Badge>
+                <span className="dh-count-text" aria-label={`Экземпляров: ${activeSceneInstances}`}>{activeSceneInstances}</span>
               </>}
               <IconButton size="xs" variant="primary" title="Добавить экземпляр на сцену" aria-label={`Добавить ${adversary.name} на сцену`} onClick={() => preparedActorService.instantiateAdversary(adversary.id)}><Plus size={13} /></IconButton>
               <ActionMenu
@@ -102,7 +102,7 @@ export function PreparedActorsPanel({ view, handouts, query, onQueryChange, onOp
           return <ListItem
             key={handout.id}
             title={handout.title || 'Без названия'}
-            detail={shared ? <Badge tone="success" size="xs">У игроков</Badge> : undefined}
+            detail={shared ? <span className="dh-status-text">У игроков</span> : undefined}
             leftAccessory={<span className="player-prepared__handout-preview" aria-hidden="true">{handout.imageUrl ? <AssetImage src={cssImageUrl(handout.imageUrl)} alt="" /> : <Image size={16} />}</span>}
             density="compact"
             onClick={() => onPreviewHandout(handout)}

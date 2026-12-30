@@ -13,9 +13,9 @@
   padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
   padding-left: max(env(safe-area-inset-left), (100% - 1440px) / 2);
   padding-right: max(env(safe-area-inset-right), (100% - 1440px) / 2);
-  background: rgba(12, 14, 18, 0.82);
+  background: var(--dh-surface-base);
   box-shadow: 0 32px 100px rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(28px) saturate(1.18);
+  backdrop-filter: none;
   overflow: hidden;
   color: var(--dh-paper-100, #f3ead8);
 }

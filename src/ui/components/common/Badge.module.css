@@ -32,9 +32,13 @@
   font-size: 0.74rem;
 }
 
-.neutral,
-.gold {
+.neutral {
   color: var(--dh-text-heading);
+}
+
+.gold {
+  border-color: rgba(255, 233, 166, .58);
+  color: #ffe9a6;
 }
 
 .success {

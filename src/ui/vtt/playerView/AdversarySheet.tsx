@@ -14,7 +14,6 @@ import { prefillAdversaryAttack, prefillAdversaryDamage } from "./AdversaryAttac
 import { SheetSection, TrackRow } from "./PlayerSheetControls";
 import { SheetFeatureSection, SheetHero, SheetLeadBlock, type SheetFeatureView } from "./SheetContent";
 import { StatusChips } from "./StatusChips";
-import { Badge } from "../../components/common/Badge";
 import { IconButton } from "../../components/common/IconButton";
 import { ListItem } from "../../components/common/ListItem";
 import { Button } from "../../components/common/Button";
@@ -61,7 +60,7 @@ export function AdversarySheet({ adversary, navigation, heroAction, onBack, read
             subtitle={adversary.subtitle}
             action={heroAction}
           />
-          {readOnly && <Badge tone="gold">Подготовленный шаблон</Badge>}
+          {readOnly && <span className="dh-status-text">Подготовленный шаблон</span>}
           <SheetLeadBlock text={adversary.notes} />
           <SheetSection title="Состояние">
           <section className="player-track-list">
