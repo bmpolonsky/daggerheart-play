@@ -1,0 +1,77 @@
+import { expect, test } from '@playwright/test';
+import { randomBytes } from 'node:crypto';
+import { createDomainCard, createSheetCard } from '../../src/domain/rules/factories';
+import { createPopulatedGameDocument, filledCharacterName, importGameDocument } from './filled-game-helpers';
+import { openSharedGmGame, openSharedPlayerGame } from './game-route-helpers';
+
+test('party members inspect live resources and abilities without editing or acting as each other', async ({ browser }, testInfo) => {
+  test.skip(process.env.RUN_ROOMSTEP_E2E !== '1','Requires local Roomstep');
+  test.setTimeout(100000);
+  const contexts = await Promise.all([0,1,2].map(() => browser.newContext()));
+  for (const context of contexts) await context.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+  const [gm, player, ally] = await Promise.all(contexts.map(c => c.newPage()));
+  const room = randomBytes(4).toString('hex').slice(0,6).toUpperCase();
+  try {
+    for (const page of [gm,player,ally]) await page.setViewportSize({width:1440,height:900});
+    const doc = createPopulatedGameDocument();
+    const ran = doc.files['data/characters.json'].entities['e2e-character-ran'];
+    ran.domainCards = [createDomainCard({id:'ran-card-test',name:'Защитный барьер',text:'Потратьте Надежду и бросьте 1d6.',inLoadout:true,domain:'Valor',level:1})];
+    ran.sheetCards = [createSheetCard({id:'ran-feature-test',kind:'classFeature',name:'Страж товарищей',text:'Отметьте Стресс, чтобы помочь союзнику.'})];
+    ran.notes = 'Приватная запись мастера о герое';
+    await openSharedGmGame(gm,room);
+    await importGameDocument(gm,doc,'party.dhworld');
+    await openSharedPlayerGame(player,room);
+    await player.getByRole('region',{name:'Выбор игрока'}).getByRole('button',{name:`Игрок 1 ${filledCharacterName}`}).click({timeout:30000});
+    await openSharedPlayerGame(ally,room);
+    await ally.getByRole('region',{name:'Выбор игрока'}).getByRole('button',{name:'Игрок 2 Ран'}).click({timeout:30000});
+    const own = player.getByLabel('Персонаж игрока',{exact:true});
+    await expect(own).toContainText(filledCharacterName,{timeout:30000});
+    const tabs = player.getByRole('group',{name:'Листы игроков'});
+    await tabs.getByRole('button',{name:'Группа',exact:true}).click();
+    const group = player.getByLabel('Группа',{exact:true});
+    await expect(group.getByText('Ран',{exact:true})).toBeVisible();
+    await expect(group.getByText('Ири',{exact:true})).toBeVisible();
+    await expect(group.getByText('Пепельный налётчик')).toHaveCount(0);
+    await player.screenshot({path:testInfo.outputPath('party-roster.png')});
+    await group.getByRole('button',{name:'Ран',exact:true}).click();
+    const inspected = player.getByLabel('Лист союзника: Ран',{exact:true});
+    await expect(inspected).toContainText('Только просмотр');
+    await expect(inspected.getByText('Приватная запись мастера о герое')).toHaveCount(0);
+    await expect(inspected.getByRole('button',{name:/Редактировать|Атака|Урон|Бросить/})).toHaveCount(0);
+    await expect(inspected.locator('.player-track-row').filter({hasText:'Броня'})).toContainText('3/3');
+    for (const label of ['Надежда','Раны','Стресс','Броня']) await expect(inspected.getByRole('group',{name:label,exact:true}).getByRole('button')).toHaveCount(0);
+    await inspected.getByText('Защитный барьер',{exact:true}).click();
+    await expect(inspected.getByText('Потратьте Надежду и бросьте 1d6.',{exact:true})).toBeVisible();
+    await inspected.getByText('Страж товарищей',{exact:true}).click();
+    await expect(inspected.getByText('Отметьте Стресс, чтобы помочь союзнику.',{exact:true})).toBeVisible();
+    await expect(inspected.locator('.player-domain-card-macro')).toHaveCount(0);
+    await player.screenshot({path:testInfo.outputPath('party-abilities.png')});
+    const allySheet = ally.getByLabel('Персонаж игрока',{exact:true});
+    await allySheet.getByRole('group',{name:'Стресс',exact:true}).getByRole('button',{name:'Стресс 1 из 6'}).click();
+    await expect(inspected.locator('.player-track-row').filter({hasText:'Стресс'})).toContainText('1/6',{timeout:30000});
+    await inspected.evaluate(el => el.scrollTop=0);
+    await player.screenshot({path:testInfo.outputPath('party-resources.png')});
+    // The global dice dock must remain owned by the player, not the sheet being inspected.
+    await player.getByRole('button',{name:'Открыть панель костей',exact:true}).click();
+    const tray = player.getByRole('region',{name:'Подготовка броска',exact:true});
+    await expect(tray).toContainText(filledCharacterName);
+    await expect(tray.getByRole('combobox',{name:'Исполнитель броска'})).toHaveCount(0);
+    await player.getByRole('button',{name:'Закрыть панель броска',exact:true}).click();
+    await tabs.getByRole('button',{name:'Мой лист',exact:true}).click();
+    await expect(own).toContainText(filledCharacterName);
+    await expect(own.getByRole('button',{name:'Редактировать'})).toBeVisible();
+    const token = player.getByLabel('Игровая сцена').getByRole('button',{name:'Ран',exact:true});
+    await token.focus();
+    await token.press('Enter');
+    await expect(inspected).toBeVisible();
+    await expect(token).not.toHaveClass(/dh-is-player-origin/);
+    await player.setViewportSize({width:390,height:844});
+    // The mobile right layer can be entered independently of token visibility.
+    await player.getByRole('group',{name:'Слой интерфейса'}).getByRole('button',{name:'Лист',exact:true}).click();
+    await expect(tabs.getByRole('button',{name:'Группа',exact:true})).toBeVisible();
+    await expect(inspected).toBeVisible();
+    await player.screenshot({path:testInfo.outputPath('party-mobile.png')});
+    await tabs.getByRole('button',{name:'Мой лист',exact:true}).click();
+    await expect(own).toContainText(filledCharacterName);
+  } finally { await Promise.all(contexts.map(c=>c.close())); }
+});

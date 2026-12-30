@@ -170,7 +170,8 @@
   z-index: 6;
 }
 
-.player-token.dh-is-player-origin {
+.player-token.dh-is-player-origin,
+.player-token.dh-is-party-inspectable {
   cursor: pointer;
 }
 

@@ -97,6 +97,16 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
   const playerSeats = useMemo(() => Object.values(sceneTable.participants).filter((participant) => participant.role === 'player'), [sceneTable.participants]);
   const selectedPlayerSeat = playerSeats.find((seat) => seat.id === selectedPlayerSeatId) ?? null;
   const playerCharacterId = localPlayerMode ? characters.selectedId : playerCharacterIdFromParticipants(sceneTable.participants, characters.entities, role === 'player' ? selectedPlayerSeatId : null);
+  // Only characters currently assigned to player seats belong to the party.
+  // Keep the inspectable sheet separate from the selected player/roll actor.
+  const partyMembers = useMemo(() => {
+    if (role !== 'player' || localPlayerMode || !playerCharacterId) return [];
+    const seatsByActor = new Map(playerSeats.flatMap(seat => seat.actorIds.map(id => [id, seat.name] as const)));
+    return Array.from(seatsByActor, ([id, playerName]) => ({ character: characters.entities[id], playerName }))
+      .filter(member => member.character && member.character.id !== playerCharacterId)
+      .map(member => ({ character: buildCharacterSummary(member.character), playerName: member.playerName }));
+  }, [role, playerCharacterId, playerSeats, characters.entities]);
+  const partyActorIds = useMemo(() => partyMembers.map(member => member.character.id), [partyMembers]);
   const [viewedActor, setViewedActor] = useState<PlayerViewedActor | null>(null);
   const [mobileLayer, setMobileLayer] = useState<PlayerMobileLayer>(localPlayerMode ? 'sheet' : 'scene');
   const [desktopLayout, setDesktopLayout] = useState(isDesktopLayout);
@@ -279,14 +289,14 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
     : 'none';
   const sceneBackgroundFraming = normalizeSceneBackgroundFraming(model.scene.backgroundFraming);
   const openActor = useCallback((actor: PlayerViewedActor) => {
-    if (role === 'player' && (actor.kind !== 'character' || actor.actorId !== playerCharacterId)) {
+    if (role === 'player' && (actor.kind !== 'character' || (actor.actorId !== playerCharacterId && !partyActorIds.includes(actor.actorId)))) {
       return;
     }
     setContentPreviewItem((current) => current?.actor?.actorId === actor.actorId ? current : null);
     setViewedActor(actor);
     setPanelOpen(true);
     setMobileLayer('sheet');
-  }, [playerCharacterId, role]);
+  }, [playerCharacterId, role, partyActorIds]);
   const completeDiceRoll = useCallback((rollId: string) => playerViewUiActions.completeDiceRoll(rollId), []);
   const selectPlayerSeat = useCallback((seatId: string) => {
     setSelectedPlayerSeatId(seatId);
@@ -596,6 +606,7 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
           diceAnimationReady={diceAnimationReady}
           model={model}
           role={role}
+          partyActorIds={partyActorIds}
           onOpenActor={openActor}
           onRollComplete={completeDiceRoll}
         />
@@ -636,6 +647,7 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
             activeAdversaryId={displayedAdversary?.id ?? null}
             adversary={displayedAdversary}
             viewedActor={viewedActor}
+            partyMembers={partyMembers}
             environment={displayedEnvironment}
             character={displayedCharacter}
             emptyActionLabel={sending ? 'Вернуться к черновику' : role === 'player' ? 'Создать персонажа' : undefined}

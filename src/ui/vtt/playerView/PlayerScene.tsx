@@ -23,6 +23,7 @@ export function PlayerScene({
   diceAnimationReady,
   model,
   role,
+  partyActorIds = [],
   onOpenActor,
   onRollComplete
 }: {
@@ -32,6 +33,7 @@ export function PlayerScene({
   diceAnimationReady?: boolean;
   model: PlayerViewModel;
   role: TableViewRole;
+  partyActorIds?: string[];
   onOpenActor: (actor: PlayerViewedActor) => void;
   onRollComplete: (rollId: string) => void;
 }) {
@@ -101,6 +103,7 @@ export function PlayerScene({
         />
         {model.tokens.map((token) => {
           const canControlToken = role === 'gm' || playerTokenIds.includes(token.id);
+          const canInspectToken = role === 'player' && (token.kind === 'character' || token.kind === 'companion') && partyActorIds.includes(token.actorId);
           const defeatedLabel = statusLabel(ActorStatus.Defeated);
           const hasDefeatedStatus = token.statuses?.some((status) => normalizeStatusTag(status) === ActorStatus.Defeated) ?? false;
           const tokenTitle = hasDefeatedStatus ? `${token.name}: ${defeatedLabel.toLowerCase()}` : token.name;
@@ -112,9 +115,9 @@ export function PlayerScene({
               data-token-id={token.id}
               data-label-obscured={obscuredLabels.has(token.id) || undefined}
               aria-pressed={canControlToken ? token.id === selectedPlayerTokenId : undefined}
-              className={`player-token player-token--${token.kind} ${canControlToken ? 'dh-is-player-origin' : ''} ${token.id === selectedPlayerTokenId ? 'dh-is-selected' : ''} ${token.id === draggingTokenId ? 'dh-is-dragging' : ''} ${token.hidden ? 'dh-is-hidden' : ''} ${token.visibility === 'gm' ? 'dh-is-gm-only' : ''} ${hasDefeatedStatus ? 'dh-is-defeated' : ''}`}
+              className={`player-token player-token--${token.kind} ${canControlToken ? 'dh-is-player-origin' : canInspectToken ? 'dh-is-party-inspectable' : ''} ${token.id === selectedPlayerTokenId ? 'dh-is-selected' : ''} ${token.id === draggingTokenId ? 'dh-is-dragging' : ''} ${token.hidden ? 'dh-is-hidden' : ''} ${token.visibility === 'gm' ? 'dh-is-gm-only' : ''} ${hasDefeatedStatus ? 'dh-is-defeated' : ''}`}
               key={token.id}
-              tabIndex={canControlToken ? 0 : -1}
+              tabIndex={canControlToken || canInspectToken ? 0 : -1}
               title={token.subtitle ? `${tokenTitle} — ${token.subtitle}` : tokenTitle}
               type="button"
               onClick={(event) => {
@@ -125,7 +128,7 @@ export function PlayerScene({
                   return;
                 }
                 if (canControlToken) setSelectedTokenId(token.id);
-                if (role === 'gm' || canControlToken) {
+                if (canControlToken || canInspectToken) {
                   onOpenActor({
                     kind: token.kind === 'companion' ? 'character' : token.kind,
                     actorId: token.actorId,

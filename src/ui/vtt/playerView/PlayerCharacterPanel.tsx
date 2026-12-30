@@ -15,6 +15,7 @@ export function PlayerCharacterPanel({
   activeCharacterId,
   adversary,
   viewedActor,
+  partyMembers,
   character,
   cardList,
   environment,
@@ -41,6 +42,7 @@ export function PlayerCharacterPanel({
   activeCharacterId: string | null;
   adversary: PlayerViewAdversarySummary | null;
   viewedActor?: PlayerViewedActor | null;
+  partyMembers?: Array<{ character: PlayerViewCharacterSummary; playerName: string }>;
   character: PlayerViewCharacterSummary | null;
   cardList?: CharacterCardSections;
   environment: EncounterEnvironment | null;
@@ -118,6 +120,9 @@ export function PlayerCharacterPanel({
     <PlayerRightPanel
       character={character}
       cardList={cardList}
+      partyMembers={partyMembers}
+      viewedActor={viewedActor}
+      onOpenActor={onOpenActor}
       emptyActionLabel={emptyActionLabel}
       emptyState={emptyState}
       onEmptyAction={onEmptyAction}
