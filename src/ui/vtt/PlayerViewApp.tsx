@@ -40,6 +40,7 @@ import { PlayerScene } from './playerView/PlayerScene';
 import { SharedToolsModal } from './playerView/SharedToolsModal';
 import { QuickToolsRail } from './playerView/QuickToolsRail';
 import { SceneAudioRuntime } from './playerView/SceneAudioRuntime';
+import { isPreparedAdversary } from '../../domain/tabletop/preparedActors';
 import { useCharacterCards } from './playerView/AbilityHand';
 import { PlayerActionDock } from './playerView/PlayerActionDock';
 import { PlayerConnectionStatus } from './playerView/PlayerConnectionStatus';
@@ -485,11 +486,12 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
   const cards = useCharacterCards({
     catalog: content,
     character: needsSeatSelection ? null : displayedCharacter,
+    adversary: displayedAdversary && encounter.adversaries[displayedAdversary.id] && !isPreparedAdversary(encounter.adversaries[displayedAdversary.id], sceneTable) ? displayedAdversary : null,
     gameId: game.id, role, showCoins: game.showCoins, panelOpen, activityOpen,
     showScene: () => selectMobileLayer('scene'),
     sceneVisible: desktopLayout || mobileLayer === 'scene',
     sheetVisible: desktopLayout ? panelOpen : mobileLayer === 'sheet',
-    scope: JSON.stringify([game.id, role, sessionRoomId, displayedCharacter?.id]),
+    scope: JSON.stringify([game.id, role, sessionRoomId, displayedCharacter?.id, displayedAdversary?.id]),
     hidden: Boolean(contentPreviewItem)
   });
   const rootClassName = [

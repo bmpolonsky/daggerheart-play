@@ -3,11 +3,12 @@ import { domainCardRecallStressCost } from '../rules/cardLoadout';
 import { CLASS_DOMAINS, DOMAIN_NAMES, DAMAGE_TYPE_LABELS } from '../rules/constants';
 import { analyzeFeatureRules } from '../rules/featureEffects';
 import { parseContextualDiceMacros } from '../rules/contextualDiceBindings';
+import { normalizeDamageType } from '../rules/diceFormula';
 import { isStoredWeapon } from '../rules/weaponInventory';
 import { storedWeaponPresentation } from '../rules/storedWeaponPresentation';
 import { formatWealthSummary } from '../rules/wealthPresentation';
 import type { TableFeedFeaturePreview } from './feed';
-import { groupPlayerViewFeatures, type PlayerViewCharacterSummary as Hero, type PlayerViewDomainCardSummary } from './playerView';
+import { groupPlayerViewFeatures, type PlayerViewAdversarySummary, type PlayerViewCharacterSummary as Hero, type PlayerViewDomainCardSummary } from './playerView';
 
 export type HandZone = 'hand' | 'features' | 'gear' | 'vault';
 export interface HandEntry {
@@ -21,6 +22,7 @@ export interface HandEntry {
   darkText?: boolean;
   recallCost?: number;
   source: PlayerViewDomainCardSummary | TableFeedFeaturePreview;
+  adversaryAttack?: boolean;
   weapon?: Hero['weapons'][number];
   inventory?: Hero['inventory'][number];
   visibilityKey?: string;
@@ -150,4 +152,22 @@ export function abilityHand(owner: Hero, showCoins = false, visibility: Readonly
     entry.hiddenFromTray = !show;
   }
   return deck;
+}
+
+/** Every adversary action is available; there is no loadout or personal hiding. */
+export function adversaryHand(owner: PlayerViewAdversarySummary): ReturnType<typeof abilityHand> {
+  const attack = owner.standardAttack;
+  return { hand: [], gear: [], vault: [], features: [
+    {
+      key: 'attack', zone: 'features', label: 'Атака', adversaryAttack: true,
+      detail: [owner.attackModifier >= 0 ? '+' + owner.attackModifier : String(owner.attackModifier), attack.range, attack.damage, DAMAGE_TYPE_LABELS[normalizeDamageType(attack.damageType)]].filter(Boolean).join(' / '),
+      source: { id: 'attack', name: attack.name, text: '' }
+    },
+    ...owner.features.map((feature): HandEntry => ({
+      key: 'feature/' + feature.id, zone: 'features', label: 'Свойство',
+      image: owner.portraitUrl || undefined,
+      detail: [({ action: 'Действие', reaction: 'Реакция', passive: 'Пассивное', fear: 'Страх' } as Record<string, string>)[feature.kind], feature.cost].filter(Boolean).join(' / '),
+      source: { ...feature, sourceId: owner.sourceId, featureId: feature.id, collection: 'adversary', slug: owner.sourceSlug }
+    }))
+  ] };
 }

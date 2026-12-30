@@ -2,8 +2,8 @@
 import { Check, GalleryHorizontalEnd, GripVertical, ListFilter, Minus, Pencil, Plus } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { localAppStorageStore } from '../../../core/persistence/appBrowserStorage';
-import { abilityHand, zoneNames, type HandCatalog, type HandEntry, type HandZone } from '../../../domain/tabletop/abilityHand';
-import type { PlayerViewCharacterSummary } from '../../../domain/tabletop/playerView';
+import { abilityHand, adversaryHand, zoneNames, type HandCatalog, type HandEntry, type HandZone } from '../../../domain/tabletop/abilityHand';
+import type { PlayerViewAdversarySummary, PlayerViewCharacterSummary } from '../../../domain/tabletop/playerView';
 import { ActionMenu, ChoiceCard, DraggableSurface, IconButton, ListItem, type ActionMenuItem } from '../../components/common';
 import { CharacterSheetDomainCards } from './CharacterSheetDomainCards';
 import { SheetSection } from './PlayerSheetControls';
@@ -26,6 +26,7 @@ interface Options {
   catalog: HandCatalog;
   gameId: string;
   character: PlayerViewCharacterSummary | null;
+  adversary?: PlayerViewAdversarySummary | null;
   role: TableViewRole;
   showCoins: boolean;
   activityOpen: boolean;
@@ -66,7 +67,7 @@ function useTableSpace(activity: boolean, panel: boolean) {
   return space;
 }
 
-export function useCharacterCards({ catalog, gameId, character, role, showCoins, activityOpen, panelOpen, sheetVisible, sceneVisible, showScene, scope, hidden }: Options) {
+export function useCharacterCards({ catalog, gameId, character, adversary, role, showCoins, activityOpen, panelOpen, sheetVisible, sceneVisible, showScene, scope, hidden }: Options) {
   const preference = role === 'gm' ? 'gmCardHand' : 'playerCardHand';
   const listPreference = role === 'gm' ? 'gmCardList' : 'playerCardList';
   const [preferences, setPreferences] = useState(() => localAppStorageStore.getState().preferences);
@@ -74,7 +75,7 @@ export function useCharacterCards({ catalog, gameId, character, role, showCoins,
   // Personal view preference survives reconnects without entering the shared character or game history.
   const visibilityScope = JSON.stringify([gameId, role, character?.id]);
   const visibility = preferences?.gearCardVisibility?.[visibilityScope];
-  const deck = useMemo(() => character && abilityHand(character, showCoins, visibility, catalog), [character, showCoins, visibility, catalog.classes, catalog.equipment]);
+  const deck = useMemo(() => adversary ? adversaryHand(adversary) : character && abilityHand(character, showCoins, visibility, catalog), [adversary, character, showCoins, visibility, catalog.classes, catalog.equipment]);
   // Hidden shortcuts must still be reachable for editing. Wealth stays on the sheet.
   const available = Boolean(deck && (deck.hand.length || deck.features.length || deck.gear.some((item) => item.visibilityKey) || deck.vault.length));
   const open = available && (preferences?.[preference] ?? role === 'player');
@@ -85,7 +86,7 @@ export function useCharacterCards({ catalog, gameId, character, role, showCoins,
   const [edit, setEdit] = useState<TrayEdit>(null);
   useLayoutEffect(() => { inspectionOrigin.current = null; setEdit(null); }, [scope, open, sceneVisible]);
   const inspecting = edit?.key && deck ? [...deck.hand, ...deck.features, ...deck.gear].find((entry) => entry.key === edit.key) : undefined;
-  const space = useTableSpace(activityOpen, panelOpen && !!character);
+  const space = useTableSpace(activityOpen, panelOpen && !!(character || adversary));
   const selected = selection?.scope === scope && deck
     ? Object.values(deck).flat().find((entry) => entry.key === selection.key) : undefined;
   const displayed = edit ? inspecting : selected;
@@ -143,7 +144,7 @@ export function useCharacterCards({ catalog, gameId, character, role, showCoins,
     dismissPreview();
     togglePreference(preference, open);
   };
-  const label = !character ? 'Колода недоступна. Выберите персонажа'
+  const label = !(character || adversary) ? 'Колода недоступна. Выберите персонажа'
     : !available ? 'Колода недоступна. Нет карт'
     : open ? 'Скрыть колоду' : 'Показать колоду';
   const handToggle = (
@@ -152,7 +153,7 @@ export function useCharacterCards({ catalog, gameId, character, role, showCoins,
       <GalleryHorizontalEnd size={17} aria-hidden="true" />
     </IconButton>
   );
-  if (!character || !deck) return { toggle: handToggle };
+  if (!(character || adversary) || !deck) return { toggle: handToggle };
   const mobile = space.width <= 920;
   const shortcut = !available ? label : !open ? 'Открыть колоду' : mobile ? 'Перейти к колоде' : 'Свернуть колоду';
   const toggleShortcut = (entry: HandEntry) => {
@@ -185,7 +186,7 @@ export function useCharacterCards({ catalog, gameId, character, role, showCoins,
   const pinFromSheet = (entry: HandEntry) => pin(entry, true);
   return {
     toggle: handToggle,
-    list: {
+    list: character ? {
       mobile,
       deckButton: <IconButton size="sm" variant={open ? 'secondary' : 'ghost'} disabled={!available}
         aria-label={shortcut} title={shortcut} aria-pressed={mobile ? undefined : open} onClick={() => {
@@ -202,14 +203,14 @@ export function useCharacterCards({ catalog, gameId, character, role, showCoins,
         </SheetSection>
       ),
       content: <CardList deck={deck} pin={pinFromSheet} hero={character} expanded={expanded} />
-    },
+    } : undefined,
     hand: <>
       {/* Retain the dragged position while pinned, including collision handling. */}
-      {sceneVisible && (open || pinned) && <CardTray visible={open} key={scope} deck={deck} limit={character.handLimit} space={space}
+      {sceneVisible && (open || pinned) && <CardTray visible={open} key={scope} deck={deck} simple={!!adversary} limit={character?.handLimit ?? 0} space={space}
         toggleShortcut={toggleShortcut} preferredWidth={preferences?.cardTrayWidth} saveWidth={saveWidth}
         editing={!!edit} setEdit={setEdit} active={displayed} peek={peek} pin={pin} clear={dismissPreview}
         rememberInspectionOrigin={(button) => { inspectionOrigin.current = button; }} />}
-      {readerVisible && displayed && <CardReader key={scope + displayed.key} hero={character}
+      {readerVisible && displayed && <CardReader key={scope + displayed.key} hero={character} adversary={adversary}
         entry={displayed} pinned={!edit && pinned} pin={() => { if (!pinned) pin(displayed); }} role={role}
         toggleVisibility={edit ? () => toggleShortcut(displayed) : undefined}
         close={edit ? closeInspection : close}
@@ -251,7 +252,8 @@ function CardList({ deck, pin, hero, expanded }: {
   );
 }
 
-function CardTray({ visible, editing, setEdit, toggleShortcut, preferredWidth, saveWidth, deck, limit, space, active, peek, pin, clear, rememberInspectionOrigin }: {
+function CardTray({ simple = false, visible, editing, setEdit, toggleShortcut, preferredWidth, saveWidth, deck, limit, space, active, peek, pin, clear, rememberInspectionOrigin }: {
+  simple?: boolean;
   editing: boolean; setEdit: (edit: TrayEdit) => void;
   rememberInspectionOrigin: (button: HTMLButtonElement | null) => void;
   toggleShortcut: (entry: HandEntry) => void;
@@ -261,7 +263,7 @@ function CardTray({ visible, editing, setEdit, toggleShortcut, preferredWidth, s
   peek: (entry: HandEntry) => void; pin: (entry: HandEntry) => void; clear: () => void;
 }) {
   const options = [...deck.features, ...deck.gear].filter((entry) => entry.visibilityKey);
-  const [filter, setFilter] = useState<Filter>(() => deck.hand.length || options.length ? 'all' : 'vault');
+  const [filter, setFilter] = useState<Filter>(() => simple || deck.hand.length || options.length ? 'all' : 'vault');
   const touchPreview = useRef(false);
   const preview = (entry: HandEntry) => editing ? setEdit({ key: entry.key }) : peek(entry);
   const editLabel = editing ? 'Завершить настройку колоды' : 'Настроить колоду';
@@ -320,7 +322,7 @@ function CardTray({ visible, editing, setEdit, toggleShortcut, preferredWidth, s
         if (event.currentTarget.querySelector('header')?.hasPointerCapture(event.pointerId)) moved.current = true;
       }} onPointerDownCapture={(event) => {
         if ((event.target as HTMLElement).closest('header')) clear();
-      }} aria-label={visible ? 'Карты персонажа' : undefined} title={<GripVertical size={19} aria-label="Переместить карты" />}
+      }} aria-label={visible ? simple ? 'Карты противника' : 'Карты персонажа' : undefined} title={<GripVertical size={19} aria-label="Переместить карты" />}
         actions={<>
           {options.length > 0 && <IconButton size="xs" variant={editing ? 'primary' : 'ghost'} data-edit-tray
             aria-label={editLabel} aria-pressed={editing} title={editLabel} onClick={() => {
@@ -330,7 +332,7 @@ function CardTray({ visible, editing, setEdit, toggleShortcut, preferredWidth, s
             }}>
             {editing ? <Check size={17} /> : <Pencil size={14} />}
           </IconButton>}
-          {!editing && menu}
+          {!editing && !simple && menu}
         </>} defaultPosition={position} followDefaultPosition className={styles.hand}>
         <div className={styles.row} ref={strip} onKeyDown={(event) => {
           const buttons = Array.from(strip.current?.querySelectorAll('button') ?? []);

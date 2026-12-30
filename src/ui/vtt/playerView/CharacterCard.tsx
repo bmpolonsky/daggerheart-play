@@ -7,9 +7,14 @@ import { useStream } from '../../../core/hooks/useStream';
 import { equipmentPickerImageBackdrop } from '../../../domain/content/equipmentPresentation';
 import { DAMAGE_TYPE_LABELS } from '../../../domain/rules/constants';
 import { recallLabel, type HandEntry } from '../../../domain/tabletop/abilityHand';
-import type { PlayerViewCharacterSummary } from '../../../domain/tabletop/playerView';
+import type { PlayerViewAdversarySummary, PlayerViewCharacterSummary } from '../../../domain/tabletop/playerView';
 import { characterService } from '../../../services/serviceRegistry';
 import { AssetImage, Button, IconButton, ImagePreview, Notice, Surface } from '../../components/common';
+import { isInteractiveAdversaryFeatureTextMacro, runAdversaryFeatureMacro } from './AdversarySheet';
+import { prefillAdversaryAttack, prefillAdversaryDamage } from './AdversaryAttackConfirm';
+import { parseContextualDiceMacros } from '../../../domain/rules/contextualDiceBindings';
+import { cleanRulesTextForInlineMacros } from './sheetText';
+import { RulesMacroText } from './domainCards/RulesMacroText';
 import { prefillCharacterRoll, prefillPreparedDiceRoll } from './CharacterRollDialog';
 import { CharacterCardControls } from './ContentPreviewPanel';
 import { usePreviewHistory } from './PlayerContextPanel';
@@ -20,8 +25,9 @@ import { FeatureRules } from './playerChrome/feedCards/FeatureFeedCard';
 import type { TableViewRole } from './types';
 import styles from './AbilityHand.module.css';
 
-export function CardReader({ hero, entry, role, showCoins, pinned, pin, togglePin, toggleVisibility, close, left, right, handOpen }: {
-  hero: PlayerViewCharacterSummary;
+export function CardReader({ hero, adversary, entry, role, showCoins, pinned, pin, togglePin, toggleVisibility, close, left, right, handOpen }: {
+  hero: PlayerViewCharacterSummary | null;
+  adversary?: PlayerViewAdversarySummary | null;
   entry: HandEntry;
   role: TableViewRole;
   showCoins: boolean;
@@ -88,15 +94,15 @@ export function CardReader({ hero, entry, role, showCoins, pinned, pin, togglePi
       tray?.removeEventListener('lostpointercapture', place);
     };
   }, [left, right, handOpen]);
-  const character = useStream(characterService.characters$).entities[hero.id];
+  const character = useStream(characterService.characters$).entities[hero?.id ?? ''];
   const [result, setResult] = useState<{ message: string; tone: 'success' | 'warning' } | null>(null);
-  if (!character) return null;
+  if (!adversary && (!character || !hero)) return null;
   const { source } = entry;
   const pinLabel = pinned ? 'Снять закрепление' : 'Закрепить карту';
   const pinOnInteraction = (event: Event) => {
     if (!toggleVisibility && event.target instanceof Element && !event.target.closest('header')) pin();
   };
-  const macro = (card: PlayerViewDomainCard, action: PlayerViewDomainCardMacro) => runDomainCardMacroAction(card, action, {
+  const macro = (card: PlayerViewDomainCard, action: PlayerViewDomainCardMacro) => hero && character && runDomainCardMacroAction(card, action, {
     character: hero, role, sourceLabel: 'inHand' in source ? undefined : source.sourceLabel,
     openRollDraft: (draft) => prefillCharacterRoll(hero, draft),
     openDiceDraft: (draft) => prefillPreparedDiceRoll(character, draft, role),
@@ -106,7 +112,9 @@ export function CardReader({ hero, entry, role, showCoins, pinned, pin, togglePi
     <article ref={reader} className={styles.reader} aria-label={source.name} data-hand={handOpen} data-pinned={pinned} data-long-rules={source.text.length > 700}
       style={{ '--rail': right + 'px' }} onPointerDown={pinOnInteraction} onFocusIn={pinOnInteraction}>
       <CardFront entry={entry}>
-        {'inHand' in source
+        {adversary && !('inHand' in source)
+          ? <AdversaryCardRules adversary={adversary} feature={source} />
+          : 'inHand' in source
           ? <p><DomainCardMacroText card={source} role={role} onMacro={toggleVisibility ? undefined : macro} /></p>
           : <FeatureRules feature={source} onMacro={toggleVisibility ? undefined : macro} />}
       </CardFront>
@@ -121,7 +129,10 @@ export function CardReader({ hero, entry, role, showCoins, pinned, pin, togglePi
           iconBefore={entry.hiddenFromTray ? <Plus size={16} /> : <Minus size={16} />}>
           {entry.hiddenFromTray ? 'Показать в колоде' : 'Скрыть из колоды'}
         </Button>
-      ) : <Surface className={styles.actions} padding="sm" tone="solid" aria-label="Действия карты">
+      ) : adversary ? (entry.adversaryAttack && <Surface className={styles.actions} padding="sm" tone="solid" aria-label="Действия карты">
+        <Button variant="primary" onClick={() => prefillAdversaryAttack(adversary)}>Атака</Button>
+        <Button variant="secondary" onClick={() => prefillAdversaryDamage(adversary)}>Урон</Button>
+      </Surface>) : hero && character && <Surface className={styles.actions} padding="sm" tone="solid" aria-label="Действия карты">
         {result && <Notice role="status" tone={result.tone}>{result.message}</Notice>}
         <CharacterCardControls hero={hero} character={character} entry={entry} showCoins={showCoins} />
       </Surface>}
@@ -229,7 +240,7 @@ export function CardFront({ entry, mini = false, children }: { entry: HandEntry;
 }
 
 function Engraving({ entry }: { entry: HandEntry }) {
-  const weapon = entry.weapon || entry.inventory?.weapon;
+  const weapon = entry.adversaryAttack || entry.weapon || entry.inventory?.weapon;
   const armor = entry.special === 'armor';
   const coins = entry.special === 'wealth';
   const potion = entry.inventory?.kind === 'consumable';
@@ -249,4 +260,14 @@ function Engraving({ entry }: { entry: HandEntry }) {
       </g>
     </svg>
   );
+}
+
+function AdversaryCardRules({ adversary, feature }: { adversary: PlayerViewAdversarySummary; feature: import('../../../domain/tabletop/feed').TableFeedFeaturePreview }) {
+  const text = cleanRulesTextForInlineMacros(feature.text);
+  if (!text) return null;
+  return <p><RulesMacroText text={text}
+    macros={parseContextualDiceMacros({ ...feature, cardId: feature.id, text }, { proficiency: Number.NaN, level: Number.NaN, hp: adversary.hp })}
+    isInteractive={isInteractiveAdversaryFeatureTextMacro}
+    onMacro={(macro) => runAdversaryFeatureMacro(adversary, { ...feature, text }, macro, (draft) => prefillPreparedDiceRoll(adversary, draft, 'gm'))}
+  /></p>;
 }

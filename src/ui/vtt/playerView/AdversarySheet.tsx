@@ -139,11 +139,11 @@ export function AdversarySheet({ adversary, navigation, heroAction, onBack, read
   );
 }
 
-function isInteractiveAdversaryFeatureTextMacro(macro: DomainCardTextMacro): boolean {
+export function isInteractiveAdversaryFeatureTextMacro(macro: DomainCardTextMacro): boolean {
   return macro.kind === 'actionRoll' || macro.kind === 'diceRoll' || macro.kind === 'damageRoll' || macro.kind === 'spendFear' || macro.kind === 'gainFear';
 }
 
-function runAdversaryFeatureMacro(
+export function runAdversaryFeatureMacro(
   adversary: PlayerViewAdversarySummary,
   feature: SheetFeatureView,
   macro: DomainCardTextMacro,
