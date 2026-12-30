@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import { readStoredGameState } from './persistence-helpers';
+import { readStoredGameState, readStoredPortraitWidth } from './persistence-helpers';
 import { readFile } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
+import sharp from 'sharp';
 import { createIsolatedDeterministicP2PRelay } from './game-route-helpers';
 import { createPopulatedGameDocument, filledCharacterName } from './filled-game-helpers';
 import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
@@ -77,18 +79,26 @@ test('GM imports a player file into an existing game once without a room', async
     await button(player, 'Лист').click();
     await sheet(player).getByRole('button', { name: 'Мои персонажи' }).click();
     const download = player.waitForEvent('download');
-    await button(player, 'Файл для мастера').click();
+    await button(player, 'Скачать ' + name).click();
     const file = await (await download).path();
     const data = JSON.parse(await readFile(file, 'utf8'));
     expect(JSON.stringify(data)).not.toContain(privateMarker);
-    expect(data.character).toMatchObject({ name, notes: '', connections: [], portraitUrl: '' });
+    expect(data.character.name).toBe(name);
+    // A genuine embedded portrait larger than a network offer travels in the file.
+    const portrait = await sharp(randomBytes(400*400*3), {raw:{width:400,height:400,channels:3}}).png().toBuffer();
+    const personal = {
+      notes:'Заметки для мастера', description:{appearance:'Рыжие волосы', demeanor:'Спокойно', backstory:'Мастер должен знать'},
+      connections:[{id:'qa-link',prompt:'Кого знаешь?',answer:'Друга героев'}],
+      backgroundAnswers:[{id:'qa-story',prompt:'Где вырос?',answer:'В лесу'}]
+    };
+    Object.assign(data.character, personal, {portraitUrl:'data:image/png;base64,' + portrait.toString('base64')});
     expect(data.character.domainCards.length).toBeGreaterThan(0);
     const tools = await openGameLibrary(gm);
     await selectWorkspaceOption(tools, 'Разделы библиотеки', 'Персонажи');
     const upload = async () => {
       const chooser = gm.waitForEvent('filechooser');
       await button(gm, 'Импорт персонажа').click();
-      await (await chooser).setFiles(file);
+      await (await chooser).setFiles({name:'full-hero.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
       await expect(dialog(gm, 'Импорт персонажа')).toContainText(name);
     };
     await upload();
@@ -106,10 +116,13 @@ test('GM imports a player file into an existing game once without a room', async
     expect(assigned).toHaveLength(1);
     expect(assigned[0]).not.toBe(data.character.id);
     expect(stored.characters.entities[assigned[0]]).toMatchObject({
-      name, level: data.character.level, domainCards: data.character.domainCards, inventory: data.character.inventory, connections: [], notes: ''
+      name, level: data.character.level, domainCards: data.character.domainCards, inventory: data.character.inventory, ...personal, portraitUrl: expect.stringMatching(/^asset:/)
     });
     await gm.reload();
     await expect(roster).toContainText(name);
+    const saved = await readStoredGameState(gm);
+    expect(saved.characters.entities[assigned[0]]).toMatchObject(personal);
+    await expect.poll(() => readStoredPortraitWidth(gm, assigned[0])).toBe(400);
     await upload();
     await expect(button(gm, 'Добавить в игру')).toBeDisabled();
     await expect(dialog(gm, 'Импорт персонажа')).toContainText('Этот герой уже есть');
@@ -139,7 +152,7 @@ test('empty seat proposes a local hero, GM declines then accepts after reload', 
     const propose = async () => {
       await button(player, 'Выбрать своего героя').click();
       await dialog(player, 'Выбрать своего героя').getByRole('button', { name: /^Лада/ }).click();
-      await expect(dialog(player, 'Передать героя')).toContainText('личных заметок');
+      await expect(dialog(player, 'Передать героя')).toContainText('заметки');
       await button(player, 'Отправить мастеру').click();
       await expect(sheet(player)).toContainText('Мастер получил заявку');
       await button(gm, 'Посмотреть заявку героя').click();

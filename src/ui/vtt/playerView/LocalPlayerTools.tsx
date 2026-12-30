@@ -1,5 +1,4 @@
 /** @jsxImportSource preact */
-import { tableFile } from '../../../domain/rules/heroTransfer';
 import { Check, Download, LogOut, FileUp, Trash2, Users, X } from 'lucide-react';
 import { openPlayerLobby, localPlayerTarget } from '../../../app/routing';
 import { useStream } from '../../../core/hooks/useStream';
@@ -54,11 +53,11 @@ export function LocalSources() {
   </SelectField>;
 }
 
-function download(id: string, forTable = false) {
+function download(id: string) {
   const hero = localPlayers.hero(id);
-  const blob = new Blob([forTable ? tableFile(hero) : exportHero(hero)], { type: 'application/json' });
+  const blob = new Blob([exportHero(hero)], { type: 'application/json' });
   const link = document.createElement('a');
-  link.download = (forTable ? 'daggerheart-table-' : 'daggerheart-') + id + '.json';
+  link.download = 'daggerheart-' + id + '.json';
   link.href = URL.createObjectURL(blob);
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
@@ -94,7 +93,7 @@ export function LocalPlayersDialog({ onCreate, onSelected }: { onCreate(): void;
     {show && <Dialog className={styles.compact} aria-label="Мои персонажи" title={<strong>Мои персонажи</strong>} onClose={close}
       actions={<IconButton variant="ghost" aria-label="Закрыть" onClick={close}><X size={16} /></IconButton>}>
       <div className={styles.body}>
-        <small>Герои хранятся в этом браузере. Кнопка скачивания у имени сохраняет лист с личными заметками. При импорте создаётся копия.</small>
+        <small>Герои хранятся в этом браузере. Скачанный JSON подходит для личной копии и импорта мастером. При импорте создаётся копия.</small>
         {order.map(id => <div key={id} className={styles.row}>
           <ListItem title={entities[id].name} subtitle={`${entities[id].classDisplayName || entities[id].className} — ур. ${entities[id].level}`}
             rightAccessory={selectedId === id && <Check size={16} />}
@@ -104,10 +103,6 @@ export function LocalPlayersDialog({ onCreate, onSelected }: { onCreate(): void;
           <IconButton variant="danger" size="sm" title="Удалить персонажа" aria-label={'Удалить персонажа ' + entities[id].name}
             onClick={() => setDeleting(localPlayers.hero(id))}><Trash2 size={16} /></IconButton>
         </div>)}
-        {selectedId && <>
-          <Button iconBefore={<Download size={16} />} onClick={() => download(selectedId, true)}>Файл для мастера</Button>
-          <small>Выбранный герой без личных заметок, связей, предыстории, портрета и журнала.</small>
-        </>}
         <Button variant="primary" onClick={() => { close(); onCreate(); }}>Создать персонажа</Button>
         <Button iconBefore={<FileUp size={15} />} onClick={() => upload.current?.click()}>Импорт персонажа</Button>
         <input ref={upload} aria-label="Файл персонажа" hidden type="file" accept=".json,application/json" onChange={event => {

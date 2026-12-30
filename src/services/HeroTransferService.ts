@@ -6,6 +6,7 @@ import type { SceneTableService } from './SceneTableService';
 import type { SyncService } from './SyncService';
 import type { CreationScope } from './p2p/PlayerHeroCreation';
 import type { P2PSessionState } from './P2PSessionService';
+import type { Character } from '../domain/rules/types';
 import { toastService } from './ToastService';
 
 export interface IncomingHero {
@@ -203,7 +204,7 @@ export class HeroTransferService {
     this.reply(offer, peer, 'pending');
   }
 
-  review(item: IncomingHero, approve: boolean) {
+  review(item: IncomingHero, approve: boolean, importedCharacter?: Character) {
     if (!this.queue.get().includes(item)) return;
     const { peer, hero, offer } = item;
     let decision: Decision = 'declined';
@@ -218,7 +219,7 @@ export class HeroTransferService {
       if (!emptySeat(offer.participantId)) decision = 'occupied';
       else if (charactersStore.get().entities[hero.character.id]) decision = 'duplicate';
       else {
-        this.importCopy(hero, offer.participantId);
+        this.importCopy(importedCharacter ? { ...hero, character: importedCharacter } : hero, offer.participantId);
         decision = 'accepted';
       }
     }

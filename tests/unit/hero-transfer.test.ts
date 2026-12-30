@@ -30,7 +30,7 @@ it('links only to the local player under the installation root', () => {
     .toBe('https://play.test/play/#/local-player');
 });
 
-it('strips private fields even from a full backup, retains progression and never edits the source', async () => {
+it('preserves the portable sheet including story, portrait, connections and notes, without editing the source', async () => {
   const source = local();
   const backup = exportHero(source);
   const file = tableFile(source);
@@ -38,17 +38,27 @@ it('strips private fields even from a full backup, retains progression and never
   expect(backup).toContain('Личный текст');
   expect(exportHero(source)).toBe(backup);
   for (const text of [hero.file, file, JSON.stringify(hero.character)]) {
-    expect(text).not.toContain('Личный текст');
-    expect(text).not.toContain('data:image');
+    expect(text).toContain('Личный текст');
+    expect(text).toContain('data:image');
   }
   expect(hero.character).toMatchObject({
     level: 4, experiences: [{ name: 'Слух', modifier: 3 }], inventory: source.character.inventory,
-    sheetCards: [{ name: 'Пение' }], connections: [], notes: ''
+    sheetCards: [{ name: 'Личный текст' }, { name: 'Пение' }],
+    connections: source.character.connections, notes: 'Личный текст',
+    description: source.character.description, portraitUrl: source.character.portraitUrl, playerName: ''
   });
   expect(hero.character.id).not.toBe(source.character.id);
   expect((await prepareHero(file, 'one')).character.id).toBe(hero.character.id);
   expect((await prepareHero(file, 'two')).character.id).not.toBe(hero.character.id);
   expect((await prepareHero(exportHero(local()), 'one')).character.id).not.toBe(hero.character.id);
+});
+
+it('allows a large embedded portrait in the local import without silently stripping it from a network offer', async () => {
+  const source = local();
+  source.character.portraitUrl = 'data:image/png;base64,' + 'A'.repeat(200000);
+  const file = exportHero(source);
+  await expect(prepareHero(file, 'game')).rejects.toThrow(/сетевой передачи/);
+  expect((await prepareHero(file, 'game', 'file')).character.portraitUrl).toBe(source.character.portraitUrl);
 });
 
 it('rejects malformed sheets, excessive resources and non-offer messages', async () => {

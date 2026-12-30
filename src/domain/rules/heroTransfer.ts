@@ -1,6 +1,6 @@
 import { DEFAULT_TRAITS } from './constants';
 import { createCharacter } from './factories';
-import { exportHero, HERO_FILE_LIMIT, importHero, roomHeroCopy } from './localHeroFile';
+import { exportHero, HERO_FILE_LIMIT, importHero } from './localHeroFile';
 import type { Character, SceneTableState, CharactersState } from './types';
 import type { ContentAccess } from '../content/access';
 import { isRecord } from '../../core/utils/guards';
@@ -10,21 +10,19 @@ export interface PreparedHero extends TransferHero { gameId: string; file: strin
 
 export const TRANSFER_LIMIT = 150_000;
 export const invalidHero = 'Нужен JSON одного героя Daggerheart Play до 8 МБ.';
-export const largeSheet = 'Лист слишком большой для стола. Сократите тексты карт или снаряжения.';
-export const privacy = 'В копии нет личных заметок, связей, предыстории, портрета и журнала. Лист будет виден участникам игры.';
+export const largeSheet = 'Лист слишком большой для сетевой передачи. Экспортируйте JSON и передайте его мастеру файлом.';
+export const privacy = 'Мастер получит полный лист, включая портрет, предысторию, связи и заметки. Листы доступны участникам игры; личный журнал бросков не передаётся.';
 
 // Preserve the source key for duplicate detection, never for assignment. Keep
 // the personal backup format readable by the existing local player.
 export function tableFile(hero: TransferHero): string {
-  const copy = roomHeroCopy(hero);
   const character = createCharacter({
-    ...copy.character, id: hero.character.id, portraitUrl: '', description: undefined, backgroundAnswers: [],
-    connections: [], playerName: '', rangerMark: null, notes: ''
+    ...hero.character, playerName: '', rangerMark: null, changeHistory: [], playerSyncRevision: undefined
   });
-  return exportHero({ ...copy, character });
+  return exportHero({ ...hero, character });
 }
 
-export async function prepareHero(text: string, gameId: string): Promise<PreparedHero> {
+export async function prepareHero(text: string, gameId: string, mode: 'room' | 'file' = 'room'): Promise<PreparedHero> {
   if (text.length > HERO_FILE_LIMIT) throw Error(invalidHero);
   const imported = importHero(text);
   const raw = JSON.parse(text).character;
@@ -43,7 +41,11 @@ export async function prepareHero(text: string, gameId: string): Promise<Prepare
       || [c.armor.feature, c.armor.featureText, c.armor.sourceSlug].some(v => v != null && typeof v !== 'string')
       || c.domains.some(domain => !domain || domain.length > 100)) throw Error(invalidHero);
   const file = tableFile({ ...imported, character: { ...c, id: sourceId } });
-  if (new TextEncoder().encode(file).length > TRANSFER_LIMIT) throw Error(largeSheet);
+  // A local file may carry embedded art; the GM stores it as an asset before
+  // adding the character. The network offer still has an explicit size limit.
+  const size = mode === 'file' ? JSON.stringify(JSON.parse(file), (key, value) =>
+    /url$/i.test(key) && typeof value === 'string' && value.startsWith('data:image/') ? '' : value) : file;
+  if (new TextEncoder().encode(size).length > TRANSFER_LIMIT) throw Error(largeSheet);
   // A stable, game-specific receipt covers file + room + a replay after GM reload.
   // Neither a name nor an ID from the input can select a character to update.
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([gameId, sourceId])));

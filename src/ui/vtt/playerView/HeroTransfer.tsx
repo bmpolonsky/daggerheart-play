@@ -7,7 +7,9 @@ import { characterClassLabel } from '../../../domain/rules/constants';
 import { HERO_FILE_LIMIT, exportHero } from '../../../domain/rules/localHeroFile';
 import { invalidHero, largeSheet, prepareHero, privacy, transferPreview, type PreparedHero, type TransferHero } from '../../../domain/rules/heroTransfer';
 import type { IncomingHero } from '../../../services/HeroTransferService';
-import { characterService, gameService, localPlayers, p2pSessionService, persistenceService, sceneTableService } from '../../../services/serviceRegistry';
+import { assetReference } from '../../../domain/game/assetReferences';
+import type { Character } from '../../../domain/rules/types';
+import { assetService, characterService, gameService, localPlayers, p2pSessionService, persistenceService, sceneTableService } from '../../../services/serviceRegistry';
 import { toastService } from '../../../services/ToastService';
 import { Button, Dialog, IconButton, ListItem, SelectField } from '../../components/common';
 import styles from './HeroTransfer.module.css';
@@ -19,7 +21,7 @@ function showFileError(error: unknown) {
   toastService.show(error instanceof Error && error.message === largeSheet ? largeSheet : invalidHero, 'error');
 }
 
-function TransferFile({ onRead, compact }: { onRead(hero: PreparedHero): void; compact?: boolean }) {
+function TransferFile({ onRead, compact, localImport }: { onRead(hero: PreparedHero): void; compact?: boolean; localImport?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   async function read(file: File) {
@@ -27,7 +29,7 @@ function TransferFile({ onRead, compact }: { onRead(hero: PreparedHero): void; c
     try {
       if (file.size > HERO_FILE_LIMIT) throw Error();
       const gameId = gameService.game$.get().id;
-      onRead(await prepareHero(await file.text(), gameId));
+      onRead(await prepareHero(await file.text(), gameId, localImport ? 'file' : 'room'));
     } catch (error) { showFileError(error); }
     finally { setBusy(false); }
   }
@@ -43,10 +45,35 @@ function TransferFile({ onRead, compact }: { onRead(hero: PreparedHero): void; c
   </>;
 }
 
+async function storeHeroArt(hero: PreparedHero): Promise<Character> {
+  const current = () => gameService.game$.get().id === hero.gameId;
+  const embedded = new Set<string>();
+  const isImage = (key: string, value: unknown): value is string =>
+    /url$/i.test(key) && typeof value === 'string' && value.startsWith('data:image/');
+  JSON.stringify(hero.character, (key, value) => {
+    if (isImage(key, value)) embedded.add(value);
+    return value;
+  });
+  if (!embedded.size) return hero.character;
+  const references = new Map<string, string>();
+  for (const url of embedded) {
+    if (!current()) throw Error('Игра изменилась. Откройте персонажа снова.');
+    const blob = await (await fetch(url)).blob();
+    if (!blob.size || !blob.type.startsWith('image/')) throw Error('Не удалось прочитать изображение героя.');
+    const ext = blob.type.split('/')[1];
+    const asset = await assetService.saveFile(new File([blob], `${hero.character.name}.${ext}`, { type: blob.type }), {
+      reuseIdentical: true, isCurrent: current
+    });
+    references.set(url, assetReference(asset.id));
+  }
+  return JSON.parse(JSON.stringify(hero.character, (key, value) =>
+    isImage(key, value) ? references.get(value) ?? value : value));
+}
+
 export function ImportHero({ onAdded }: { onAdded(id: string): void }) {
   const [hero, setHero] = useState<PreparedHero | null>(null);
   return <>
-    <TransferFile compact onRead={setHero} />
+    <TransferFile compact localImport onRead={setHero} />
     {hero && <Review hero={hero} onClose={() => setHero(null)} onAdded={onAdded} />}
   </>;
 }
@@ -72,9 +99,10 @@ function Review({ hero, item, player, onClose, onAdded }: {
     try {
       if (player) transfers.offer(hero);
       else {
-        if (item && transfers.review(item, true) !== 'accepted') return onClose();
-        const id = item ? c.id : transfers.importCopy(hero, seatId || undefined);
         setSaving(true);
+        const character = await storeHeroArt(hero);
+        if (item && transfers.review(item, true, character) !== 'accepted') return onClose();
+        const id = item ? c.id : transfers.importCopy({ ...hero, character }, seatId || undefined);
         try {
           await persistenceService.flushPersistNow();
           toastService.confirm('Герой добавлен в игру.');
