@@ -7,7 +7,6 @@ import { assetIdFromReference, worldAssetImageSource } from '../../../../domain/
 import { gameService, assetService, feedService } from '../../../../services/serviceRegistry';
 import { ImagePreview } from "../../../components/common/ImagePreview";
 import { AssetImage } from '../../../components/common/AssetImage';
-import { Badge } from '../../../components/common/Badge';
 import { Button } from '../../../components/common/Button';
 import { ConfirmDialog } from '../../../components/common/ConfirmDialog';
 import { EmptyState } from '../../../components/common/EmptyState';
@@ -103,7 +102,7 @@ function HandoutEditor({ handout }: { handout: GameHandout }) {
         )}
       />
       <div className="workspace-state">
-        <Badge tone={handout.visibleToPlayers ? 'success' : 'gold'}>{copy.status}</Badge>
+        <span>{copy.status}</span>
         {!handout.visibleToPlayers && <span>Видит только мастер</span>}
       </div>
       <SegmentedControl label="Просмотр раздатки" tone="gold" value={mode} onChange={setMode}

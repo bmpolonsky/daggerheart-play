@@ -273,7 +273,7 @@ function HandoutPreviewControls({ handoutId, onClose, onEdit }: { handoutId: str
     <>
       <div className="player-content-preview__actions">
         <div className="player-handout-context__status">
-          <Badge tone={handout.visibleToPlayers ? 'success' : 'gold'}>{copy.status}</Badge>
+          <span className="player-handout-context__status-label">{copy.status}</span>
           <ActionMenu
             ariaLabel={`Действия: ${handout.title || 'Без названия'}`}
             items={[

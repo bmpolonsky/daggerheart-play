@@ -2306,6 +2306,12 @@
   gap: 8px;
 }
 
+.player-handout-context__status-label {
+  font-size: var(--dh-font-dense);
+  color: var(--dh-paper-muted);
+  font-weight: 400;
+}
+
 .player-handout-context__action {
   min-width: 0;
   display: grid;
