@@ -49,6 +49,8 @@
 
 .plain:focus {
   border-color: transparent;
+  outline-width: 1px;
+  outline-offset: 1px;
   box-shadow: none;
 }
 
