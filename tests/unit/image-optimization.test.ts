@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, test, vi } from 'vitest';
-import { isOptimizableImageType, optimizeImageForStorage, webpFileName } from '../../src/core/images/optimizeImage';
+import { isOptimizableImageType, optimizeImageForStorage, STANDARD_IMAGE_OPTIMIZATION, webpFileName } from '../../src/core/images/optimizeImage';
 
 test('only raw JPEG and PNG uploads enter the WebP optimization pipeline', () => {
   assert.equal(isOptimizableImageType('image/png'), true);
@@ -163,4 +163,42 @@ test('budgeted WebKit imports use JPEG only for opaque images, preserve alpha in
   assert.deepEqual(encodings.slice(2), ['image/webp']);
   const small = new Blob(['compact'], { type: 'image/webp' });
   assert.equal((await optimizeImageForStorage(small, 'small.webp', opts)).blob, small);
+});
+
+
+test('standard imports resize once to 1600px at 80%; the byte ceiling never lowers quality', async () => {
+  const attempts: Array<[number, number, string, number]> = [];
+  let encodedSize = 800_000;
+  const canvas = { width: 0, height: 0, getContext: () => ({ drawImage() {} }),
+    toBlob: (cb: (blob: Blob) => void, type: string, quality: number) => {
+      attempts.push([canvas.width, canvas.height, type, quality]);
+      cb(new Blob([new Uint8Array(encodedSize)], { type }));
+    } };
+  vi.stubGlobal('document', { createElement: () => canvas });
+  vi.stubGlobal('createImageBitmap', async () => ({ width: 2400, height: 1600, close() {} }));
+  const source = new Blob(['png'], { type: 'image/png' });
+  const result = await optimizeImageForStorage(source, 'map.png', STANDARD_IMAGE_OPTIMIZATION);
+  assert.equal(result.blob.size, 800_000);
+  assert.deepEqual(attempts, [[1600, 1067, 'image/webp', 0.8]]);
+  encodedSize = 4 * 1024 * 1024;
+  await assert.rejects(optimizeImageForStorage(source, 'map.png', STANDARD_IMAGE_OPTIMIZATION), /3 МиБ/);
+  assert.deepEqual(attempts, [[1600, 1067, 'image/webp', 0.8], [1600, 1067, 'image/webp', 0.8]]);
+});
+
+test('standard WebKit fallback retains resolution and alpha without quality retries', async () => {
+  const attempts: Array<[number, number, string, number]> = [];
+  let alpha = 255;
+  const canvas = { width: 0, height: 0,
+    getContext: () => ({ drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray([2, 3, 4, alpha]) }) }),
+    toBlob: (cb: (blob: Blob) => void, type: string, quality: number) => {
+      attempts.push([canvas.width, canvas.height, type, quality]);
+      cb(new Blob([new Uint8Array(800_000)], { type: type === 'image/webp' ? 'image/png' : type }));
+    } };
+  vi.stubGlobal('document', { createElement: () => canvas });
+  vi.stubGlobal('createImageBitmap', async () => ({ width: 1800, height: 2400, close() {} }));
+  const source = new Blob(['png'], { type: 'image/png' });
+  assert.equal((await optimizeImageForStorage(source, 'portrait.png', STANDARD_IMAGE_OPTIMIZATION)).blob.type, 'image/jpeg');
+  alpha = 128;
+  assert.equal((await optimizeImageForStorage(source, 'portrait.png', STANDARD_IMAGE_OPTIMIZATION)).blob.type, 'image/png');
+  assert.deepEqual(attempts, [[1200,1600,'image/webp',0.8],[1200,1600,'image/jpeg',0.8],[1200,1600,'image/webp',0.8]]);
 });

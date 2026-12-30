@@ -1,5 +1,4 @@
 import { readFile } from 'node:fs/promises';
-import { randomBytes } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import sharp from 'sharp';
 import { hasProcessedImageMarker } from '../../src/core/images/imageProcessingMarker';
@@ -12,7 +11,7 @@ test('processed images survive download and renamed re-import byte for byte', as
   await selectWorkspaceOption(library, 'Разделы библиотеки', 'Настройки');
   await selectWorkspaceOption(library, 'Разделы настроек', 'Файлы');
   const upload = library.getByLabel('Загрузить файлы мира');
-  const raw = await sharp(randomBytes(320 * 192 * 3), { raw: { width: 320, height: 192, channels: 3 } }).png().toBuffer();
+  const raw = await sharp(Buffer.from('<svg width="1800" height="1200" xmlns="http://www.w3.org/2000/svg"><rect width="1800" height="1200" fill="#b67c2a"/><circle cx="800" cy="600" r="350" fill="#123456"/></svg>')).png().toBuffer();
   await upload.setInputFiles({ name: 'proc-original.png', mimeType: 'image/png', buffer: raw });
   const firstName = await library.getByRole('heading', { name: /^proc-original\./ }).innerText();
   const getFile = async (name: string) => {
@@ -35,7 +34,7 @@ test('processed images survive download and renamed re-import byte for byte', as
     try { await image.decode(); return [image.naturalWidth, image.naturalHeight]; }
     finally { URL.revokeObjectURL(image.src); }
   }, { data: Array.from(downloadedAgain), type: mime });
-  expect(dimensions).toEqual([320, 192]);
+  expect(dimensions).toEqual([1600, 1067]);
 });
 
 test('local hero portrait keeps its exact encoded bytes in the GM imported sheet', async ({ browser }) => {
@@ -50,13 +49,14 @@ test('local hero portrait keeps its exact encoded bytes in the GM imported sheet
     const heroName = 'Проверка портрета';
     const builder = p.getByRole('dialog', { name: 'Новый герой' });
     await builder.getByLabel('Имя', { exact: true }).fill(heroName);
-    const raw = await sharp(randomBytes(320 * 192 * 3), { raw: { width: 320, height: 192, channels: 3 } }).png().toBuffer();
+    const raw = await sharp(Buffer.from('<svg width="1800" height="1200" xmlns="http://www.w3.org/2000/svg"><rect width="1800" height="1200" fill="#b67c2a"/><circle cx="800" cy="600" r="350" fill="#123456"/></svg>')).png().toBuffer();
     await builder.getByLabel('Портрет', { exact: true }).setInputFiles({ name: 'hero.png', mimeType: 'image/png', buffer: raw });
     await expect(builder.getByLabel('Портрет', { exact: true })).toHaveAttribute('aria-busy', 'false');
     const preview = builder.locator('.image-file-picker img').first();
     const previewUrl = await preview.getAttribute('src');
     const markedUrl = /^data:(image\/[^;]+);base64,(.+)$/.exec(previewUrl ?? '');
     expect(markedUrl).not.toBeNull();
+    expect(await preview.evaluate((image: HTMLImageElement) => [image.naturalWidth, image.naturalHeight])).toEqual([1600,1067]);
     await builder.getByLabel('Портрет', { exact: true }).setInputFiles({ name:'hero-renamed', mimeType:markedUrl![1], buffer:Buffer.from(markedUrl![2], 'base64') });
     await expect(builder.getByLabel('Портрет', { exact: true })).toHaveAttribute('aria-busy', 'false');
     await expect(preview).toHaveAttribute('src', previewUrl!);

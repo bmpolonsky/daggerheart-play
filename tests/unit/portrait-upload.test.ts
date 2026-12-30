@@ -223,9 +223,9 @@ test('an encoder unable to satisfy the portrait byte budget never publishes an o
   vi.stubGlobal('createImageBitmap', async () => ({ width: 1024, height: 1024, close() {} }));
   vi.stubGlobal('document', { createElement: () => ({
     getContext: () => ({ drawImage() {} }),
-    toBlob: (callback: (blob: Blob) => void) => callback(new Blob([new Uint8Array(600000)], { type: 'image/webp' }))
+    toBlob: (callback: (blob: Blob) => void) => callback(new Blob([new Uint8Array(4 * 1024 * 1024)], { type: 'image/webp' }))
   }) });
-  const source = new File([new Uint8Array(1354658)], 'oversize.webp', { type: 'image/webp' });
+  const source = new File([new Uint8Array(5 * 1024 * 1024)], 'oversize.webp', { type: 'image/webp' });
   await assert.rejects(h.service.save(source, { participantId: 'seat', actorId: 'hero' }), /Прежнее изображение сохранено/);
   assert.equal(h.blobs.size, 0);
   assert.deepEqual(h.messages, []);

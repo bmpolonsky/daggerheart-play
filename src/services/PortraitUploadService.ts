@@ -1,3 +1,4 @@
+import { STANDARD_IMAGE_OPTIMIZATION } from '../core/images/optimizeImage';
 import { createId } from '../core/utils/id';
 import { assetReference } from '../domain/game/assetReferences';
 import { isPortraitAsset, MAX_PORTRAIT_BYTES, type PortraitUploadMessage } from '../domain/p2p/portraitUpload';
@@ -72,8 +73,7 @@ export class PortraitUploadService {
     const generation = this.generation;
     const asset = await this.assets.saveFile(file, {
       updateSceneTable: false,
-      imageOptimization: { maxDimension: 1024, maxBytes: 512 * 1024, quality: 0.84, resizeWebp: true, reencodeWebp: true,
-        failureMessage: 'Не удалось сжать портрет. Прежнее изображение сохранено.' }
+      imageOptimization: { ...STANDARD_IMAGE_OPTIMIZATION, failureMessage: 'Не удалось обработать портрет до 3 МиБ. Прежнее изображение сохранено.' }
     });
     const blob = await this.assets.getBlob(asset.id);
     if (!blob || generation !== this.generation) throw new Error('Загрузка портрета прервана.');

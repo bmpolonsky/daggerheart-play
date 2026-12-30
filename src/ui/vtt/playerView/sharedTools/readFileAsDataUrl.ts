@@ -1,7 +1,7 @@
-import { optimizeImageForStorage } from '../../../../core/images/optimizeImage';
+import { optimizeImageForStorage, STANDARD_IMAGE_OPTIMIZATION } from '../../../../core/images/optimizeImage';
 
 export async function readFileAsDataUrl(file: File): Promise<string> {
-  const optimized = await optimizeImageForStorage(file, file.name, { maxDimension: 1600, quality: 0.84 });
+  const optimized = await optimizeImageForStorage(file, file.name, STANDARD_IMAGE_OPTIMIZATION);
   return blobAsDataUrl(optimized.blob);
 }
 

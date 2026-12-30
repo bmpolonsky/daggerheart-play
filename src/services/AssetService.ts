@@ -6,7 +6,7 @@ import { gameStore, feedStore, sceneTableStore } from '../stores/gameStores';
 import { batchStoreUpdates } from '../core/store/Store';
 import { assetReference } from '../domain/game/assetReferences';
 import { createAssetBlobStore, type AssetBlobStore } from '../core/persistence/assetBlobStore';
-import { optimizeImageForStorage } from '../core/images/optimizeImage';
+import { optimizeImageForStorage, STANDARD_IMAGE_OPTIMIZATION } from '../core/images/optimizeImage';
 
 interface PutAssetBlobOptions {
   updateSceneTable?: boolean;
@@ -38,7 +38,7 @@ export class AssetService {
     }
     const imageOptimization = options.imageOptimization ?? (
       /^image\/(?:jpeg|png|webp)$/i.test(file.type)
-        ? { maxDimension: 3072, maxBytes: 3 * 1024 * 1024, resizeWebp: true, reencodeWebp: true }
+        ? STANDARD_IMAGE_OPTIMIZATION
         : undefined
     );
     const optimized = await optimizeImageForStorage(file, file.name, imageOptimization);
