@@ -84,7 +84,7 @@ test('GM can show or hide the exact prepared NPC from its sheet and return to sc
     // The prepared template is not a token, so its read-only sheet cannot reveal instances.
     await nav.getByRole('button', {name:'Подготовлено'}).click();
     await prepared.getByRole('button', {name:baseName, exact:true}).click();
-    await expect(sheet.getByText('Подготовленный шаблон')).toBeVisible();
+    await expect(sheet.getByText('Шаблон /')).toBeVisible();
     await expect(sheet.locator('.player-character-panel__hero-action')).toHaveCount(0);
     await expect(playerToken(secondName)).toBeVisible();
 

@@ -57,10 +57,9 @@ export function AdversarySheet({ adversary, navigation, heroAction, onBack, read
           <SheetHero
             imageUrl={adversary.portraitUrl}
             title={adversary.name}
-            subtitle={adversary.subtitle}
+            subtitle={readOnly ? ['Шаблон', adversary.subtitle].filter(Boolean).join(' / ') : adversary.subtitle}
             action={heroAction}
           />
-          {readOnly && <span className="dh-status-text">Подготовленный шаблон</span>}
           <SheetLeadBlock text={adversary.notes} />
           <SheetSection title="Состояние">
           <section className="player-track-list">

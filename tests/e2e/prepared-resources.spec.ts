@@ -38,7 +38,7 @@ test.describe('prepared resources', () => {
 
     await row.getByRole('button', { name: title, exact: true }).click();
     const sheet = page.getByLabel('Противник мастера');
-    await expect(sheet).toContainText('Подготовленный шаблон');
+    await expect(sheet).toContainText('Шаблон /');
     await expect(sheet.getByRole('button', { name: /Атака/ })).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Редактировать', exact: true }).click();
