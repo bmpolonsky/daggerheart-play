@@ -1,6 +1,6 @@
 /** @jsxImportSource preact */
-import { handoutDeletionNotice, handoutPresentation } from './handoutPresentation';
-import { Archive, GalleryHorizontalEnd, Ellipsis, Eye, EyeOff, LockKeyhole, Pencil, Trash2, X } from 'lucide-react';
+import { handoutDeletionNotice, handoutPresentation, handoutRevokeNotice } from './handoutPresentation';
+import { Archive, GalleryHorizontalEnd, Ellipsis, EyeOff, SendHorizontal, LockKeyhole, Pencil, Trash2, X } from 'lucide-react';
 import { useMemo, useState } from 'preact/hooks';
 import { useStream } from '../../../core/hooks/useStream';
 import { characterHandSize } from '../../../domain/rules/characterRuleModifiers';
@@ -18,7 +18,7 @@ import { BeastformControls } from './BeastformControls';
 import type { TableFeedItem } from '../../../domain/tabletop/feed';
 import { characterService, contentService, feedService, gameService } from '../../../services/serviceRegistry';
 import { UsageTrackerControl } from '../../characters/UsageTrackerControl';
-import { ActionMenu, Badge, Button, Checkbox, ConfirmDialog, Dialog, IconButton, Notice, ResourcePips, RichChoicePicker, SectionHeader } from '../../components/common';
+import { ActionMenu, Button, Checkbox, ConfirmDialog, Dialog, IconButton, Notice, ResourcePips, RichChoicePicker, SectionHeader } from '../../components/common';
 import { PlayerContextPanel } from './PlayerContextPanel';
 import type { TableViewRole } from './types';
 import styles from './AbilityHand.module.css';
@@ -48,7 +48,7 @@ export function ContentPreviewPanel({ item, role, playerActorId, onClose, onEdit
             onRevealToPublic={() => undefined}
           />
           {role === 'gm' && item.kind === 'handout' && item.handout && (
-            <HandoutPreviewControls item={item} handoutId={item.handout.id} onClose={onClose} onEdit={onEditHandout} />
+            <HandoutPreviewControls handoutId={item.handout.id} onClose={onClose} onEdit={onEditHandout} />
           )}
         </article>
     </PlayerContextPanel>
@@ -212,7 +212,7 @@ function DomainCardPreviewControls({ character, card }: { character: Character; 
 
   return (
     <>
-      {card.permanentlyVaulted ? <Badge>Навсегда в Хранилище</Badge> : inHand ? (
+      {card.permanentlyVaulted ? <span className="dh-status-text">Навсегда в Хранилище</span> : inHand ? (
         <Button size="sm" variant="secondary" className={styles.moveCard} iconBefore={<Archive size={16} aria-hidden="true" />} onClick={() => characterService.moveDomainCard(character.id, { cardId: card.id, to: 'vault', context: 'adventure' })}>
           В Хранилище
         </Button>
@@ -262,49 +262,37 @@ function DomainCardPreviewControls({ character, card }: { character: Character; 
   );
 }
 
-function HandoutPreviewControls({ item, handoutId, onClose, onEdit }: { item: TableFeedItem; handoutId: string; onClose: () => void; onEdit?: (handoutId: string) => void }) {
+function HandoutPreviewControls({ handoutId, onClose, onEdit }: { handoutId: string; onClose: () => void; onEdit?: (handoutId: string) => void }) {
   const game = useStream(gameService.game$);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [revokeOpen, setRevokeOpen] = useState(false);
   const handout = game.handouts.find((candidate) => candidate.id === handoutId);
   if (!handout) return null;
-  const presented = game.presentedHandoutId === handout.id && handout.visibleToPlayers;
-  const copy = handoutPresentation(handout.visibleToPlayers, presented);
+  const copy = handoutPresentation(handout.visibleToPlayers);
   return (
     <>
       <div className="player-content-preview__actions">
         <div className="player-handout-context__status">
-          <Badge tone={presented ? 'gold' : 'neutral'}>{copy.status}</Badge>
+          <span className="player-handout-context__status-label">{copy.status}</span>
           <ActionMenu
             ariaLabel={`Действия: ${handout.title || 'Без названия'}`}
             items={[
               { id: 'edit', label: 'Редактировать', icon: <Pencil size={14} />, disabled: !onEdit, onSelect: () => { onClose(); onEdit?.(handout.id); } },
+              ...(handout.visibleToPlayers ? [{ id: 'revoke', label: 'Скрыть от игроков', icon: <EyeOff size={14} />, onSelect: () => setRevokeOpen(true) }] : []),
               { id: 'delete', label: 'Удалить', icon: <Trash2 size={14} />, onSelect: () => setDeleteOpen(true) }
             ]}
             renderTrigger={(props) => <IconButton {...props} size="sm" variant="ghost" title="Действия" aria-label={`Действия: ${handout.title || 'Без названия'}`}><Ellipsis size={15} /></IconButton>}
           />
         </div>
         <div className="player-handout-context__action">
-          <Button size="sm" variant={presented ? 'ghost' : 'primary'} iconBefore={presented ? <EyeOff size={14} /> : <Eye size={14} />} onClick={() => presented ? gameService.hidePresentedHandout() : gameService.presentHandout(handout.id)}>
+          <Button size="sm" variant="primary" iconBefore={<SendHorizontal size={14} />} onClick={() => { if (gameService.shareHandout(handout.id, feedService)) onClose(); }}>
             {copy.action}
           </Button>
           <p className="form-hint" role="status">{copy.hint}</p>
         </div>
-        {item.ephemeral && item.handout && (
-          <div className="player-handout-context__action">
-            <Button variant="secondary" size="sm" type="button"
-              aria-label={`Отправить в чат раздатку ${handout.title || item.title}`}
-              iconBefore={<Eye size={13} aria-hidden="true" />}
-              onClick={() => {
-                if (!item.handout) return;
-                feedService.addHandout('Мастер', item.handout, { title: 'Раздатка' });
-                onClose();
-              }}>
-              Отправить в чат
-            </Button>
-            <p className="form-hint">В чат уйдёт отдельная копия. Удаление раздатки её не отзовёт.</p>
-          </div>
-        )}
       </div>
+      {revokeOpen && <ConfirmDialog title="Скрыть от игроков?" body={handoutRevokeNotice} confirmLabel="Скрыть" onCancel={() => setRevokeOpen(false)}
+        onConfirm={() => { setRevokeOpen(false); gameService.updateHandout(handout.id, { visibleToPlayers: false }); }} />}
       {deleteOpen && <ConfirmDialog title={`Удалить «${handout.title || 'Без названия'}»?`} body={handoutDeletionNotice} onCancel={() => setDeleteOpen(false)} onConfirm={() => { gameService.removeHandout(handout.id); onClose(); }} />}
     </>
   );

@@ -7,7 +7,7 @@ import { gameStore, sceneTableStore } from '../../stores/gameStores';
 import { publicAssetUrl } from '../../domain/content/publicAssets';
 import { DEFAULT_SCENE_BACKGROUND_FRAMING } from '../../domain/tabletop/sceneBackground';
 import { assetService, persistenceService, sceneTableService } from '../../services/serviceRegistry';
-import { ActionMenu, Badge, Button, ChoiceCard, ConfirmDialog, Dialog, IconButton, Notice, SectionHeader, SegmentedControl, SelectField, Surface, TabButton, Tabs, TextAreaField, TextField, Toolbar, WorldAssetPickerDialog } from '../../ui/components/common';
+import { ActionMenu, Button, ChoiceCard, ConfirmDialog, Dialog, IconButton, Notice, SectionHeader, SegmentedControl, SelectField, Surface, TabButton, Tabs, TextAreaField, TextField, Toolbar, WorldAssetPickerDialog } from '../../ui/components/common';
 import { generateRpgImage, imageGatewayConfigured, type ImageGateway } from './imageGateway';
 import { imageStyles, type ImageMode, type ImageModel, type ImageQuality, type ImageSize, type ImageStyle } from './prompt';
 import { compileManualPrompt, copySketchPng, pastedImageFiles, pngSketchBlob, validateImportedImage } from './manualHandoff';
@@ -346,7 +346,7 @@ function Editor({ standalone, onClose, initialSceneId, onAssetSaved, gateway, se
         </div>
         {current && <Tabs label="Рабочая область" className={styles.views} variant="underline">
           <TabButton active={!viewingResult} onClick={() => showGallery(false)}><Pencil size={15} />Эскиз</TabButton>
-          <TabButton active={viewingResult} onClick={() => showGallery(true)}><Images size={16} />Галерея <Badge>{results.length}</Badge></TabButton>
+          <TabButton active={viewingResult} onClick={() => showGallery(true)}><Images size={16} />Галерея <span className="dh-count-text">({results.length})</span></TabButton>
         </Tabs>}
         <IconButton variant="ghost" title="Сбросить черновик" aria-label="Сбросить черновик" onClick={() => setConfirmReset(true)} disabled={locked}><RotateCcw size={17} /></IconButton>
         <IconButton variant="ghost" title="Закрыть" aria-label="Закрыть генератор" onClick={close} disabled={saving || importing || draftBusy}><X size={21} /></IconButton>

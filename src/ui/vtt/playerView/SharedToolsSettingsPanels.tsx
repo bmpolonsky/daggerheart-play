@@ -186,7 +186,7 @@ export function SharedToolsConnectionSettingsPanel({
               ? p2pSessionService.setGmRoomMediaPreload(event.currentTarget.checked)
               : setPreloadDraft(event.currentTarget.checked)}
           />
-          <small>Для доверенной группы: игроки заранее получат файлы будущих сцен, противников и раздатки без их названий и заметок. Изображения могут содержать спойлеры. Уже скачанные файлы нельзя отозвать.</small>
+          <small>Для доверенной группы: игроки заранее получат файлы будущих сцен, противников и открытой раздатки без их названий и заметок. Изображения могут содержать спойлеры. Уже скачанные файлы нельзя отозвать.</small>
           {!p2pConnected ? (
             <div className="player-tools-actions">
               <Button variant="primary" size="sm" type="button" disabled={p2pStatus === 'connecting'} onClick={() => void createInvite()}>

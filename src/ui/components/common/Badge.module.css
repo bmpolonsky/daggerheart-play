@@ -1,13 +1,16 @@
 .badge {
   display: inline-flex;
   min-width: 0;
+  justify-self: start;
   align-items: center;
   justify-content: center;
-  border-radius: 999px;
+  border-radius: 6px;
+  background: var(--dh-surface-base);
+  border: 1px solid rgba(255, 255, 255, 0.56);
   white-space: nowrap;
   line-height: 1;
-  font-weight: 800;
-  color: var(--dh-paper-100);
+  font-weight: 400;
+  color: var(--dh-text-heading);
 }
 
 .sm {
@@ -20,8 +23,7 @@
   min-height: 14px;
   padding: 0 5px;
   font-size: 0.52rem;
-  font-weight: 850;
-  letter-spacing: 0.025em;
+  font-weight: 400;
 }
 
 .md {
@@ -31,26 +33,25 @@
 }
 
 .neutral {
-  background: rgba(243, 234, 216, 0.1);
-  color: rgba(243, 234, 216, 0.72);
+  color: var(--dh-text-heading);
 }
 
 .gold {
-  background: var(--dh-gold-soft);
+  border-color: rgba(255, 233, 166, .58);
   color: #ffe9a6;
 }
 
 .success {
-  background: rgba(55, 180, 112, 0.18);
+  border-color: rgba(189, 244, 211, 0.58);
   color: #bdf4d3;
 }
 
 .danger {
-  background: var(--dh-danger-soft);
+  border-color: rgba(255, 198, 198, 0.58);
   color: #ffc6c6;
 }
 
 .blue {
-  background: rgba(111, 149, 216, 0.18);
+  border-color: rgba(199, 219, 255, 0.58);
   color: #c7dbff;
 }

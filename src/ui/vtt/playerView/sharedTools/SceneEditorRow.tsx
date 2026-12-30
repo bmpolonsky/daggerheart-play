@@ -15,7 +15,7 @@ import {
 } from '../../../../domain/tabletop/sceneBackground';
 import { assetService, characterService, encounterService, preparedActorService, sceneTableService, tabletopService } from '../../../../services/serviceRegistry';
 import {
-  ActionMenu, Badge, Dialog, Button,
+  ActionMenu, Dialog, Button,
   Checkbox,
   ConfirmDialog,
   WorldAssetPickerDialog,
@@ -135,7 +135,7 @@ export function SceneEditorRow({
         ]} renderTrigger={props => <IconButton {...props} aria-label="Действия сцены"><Ellipsis size={18} /></IconButton>} />}
       />
       <div className="workspace-state">
-        <Badge tone={isLive ? 'success' : 'gold'}>{isLive ? (isActive ? 'У игроков / Рабочая' : 'У игроков') : isActive ? 'Рабочая' : 'Подготовка'}</Badge>
+        <span className="dh-status-text">{isLive ? (isActive ? 'У игроков / Рабочая' : 'У игроков') : isActive ? 'Рабочая' : 'Подготовка'}</span>
         {!isLive && liveName && <span>У игроков сейчас «{liveName}»</span>}
       </div>
       {(!isLive || !isActive) && <Toolbar className="scene-publish" aria-label="Показ сцены">

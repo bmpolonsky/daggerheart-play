@@ -92,7 +92,7 @@ export function GmRightPanel({
   const [playersOpen, setPlayersOpen] = useState(() => typeof window === 'undefined' ? true : window.localStorage.getItem('daggerheart:gm-players-open') !== 'false');
   const game = useStream(gameService.game$);
   const preparedView = preparedActorService.buildView(preparedQuery);
-  const preparedHandouts = buildPreparedHandoutRows(game.handouts, game.presentedHandoutId, preparedQuery);
+  const preparedHandouts = buildPreparedHandoutRows(game.handouts, preparedQuery);
   const selectedActorName = character?.name ?? adversary?.name ?? environment?.name ?? null;
   const selectedActorKey = character
     ? `character:${character.id}`

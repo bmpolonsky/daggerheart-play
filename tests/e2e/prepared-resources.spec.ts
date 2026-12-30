@@ -102,7 +102,7 @@ test.describe('prepared resources', () => {
     await expect(preview).toContainText('Секретная тропа начинается у старого маяка.');
     await expect(preview.getByText('Раздатка', { exact: true })).toHaveCount(0);
     await expect(preview.getByText('Приватно', { exact: true })).toHaveCount(0);
-    await expect(preview.getByRole('button', { name: 'Отправить в чат раздатку Письмо из тумана' })).toBeVisible();
+    await expect(preview.getByRole('button', { name: 'Поделиться с игроками' })).toBeVisible();
     await expect(page.getByLabel('Чат игры').getByText('Письмо из тумана')).toHaveCount(0);
     await preview.getByRole('button', { name: 'Действия: Письмо из тумана' }).click();
     await page.getByRole('menu', { name: 'Действия: Письмо из тумана' }).getByRole('menuitem', { name: 'Редактировать' }).click();
@@ -116,10 +116,10 @@ test.describe('prepared resources', () => {
     await expect(page.getByRole('dialog', { name: 'Библиотека игры' })).toHaveCount(0);
 
     await row.click();
-    await preview.getByRole('button', { name: 'Показать на столе' }).click();
-    await expect(row).toContainText('На столе');
-    await preview.getByRole('button', { name: 'Убрать со стола' }).click();
-    await expect(row).not.toContainText('На столе');
+    await preview.getByRole('button', { name: 'Поделиться с игроками' }).click();
+    await expect(row).toContainText('У игроков');
+    await expect(page.getByLabel('Чат игры').getByText('Письмо из тумана',{exact:true})).toBeVisible();
+    await expect(preview).toHaveCount(0);
 
     await context.getByRole('button', { name: 'Музыка' }).click();
     await expect(page.getByRole('region', { name: 'Музыка сцены' })).toBeVisible();

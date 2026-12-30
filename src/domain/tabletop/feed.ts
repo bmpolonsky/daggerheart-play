@@ -192,21 +192,6 @@ export function createFeedEntriesFromRollLog(rollLog: RollLogEntry[]): FeedEntry
   return rollLog.map((entry) => createFeedEntryFromRollLogEntry(entry));
 }
 
-export function buildHandoutFeedItem(handout: Pick<GameHandout, 'id' | 'title' | 'body' | 'imageUrl'>): TableFeedItem {
-  return {
-    id: `handout-${handout.id}`,
-    kind: 'handout',
-    createdAt: '',
-    authorName: 'Мастер',
-    kicker: 'Материал',
-    title: handout.title,
-    body: handout.body?.trim() || 'Материал показан игрокам.',
-    tone: 'hope',
-    handout,
-    publication: 'public'
-  };
-}
-
 export function buildHandoutDraftFeedItem(input: {
   id: string;
   createdAt: string;

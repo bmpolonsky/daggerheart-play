@@ -17,9 +17,9 @@
   padding: 18px;
   border: 0;
   border-radius: 16px;
-  background: rgba(9, 10, 12, 0.78);
+  background: var(--dh-glass-strong, #191b1e);
   box-shadow: 0 30px 90px rgba(0, 0, 0, 0.42);
-  backdrop-filter: blur(18px) saturate(1.14);
+  backdrop-filter: none;
   overflow: hidden;
 }
 

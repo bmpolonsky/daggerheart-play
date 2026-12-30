@@ -501,17 +501,18 @@ export class FeedService {
     return updatedEntry;
   }
 
-  addHandout(authorName: string, handout: Pick<GameHandout, 'id' | 'title' | 'body' | 'imageUrl'>, options: FeedEntryOptions = {}): FeedEntry {
+  addHandout(authorName: string, handout: Pick<GameHandout, 'id' | 'title' | 'body' | 'imageUrl'>, options: FeedEntryOptions & { sharedSnapshot?: true } = {}): FeedEntry {
     const publication = normalizeRollPublication(options.publication, options.visibility);
     const entry: FeedEntry = {
       id: createId('feed'),
       type: 'handout',
+      ...(options.sharedSnapshot ? { sharedSnapshot: true } : {}),
       createdAt: nowIso(),
       visibility: legacyVisibilityForPublication(publication),
       publication,
       authorName: authorName.trim() || 'Мастер',
       title: options.title?.trim() || 'Материал',
-      body: handout.body?.trim() || 'Материал показан игрокам.',
+      body: handout.body?.trim() || 'Материал отправлен игрокам.',
       handout
     };
     this.append(entry);

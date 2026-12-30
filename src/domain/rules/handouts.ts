@@ -1,47 +1,12 @@
-import type { GameHandout, GameState } from './types';
-
-export interface PresentedHandoutOverlay {
-  id: string;
-  title: string;
-  body: string;
-  imageUrl: string | null;
-  hasBody: boolean;
-  hasImage: boolean;
-}
+import type { FeedEntry, GameHandout, HandoutFeedEntry } from './types';
 
 export interface PreparedHandoutRow {
   handout: GameHandout;
-  status: 'draft' | 'visible' | 'presented';
-}
-
-type PresentationState = Pick<GameState, 'handouts' | 'presentedHandoutId'>;
-
-export function selectPresentedHandout(state: PresentationState): GameHandout | null {
-  if (!state.presentedHandoutId) return null;
-  return state.handouts.find((handout) => handout.id === state.presentedHandoutId && handout.visibleToPlayers) ?? null;
-}
-
-export function buildPresentedHandoutOverlay(state: PresentationState): PresentedHandoutOverlay | null {
-  const handout = selectPresentedHandout(state);
-  if (!handout) return null;
-
-  const title = handout.title.trim() || 'Материал';
-  const body = handout.body.trim();
-  const imageUrl = handout.imageUrl?.trim() || null;
-
-  return {
-    id: handout.id,
-    title,
-    body,
-    imageUrl,
-    hasBody: body.length > 0,
-    hasImage: imageUrl !== null
-  };
+  status: 'draft' | 'visible';
 }
 
 export function buildPreparedHandoutRows(
   handouts: GameHandout[],
-  presentedHandoutId: string | null,
   query = ''
 ): PreparedHandoutRow[] {
   const normalizedQuery = query.trim().toLocaleLowerCase('ru');
@@ -49,11 +14,22 @@ export function buildPreparedHandoutRows(
     if (normalizedQuery && !`${handout.title} ${handout.body}`.toLocaleLowerCase('ru').includes(normalizedQuery)) return [];
     return [{
       handout,
-      status: handout.id === presentedHandoutId && handout.visibleToPlayers
-        ? 'presented'
-        : handout.visibleToPlayers
+      status: handout.visibleToPlayers
           ? 'visible'
           : 'draft'
     }];
   });
+}
+
+/** Legacy snapshots are public only if their handout was already open. */
+export function isSharedHandoutEntry(entry: HandoutFeedEntry, visibleIds: ReadonlySet<string>): boolean {
+  return entry.sharedSnapshot ?? visibleIds.has(entry.handout.id);
+}
+
+/** Freeze legacy access against the pre-mutation library state; never open an old draft's chat copy. */
+export function normalizeHandoutFeed(feed: FeedEntry[], handouts: GameHandout[]): FeedEntry[] {
+  const visibleIds = new Set(handouts.filter(h => h.visibleToPlayers).map(h => h.id));
+  return feed.map(entry => entry.type === 'handout' && entry.sharedSnapshot === undefined
+    ? { ...entry, sharedSnapshot: visibleIds.has(entry.handout.id) }
+    : entry);
 }

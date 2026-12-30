@@ -14,7 +14,7 @@
 .player-tools-modal__body .player-tools-detail-editor > .dh-section-header > :first-child { flex:1; min-width:0; }
 .player-tools-modal__body .player-tools-detail-editor > .dh-section-header .dh-section-header__actions { width:auto; flex:none; }
 .workspace-state,.scene-publish { display:flex; align-items:center; justify-content:flex-start; flex-wrap:wrap; gap:10px; font-size:var(--dh-font-ui); color:var(--dh-paper-muted); }
-.workspace-state .dh-badge,.hero-stage-label { font-size:var(--dh-font-dense); padding:6px 9px; }
+.hero-stage-label { font-size:var(--dh-font-dense); color:var(--dh-text-secondary); font-weight:400; }
 .workspace-state:last-of-type { margin-bottom:8px; }
 .player-tools-scene-editor .player-tools-scene-editor__workspace { padding-top:16px; border-top:1px solid var(--dh-border); gap:18px var(--dh-workspace-gap); grid-template-columns:minmax(0,1.75fr) minmax(276px,1fr); grid-template-rows:auto 1fr; }
 .scene-identity { display:grid; gap:14px; min-width:0; border-top:1px solid var(--dh-border); padding-block:20px; }
@@ -231,7 +231,7 @@
 .player-tools-character-roster .dh-section-header h2 { font-size:var(--dh-font-section); color:var(--dh-text-heading); }
 .player-tools-character-roster > .dh-section-header { grid-column:1/-1; align-items:center; flex-direction:row; }
 .player-tools-character-workspace .player-tools-character-card { min-height:84px; gap:10px; grid-template-columns:42px minmax(0,1fr) auto; }
-.hero-stage-label,.player-tools-character-workspace .hero-on-stage { color:#a8dfc2; background:#162722; padding:6px 8px; border-radius:var(--dh-radius-sm); font-weight:700; }
+.player-tools-character-workspace .hero-on-stage { color:#a8dfc2; background:#162722; padding:6px 8px; border-radius:var(--dh-radius-sm); font-weight:700; }
 .player-tools-character-editor .character-editor-compact { width:min(100%,var(--dh-reading-width)); margin-inline:auto; padding:32px 0; gap:24px; }
 .player-tools-character-editor .character-editor-hero { gap:16px; align-items:center; }
 @media(min-width:1121px) {
@@ -285,7 +285,7 @@
 .player-combat-encounter .player-combat-budget__top strong { order:-1; font-size:var(--dh-font-title); color:var(--dh-text-heading); font-variant-numeric:tabular-nums; }
 .battle-modifiers summary { cursor:pointer; padding:10px 0; font-size:var(--dh-font-ui); }
 .battle-modifiers summary strong { float:right; padding:2px 8px; border-radius:var(--dh-radius-sm); background:var(--dh-action-bg); color:var(--dh-text-label); }
-.player-combat-catalog > .player-combat-panel-header:not(:has(.dh-badge)) { display:none; }
+.player-combat-catalog > .player-combat-panel-header:not(:has([role="status"])) { display:none; }
 .combat-compact .player-combat-card { background:transparent; border-bottom:1px solid var(--dh-border); border-radius:0; }
 .combat-compact .player-combat-card h3 { font-size:var(--dh-font-copy); }
 .combat-compact .player-combat-card__media { height:52px; background:var(--dh-control); border-radius:var(--dh-radius-sm); }

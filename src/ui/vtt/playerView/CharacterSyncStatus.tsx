@@ -4,7 +4,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { useStream } from '../../../core/hooks/useStream';
 import { characterService, p2pSessionService } from '../../../services/serviceRegistry';
 import type { CharacterSyncDelivery } from '../../../services/P2PSessionService';
-import { Badge, IconButton, Notice } from '../../components/common';
+import { IconButton, Notice } from '../../components/common';
 import type { TableViewRole } from './types';
 import styles from './CharacterSyncStatus.module.css';
 
@@ -55,7 +55,7 @@ export function CharacterSyncJournal({ role, actorId }: { role: TableViewRole; a
   if (events.length === 0) return null;
   return (
     <details className={`player-tools-scene-framing__advanced ${styles.journal}`}>
-      <summary>Журнал синхронизации <Badge size="xs">{events.length}</Badge></summary>
+      <summary>Журнал синхронизации <span className="dh-count-text">({events.length})</span></summary>
       <ol>
         {events.slice(0, 10).map((event) => (
           <li key={`${event.actorId}:${event.revision}:${event.state}:${event.at}`}>

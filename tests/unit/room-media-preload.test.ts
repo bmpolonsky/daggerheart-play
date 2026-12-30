@@ -46,7 +46,7 @@ test('preload grants linked binary media only after opt-in, never titles, hidden
   assert.equal(base.game.handouts.length, 0);
   const view = publicTable(world, null, true);
   const plan = readRoomMediaPlan(view)!;
-  assert.deepEqual(plan.assets.map(asset => asset.id), ['bard-local','current', 'future', 'handout', 'hero']);
+  assert.deepEqual(plan.assets.map(asset => asset.id), ['bard-local','current', 'future', 'hero']);
   assert.deepEqual(plan.tracks, ['bard:v1:F']);
   assert.ok(!JSON.stringify(plan).includes('SECRET'));
   assert.ok(!view.sceneTable.assets.future && !view.sceneTable.assets.handout);
@@ -58,6 +58,15 @@ test('preload grants linked binary media only after opt-in, never titles, hidden
   assert.deepEqual(readRoomMediaPlan(materialize(boardModel.decode(boardModel.encode(board)).fields)),plan);
   assert.equal(readRoomMediaPlan({roomMediaV1:{...plan,images:['https://private.invalid/SECRET.png']}}),null);
   assert.equal(readRoomMediaPlan({roomMediaV1:{...plan,assets:[...plan.assets,plan.assets[0]]}}),null);
+  // A uniquely referenced hidden handout stays out of even trusted preload.
+  world.game.handouts[0].visibleToPlayers = true;
+  assert.ok(roomMediaPlan(world).assets.some(asset => asset.id === 'handout'));
+  world.game.handouts[0].visibleToPlayers = false;
+  assert.ok(!roomMediaPlan(world).assets.some(asset => asset.id === 'handout'));
+  // A different permitted use of the same image (e.g. a scene) is independent.
+  world.sceneTable.scenes[world.sceneTable.liveSceneId].backgroundAssetId = 'handout';
+  assert.ok(roomMediaPlan(world).assets.some(asset => asset.id === 'handout'));
+
 });
 
 test('cache size and MIME must match; two workers, byte progress, failure, retry and reconnect retain good bytes', async () => {

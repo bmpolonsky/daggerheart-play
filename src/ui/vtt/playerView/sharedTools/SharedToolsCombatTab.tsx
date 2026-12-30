@@ -99,7 +99,7 @@ export function SharedToolsCombatTab() {
             <div>
               <span>Противники</span>
             </div>
-            {adversariesState.isLoading && <Badge tone="blue">Загрузка</Badge>}
+            {adversariesState.isLoading && <span role="status" className="dh-status-text">Загрузка</span>}
           </header>
 
           <div className={`player-combat-filters ${filtersOpen ? 'is-open' : ''}`}>
@@ -307,7 +307,7 @@ function AdversaryChoice({ adversary, selected, onSelect }: { adversary: Adversa
         </div>
         <div className="player-combat-card__body">
           <div className="player-combat-card__meta">
-            <Badge tone={adversary.isCustom ? 'blue' : 'neutral'}>{sourceLabel(adversary)}</Badge>
+            <span className="dh-status-text">{sourceLabel(adversary)}</span>
             <span>{cost} ОБ</span>
           </div>
           <h3>{adversary.name}</h3>

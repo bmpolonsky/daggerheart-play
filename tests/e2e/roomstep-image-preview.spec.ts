@@ -141,15 +141,10 @@ test('local image viewer opens original hero/NPC art and only visible handouts f
     await gm.getByRole('region',{name:'Подготовлено'}).getByRole('button',{name:hiddenTitle,exact:true}).click();
     const draft=gm.getByLabel('Предпросмотр',{exact:true});
     await expect(draft.getByText('Черновик',{exact:true})).toBeVisible();
-    const showButton=draft.getByRole('button',{name:'Открыть и показать на столе'});
-    const publishButton=draft.getByRole('button',{name:`Отправить в чат раздатку ${hiddenTitle}`});
-    await expect(showButton).toBeVisible();
+    const publishButton=draft.getByRole('button',{name:'Поделиться с игроками'});
     await expect(publishButton).toBeVisible();
-    const showBox=await showButton.boundingBox();
-    const publishBox=await publishButton.boundingBox();
-    expect(Math.abs(showBox!.x-publishBox!.x)).toBeLessThan(2);
-    expect(Math.abs(showBox!.width-publishBox!.width)).toBeLessThan(2);
-    await draft.locator('img').evaluate((img:HTMLImageElement)=>img.decode());
+    await expect(draft.getByRole('button',{name:/Показать на столе|Отправить в чат/})).toHaveCount(0);
+    await expect.poll(() => draft.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth), {timeout:20000}).toBe(440);
     await draft.screenshot({path:info.outputPath('gm-draft-handout-preview.png')});
     await draft.getByRole('button',{name:'Закрыть предпросмотр'}).click();
     await gm.getByRole('button',{name:filledCharacterName,exact:true}).first().click();
@@ -169,14 +164,14 @@ test('local image viewer opens original hero/NPC art and only visible handouts f
     await selectWorkspaceOption(library,'Разделы библиотеки','Раздатка');
     await library.getByRole('button',{name:/Синтетическая карта/}).first().click();
     const editor=library.getByRole('region',{name:`Редактор раздатки ${atlasTitle}`});
-    await expect(editor.getByRole('checkbox')).not.toBeChecked();
+    await expect(editor.getByText('Черновик',{exact:true})).toBeVisible();
     await verifyPreview(gm,preview(editor,atlasTitle),atlasTitle,[1200,600]);
     const chooser = gm.waitForEvent('filechooser');
     await editor.getByLabel('Изображение', {exact:true}).click();
     const picked = await chooser;
     await picked.setFiles({name:'same.png',mimeType:'image/png',buffer:await sharp({create:{width:1200,height:600,channels:3,background:'#638b63'}}).png().toBuffer()});
     await expect(editor.locator('img')).toHaveJSProperty('naturalWidth',1200);
-    await expect(editor.getByRole('checkbox')).not.toBeChecked();
+    await expect(editor.getByText('Черновик',{exact:true})).toBeVisible();
     await editor.getByRole('button',{name:'Вид игрока'}).click();
     await verifyPreview(gm,preview(editor.getByRole('article',{name:atlasTitle}),atlasTitle),atlasTitle,[1200,600],'escape');
     await expect(editor).toBeVisible();
@@ -185,7 +180,7 @@ test('local image viewer opens original hero/NPC art and only visible handouts f
     await selectWorkspaceOption(playerLibrary,'Разделы библиотеки','Раздатка');
     await expect(playerLibrary.getByText(atlasTitle,{exact:true})).toHaveCount(0);
     await playerLibrary.getByRole('button',{name:'Закрыть библиотеку'}).click();
-    await editor.getByRole('button',{name:'Открыть и показать на столе'}).click();
+    await editor.getByRole('button',{name:'Поделиться с игроками'}).click();
     await library.getByRole('button',{name:'Закрыть библиотеку'}).click();
 
     const chat=player.getByLabel('Чат игры');
@@ -195,6 +190,8 @@ test('local image viewer opens original hero/NPC art and only visible handouts f
     expect(received.state?.sceneTable.assets[hiddenAssetId]).toBeUndefined();
     expect(JSON.stringify(received.state)).not.toContain(hiddenTitle);
 
+    await expect(player.getByRole('dialog',{name:`Изображение: ${atlasTitle}`})).toHaveCount(0);
+    await player.screenshot({path:info.outputPath('player-handout-chat.png')});
     await verifyPreview(player,preview(chat,atlasTitle),atlasTitle,[1200,600]);
     await player.setViewportSize({width:390,height:844});
     const mobileLayers=player.getByLabel('Слой интерфейса');
@@ -211,21 +208,60 @@ test('local image viewer opens original hero/NPC art and only visible handouts f
     await expect(player.getByRole('dialog',{name:`Изображение: ${atlasTitle}`})).toHaveCount(0);
     expect(await player.evaluate(()=>document.body.scrollWidth)).toBe(390);
     await player.setViewportSize({width:1440,height:900});
-    await expect(gm.getByLabel('Чат игры').getByRole('button',{name:`Убрать со стола ${atlasTitle}`})).toBeVisible();
-    await gm.getByLabel('Чат игры').getByRole('button',{name:`Убрать со стола ${atlasTitle}`}).click();
-    await expect(preview(chat,atlasTitle)).toHaveCount(0);
-    // The separate "send to chat" action still works and preserves its own copy.
+    // Repeating the same sharing action creates another chat snapshot; no extra library entry.
     await gm.getByLabel('Контекст мастера').getByRole('button',{name:'Подготовлено',exact:true}).click();
-    await gm.getByRole('region',{name:'Подготовлено'}).getByRole('button',{name:atlasTitle,exact:true}).click();
+    await gm.getByRole('region',{name:'Подготовлено'}).getByRole('button',{name:/Синтетическая карта/}).click();
     const preparedPreview=gm.getByLabel('Предпросмотр',{exact:true});
     await verifyPreview(gm,preview(preparedPreview,atlasTitle),atlasTitle,[1200,600],'escape');
     await expect(preparedPreview).toBeVisible();
-    await preparedPreview.getByRole('button',{name:`Отправить в чат раздатку ${atlasTitle}`}).click();
-    await expect(preview(chat,atlasTitle)).toBeVisible({timeout:20000});
-    await verifyPreview(player,preview(chat,atlasTitle),atlasTitle,[1200,600]);
+    await preparedPreview.screenshot({path:info.outputPath('gm-shared-handout-preview.png')});
+    await preparedPreview.getByRole('button',{name:'Отправить в чат ещё раз'}).click();
+    await expect(preview(chat,atlasTitle)).toHaveCount(2,{timeout:20000});
+    await expect(player.getByRole('dialog',{name:`Изображение: ${atlasTitle}`})).toHaveCount(0);
+    await verifyPreview(player,preview(chat,atlasTitle).last(),atlasTitle,[1200,600]);
+    await preview(chat,atlasTitle).last().click();
+    const openedOnPlayer=player.getByRole('dialog',{name:`Изображение: ${atlasTitle}`});
+    await expect(openedOnPlayer).toBeVisible();
+    await gm.getByRole('region',{name:'Подготовлено'}).getByRole('button',{name:/Синтетическая карта/}).click();
+    await preparedPreview.getByRole('button',{name:/^Действия:/}).click();
+    await gm.getByRole('menuitem',{name:'Скрыть от игроков'}).click();
+    await gm.getByRole('dialog',{name:'Скрыть от игроков?'}).getByRole('button',{name:'Скрыть',exact:true}).click();
+    await expect(preview(chat,atlasTitle)).toHaveCount(0,{timeout:20000});
+    await expect(openedOnPlayer).toHaveCount(0);
+    await expect.poll(()=>received.state?.game.handouts.length).toBe(0);
+    await expect(gm.getByLabel('Чат игры').getByText(atlasTitle,{exact:true})).toHaveCount(2);
+    await preparedPreview.getByRole('button',{name:'Поделиться с игроками'}).click();
+    await expect(preview(chat,atlasTitle)).toHaveCount(1,{timeout:20000});
+    await gm.getByLabel('Чат игры').getByRole('button',{name:'Ещё',exact:true}).click();
+    await gm.getByRole('menuitem',{name:'Очистить чат'}).click();
+    await gm.getByRole('dialog',{name:'Очистить чат?'}).getByRole('button',{name:'Очистить',exact:true}).click();
+    await expect(preview(chat,atlasTitle)).toHaveCount(0,{timeout:20000});
+    await expect.poll(()=>received.state?.game.handouts.map(h=>h.id)).toEqual(['qa-atlas']);
+
+    await player.reload();
+    await expect(player.getByLabel('Персонаж игрока')).toContainText(filledCharacterName,{timeout:30000});
+    await expect(preview(chat,atlasTitle)).toHaveCount(0);
     await openGameLibrary(player);
     await selectWorkspaceOption(playerLibrary,'Разделы библиотеки','Раздатка');
-    await verifyPreview(player,preview(playerLibrary.getByRole('article',{name:atlasTitle}),atlasTitle),atlasTitle,[1200,600]);
+    const libraryPreview=preview(playerLibrary.getByRole('article',{name:atlasTitle}),atlasTitle);
+    await verifyPreview(player,libraryPreview,atlasTitle,[1200,600]);
+    await player.screenshot({path:info.outputPath('player-handout-library-after-clear.png')});
+    // Make a fallback reader available so removing the selected handout cannot
+    // accidentally leave the old local image dialog attached to the next one.
+    await gm.getByRole('region',{name:'Подготовлено'}).getByRole('button',{name:hiddenTitle,exact:true}).click();
+    await preparedPreview.getByRole('button',{name:'Поделиться с игроками'}).click();
+    await expect(playerLibrary.getByRole('button',{name:/Только мастеру/})).toBeVisible({timeout:20000});
+    await libraryPreview.click();
+    await expect(openedOnPlayer).toBeVisible();
+    await gm.getByRole('region',{name:'Подготовлено'}).getByRole('button',{name:/Синтетическая карта/}).click();
+    await preparedPreview.getByRole('button',{name:/^Действия:/}).click();
+    await gm.getByRole('menuitem',{name:'Скрыть от игроков'}).click();
+    await gm.getByRole('dialog',{name:'Скрыть от игроков?'}).getByRole('button',{name:'Скрыть',exact:true}).click();
+    await expect(openedOnPlayer).toHaveCount(0);
+    await expect(playerLibrary.getByRole('article',{name:atlasTitle})).toHaveCount(0);
+    await expect(playerLibrary.getByRole('article',{name:hiddenTitle})).toBeVisible();
+    await expect(player.getByRole('dialog',{name:/^Изображение:/})).toHaveCount(0);
+
   } finally {
     await Promise.all(contexts.map(c=>c.close()));
   }

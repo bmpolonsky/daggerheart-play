@@ -28,7 +28,6 @@ export interface GmPrepChecklistInput {
 
 export function buildGmPrepChecklist(input: GmPrepChecklistInput): GmPrepChecklist {
   const hasSceneArt = Boolean(input.activeScene.backgroundAssetId || input.activeScene.backgroundUrl.trim());
-  const liveHandout = input.handouts.find((handout) => handout.id === input.presentedHandoutId && handout.visibleToPlayers);
   const visibleHandouts = input.handouts.filter((handout) => handout.visibleToPlayers);
   const steps: GmPrepStep[] = [
     {
@@ -52,8 +51,8 @@ export function buildGmPrepChecklist(input: GmPrepChecklistInput): GmPrepCheckli
     {
       id: 'handout',
       label: 'Материал',
-      detail: liveHandout ? `Показан материал: ${liveHandout.title || 'Материал'}.` : visibleHandouts.length > 0 ? 'Есть публичные материалы, но ничего не показано.' : 'Подготовьте публичный материал, улику или иллюстрацию.',
-      ready: Boolean(liveHandout)
+      detail: visibleHandouts.length > 0 ? 'Есть материалы в раздатке игроков.' : 'Подготовьте публичный материал, улику или иллюстрацию.',
+      ready: visibleHandouts.length > 0
     },
     {
       id: 'encounter',

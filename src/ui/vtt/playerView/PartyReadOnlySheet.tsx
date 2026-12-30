@@ -26,8 +26,7 @@ export function PartyReadOnlySheet({ navigation, character, playerName }: PartyM
       <aside className="player-character-panel player-character-panel--party" aria-label={`Лист союзника: ${character.name}`} data-vtt-side-panel>
         <SheetHero imageUrl={character.portraitUrl} title={character.name}
           subtitle={`Уровень ${character.level} / ${character.subtitle || character.className}`}
-          meta={[playerName, `Мастерство ${character.proficiency}`].filter(Boolean)}
-          action={<span className="player-party-readonly-badge"><Badge tone="neutral">Только просмотр</Badge></span>} />
+          meta={[playerName, `Мастерство ${character.proficiency}`, 'Только просмотр'].filter(Boolean)} />
         <SheetSection title="Ресурсы">
           <ResourcePips current={character.hope.value} max={character.hope.max} tone="hope" variant="token" label="Надежда" />
           <section className="player-track-list">
@@ -83,7 +82,7 @@ function ReadOnlyAbility({ title, subtitle, imageUrl, text, counter }: {
     <summary>
       {imageUrl && <Avatar src={cssImageUrl(imageUrl)} fallback={initials(title)} size="sm" />}
       <span><strong>{title}</strong>{subtitle && <small>{subtitle}</small>}</span>
-      {counter && <Badge>{counter}</Badge>}
+      {counter && <small className="dh-status-text">{counter}</small>}
     </summary>
     <p>{renderRulesText(text, {cleanHtml:true})}</p>
   </details>;
