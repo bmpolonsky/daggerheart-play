@@ -20,6 +20,7 @@ test('compendium metadata, selection and both scrollports use the neutral UI tre
   const fact = detail.getByText('Заклинание: Знание',{exact:true});
   await expect(fact).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   await expect(fact).toHaveCSS('font-weight','400');
+  await expect(detail.locator('.player-library-detail__text').first()).toHaveCSS('font-size','12.8px');
   expect(await list.evaluate(el=>getComputedStyle(el).scrollbarColor)).toBe(await body.evaluate(el=>getComputedStyle(el).scrollbarColor));
   await expect(list).toHaveCSS('scrollbar-color','rgb(119, 123, 128) rgba(0, 0, 0, 0)');
   const close = detail.getByRole('button',{name:'Закрыть описание'});
