@@ -254,17 +254,13 @@
 .cinematic-builder-choice-detail-facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px 16px;
 }
 
 .cinematic-builder-choice-detail-facts span {
-  padding: 4px 8px;
-  border: 0;
-  border-radius: 999px;
-  background: rgba(240, 201, 106, 0.08);
-  color: var(--dh-gold);
-  font-size: 0.65rem;
-  font-weight: 800;
+  color: var(--dh-text-secondary);
+  font-size: var(--dh-font-caption);
+  font-weight: 400;
   overflow-wrap: anywhere;
 }
 
