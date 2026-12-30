@@ -29,6 +29,12 @@ body:has([data-vtt-root]) :is(.player-view, .dh-portal-scope) {
   --dh-shadow: 0 16px 42px rgba(0, 0, 0, 0.38);
   --dh-shadow-soft: 0 12px 32px rgba(0, 0, 0, 0.25);
   --dh-focus: 0 0 0 2px color-mix(in srgb, var(--dh-chrome-accent) 65%, transparent);
+  /* Desktop table rails share the same geometry with their toggles, scene and
+     floating details. Keep reading/card sizes independent of rail density. */
+  --dh-table-left-width: clamp(264px, 19vw, 310px);
+  --dh-table-right-width: clamp(292px, 21.5vw, 328px);
+  --dh-table-panel-edge: 18px;
+  --dh-table-panel-gap: 22px;
 }
 
 /* Dark receding rails, with no bright rectangular outline. The tray is a
@@ -149,4 +155,127 @@ body:has([data-vtt-root]) .unified-roll-composer__body {
   --dh-primary-bg: var(--dh-control-active);
   --dh-primary-hover: var(--dh-control-hover);
   --dh-primary-color: var(--dh-chrome-accent);
+}
+
+/* The master has three resource tracks per roster row. Give them space;
+   compact the hero sheet's vertical rhythm separately. */
+body:has(.player-view--gm),
+body:has([data-vtt-root]) .player-view--gm,
+body:has(.player-view--gm) .dh-portal-scope {
+  --dh-table-right-width: clamp(312px, 23vw, 338px);
+}
+
+/* Compact the actual player sheet and roll history, not shared buttons or
+   the GM's already-dense roster. Touch layouts keep their current targets. */
+@media (min-width: 921px) and (pointer: fine) {
+  .player-view .player-character-panel--hero {
+    padding: 8px;
+    gap: 8px;
+  }
+
+  .player-view .player-character-panel--hero .player-character-panel__hero {
+    min-height: 124px;
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 9px;
+    padding: 35px 9px 10px;
+    margin: -8px -8px 0;
+  }
+
+  .player-view .player-character-panel--hero .player-character-panel__hero > img {
+    width: 76px;
+    height: 76px;
+  }
+
+  .player-view .player-character-panel--hero .player-character-panel__hero-copy {
+    gap: 4px;
+  }
+
+  .player-view .player-character-panel--hero .player-character-panel__hero-copy strong {
+    font-size: 1.18rem;
+  }
+
+  .player-view .player-character-panel--hero .player-character-panel__hero-meta {
+    gap: 3px;
+  }
+
+  .player-view .player-character-panel--hero .player-sheet-section {
+    gap: 6px;
+    padding: 5px 1px;
+  }
+
+  .player-view .player-character-panel--hero .player-sheet-section + .player-sheet-section {
+    padding-top: 8px;
+  }
+
+  .player-view .player-character-panel--hero .player-character-panel__hope {
+    gap: 7px;
+    padding: 5px;
+  }
+
+  .player-view .player-character-panel--hero .player-track-list {
+    gap: 5px;
+    padding: 5px;
+  }
+
+  .player-view .player-character-panel--hero .player-track-row {
+    grid-template-columns: 16px 48px minmax(0, 1fr) 34px;
+    gap: 6px;
+  }
+
+  .player-view .player-character-panel--hero .player-track-row + .player-track-row {
+    padding-top: 5px;
+  }
+
+  .player-view .player-character-panel--hero :is(.player-threshold-row, .player-defense-row) > div {
+    padding: 7px 4px;
+    gap: 3px;
+  }
+
+  .player-view .player-character-panel--hero .player-trait-grid .dh-choice-card {
+    min-height: 56px;
+    padding: 5px 3px;
+  }
+
+  /* Labels were already much smaller than body text: don't shrink them
+     with the panel. Give them a small boost and room to break if needed. */
+  .player-view .player-character-panel--hero .player-trait-grid span {
+    font-size: clamp(.58rem, 3.5cqw, .66rem);
+  }
+
+  .player-view .player-left-rail .player-activity-card {
+    gap: 7px;
+    padding: 8px;
+  }
+
+  .player-view .player-left-rail .player-activity-event--roll {
+    margin-block: 4px;
+    padding: 8px;
+    gap: 5px;
+  }
+
+  .player-view .player-left-rail .feed-roll-card {
+    gap: 6px;
+  }
+
+  .player-view .player-left-rail .feed-dice-row {
+    gap: 5px;
+  }
+
+  .player-view .player-left-rail :is(.feed-die-icon-wrap, .feed-mod-chip) {
+    width: 30px;
+    height: 30px;
+  }
+
+  .player-view .player-left-rail :is(.feed-die-chip, .feed-mod-chip) {
+    min-height: 30px;
+  }
+
+  .player-view .player-left-rail .feed-dice-row .feed-die-chip {
+    min-width: 30px;
+  }
+
+  .player-view .player-left-rail .feed-roll-total {
+    min-height: 30px;
+    padding: 5px 9px;
+  }
 }

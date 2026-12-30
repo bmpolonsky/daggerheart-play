@@ -79,10 +79,11 @@ export function useCharacterCards({ catalog, gameId, character, role, showCoins,
   const available = Boolean(deck && (deck.hand.length || deck.features.length || deck.gear.some((item) => item.visibilityKey) || deck.vault.length));
   const open = available && (preferences?.[preference] ?? role === 'player');
   const origin = useRef<HTMLElement | null>(null);
+  const inspectionOrigin = useRef<HTMLButtonElement | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
   // Inspection is temporary. Keep the pinned selection intact until editing ends.
   const [edit, setEdit] = useState<TrayEdit>(null);
-  useLayoutEffect(() => { setEdit(null); }, [scope, open, sceneVisible]);
+  useLayoutEffect(() => { inspectionOrigin.current = null; setEdit(null); }, [scope, open, sceneVisible]);
   const inspecting = edit?.key && deck ? [...deck.hand, ...deck.features, ...deck.gear].find((entry) => entry.key === edit.key) : undefined;
   const space = useTableSpace(activityOpen, panelOpen && !!character);
   const selected = selection?.scope === scope && deck
@@ -94,7 +95,13 @@ export function useCharacterCards({ catalog, gameId, character, role, showCoins,
     setSelection(null);
   };
   const closeInspection = () => {
-    document.querySelector<HTMLButtonElement>('[data-card-tray] button[data-inspecting]')?.focus({ preventScroll: true });
+    // A pointer enter after resize can change the highlighted card. Keyboard
+    // preview still returns to the explicit keyboard origin, not the hover.
+    const keyboardOrigin = inspectionOrigin.current;
+    inspectionOrigin.current = null;
+    const target = keyboardOrigin?.isConnected ? keyboardOrigin
+      : document.querySelector<HTMLButtonElement>('[data-card-tray] button[data-inspecting]');
+    target?.focus({ preventScroll: true });
     setEdit({});
   };
   const pinned = Boolean(selected && selection?.pinned);
@@ -200,7 +207,8 @@ export function useCharacterCards({ catalog, gameId, character, role, showCoins,
       {/* Retain the dragged position while pinned, including collision handling. */}
       {sceneVisible && (open || pinned) && <CardTray visible={open} key={scope} deck={deck} limit={character.handLimit} space={space}
         toggleShortcut={toggleShortcut} preferredWidth={preferences?.cardTrayWidth} saveWidth={saveWidth}
-        editing={!!edit} setEdit={setEdit} active={displayed} peek={peek} pin={pin} clear={dismissPreview} />}
+        editing={!!edit} setEdit={setEdit} active={displayed} peek={peek} pin={pin} clear={dismissPreview}
+        rememberInspectionOrigin={(button) => { inspectionOrigin.current = button; }} />}
       {readerVisible && displayed && <CardReader key={scope + displayed.key} hero={character}
         entry={displayed} pinned={!edit && pinned} pin={() => { if (!pinned) pin(displayed); }} role={role}
         toggleVisibility={edit ? () => toggleShortcut(displayed) : undefined}
@@ -243,8 +251,9 @@ function CardList({ deck, pin, hero, expanded }: {
   );
 }
 
-function CardTray({ visible, editing, setEdit, toggleShortcut, preferredWidth, saveWidth, deck, limit, space, active, peek, pin, clear }: {
+function CardTray({ visible, editing, setEdit, toggleShortcut, preferredWidth, saveWidth, deck, limit, space, active, peek, pin, clear, rememberInspectionOrigin }: {
   editing: boolean; setEdit: (edit: TrayEdit) => void;
+  rememberInspectionOrigin: (button: HTMLButtonElement | null) => void;
   toggleShortcut: (entry: HandEntry) => void;
   preferredWidth?: number; saveWidth: (width?: number) => void;
   visible: boolean;
@@ -316,6 +325,7 @@ function CardTray({ visible, editing, setEdit, toggleShortcut, preferredWidth, s
           {options.length > 0 && <IconButton size="xs" variant={editing ? 'primary' : 'ghost'} data-edit-tray
             aria-label={editLabel} aria-pressed={editing} title={editLabel} onClick={() => {
               clear();
+              rememberInspectionOrigin(null);
               setEdit(editing ? null : {});
             }}>
             {editing ? <Check size={17} /> : <Pencil size={14} />}
@@ -328,6 +338,7 @@ function CardTray({ visible, editing, setEdit, toggleShortcut, preferredWidth, s
           if (i < 0) return;
           if (editing && event.key === 'ArrowUp') {
             event.preventDefault();
+            rememberInspectionOrigin(buttons[i]);
             preview(entries[i]);
             requestAnimationFrame(() => document.querySelector<HTMLElement>('article[data-hand] [tabindex="0"]')?.focus({ preventScroll: true }));
             return;
@@ -363,6 +374,7 @@ function CardTray({ visible, editing, setEdit, toggleShortcut, preferredWidth, s
               }}
               onClick={(event) => {
                 if (!editing) return pin(entry);
+                rememberInspectionOrigin(null);
                 preview(entry);
                 if (entry.visibilityKey && (!event.detail || !touchPreview.current)) toggleShortcut(entry);
               }}>

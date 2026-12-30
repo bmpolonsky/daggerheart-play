@@ -160,7 +160,7 @@ export function CardFront({ entry, mini = false, children }: { entry: HandEntry;
       if (fits() || !card.clientHeight) return;
       card.dataset.compactArt = 'true';
       if (fits()) return;
-      for (let size = 13.5; size >= 11.5; size -= .5) {
+      for (let size = parseFloat(getComputedStyle(body).fontSize) - .5; size >= 11.5; size -= .5) {
         body.style.setProperty('--card-rules-size', size + 'px');
         if (fits()) break;
       }

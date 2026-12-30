@@ -120,7 +120,7 @@ export function CharacterSheet({
     <div className="player-character-panel-shell">
       {navigation}
       {cardList?.mobile && <PlayerSheetSectionRail activeSheetSection={activeSheetSection} onSelect={selectSheetSection} />}
-      <aside ref={sheetRef} className="player-character-panel" aria-label="Персонаж игрока" data-vtt-side-panel onScroll={cardList?.mobile ? trackVisibleSection : undefined}>
+      <aside ref={sheetRef} className="player-character-panel player-character-panel--hero" aria-label="Персонаж игрока" data-vtt-side-panel onScroll={cardList?.mobile ? trackVisibleSection : undefined}>
         <header className="player-character-panel__hero" style={heroStyle}>
           {localPlayerMode && <LocalPlayerButton sheet />}
           {showBackButton && (
