@@ -175,6 +175,27 @@ async function expectWizardInFront(page: Page) {
   return wizard;
 }
 
+test('first GM wizard waits for the fresh world ID to be committed before publishing its route', async ({ page }) => {
+  await page.goto('/');
+  for (const name of ['Мастер', 'Открыть игру']) await page.getByRole('button', { name, exact: true }).click();
+  const library = await openGameLibrary(page);
+  await selectWorkspaceOption(library, 'Разделы библиотеки', 'Персонажи');
+  // Block the same origin-wide lock used by IndexedDB writes. Opening a
+  // scoped URL before the first write completes can lose its draft on reload.
+  await page.evaluate(() => new Promise<void>(resolve => {
+    void navigator.locks.request('daggerheart-play:game-document', async () => {
+      resolve(); await new Promise<void>(release => { (window as any).releaseDraftAnchor = release; });
+    });
+  }));
+  await library.getByRole('button', { name: 'Создать героя', exact: true }).click();
+  await expect(page).toHaveURL(/#\/library\/characters$/);
+  await expect(page.getByRole('dialog', { name: 'Новый герой', exact: true })).toHaveCount(0);
+  await page.evaluate(() => (window as any).releaseDraftAnchor());
+  await expect(page).toHaveURL(/#\/library\/characters\/create\/class$/);
+  await page.reload();
+  await expectWizardInFront(page);
+});
+
 for (const width of [1440, 390]) test('GM can use the restored wizard above the roster and reopen with plus at ' + width, async ({ page }) => {
   await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
   await page.goto('/');

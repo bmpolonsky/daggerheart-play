@@ -3,7 +3,7 @@ import { useHeroCreationRoute } from '../../../app/useHeroCreationRoute';
 import { wizardDraftKey } from '../../../services/WizardDraft';
 import { localPlayerMode } from '../../../app/routing';
 import { contentAccessForGame } from '../../../domain/content/access';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { Backpack, BookOpen, ExternalLink, GitBranch, House, Layers, PawPrint, Swords, Trees, User, Users, X } from 'lucide-react';
 import { useStream } from '../../../core/hooks/useStream';
 import type { Character, DaggerheartClass } from '../../../domain/rules/types';
@@ -279,10 +279,8 @@ function SharedToolsCharactersTabHost() {
   const characterOptions = characters.order.map((id) => characters.entities[id]).filter(Boolean);
   const playerSeats = Object.values(sceneTable.participants).filter((participant) => participant.role === 'player');
   const actor = { id: 'local-gm', name: game.gmName || 'Мастер', role: 'gm' as const };
-  const creation = useHeroCreationRoute('roster', wizardDraftKey(game.id, actor));
-  useLayoutEffect(() => {
-    if (creation.open) persistenceService.ensureGameForDraft();
-  }, [creation.open]);
+  const ensureDraft = useCallback(() => persistenceService.ensureGameForDraft(), []);
+  const creation = useHeroCreationRoute('roster', wizardDraftKey(game.id, actor), 'direct', ensureDraft);
   const createCharacterFromBuilder = (input: Partial<Character> & { className?: DaggerheartClass }) => {
     const { character } = tabletopService.createCharacterOnActiveScene(input);
     sceneTableService.createPlayerSeat({

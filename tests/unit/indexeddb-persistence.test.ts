@@ -63,6 +63,41 @@ class FailingSaveMemoryGameDocumentStore extends MemoryGameDocumentStore {
   }
 }
 
+test('first draft scope is durable before the wizard can publish its route', async () => {
+  resetAllStores();
+  const originalWindow = globalThis.window;
+  const documentStore = new DelayedMemoryGameDocumentStore();
+  documentStore.saveDelays = [40];
+  Object.defineProperty(globalThis, 'window', { value: createFakeWindow(), configurable: true });
+  const service = new PersistenceService(documentStore);
+  try {
+    service.start();
+    await service.whenReady();
+    const id = snapshotPersistedState().game.id;
+    const first = service.ensureGameForDraft();
+    const second = service.ensureGameForDraft();
+    assert.equal(documentStore.state, null);
+    assert.deepEqual(await Promise.all([first, second]), [true, true]);
+    assert.equal((await documentStore.load())?.files['data/game.json'].id, id);
+    assert.equal(await service.ensureGameForDraft(), true);
+    assert.equal(documentStore.saveCount, 1);
+  } finally { service.stop(); Object.defineProperty(globalThis, 'window', { value: originalWindow, configurable: true }); }
+});
+
+test('failed world anchor does not authorize a draft route', async () => {
+  resetAllStores();
+  const originalWindow = globalThis.window;
+  const documentStore = new FailingSaveMemoryGameDocumentStore();
+  Object.defineProperty(globalThis, 'window', { value: createFakeWindow(), configurable: true });
+  const service = new PersistenceService(documentStore);
+  try {
+    service.start();
+    await service.whenReady();
+    assert.equal(await service.ensureGameForDraft(), false);
+    assert.equal(documentStore.state, null);
+  } finally { service.stop(); Object.defineProperty(globalThis, 'window', { value: originalWindow, configurable: true }); }
+});
+
 test('persistence mirrors the exported game document into IndexedDB with custom tool content', async () => {
   resetAllStores();
   const originalWindow = globalThis.window;

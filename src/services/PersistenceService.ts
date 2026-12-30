@@ -190,8 +190,13 @@ export class PersistenceService {
 
   // A pristine GM table has no IndexedDB record yet. Anchor its generated ID
   // before opening the first draft, without marking a hero or a world edit.
-  ensureGameForDraft(): void {
-    if (this.documentStore && this.lastDocumentSignature === stableJsonSignature(null)) this.persistNow();
+  async ensureGameForDraft(): Promise<boolean> {
+    await this.whenReady();
+    if (this.hydrationError || this.remotePlayer || !this.documentStore) return false;
+    if (this.lastDocumentSignature !== stableJsonSignature(null)) return Boolean(this.lastDocumentSignature);
+    if (!this.persistQueuePromise) this.persistNow();
+    try { await this.flushPersistNow(); } catch { return false; }
+    return !this.persistError && this.lastDocumentSignature !== stableJsonSignature(null);
   }
 
   persistNow(): void {

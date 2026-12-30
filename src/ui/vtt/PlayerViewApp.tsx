@@ -3,7 +3,7 @@ import { HeroInbox } from './playerView/HeroTransfer';
 import { LocalPlayersDialog } from './playerView/LocalPlayerTools';
 import { consumeMobilePreviewHistory } from '../../app/mobilePreviewHistory';
 import { contentAccessForGame } from '../../domain/content/access';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ImageGeneratorDialog } from '../../tools/image-generator/ImageGeneratorDialog';
 import { isLocalPlayerPath, localPlayerMode, localPlayerTarget, currentRoutePathname, locationSignature } from '../../app/routing';
 import { BookOpenText, ScrollText, Swords } from 'lucide-react';
@@ -385,11 +385,10 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
   const creationKey = remoteCreation && selectedPlayerSeatId
     ? creationDraftKey({ roomId: sessionRoomId, gameId: game.id, participantId: selectedPlayerSeatId })
     : wizardDraftKey(localPlayerMode ? 'local-player' : game.id, mutationActor);
+  const ensureDraft = useCallback(() => persistenceService.ensureGameForDraft(), []);
   const creation = useHeroCreationRoute('table', creationKey,
-    waitingForSheet ? 'waiting' : role === 'gm' || localPlayerMode ? 'direct' : 'scoped');
-  useLayoutEffect(() => {
-    if (creation.open && role === 'gm') persistenceService.ensureGameForDraft();
-  }, [creation.open, role]);
+    waitingForSheet ? 'waiting' : role === 'gm' || localPlayerMode ? 'direct' : 'scoped',
+    role === 'gm' ? ensureDraft : undefined);
   const sending = remoteCreation && creationStatus?.key === creationKey ? creationStatus : null;
   const creationBlock = !remoteCreation ? undefined
     : !selectedPlayerSeat || waitingForSheet ? 'Место недоступно'
