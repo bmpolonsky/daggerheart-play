@@ -858,7 +858,8 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  padding: 6px 8px;
+  /* Overpass numeral ink sits above its line box. Optically center the content. */
+  padding: 8px 8px 4px;
   border: 0;
   border-radius: 12px;
   background: rgba(243, 234, 216, 0.08);
@@ -955,7 +956,7 @@
   width: 34px;
   height: 34px;
   min-height: 34px;
-  padding: 0;
+  padding: 4px 0 0;
   border-radius: 999px;
   font-size: 0.72rem;
   text-align: center;
