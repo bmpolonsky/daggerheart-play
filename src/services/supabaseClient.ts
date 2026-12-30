@@ -50,7 +50,7 @@ export async function readSupabaseAccessToken(
   return data.session?.access_token ?? null;
 }
 
-export async function ensureSupabaseGuestSignedIn(config: SupabaseSessionConfig, diagnostics?: ConnectionDiagnostics): Promise<void> {
+export async function ensureSupabaseGuestSignedIn(config: SupabaseSessionConfig, diagnostics?: ConnectionDiagnostics, mode: 'verified' | 'roomstep' = 'verified'): Promise<void> {
   ensureClients(config);
   const guest = guestClient!.auth;
   const checkSession = async (signal?: AbortSignal) => {
@@ -58,7 +58,13 @@ export async function ensureSupabaseGuestSignedIn(config: SupabaseSessionConfig,
     // recovery and GET so an expired attempt cannot start a second request.
     await guest.initialize();
     signal?.throwIfAborted();
-    const result = await guest.getUser();
+    // Roomstep's server independently verifies the JWT signature, issuer and
+    // subject. The cached user here only selects the anonymous client session;
+    // it is never used to grant room access. Avoid an unnecessary /user call
+    // on valid returning devices; getSession still performs token refresh.
+    const result = mode === 'roomstep'
+      ? await guest.getSession().then(({ data, error }) => ({ data: { user: data.session?.access_token ? data.session.user : null }, error }))
+      : await guest.getUser();
     // Missing/expired credentials can legitimately fall through to anonymous sign-in.
     // Transport/server failures cannot be repaired by creating another guest session.
     if (result.error && result.error.name !== 'AuthSessionMissingError' && result.error.status !== 401

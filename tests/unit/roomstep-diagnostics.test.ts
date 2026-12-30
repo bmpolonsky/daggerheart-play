@@ -22,7 +22,7 @@ beforeEach(() => {
   clearTechnicalJournal();
   vi.stubGlobal('fetch', fetchMock);
   auth.getUser.mockResolvedValue({ data: { user: { is_anonymous: true } } });
-  auth.getSession.mockResolvedValue({ data: { session: { access_token: 'SECRET' } } });
+  auth.getSession.mockResolvedValue({ data: { session: { access_token: 'SECRET', user: { is_anonymous: true } } } });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -30,17 +30,17 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-it('bounds a stalled returning guest check and ignores its late success', async () => {
+it('bounds a stalled returning guest session check and ignores its late success', async () => {
   vi.useFakeTimers();
   const transport = adapter();
   let finish!: (value: unknown) => void;
-  auth.getUser.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  auth.getSession.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
   const pending = transport.connect('SECRET', 27).catch(error => error);
   await vi.advanceTimersByTimeAsync(100);
   expect(transport.getConnectionDiagnostics()[0]).toMatchObject({ id: 'auth-session', attempt: 27, status: 'running' });
   await vi.advanceTimersByTimeAsync(14900);
   expect(await pending).toMatchObject({ code: 'timeout', stage: 'auth-session' });
-  finish({ data: { user: { is_anonymous: true } } });
+  finish({ data: { session: { access_token: 'SECRET', user: { is_anonymous: true } } } });
   await transport.disconnect();
   expect(fetchMock).not.toHaveBeenCalled();
   expect(auth.signInAnonymously).not.toHaveBeenCalled();
@@ -60,6 +60,26 @@ it.each([['open', 'roomstep-open'], ['exchange', 'roomstep-exchange']] as const)
     expect(getTechnicalJournal().at(-1)).toMatchObject({ operation: stage, phase: 'timed-out', attempt: 18, durationMs: 15000 });
     await transport.disconnect();
   });
+
+it('opens a Roomstep connection with a cached guest without calling the user endpoint', async () => {
+  const diagnostics = new ConnectionDiagnostics(() => {});
+  auth.getUser.mockRejectedValueOnce(new TypeError('network closed'));
+  fetchMock.mockResolvedValueOnce(Response.json({ room: 'test' }));
+  await expect(call({ action: 'open' }, undefined, diagnostics)).resolves.toEqual({ room: 'test' });
+  expect(auth.getUser).not.toHaveBeenCalled();
+  expect(auth.signInAnonymously).not.toHaveBeenCalled();
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(diagnostics.snapshot().map(stage => stage.status)).toEqual(['succeeded', 'succeeded', 'succeeded']);
+});
+
+it('a real HTTP 401 on open performs one verified guest check and repeats open', async () => {
+  const diagnostics = new ConnectionDiagnostics(() => {});
+  fetchMock.mockResolvedValueOnce(Response.json({ error: 'unauthorized' }, { status: 401 }));
+  fetchMock.mockResolvedValueOnce(Response.json({ room: 'test' }));
+  await expect(call({ action: 'open' }, undefined, diagnostics)).resolves.toEqual({ room: 'test' });
+  expect(auth.getUser).toHaveBeenCalledTimes(1);
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});
 
 it('does not convert a retryable SDK refresh failure into a terminal 401', async () => {
   const diagnostics = new ConnectionDiagnostics(() => {});

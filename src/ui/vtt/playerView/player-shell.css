@@ -79,13 +79,20 @@
   z-index: var(--dh-z-dialog);
   display: grid;
   place-items: center;
-  align-content: center;
+  align-content: safe center;
+  overflow-y: auto;
   gap: 12px;
   padding: 24px;
   background: rgba(7, 9, 12, 0.86);
   color: var(--dh-paper-100);
   text-align: center;
   backdrop-filter: blur(10px);
+}
+
+.player-connection-overlay__actions {
+  display: grid;
+  width: min(300px, 100%);
+  gap: 8px;
 }
 
 .player-connection-overlay__spinner {

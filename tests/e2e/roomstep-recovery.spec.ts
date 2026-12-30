@@ -73,3 +73,65 @@ test('a recovered GM exchange clears the stale error without rejoining', async (
     expect(reopens).toBe(0);
   });
 });
+
+test('a terminal player exchange error exposes diagnostics and retries the same seat', async ({ browser }, testInfo) => {
+  test.setTimeout(60000);
+  await withSyntheticTable(browser, async (gm, player) => {
+    await changeFear(gm, player, 4);
+    await player.setViewportSize({width:390,height:844});
+    let blocked = true, opens = 0;
+    await player.context().route('**/functions/v1/roomstep', route => {
+      const action = route.request().postDataJSON().action;
+      if (action === 'open') opens++;
+      return blocked && action === 'exchange'
+        ? route.fulfill({status:403, contentType:'application/json', body:JSON.stringify({error:'temporary-network-policy'})})
+        : route.fallback();
+    });
+    const overlay = player.locator('.player-connection-overlay');
+    await expect(overlay.getByText('Не удалось восстановить связь')).toBeVisible({timeout:15000});
+    await expect(overlay.getByRole('button',{name:'Обновить страницу'})).toBeInViewport();
+    await expect(overlay.getByRole('button',{name:'Переподключиться'})).toBeInViewport();
+    await player.screenshot({path:testInfo.outputPath('player-recovery-mobile.png')});
+    await overlay.getByRole('button',{name:'Диагностика'}).click();
+    const dialog = player.getByRole('dialog',{name:'Диагностика соединения'});
+    await expect(dialog.getByText(/HTTP 403/).first()).toBeVisible();
+    await expect(dialog.getByRole('button',{name:'Скопировать отчёт'})).toBeInViewport();
+    await player.screenshot({path:testInfo.outputPath('player-recovery-diagnostics-mobile.png')});
+    await dialog.getByRole('button',{name:'Закрыть'}).click();
+    blocked = false;
+    await overlay.getByRole('button',{name:'Переподключиться'}).click();
+    await expect(player.getByLabel('Персонаж игрока')).toContainText(filledCharacterName,{timeout:20000});
+    await expect(overlay).toHaveCount(0,{timeout:20000});
+    await changeFear(gm,player,5);
+    expect(opens).toBe(1);
+  });
+});
+
+test('returning player skips unreachable Supabase user endpoint and can retry initial open after online event', async ({browser}) => {
+  test.setTimeout(60000);
+  await withSyntheticTable(browser, async(gm,player) => {
+    await changeFear(gm,player,4);
+    let blocked = true, userCalls = 0, opens = 0;
+    await player.context().route('**/auth/v1/user',route=>{userCalls++;return route.abort('connectionclosed');});
+    await player.context().route('**/functions/v1/roomstep',route=>{
+      const action=route.request().postDataJSON().action;
+      if(action==='open') {
+        opens++;
+        if(blocked) return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'server_error'})});
+      }
+      return route.fallback();
+    });
+    await player.reload();
+    const overlay=player.locator('.player-connection-overlay');
+    await expect(overlay.getByText('Не удалось восстановить связь')).toBeVisible({timeout:20000});
+    await expect(overlay.getByRole('button',{name:'Диагностика'})).toBeVisible();
+    expect(userCalls).toBe(0);
+    blocked=false;
+    await player.evaluate(()=>window.dispatchEvent(new Event('online')));
+    await expect(player.getByLabel('Персонаж игрока')).toContainText(filledCharacterName,{timeout:20000});
+    await expect(overlay).toHaveCount(0,{timeout:20000});
+    expect(opens).toBe(2);
+    expect(userCalls).toBe(0);
+    await changeFear(gm,player,5);
+  });
+});

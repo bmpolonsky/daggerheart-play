@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConnectionDiagnostics } from '../../src/services/p2p/ConnectionDiagnostics';
 import { ensureSupabaseGuestSignedIn } from '../../src/services/supabaseClient';
 const client = vi.hoisted(() => ({ auth: {
-  initialize: async () => ({ error: null }), getUser: vi.fn(), signOut: vi.fn(async () => ({ error: null })),
+  initialize: async () => ({ error: null }), getUser: vi.fn(), getSession: vi.fn(), signOut: vi.fn(async () => ({ error: null })),
   signInAnonymously: vi.fn(async () => ({ data: { user: { is_anonymous: true } }, error: null })),
   onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } })
 }, realtime: { setAuth: async () => undefined } }));
@@ -14,6 +14,14 @@ describe('guest auth diagnostics', () => {
     client.auth.getUser.mockResolvedValue({ data: { user: null }, error: { name: 'AuthSessionMissingError', status: 400 } });
     const stages = new ConnectionDiagnostics(() => undefined);
     await ensureSupabaseGuestSignedIn(config, stages);
+    expect(client.auth.signInAnonymously).toHaveBeenCalledTimes(1);
+    expect(stages.snapshot().map(stage => stage.status)).toEqual(['succeeded', 'succeeded']);
+  });
+  it('uses normal guest sign-in if Roomstep has no local session', async () => {
+    client.auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+    const stages = new ConnectionDiagnostics(() => undefined);
+    await ensureSupabaseGuestSignedIn(config, stages, 'roomstep');
+    expect(client.auth.getUser).not.toHaveBeenCalled();
     expect(client.auth.signInAnonymously).toHaveBeenCalledTimes(1);
     expect(stages.snapshot().map(stage => stage.status)).toEqual(['succeeded', 'succeeded']);
   });

@@ -6,7 +6,11 @@ import {
   type SessionIdentity,
   type TableSessionContext
 } from '../../../domain/p2p/sessionPresentation';
-import { Button, ProgressBar } from '../../components/common';
+import { Activity, RotateCw, X } from 'lucide-react';
+import { connectionDiagnosticHint } from '../../../domain/p2p/diagnosticReport';
+import { SharedToolsDiagnosticsSettingsPanel } from './SharedToolsSettingsPanels';
+import '../../p2p/p2p-health-indicator.css';
+import { Button, Dialog, IconButton, ProgressBar } from '../../components/common';
 import { p2pSessionService } from '../../../services/serviceRegistry';
 
 const INITIAL_SNAPSHOT_OVERLAY_TIMEOUT_MS = 5000;
@@ -25,6 +29,8 @@ export function PlayerConnectionStatus({
   const p2pSession = useStream(p2pSessionService.session$);
   const media = useStream(p2pSessionService.mediaPreloader.progress$);
   const [hideMediaNotice, setHideMediaNotice] = useState(false);
+  const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [initialSnapshotWaitExpired, setInitialSnapshotWaitExpired] = useState(false);
   const presentation = tableConnectionPresentation({
     context,
@@ -35,6 +41,15 @@ export function PlayerConnectionStatus({
     initialWaitDelayed: initialSnapshotWaitExpired
   });
   const waitingForInitialSnapshot = presentation.phase === 'restoring';
+  const failure = p2pSession.status === 'error' && p2pSession.role === 'player' && p2pSession.roomId === context.playerRoomId;
+  const hint = connectionDiagnosticHint(p2pSession);
+  const retryConnection = async () => {
+    if (retrying) return;
+    setRetrying(true);
+    try { await p2pSessionService.retryPlayerRoom(context.playerRoomId); }
+    catch { /* Session service retains the failed stage and displays it. */ }
+    finally { setRetrying(false); }
+  };
 
   useEffect(() => {
     setInitialSnapshotWaitExpired(false);
@@ -69,11 +84,27 @@ export function PlayerConnectionStatus({
       )}
       {presentation.phase !== 'hidden' && (
         <section className="player-connection-overlay" role="status" aria-live="polite">
-          <div className="player-connection-overlay__spinner" aria-hidden="true" />
-          <strong>{presentation.title}</strong>
-          <span>{presentation.message}</span>
+          {!failure && <div className="player-connection-overlay__spinner" aria-hidden="true" />}
+          <strong>{failure ? 'Не удалось восстановить связь' : presentation.title}</strong>
+          <span>{failure ? hint : presentation.message}</span>
+          {!failure && p2pSession.role === 'player' && p2pSession.roomId === context.playerRoomId && <span>{hint}</span>}
+          <div className="player-connection-overlay__actions">
+            <Button size="sm" variant="secondary" iconBefore={<Activity size={16} />} onClick={() => setDiagnosticsOpen(true)}>Диагностика</Button>
+            <Button size="sm" variant="secondary" disabled={retrying || p2pSession.status === 'connecting'} onClick={() => void retryConnection()}>Переподключиться</Button>
+            <Button size="sm" variant="ghost" iconBefore={<RotateCw size={15} />} onClick={() => window.location.reload()}>Обновить страницу</Button>
+          </div>
         </section>
       )}
+      {diagnosticsOpen && <Dialog
+        aria-label="Диагностика соединения"
+        className="p2p-health-dialog"
+        priority
+        title={<strong>Диагностика соединения</strong>}
+        actions={<IconButton variant="ghost" size="sm" aria-label="Закрыть" onClick={() => setDiagnosticsOpen(false)}><X size={16} /></IconButton>}
+        onClose={() => setDiagnosticsOpen(false)}
+      >
+        <SharedToolsDiagnosticsSettingsPanel role="player" />
+      </Dialog>}
     </>
   );
 }

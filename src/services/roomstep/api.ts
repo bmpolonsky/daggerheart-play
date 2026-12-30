@@ -15,7 +15,7 @@ const codes: Record<string, string> = {
 export function roomApi(config: SupabaseSessionConfig): Call {
   return async <T>(body: Record<string, unknown>, signal?: AbortSignal, diagnostics?: ConnectionDiagnostics) => {
     signal?.throwIfAborted();
-    if (body.action === 'open') await ensureSupabaseGuestSignedIn(config, diagnostics);
+    if (body.action === 'open') await ensureSupabaseGuestSignedIn(config, diagnostics, 'roomstep');
     signal?.throwIfAborted();
     const token = async () => {
       const accessToken = await readSupabaseAccessToken(config, 'player');
@@ -53,7 +53,20 @@ export function roomApi(config: SupabaseSessionConfig): Call {
         throw error;
       }
     };
-    if (diagnostics && body.action === 'open') return diagnostics.run('roomstep-open', post);
+    if (body.action === 'open') {
+      const open = () => diagnostics ? diagnostics.run('roomstep-open', post) : post(AbortSignal.timeout(CONNECTION_STAGE_TIMEOUT_MS));
+      try { return await open(); }
+      catch (error) {
+        // Only a definitive authentication rejection warrants the legacy
+        // verified check (and possibly a fresh guest). Never do it for a
+        // timeout or network failure; those do not invalidate an identity.
+        if (!(error instanceof RoomError) || error.status !== 401 || signal?.aborted) throw error;
+        await ensureSupabaseGuestSignedIn(config, diagnostics, 'verified');
+        accessToken = await (diagnostics ? diagnostics.run('auth-token', token, CONNECTION_STAGE_TIMEOUT_MS, 'changes') : token());
+        signal?.throwIfAborted();
+        return open();
+      }
+    }
     if (diagnostics && body.action === 'exchange') return diagnostics.run('roomstep-exchange', post, CONNECTION_STAGE_TIMEOUT_MS, 'changes');
     return post(AbortSignal.timeout(CONNECTION_STAGE_TIMEOUT_MS));
   };

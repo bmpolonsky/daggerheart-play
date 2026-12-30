@@ -639,7 +639,7 @@ export class P2PSessionService {
     this.persistActiveSession('gm', roomId, input.participantName, participant.id, participant.actorIds, input.connectionMode);
   }
 
-  async startPlayerRoom(input: P2PSessionStartInput): Promise<void> {
+  async startPlayerRoom(input: P2PSessionStartInput, retry = false): Promise<void> {
     // An explicit invitation overrides a previous local GM choice in this tab.
     persistWorkspaceRole('player');
     const roomId = buildPlayerInviteRoomCode(input.roomId, readP2PNetworkSettings());
@@ -651,7 +651,27 @@ export class P2PSessionService {
       participantId: input.participantId ?? storedPlayerSession?.participantId,
       participantName: input.participantName ?? storedPlayerSession?.participantName,
       transportPeerId: storedPlayerSession?.transportPeerId
-    }));
+    }), retry);
+  }
+
+  /** An explicit retry must bypass the active-room guard after a failed poll.
+   * Keep the stored seat and transport identity, and the persisted character outbox. */
+  async retryPlayerRoom(roomId: string): Promise<void> {
+    const normalized = normalizeSessionRoomId(roomId, '');
+    const session = this.sessionStore.get();
+    const saved = this.storedSessionForRoom(normalized, 'player');
+    const currentRoom = session.role === 'player' && session.roomId === normalized;
+    if (!normalized || session.role === 'gm' || (!saved && !currentRoom) || this.startInFlight) return;
+    if (currentRoom && session.connected && session.status === 'connected') return;
+    if (currentRoom && session.status === 'connecting') return;
+    const participantId = saved?.participantId ?? this.playerActorContext.participantId ?? undefined;
+    const actorIds = saved?.actorIds ?? (this.playerActorContext.actorId ? [this.playerActorContext.actorId] : []);
+    await this.startPlayerRoom({
+      roomId: normalized,
+      participantId,
+      participantName: saved?.participantName ?? this.playerActorContext.actorName ?? undefined,
+      actorIds
+    }, true);
   }
 
   // Keep the choice in this tab only. No world snapshot or unassigned sheets
@@ -825,21 +845,21 @@ export class P2PSessionService {
       seat ? (actorId ? [actorId] : []) : participant.actorIds, input.connectionMode ?? this.activeConnectionMode());
   }
 
-  private async startRoom(role: P2PSessionRole, roomId: string, start: () => Promise<void>): Promise<void> {
+  private async startRoom(role: P2PSessionRole, roomId: string, start: () => Promise<void>, retry = false): Promise<void> {
     const inFlight = this.startInFlight;
     if (inFlight?.role === role && inFlight.roomId === roomId) {
       await inFlight.promise;
       return;
     }
-    if (this.isActiveRoom(role, roomId)) {
+    if (!retry && this.isActiveRoom(role, roomId)) {
       return;
     }
     if (inFlight) {
       await inFlight.promise.catch(() => undefined);
       if (this.startInFlight !== inFlight) {
-        return this.startRoom(role, roomId, start);
+        return this.startRoom(role, roomId, start, retry);
       }
-      if (this.isActiveRoom(role, roomId)) {
+      if (!retry && this.isActiveRoom(role, roomId)) {
         return;
       }
     }

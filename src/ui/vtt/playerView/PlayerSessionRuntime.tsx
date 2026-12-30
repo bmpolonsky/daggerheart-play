@@ -64,6 +64,24 @@ export function PlayerSessionRuntime({
   }, [gameGmName, p2pSession.connected, p2pSession.role, p2pSession.status, playerCharacterId, role, selectedPlayerName, selectedPlayerSeatId, sessionRoomId]);
 
   useEffect(() => {
+    if (role !== 'player' || !sessionRoomId) return;
+    const retryOnNetworkChange = () => {
+      const session = p2pSessionService.session$.get();
+      if (session.role === 'player' && session.roomId === sessionRoomId && !session.connected && session.status === 'error') {
+        void p2pSessionService.retryPlayerRoom(sessionRoomId).catch(() => undefined);
+      }
+    };
+    // Android may change Wi-Fi to cellular while remaining navigator.onLine.
+    const connection = (navigator as Navigator & { connection?: EventTarget }).connection;
+    window.addEventListener('online', retryOnNetworkChange);
+    connection?.addEventListener('change', retryOnNetworkChange);
+    return () => {
+      window.removeEventListener('online', retryOnNetworkChange);
+      connection?.removeEventListener('change', retryOnNetworkChange);
+    };
+  }, [role, sessionRoomId]);
+
+  useEffect(() => {
     if (role !== 'player') {
       return;
     }
