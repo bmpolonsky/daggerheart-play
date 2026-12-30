@@ -155,7 +155,7 @@ for (const width of [390, 1366]) test(`read printed choices and replace a specif
     const workspace = builder.getByLabel('Выборы создания героя');
     expect((await header.boundingBox())!.y - (await workspace.boundingBox())!.y).toBeLessThan(30);
     const chosen = list.locator('article:has(button[aria-pressed=true]) .title');
-    const before = await chosen.textContent();
+    const before = (await chosen.textContent())!;
     const other = list.locator('article:has(button[aria-pressed=false])').first();
     const target = (await other.locator('button[aria-pressed=false]').getAttribute('aria-label'))!;
     await expect(other.locator('.description')).toBeVisible();

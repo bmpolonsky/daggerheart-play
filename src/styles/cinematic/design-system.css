@@ -10,6 +10,8 @@
   --dh-text-body: #f6f5f2;
   --dh-text-secondary: #bbc2cb;
   --dh-text-disabled: #919aa5;
+  --dh-scroll-thumb: #777b80;
+  --dh-scroll-thumb-hover: #a0a5ab;
   --dh-action-size: 40px;
   --dh-surface-base: #0e1012;
   --dh-surface-selected: #303336;
@@ -137,3 +139,6 @@
   line-height: 1.3;
 }
 .dh-count-text { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Scrollbars in ordinary app surfaces share a neutral thumb; the track blends into the surface. */
+:root { scrollbar-color: var(--dh-scroll-thumb) transparent; }

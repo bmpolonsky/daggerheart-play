@@ -116,8 +116,8 @@
   color:var(--dh-text-body);
   text-align:start;
 }
-.catalog-group .catalog-grid:hover { background:var(--dh-action-bg); }
-.catalog-group .catalog-grid.dh-is-selected { background:var(--dh-surface-selected); }
+.catalog-group .catalog-grid:hover { background:var(--dh-action-bg); border-radius:var(--dh-radius-sm); border-bottom-color:transparent; }
+.catalog-group .catalog-grid.dh-is-selected { background:var(--dh-surface-selected); border-radius:var(--dh-radius-sm); border-bottom-color:transparent; }
 .catalog-group .catalog-grid:focus-visible { outline:2px solid var(--dh-field-focus); outline-offset:-2px; }
 .catalog-art {
   display:grid;

@@ -387,7 +387,7 @@
 }
 
 .dh-scroll {
-  scrollbar-color: rgba(243, 234, 216, 0.28) rgba(7, 9, 12, 0.22);
+  scrollbar-color: var(--dh-scroll-thumb) transparent;
   scrollbar-width: thin;
 }
 

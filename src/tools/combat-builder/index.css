@@ -228,16 +228,16 @@
 }
 
 .tool-viewport--combat ::-webkit-scrollbar-track {
-  background: #1a1d26;
+  background: transparent;
 }
 
 .tool-viewport--combat ::-webkit-scrollbar-thumb {
-  background: #475569;
+  background: var(--dh-scroll-thumb);
   border-radius: 4px;
 }
 
 .tool-viewport--combat ::-webkit-scrollbar-thumb:hover {
-  background: #64748b;
+  background: var(--dh-scroll-thumb-hover);
 }
 
 .tool-viewport--combat .combat-encounter-panel {

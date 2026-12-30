@@ -36,8 +36,7 @@ export function LibraryDetailPanel({
 
   return (
     <aside className={`player-library-detail ${entry.adversary ? 'player-library-detail--adversary' : ''}`.trim()} aria-label="Полная запись компендиума">
-      <div className="player-library-detail__body">
-        <IconButton
+      <IconButton
           className="player-library-detail__close"
           type="button"
           variant="ghost"
@@ -47,7 +46,8 @@ export function LibraryDetailPanel({
           onClick={onClose}
         >
           <X size={18} aria-hidden="true" />
-        </IconButton>
+      </IconButton>
+      <div className="player-library-detail__body">
         {entry.adversary ? <AdversaryDetail adversary={entry.adversary} /> : (
           <section className="player-compendium-generic-card">
             <div className={`player-library-detail__header ${entry.imageUrl ? 'player-library-detail__header--with-art' : ''}`}>

@@ -237,7 +237,7 @@
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: #9c7654 transparent;
+  scrollbar-color: var(--dh-scroll-thumb) transparent;
   overflow-wrap: anywhere;
   position: relative;
   margin-top: 6cqw;
