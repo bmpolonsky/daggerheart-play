@@ -14,6 +14,7 @@ import '@cards/card-source.css';
 import { useStream } from '../../../core/hooks/useStream';
 import type { GenericLibraryItem, RawAdversaryFeature } from '../../../domain/content/types';
 import { printSourceFor } from '../../../domain/content/mappers';
+import { cleanLibraryHtmlText } from '../../../domain/content/libraryPresentation';
 import { useAssetUrl } from '../../components/common/useAssetUrl';
 import styles from './ChoiceGallery.module.css';
 import { domainLabel } from './formatting';
@@ -24,7 +25,7 @@ const CardPreview = PrintPreview as unknown as ComponentType<Parameters<typeof P
 
 // Keep the print styling without adding navigation targets inside a choice.
 function printText(value: string) {
-  return renderMarkdown(value).replace(/<a [^>]*>/g, '<roll>').replaceAll('</a>', '</roll>');
+  return renderMarkdown(cleanLibraryHtmlText(value)).replace(/<a [^>]*>/g, '<roll>').replaceAll('</a>', '</roll>');
 }
 
 function features(list?: RawAdversaryFeature[]) {
