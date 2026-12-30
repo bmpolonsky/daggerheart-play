@@ -12,7 +12,6 @@
   .level.shell:global(.cinematic-builder) { position:absolute; inset:0; width:100%; height:100%; max-height:none; border-radius:0; }
 }
 .full.shell:global(.cinematic-builder) {
-  --dh-font-copy: 0.8rem;
   position:absolute;
   inset:0;
   width:100%;
@@ -151,7 +150,7 @@
 .shell :global(.dh-choice-grid--media) .option > :global(.dh-choice-card) > img { height:74px; }
 .shell :global(.cinematic-builder-choice-detail-copy) strong { text-transform:none; font:800 var(--dh-font-section)/1.2 "DH Overpass",sans-serif; }
 .shell :global(.cinematic-builder-choice-detail-copy) p { color:var(--dh-text-body); font:400 var(--dh-font-ui)/1.5 "DH Overpass",sans-serif; }
-.full.shell :global(.cinematic-builder-choice-detail-copy) p { font-size:var(--dh-font-copy); }
+.full.shell :global(.cinematic-builder-choice-detail-copy) p { font-size:var(--dh-font-rules-copy); }
 .shell :global(.cinematic-builder-choice-detail-copy) { padding:16px; gap:10px; }
 .shell :global(.cinematic-builder-choice-detail) > img { object-position:50% 21%; }
 

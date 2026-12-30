@@ -61,7 +61,7 @@
 .readerHeader { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .reader h3 { font-size:18px; line-height:1.2; margin:0; }
 .full { min-height:0; overflow:auto; overscroll-behavior:contain; }
-.lore { padding:6px 0 12px; font-size:var(--dh-font-copy); line-height:1.55; white-space:pre-line; }
+.lore { padding:6px 0 12px; font-size:var(--dh-font-rules-copy); line-height:1.55; white-space:pre-line; }
 .canvas:global(.tool-viewport--cards) :global(.card-preview-scope .full .card.class-choice-print .text) { padding-bottom:5cqw; min-height:44cqh; height:44cqh; }
 .canvas:global(.tool-viewport--cards) :global(.card-preview-scope .full .card.class-choice-print .title) { font-size:24px; margin-top:4px; }
 .canvas:global(.tool-viewport--cards) :global(.card-preview-scope .full .card.class-choice-print .spellcast) { font-size:15px; margin-block:6px; }

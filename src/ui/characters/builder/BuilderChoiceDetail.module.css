@@ -3,5 +3,5 @@
 .rich :global(.player-library-richtext) :is(strong,em) { font:inherit; color:inherit; text-transform:none; }
 .rich :global(.player-library-richtext) strong { font-weight:750; }
 .rich :global(.player-library-richtext) em { font-style:italic; }
-.rich :global(.player-library-richtext__heading) { margin:8px 0 0; color:var(--dh-text-heading); font:800 var(--dh-font-copy)/1.35 "DH Overpass",sans-serif; }
-.rich :global(.player-library-richtext__list) { display:grid; gap:5px; list-style:disc; margin:0; padding-left:20px; color:var(--dh-text-body); font:400 var(--dh-font-copy)/1.5 "DH Overpass",sans-serif; }
+.rich :global(.player-library-richtext__heading) { margin:8px 0 0; color:var(--dh-text-heading); font:800 var(--dh-font-rules-copy)/1.35 "DH Overpass",sans-serif; }
+.rich :global(.player-library-richtext__list) { display:grid; gap:5px; list-style:disc; margin:0; padding-left:20px; color:var(--dh-text-body); font:400 var(--dh-font-rules-copy)/1.5 "DH Overpass",sans-serif; }

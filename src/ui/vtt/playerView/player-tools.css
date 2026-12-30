@@ -868,7 +868,7 @@
 .player-library-detail__text {
   margin: 0;
   color: var(--dh-text-body);
-  font-size: 0.84rem;
+  font-size: var(--dh-font-rules-copy);
   line-height: 1.48;
   white-space: pre-wrap;
 }
@@ -911,7 +911,7 @@
   margin: 0;
   padding-left: 18px;
   color: var(--dh-text-body);
-  font-size: 0.84rem;
+  font-size: var(--dh-font-rules-copy);
   line-height: 1.45;
 }
 
@@ -926,7 +926,7 @@
   width: 100%;
   border-collapse: collapse;
   color: var(--dh-text-body);
-  font-size: 0.78rem;
+  font-size: var(--dh-font-rules-copy);
 }
 
 .player-library-richtext__table th,
@@ -2820,7 +2820,7 @@
 
 .player-compendium-generic-card .player-library-detail__text,
 .player-compendium-generic-card .player-library-richtext__list {
-  font-size: 0.78rem;
+  font-size: var(--dh-font-rules-copy);
   line-height: 1.4;
 }
 
@@ -3308,7 +3308,7 @@ textarea.player-compendium-statblock__weapon {
 }
 
 .player-compendium-statblock--readonly .player-library-detail__text {
-  font-size: 0.78rem;
+  font-size: var(--dh-font-rules-copy);
   line-height: 1.4;
 }
 

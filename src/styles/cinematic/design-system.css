@@ -23,6 +23,7 @@
   --dh-font-meta: .875rem;
   --dh-font-ui: .9375rem;
   --dh-font-copy: 1rem;
+  --dh-font-rules-copy: 0.8rem;
   --dh-font-section: 1.28rem;
   --dh-font-reading: 1.15rem;
   --dh-workspace-rail: clamp(264px, 21.25vw, 306px);
