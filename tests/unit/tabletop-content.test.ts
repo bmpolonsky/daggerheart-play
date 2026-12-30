@@ -61,7 +61,7 @@ test('GM prep checklist summarizes scene readiness outside UI', () => {
     charactersCount: 1,
     playerCharacterId: null,
     adversaryCount: 0,
-    handouts: [handout],
+    handouts: [],
     presentedHandoutId: null
   });
   assert.deepEqual(missing.steps.filter((step) => !step.ready).map((step) => step.id), ['sceneArt', 'sceneLive', 'playerCharacter', 'handout', 'encounter']);

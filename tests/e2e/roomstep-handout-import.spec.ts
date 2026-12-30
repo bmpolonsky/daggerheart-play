@@ -40,8 +40,15 @@ test('a private image survives world export, import into a clean profile, reload
   test.setTimeout(90000);
   const contexts = await Promise.all([0, 1, 2].map(() => browser.newContext()));
   try {
-    for (const context of contexts) await context.route('**/*', route =>
-      new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+    for (const context of contexts) {
+      await context.addInitScript(() => { HTMLMediaElement.prototype.play = async () => {}; });
+      await context.route('**/*', route => {
+        const url = new URL(route.request().url());
+        return url.hostname === '127.0.0.1' || url.protocol === 'data:' ||
+          (url.protocol === 'blob:' && url.origin.startsWith('http://127.0.0.1:'))
+          ? route.continue() : route.abort();
+      });
+    }
     const [source, gm, player] = await Promise.all(contexts.map(c => c.newPage()));
     await enter(source);
     await importGameDocument(source, createPopulatedGameDocument());
@@ -78,7 +85,7 @@ test('a private image survives world export, import into a clean profile, reload
     const editor = target.getByRole('region', { name: 'Редактор раздатки ' + title });
     await editor.getByRole('button', { name: 'Вид игрока' }).click();
     await imageReady(editor.getByRole('article', { name: title }));
-    await expect(editor.getByRole('checkbox')).not.toBeChecked();
+    await expect(editor.getByText('Черновик',{exact:true})).toBeVisible();
     await target.getByRole('button', { name: 'Закрыть библиотеку' }).click();
 
     await gm.getByRole('button', { name: /Сетевая игра:/ }).click();
@@ -98,7 +105,7 @@ test('a private image survives world export, import into a clean profile, reload
     await expect(shared.getByText(title)).toHaveCount(0);
     await shared.getByRole('button', { name: 'Закрыть библиотеку' }).click();
     await handouts(gm);
-    await editor.getByRole('button', { name: 'Открыть и показать на столе' }).click();
+    await editor.getByRole('button', { name: 'Поделиться с игроками' }).click();
     const chat = player.getByLabel('Чат игры');
     if (!(await chat.isVisible())) await player.getByRole('button', { name: /^Открыть чат/ }).click();
     await imageReady(chat.locator('.feed-handout-card').filter({ hasText: title }));
@@ -114,8 +121,15 @@ test('a legacy oversized public handout does not prevent a fresh room or player 
   test.setTimeout(120000);
   const contexts = await Promise.all([0, 1].map(() => browser.newContext({ serviceWorkers: 'block' })));
   try {
-    for (const context of contexts) await context.route('**/*', route =>
-      new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+    for (const context of contexts) {
+      await context.addInitScript(() => { HTMLMediaElement.prototype.play = async () => {}; });
+      await context.route('**/*', route => {
+        const url = new URL(route.request().url());
+        return url.hostname === '127.0.0.1' || url.protocol === 'data:' ||
+          (url.protocol === 'blob:' && url.origin.startsWith('http://127.0.0.1:'))
+          ? route.continue() : route.abort();
+      });
+    }
     const [gm, player] = await Promise.all(contexts.map(c => c.newPage()));
     const pixels = Buffer.alloc(512 * 512 * 3);
     let seed = 94521;
@@ -128,6 +142,7 @@ test('a legacy oversized public handout does not prevent a fresh room or player 
     const imageUrl = 'data:image/webp;base64,' + bytes.toString('base64');
     const original = { id: 'legacy-map', title: 'Legacy map', body: 'Visible', imageUrl, visibleToPlayers: true, createdAt: '', updatedAt: '' };
     const document = createPopulatedGameDocument();
+    document.files['data/game.json'].presentedHandoutId = original.id;
     document.files['data/game.json'].handouts = [original, { ...original, id: 'hidden-map', title: 'Hidden map', visibleToPlayers: false }];
     await enter(gm);
     await importGameDocument(gm, document, 'legacy-handouts.dhgame');
@@ -143,6 +158,7 @@ test('a legacy oversized public handout does not prevent a fresh room or player 
     await lobby.getByRole('button', { name: 'Игрок 1 ' + filledCharacterName }).click({ timeout: 25000 });
     await lobby.getByRole('button', { name: 'Войти в игру' }).click();
     await expect(player.getByLabel('Персонаж игрока')).toContainText(filledCharacterName, { timeout: 25000 });
+    await expect(player.getByLabel('Чат игры').getByText(original.title,{exact:true})).toHaveCount(0);
     const assertImage = async () => {
       const shared = await handouts(player);
       await expect.poll(() => shared.getByRole('article', { name: original.title }).locator('img')

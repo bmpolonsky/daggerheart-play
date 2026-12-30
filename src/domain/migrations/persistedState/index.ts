@@ -1,3 +1,4 @@
+import { normalizeHandoutFeed } from '../../rules/handouts';
 import { contentAccessForGame } from '../../content/access';
 import { runVersionedMigrations } from '../migration-runner';
 import type { PersistedState } from '../../rules/types';
@@ -30,7 +31,11 @@ export function migratePersistedState(state: unknown): PersistedState {
   if (!isPersistedStateContract(migrated)) {
     throw new Error('Unsupported persisted state payload.');
   }
-  return normalizePersistedPublicAssetUrls(normalizePersistedCharacters(migrated));
+  return normalizePersistedPublicAssetUrls(normalizePersistedCharacters({
+    ...migrated,
+    game: { ...migrated.game, presentedHandoutId: null },
+    feed: normalizeHandoutFeed(migrated.feed, migrated.game.handouts)
+  }));
 }
 
 export function canMigratePersistedState(value: unknown): boolean {

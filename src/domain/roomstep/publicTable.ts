@@ -1,3 +1,4 @@
+import { isSharedHandoutEntry } from '../rules/handouts';
 import { roomMediaPlan, type RoomMediaPlan } from './roomMedia';
 import { readRoomBard, type RoomBard } from './roomBard';
 import { createSceneMusicState } from '../audio/sceneAudio';
@@ -39,7 +40,7 @@ export function publicTable(source: PersistedState, frame?: RoomBard | null, pre
   const published = new Set(handouts.map(item => item.id));
   const feed = source.feed.filter(item =>
     item.visibility === 'public' && (!item.publication || item.publication === 'public') &&
-    (item.type !== 'handout' || published.has(item.handout.id)) &&
+    (item.type !== 'handout' || isSharedHandoutEntry(item, published)) &&
     (item.type !== 'roll' || publicRoll(item.roll))
   ).slice(0, 200);
   const seats = Object.values(table.participants).filter(p => p.role === 'player');
@@ -50,8 +51,7 @@ export function publicTable(source: PersistedState, frame?: RoomBard | null, pre
     schemaVersion,
     game: {
       ...game, safetyNotes: '', tableNotes: '', sceneTitle: scene.name, handouts,
-      presentedHandoutId: game.presentedHandoutId && published.has(game.presentedHandoutId)
-        ? game.presentedHandoutId : null
+      presentedHandoutId: null
     },
     ui: { activeScreen: 'dashboard', sidebarCollapsed: false },
     characters: {

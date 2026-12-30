@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { json, MAX_OP, MAX_FRAME, type Entry } from '@bmpolonsky/roomstep';
 import { resetAllStores } from '../../src/stores/gameStores';
-import { snapshotPersistedState } from '../../src/stores/persistedState';
-import { characterService, sceneTableService } from '../../src/services/serviceRegistry';
+import { hydratePersistedState, snapshotPersistedState } from '../../src/stores/persistedState';
+import { characterService, sceneTableService, gameService, feedService } from '../../src/services/serviceRegistry';
 import { createMapAsset, createTableScene, createTokenState } from '../../src/domain/tabletop/factories';
 import { publicRoomAsset, publicTable } from '../../src/domain/roomstep/publicTable';
 import { boardModel, changes, emptyBoard, fields, materialize } from '../../src/domain/roomstep/board';
@@ -186,4 +186,58 @@ test('built-ins replay by known ID without granting access to a colliding world 
     assert.ok(!JSON.stringify(view).includes('SECRET.wav'));
     assert.ok(!JSON.stringify(view).includes('bard-I3.mp3'));
   }
+});
+
+
+test('sharing sends public immutable chat snapshots and retains library access without a forced presentation', () => {
+  resetAllStores();
+  const handout = gameService.addHandout({ title: 'Улика', body: 'Скрытый черновик', visibleToPlayers: false });
+  feedService.addHandout('Мастер', handout); // legacy draft attempt, never seen by player
+  const view = () => publicTable(snapshotPersistedState());
+  assert.equal(view().feed.length, 0);
+  assert.equal(view().game.handouts.length, 0);
+  gameService.updateHandout(handout.id, { body: 'Открытая версия' });
+  assert.ok(gameService.shareHandout(handout.id, feedService));
+  assert.equal(view().game.presentedHandoutId, null);
+  assert.equal(view().game.handouts.length, 1);
+  assert.equal(view().feed.length, 1);
+  assert.ok(!JSON.stringify(view()).includes('Скрытый черновик'));
+  gameService.updateHandout(handout.id, { body: 'Вторая версия' });
+  gameService.shareHandout(handout.id, feedService);
+  assert.equal(view().game.handouts.length, 1);
+  assert.deepEqual(view().feed.map(entry => entry.body), ['Вторая версия', 'Открытая версия']);
+  gameService.updateHandout(handout.id, { visibleToPlayers: false });
+  assert.equal(view().game.handouts.length, 0);
+  assert.equal(view().feed.length, 0);
+  assert.equal(snapshotPersistedState().feed.length, 3);
+  gameService.shareHandout(handout.id, feedService);
+  assert.equal(view().feed.length, 1);
+  feedService.clear();
+  assert.equal(view().feed.length, 0);
+  assert.equal(view().game.handouts.length, 1);
+  gameService.shareHandout(handout.id, feedService);
+  gameService.removeHandout(handout.id);
+  assert.equal(view().game.handouts.length, 0);
+  assert.equal(view().feed.length, 1);
+});
+
+
+test('an older saved world preserves open handouts without showing them on the table or revealing a hidden draft', () => {
+  resetAllStores();
+  const old = gameService.addHandout({ title: 'Старая улика', visibleToPlayers: true });
+  const hidden = gameService.addHandout({ title: 'Скрытая улика', visibleToPlayers: false });
+  feedService.addHandout('Мастер', old);
+  feedService.addHandout('Мастер', hidden);
+  const world = structuredClone(snapshotPersistedState());
+  world.game.presentedHandoutId = old.id;
+  hydratePersistedState(world);
+  const view = () => publicTable(snapshotPersistedState());
+  assert.equal(view().game.presentedHandoutId, null);
+  assert.deepEqual(view().game.handouts.map(h => h.id), [old.id]);
+  assert.equal(view().feed.length, 1);
+  assert.equal(snapshotPersistedState().feed.length, 2);
+  gameService.removeHandout(old.id);
+  assert.equal(view().feed.length, 1);
+  gameService.shareHandout(hidden.id, feedService);
+  assert.equal(view().feed.length, 2);
 });

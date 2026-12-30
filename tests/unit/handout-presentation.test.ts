@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { handoutDeletionNotice, handoutPresentation } from '../../src/ui/vtt/playerView/handoutPresentation';
+import { handoutDeletionNotice, handoutPresentation, handoutRevokeNotice } from '../../src/ui/vtt/playerView/handoutPresentation';
 
-describe('handout access and table presentation', () => {
-  it('describes publication before displaying a draft', () => {
-    const draft = handoutPresentation(false, false);
-    expect(draft.action).toContain('Открыть');
-    expect(draft.hint).toContain('доступ сохранится');
+describe('handout sharing', () => {
+  it('describes one publication action and persistent access', () => {
+    const draft = handoutPresentation(false);
+    expect(draft.action).toBe('Поделиться с игроками');
+    expect(draft.hint).toContain('в чате');
+    expect(draft.hint).toContain('в раздатке');
   });
-  it('distinguishes closing the overlay from revoking access', () => {
-    expect(handoutPresentation(true, true).action).toBe('Убрать со стола');
-    expect(handoutPresentation(true, false).status).toBe('В раздатке игроков');
+  it('distinguishes sharing again and limited revocation', () => {
+    expect(handoutPresentation(true).action).toBe('Отправить в чат ещё раз');
+    expect(handoutPresentation(true).status).toBe('У игроков');
     expect(handoutDeletionNotice).toContain('останутся в чате');
+    expect(handoutRevokeNotice).toContain('У мастера сообщения останутся');
   });
 });

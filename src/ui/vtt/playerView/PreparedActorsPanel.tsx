@@ -98,11 +98,11 @@ export function PreparedActorsPanel({ view, handouts, query, onQueryChange, onOp
       </PreparedSection>
       <PreparedSection title="Раздатки" icon={<Image size={15} />} onAdd={onCreateHandout} addLabel="Создать раздатку">
         {handouts.map(({ handout, status }) => {
-          const presented = status === 'presented';
+          const shared = status === 'visible';
           return <ListItem
             key={handout.id}
             title={handout.title || 'Без названия'}
-            detail={presented ? <Badge tone="gold" size="xs">На столе</Badge> : undefined}
+            detail={shared ? <Badge tone="success" size="xs">У игроков</Badge> : undefined}
             leftAccessory={<span className="player-prepared__handout-preview" aria-hidden="true">{handout.imageUrl ? <AssetImage src={cssImageUrl(handout.imageUrl)} alt="" /> : <Image size={16} />}</span>}
             density="compact"
             onClick={() => onPreviewHandout(handout)}

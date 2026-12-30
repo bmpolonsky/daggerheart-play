@@ -4,7 +4,10 @@ import { nowIso } from '../core/utils/date';
 import { createGameHandout } from '../domain/rules/factories';
 import type { GameHandout, GameState, SpotlightSide } from '../domain/rules/types';
 import { DEFAULT_MAX_FEAR } from '../domain/rules/constants';
-import { gameStore } from '../stores/gameStores';
+import { batchStoreUpdates } from '../core/store/Store';
+import type { FeedService } from './FeedService';
+import { normalizeHandoutFeed } from '../domain/rules/handouts';
+import { feedStore, gameStore } from '../stores/gameStores';
 
 export class GameService {
   readonly game$ = gameStore.toStream();
@@ -24,17 +27,26 @@ export class GameService {
   }
 
   updateHandout(id: string, patch: Partial<Pick<GameHandout, 'title' | 'body' | 'imageUrl' | 'visibleToPlayers'>>): void {
-    gameStore.update((state) => ({
-      ...state,
-      handouts: (state.handouts ?? []).map((handout) => (
-        handout.id === id ? { ...handout, ...patch, updatedAt: nowIso() } : handout
-      )),
-      presentedHandoutId: patch.visibleToPlayers === false && state.presentedHandoutId === id ? null : state.presentedHandoutId,
-      updatedAt: nowIso()
-    }));
+    batchStoreUpdates(() => {
+      if (patch.visibleToPlayers !== undefined) this.freezeLegacyHandoutAccess();
+      if (patch.visibleToPlayers === false) {
+        feedStore.update(feed => feed.map(entry => entry.type === 'handout' && entry.handout.id === id
+          ? { ...entry, sharedSnapshot: false }
+          : entry));
+      }
+      gameStore.update((state) => ({
+        ...state,
+        handouts: (state.handouts ?? []).map((handout) => (
+          handout.id === id ? { ...handout, ...patch, updatedAt: nowIso() } : handout
+        )),
+        presentedHandoutId: patch.visibleToPlayers === false && state.presentedHandoutId === id ? null : state.presentedHandoutId,
+        updatedAt: nowIso()
+      }));
+    });
   }
 
   removeHandout(id: string): void {
+    this.freezeLegacyHandoutAccess();
     gameStore.update((state) => ({
       ...state,
       handouts: (state.handouts ?? []).filter((handout) => handout.id !== id),
@@ -43,22 +55,30 @@ export class GameService {
     }));
   }
 
-  presentHandout(id: string): boolean {
+  shareHandout(id: string, feedService: Pick<FeedService, 'addHandout'>): boolean {
     const handout = gameStore.get().handouts.find((item) => item.id === id);
     if (!handout) return false;
-    gameStore.update((state) => ({
-      ...state,
-      presentedHandoutId: id,
-      handouts: (state.handouts ?? []).map((item) => (
-        item.id === id ? { ...item, visibleToPlayers: true, updatedAt: nowIso() } : item
-      )),
-      updatedAt: nowIso()
-    }));
+    batchStoreUpdates(() => {
+      this.freezeLegacyHandoutAccess();
+      gameStore.update((state) => ({
+        ...state,
+        presentedHandoutId: null,
+        handouts: (state.handouts ?? []).map((item) => (
+          item.id === id ? { ...item, visibleToPlayers: true, updatedAt: nowIso() } : item
+        )),
+        updatedAt: nowIso()
+      }));
+      const { id: handoutId, title, body, imageUrl } = handout;
+      feedService.addHandout('Мастер', { id: handoutId, title, body, imageUrl }, { title: 'Раздатка', sharedSnapshot: true });
+    });
     return true;
   }
 
-  hidePresentedHandout(): void {
-    gameStore.update((state) => ({ ...state, presentedHandoutId: null, updatedAt: nowIso() }));
+  private freezeLegacyHandoutAccess(): void {
+    const feed = feedStore.get();
+    if (feed.some(entry => entry.type === 'handout' && entry.sharedSnapshot === undefined)) {
+      feedStore.set(normalizeHandoutFeed(feed, gameStore.get().handouts));
+    }
   }
 
   updateSettings(patch: Partial<Pick<GameState, 'autoApplyRollConsequences' | 'showLegacyActionTokens' | 'showCoins' | 'includeVoidContent' | 'contentAccess'>>): void {

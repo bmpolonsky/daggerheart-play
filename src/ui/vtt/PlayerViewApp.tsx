@@ -514,8 +514,7 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
     quickToolsOpen && 'player-view--tools-open',
     panelOpen && 'player-view--panel-open',
     !activityOpen && !panelOpen && 'player-view--focus',
-    model.scene.mode === 'tactical' && model.scene.allowTokenOverflow && 'player-view--token-overflow',
-    model.handout && 'dh-has-handout'
+    model.scene.mode === 'tactical' && model.scene.allowTokenOverflow && 'player-view--token-overflow'
   ].filter(Boolean).join(' ');
 
   return (

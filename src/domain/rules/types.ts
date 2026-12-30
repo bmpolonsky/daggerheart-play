@@ -777,6 +777,8 @@ export interface CardFeedEntry extends BaseFeedEntry {
 
 export interface HandoutFeedEntry extends BaseFeedEntry {
   type: 'handout';
+  /** Public chat snapshot; false when hidden by the GM, even if shared again later. */
+  sharedSnapshot?: boolean;
   handout: Pick<GameHandout, 'id' | 'title' | 'body' | 'imageUrl'>;
 }
 

@@ -398,22 +398,22 @@ test.describe('critical persisted journeys', () => {
     await expect(workspace.getByRole('button', { name: /Маяк во время шторма/ })).toHaveCount(0);
   });
 
-  test('the GM chat cross ends a handout presentation and keeps player access', async ({ page }) => {
+  test('the GM chat cross removes a snapshot and keeps player access', async ({ page }) => {
     await openGmGame(page);
     const workspace = await openWorkspace(page);
     await selectWorkspaceTab(workspace, 'Раздатка');
     await workspace.getByRole('button', { name: 'Новая раздатка' }).click();
     const editor = workspace.locator('.player-tools-handout-editor');
     await editor.getByLabel('Название').fill('Письмо из пепла');
-    await editor.getByRole('button', { name: 'Открыть и показать на столе' }).click();
+    await editor.getByRole('button', { name: 'Поделиться с игроками' }).click();
     await workspace.getByRole('button', { name: 'Закрыть библиотеку' }).click();
     const chat = page.getByLabel('Чат игры');
-    await chat.getByRole('button', { name: 'Убрать со стола Письмо из пепла' }).click();
+    await chat.getByRole('button', { name: 'Удалить событие Письмо из пепла' }).click();
     await expect(chat.getByText('Письмо из пепла', { exact: true })).toHaveCount(0);
     await openWorkspace(page);
     await selectWorkspaceTab(workspace, 'Раздатка');
-    await expect(editor.getByRole('checkbox')).toBeChecked();
-    await expect(editor.getByRole('button', { name: 'Показать на столе', exact: true })).toBeVisible();
+    await expect(editor.getByText('У игроков',{exact:true})).toBeVisible();
+    await expect(editor.getByRole('button', { name: 'Отправить в чат ещё раз', exact: true })).toBeVisible();
   });
 
   test('persists campaign notes and the complete handout lifecycle', async ({ page }) => {
@@ -427,9 +427,8 @@ test.describe('critical persisted journeys', () => {
     const editor = workspace.locator('.player-tools-handout-editor');
     await editor.getByLabel('Название').fill('Письмо из пепла');
     await editor.getByLabel('Текст').fill('Чернила проявляются только рядом с огнём.');
-    await editor.getByRole('checkbox', { name: 'Доступна игрокам' }).check();
-    await editor.getByRole('button', { name: 'Показать на столе' }).click();
-    await expect(editor.getByRole('button', { name: 'Убрать со стола' })).toBeVisible();
+    await editor.getByRole('button', { name: 'Поделиться с игроками' }).click();
+    await expect(editor.getByRole('button', { name: 'Отправить в чат ещё раз' })).toBeVisible();
     await waitForStoredMarker(page, 'Чернила проявляются только рядом с огнём.');
 
     await reloadGamePage(page);
@@ -439,16 +438,15 @@ test.describe('critical persisted journeys', () => {
     await selectWorkspaceTab(workspace, 'Раздатка');
     const restoredEditor = workspace.getByRole('region', { name: 'Редактор раздатки Письмо из пепла' });
     await expect(restoredEditor.getByLabel('Текст')).toHaveValue('Чернила проявляются только рядом с огнём.');
-    await expect(restoredEditor.getByRole('checkbox', { name: 'Доступна игрокам' })).toBeChecked();
-    await expect(restoredEditor.getByRole('button', { name: 'Убрать со стола' })).toBeVisible();
+    await expect(restoredEditor.getByText('У игроков',{exact:true})).toBeVisible();
+    await expect(restoredEditor.getByRole('button', { name: 'Отправить в чат ещё раз' })).toBeVisible();
 
-    await restoredEditor.getByRole('button', { name: 'Убрать со стола' }).click();
     await restoredEditor.getByRole('button', { name: 'Действия с раздаткой' }).click();
     await page.getByRole('menuitem', { name: 'Удалить раздатку' }).click();
     const confirmation = page.getByRole('dialog', { name: 'Удалить раздатку «Письмо из пепла»?' });
     await confirmation.getByRole('button', { name: 'Удалить' }).click();
     await expect(workspace.getByRole('button', { name: /Письмо из пепла/ })).toHaveCount(0);
-    await waitForStoredMarker(page, 'Письмо из пепла', false);
+    await waitForStoredMarker(page, 'Письмо из пепла');
     await reloadGamePage(page);
     await expect(workspace).toBeVisible();
     await selectWorkspaceTab(workspace, 'Раздатка');

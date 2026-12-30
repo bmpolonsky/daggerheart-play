@@ -1,58 +1,30 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { buildPreparedHandoutRows, buildPresentedHandoutOverlay, selectPresentedHandout } from "../../src/domain/rules/handouts";
+import { buildPreparedHandoutRows } from "../../src/domain/rules/handouts";
 import { createGameHandout, createGameState, createInventoryItem } from "../../src/domain/rules/factories";
 import { ActorStatus } from "../../src/domain/rules/statuses";
 import { buildCharacterSummary, buildPlayerTokens, buildPlayerViewModel, groupPlayerViewFeatures } from "../../src/domain/tabletop/playerView";
 import { defaultCharacterPortraitUrl, defaultSceneImageUrl } from "../../src/domain/tabletop/defaultArt";
 import { createLocalParticipant, createMapAsset, createTableScene, createTokenState } from "../../src/domain/tabletop/factories";
 import { resetAllStores, charactersStore, sceneTableStore } from "../../src/stores/gameStores";
-import { gameService, characterService, encounterService, sceneTableService } from "../../src/services/serviceRegistry";
+import { gameService, characterService, encounterService, sceneTableService, feedService } from "../../src/services/serviceRegistry";
 import { buildSessionRosterActors } from "../../src/ui/vtt/playerView/helpers";
 import { resolveMiniDiceLauncherMode, resolveMiniDiceTrayBonusMode } from "../../src/ui/vtt/MiniDiceLauncher";
 import { firstCharacter } from "./helpers";
 
-test('session presentation state tracks live scene and presented handout', () => {
+test('sharing a handout opens the library and sends an independent chat entry', () => {
   resetAllStores();
   const scene = sceneTableService.createScene({ name: 'Сцена в таверне' });
   assert.equal(sceneTableService.publishScene(scene.id), true);
   assert.equal(sceneTableStore.get().liveSceneId, scene.id);
 
   const handout = gameService.addHandout({ title: 'Письмо', visibleToPlayers: false });
-  assert.equal(gameService.presentHandout(handout.id), true);
-  assert.equal(gameService.game$.get().presentedHandoutId, handout.id);
+  assert.equal(gameService.shareHandout(handout.id, feedService), true);
+  assert.equal(gameService.game$.get().presentedHandoutId, null);
   assert.equal(gameService.game$.get().handouts.find((item) => item.id === handout.id)?.visibleToPlayers, true);
 
   gameService.updateHandout(handout.id, { visibleToPlayers: false });
   assert.equal(gameService.game$.get().presentedHandoutId, null);
-});
-
-test('handout presentation selector exposes only player-visible live handouts', () => {
-  const game = createGameState();
-  const hidden = createGameHandout();
-  game.handouts = [hidden];
-  hidden.visibleToPlayers = false;
-  game.presentedHandoutId = hidden.id;
-  assert.equal(selectPresentedHandout(game), null);
-  assert.equal(buildPresentedHandoutOverlay(game), null);
-
-  hidden.visibleToPlayers = true;
-  hidden.title = '  ';
-  hidden.body = ' First clue. \n\n Second clue. ';
-  hidden.imageUrl = ' https://example.test/handout.png ';
-
-  assert.equal(selectPresentedHandout(game)?.id, hidden.id);
-  assert.deepEqual(buildPresentedHandoutOverlay(game), {
-    id: hidden.id,
-    title: 'Материал',
-    body: 'First clue. \n\n Second clue.',
-    imageUrl: 'https://example.test/handout.png',
-    hasBody: true,
-    hasImage: true
-  });
-
-  game.presentedHandoutId = 'missing';
-  assert.equal(buildPresentedHandoutOverlay(game), null);
 });
 
 test('prepared handout rows filter title and body and expose delivery status', () => {
@@ -60,13 +32,13 @@ test('prepared handout rows filter title and body and expose delivery status', (
   const visible = createGameHandout({ id: 'visible', title: 'Карта', body: 'Старый тракт', visibleToPlayers: true });
   const presented = createGameHandout({ id: 'presented', title: 'Печать', body: 'Королевская улика', visibleToPlayers: true });
 
-  assert.deepEqual(buildPreparedHandoutRows([draft, visible, presented], presented.id).map(({ handout, status }) => [handout.id, status]), [
+  assert.deepEqual(buildPreparedHandoutRows([draft, visible, presented]).map(({ handout, status }) => [handout.id, status]), [
     ['draft', 'draft'],
     ['visible', 'visible'],
-    ['presented', 'presented']
+    ['presented', 'visible']
   ]);
-  assert.deepEqual(buildPreparedHandoutRows([draft, visible, presented], presented.id, 'башне').map(({ handout }) => handout.id), ['draft']);
-  assert.deepEqual(buildPreparedHandoutRows([draft, visible, presented], presented.id, 'КАРТА').map(({ handout }) => handout.id), ['visible']);
+  assert.deepEqual(buildPreparedHandoutRows([draft, visible, presented], 'башне').map(({ handout }) => handout.id), ['draft']);
+  assert.deepEqual(buildPreparedHandoutRows([draft, visible, presented], 'КАРТА').map(({ handout }) => handout.id), ['visible']);
 });
 
 test('character summaries clean legacy Markdown before sheet, preview, or inventory rendering', () => {
@@ -135,7 +107,7 @@ test('player view model exposes only public live scene state', () => {
   assert.equal(model.scene.allowTokenOverflow, true);
   assert.equal(model.fear.value, 3);
   assert.deepEqual(model.tokens.map((token) => token.id), ['visible-token']);
-  assert.equal(model.handout?.title, 'Карта руин');
+  assert.equal(model.activity.some(item => item.kind === 'handout'), false);
   assert.equal(model.latestRoll?.title, 'Сводка');
   assert.equal(model.character, null);
 
@@ -401,7 +373,7 @@ test('player view model does not fall back to GM-selected or unassigned characte
   });
 
   assert.equal(model.character, null);
-  assert.equal(model.handout, null);
+  assert.equal(model.activity.some(item => item.kind === 'handout'), false);
   assert.deepEqual(model.tokens.map((token) => token.id), ['selected-public-token']);
 
   const assignedModel = buildPlayerViewModel({

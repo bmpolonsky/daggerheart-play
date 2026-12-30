@@ -1,4 +1,4 @@
-import { buildPresentedHandoutOverlay, type PresentedHandoutOverlay } from '../rules/handouts';
+import { isSharedHandoutEntry } from '../rules/handouts';
 import { cleanMarkdownText } from '../../core/utils/markdownText';
 import { buildEffectiveCharacterStats } from '../rules/effects';
 import { scaleWeaponFormulaByProficiency } from '../rules/diceFormula';
@@ -10,8 +10,8 @@ import type { Adversary, GameState, Character, CharacterBeastformState, Characte
 import { TRAIT_LABELS, adversaryTypeLabel, characterClassLabel, domainLabel, rangeLabel } from '../rules/constants';
 import { normalizeStatusTag } from '../rules/statuses';
 import { isCustomCondition } from '../rules/customConditions';
-import { buildHandoutFeedItem, buildTableFeedFromEntries, createFeedEntriesFromRollLog, type TableFeedItem } from './feed';
-import { canViewFeedEntry, latestVisibleRollLogEntry } from './rollPublication';
+import { buildTableFeedFromEntries, createFeedEntriesFromRollLog, type TableFeedItem } from './feed';
+import { latestVisibleRollLogEntry } from './rollPublication';
 import { defaultCharacterPortraitUrl, defaultSceneImageUrl } from './defaultArt';
 import { normalizeSceneBackgroundFraming } from './sceneBackground';
 import { characterHandSize } from '../rules/characterRuleModifiers';
@@ -170,7 +170,6 @@ export interface PlayerViewModel {
   fear: { value: number; max: number };
   scene: PlayerViewScene;
   tokens: PlayerViewToken[];
-  handout: PresentedHandoutOverlay | null;
   activity: TableFeedItem[];
   latestRoll: PlayerViewRollSummary | null;
   character: PlayerViewCharacterSummary | null;
@@ -194,10 +193,12 @@ export interface PlayerViewInput {
 
 export function buildPlayerViewModel(input: PlayerViewInput): PlayerViewModel {
   const selectedCharacter = selectPlayerCharacter(input.characters, input.playerCharacterId);
-  const handout = buildPresentedHandoutOverlay(input.game);
   const role = input.role ?? 'player';
   const actorId = selectedCharacter?.id ?? input.playerCharacterId ?? null;
-  const activity = buildPlayerActivity(input.feed ?? createFeedEntriesFromRollLog(input.rollLog), handout, role, actorId, input.characters.entities, input.participants);
+  const feed = input.feed ?? createFeedEntriesFromRollLog(input.rollLog);
+  const visibleHandouts = new Set(input.game.handouts.filter(handout => handout.visibleToPlayers).map(handout => handout.id));
+  const visibleFeed = role === 'gm' ? feed : feed.filter(entry => entry.type !== 'handout' || isSharedHandoutEntry(entry, visibleHandouts));
+  const activity = buildPlayerActivity(visibleFeed, role, actorId, input.characters.entities, input.participants);
   const latestRoll = latestVisibleRollLogEntry(input.rollLog, { role, actorId });
   return {
     gameName: input.game.name,
@@ -217,7 +218,6 @@ export function buildPlayerViewModel(input: PlayerViewInput): PlayerViewModel {
       music: input.liveScene.music
     },
     tokens: buildPlayerTokens(input.liveScene.tokens, input.characters.entities, input.encounter, role, input.participants),
-    handout,
     activity,
     latestRoll: buildPlayerRollSummary(latestRoll),
     character: selectedCharacter ? buildCharacterSummary(selectedCharacter) : null,
@@ -226,27 +226,14 @@ export function buildPlayerViewModel(input: PlayerViewInput): PlayerViewModel {
   };
 }
 
-function buildPlayerActivity(feed: FeedEntry[], handout: PresentedHandoutOverlay | null, role: 'player' | 'gm', actorId: string | null,
+function buildPlayerActivity(feed: FeedEntry[], role: 'player' | 'gm', actorId: string | null,
   characters: Record<string, Character>, participants: Record<string, TableParticipant> = {}): TableFeedItem[] {
-  const hasPresentedHandoutFeed = handout
-    ? feed.some((entry) => entry.type === 'handout' && entry.handout.id === handout.id && canViewFeedEntry(entry, { role, actorId }))
-    : false;
-  const items = buildTableFeedFromEntries({ feed, role, actorId }).map(item => {
+  return buildTableFeedFromEntries({ feed, role, actorId }).map(item => {
     const character = item.roll?.actorId ? characters[item.roll.actorId] : undefined;
     if (!character) return item;
     const playerName = characterPlayerName(character, participants);
     return playerName && playerName !== item.authorName ? { ...item, playerName } : item;
   });
-  if (!handout || hasPresentedHandoutFeed) return items;
-  return [
-    buildHandoutFeedItem({
-      id: handout.id,
-      title: handout.title,
-      body: handout.hasBody ? handout.body : 'Материал показан игрокам.',
-      imageUrl: handout.imageUrl
-    }),
-    ...items
-  ];
 }
 
 export function buildPlayerViewEmptyCharacterState(): PlayerViewEmptyCharacterState {
