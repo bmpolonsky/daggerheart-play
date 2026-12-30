@@ -16,6 +16,8 @@ export interface RoomMediaProgress {
 const idle: RoomMediaProgress = { active: false, background: false, bytes: 0, totalBytes: 0, completed: 0, total: 0, failed: 0 };
 
 type Job = { key: string; size: number; run: () => Promise<boolean> };
+const ROOM_WORKERS = 2;
+const STATIC_WORKERS = 3;
 
 /** Bounded, reconnect-safe warm-up. Only actual received player bytes count.
  * Checking the persistent cache precedes any network request. */
@@ -95,43 +97,46 @@ export class RoomMediaPreloader {
     ])];
     const priority = new Set(this.current!.priority);
     const orderedAssets = [...plan.assets].sort((a, b) => Number(priority.has(b.id)) - Number(priority.has(a.id)));
-    const jobs: Job[] = [
-      ...orderedAssets.map(asset => ({
-        key: asset.id,
-        size: asset.byteSize,
-        run: async () => {
-          if (roomMediaBlobMatches(await this.getBlob(asset.id), asset)) return true;
-          if (signal.aborted) return false;
-          return await this.request(asset) && roomMediaBlobMatches(await this.getBlob(asset.id), asset);
-        }
-      })),
-      ...urls.map(url => ({
-        key: 'url:' + url,
-        size: 0, // Static HTTP sizes are not in the room manifest.
-        run: async () => {
-          if (this.staticReady.has(url)) return true;
-          await this.warmStatic(url, signal);
-          if (signal.aborted) return false;
-          this.staticReady.add(url);
-          return true;
-        }
-      }))
-    ];
-    const totalBytes = plan.assets.reduce((sum, asset) => sum + asset.byteSize, 0);
-    this.store.set({ active: jobs.length > 0, background, bytes: 0, totalBytes, completed: 0, total: jobs.length, failed: 0 });
-    if (!jobs.length) return;
-    let next = 0;
-    const worker = async () => {
-      while (generation === this.generation && !signal.aborted && next < jobs.length) {
-        const job = jobs[next++];
-        const ok = await job.run().catch(() => false);
-        if (generation !== this.generation || signal.aborted) return;
-        if (ok && job.size > 0) this.receivedBytes(job.key, job.size);
-        if (!ok && job.size > 0) { this.received.delete(job.key); this.reportBytes(); }
-        this.store.update(value => ({ ...value, completed: value.completed + 1, failed: value.failed + Number(!ok) }));
+    const roomJobs: Job[] = orderedAssets.map(asset => ({
+      key: asset.id,
+      size: asset.byteSize,
+      run: async () => {
+        if (roomMediaBlobMatches(await this.getBlob(asset.id), asset)) return true;
+        if (signal.aborted) return false;
+        return await this.request(asset) && roomMediaBlobMatches(await this.getBlob(asset.id), asset);
       }
+    }));
+    // Public media uses the site's HTTP connection, not the master's relay queue.
+    const staticJobs: Job[] = urls.map(url => ({
+      key: 'url:' + url,
+      size: 0, // Static HTTP sizes are not in the room manifest.
+      run: async () => {
+        if (this.staticReady.has(url)) return true;
+        await this.warmStatic(url, signal);
+        if (signal.aborted) return false;
+        this.staticReady.add(url);
+        return true;
+      }
+    }));
+    const totalBytes = plan.assets.reduce((sum, asset) => sum + asset.byteSize, 0);
+    const total = roomJobs.length + staticJobs.length;
+    this.store.set({ active: total > 0, background, bytes: 0, totalBytes, completed: 0, total, failed: 0 });
+    if (!total) return;
+    const runQueue = (jobs: Job[], limit: number) => {
+      let next = 0;
+      const worker = async () => {
+        while (generation === this.generation && !signal.aborted && next < jobs.length) {
+          const job = jobs[next++];
+          const ok = await job.run().catch(() => false);
+          if (generation !== this.generation || signal.aborted) return;
+          if (ok && job.size > 0) this.receivedBytes(job.key, job.size);
+          if (!ok && job.size > 0) { this.received.delete(job.key); this.reportBytes(); }
+          this.store.update(value => ({ ...value, completed: value.completed + 1, failed: value.failed + Number(!ok) }));
+        }
+      };
+      return Promise.all(Array.from({ length: Math.min(limit, jobs.length) }, worker));
     };
-    void Promise.all([worker(), worker()]).then(() => {
+    void Promise.all([runQueue(roomJobs, ROOM_WORKERS), runQueue(staticJobs, STATIC_WORKERS)]).then(() => {
       if (generation === this.generation) this.store.update(value => ({ ...value, active: false }));
     });
   }

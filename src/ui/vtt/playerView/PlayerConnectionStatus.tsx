@@ -6,7 +6,7 @@ import {
   type SessionIdentity,
   type TableSessionContext
 } from '../../../domain/p2p/sessionPresentation';
-import { Button } from '../../components/common/Button';
+import { Button, ProgressBar } from '../../components/common';
 import { p2pSessionService } from '../../../services/serviceRegistry';
 
 const INITIAL_SNAPSHOT_OVERLAY_TIMEOUT_MS = 5000;
@@ -46,7 +46,6 @@ export function PlayerConnectionStatus({
   const playerMedia = context.role === 'player' && p2pSession.connected && presentation.phase === 'hidden';
   const showMediaOverlay = playerMedia && media.active && !media.background;
   const showMediaNotice = playerMedia && !showMediaOverlay && !hideMediaNotice && (media.active || media.failed > 0);
-  const formatMiB = (value: number) => (value / 1048576).toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + ' МБ';
 
   return (
     <>
@@ -54,12 +53,8 @@ export function PlayerConnectionStatus({
         <section className="player-connection-overlay" role="status" aria-live="polite">
           <strong>Загружаем медиа игры заранее</strong>
           <span>Чтобы сцены менялись быстрее, изображения и музыка сохраняются на устройстве.</span>
-          {media.totalBytes > 0 && <>
-            <span>{formatMiB(media.bytes)} / {formatMiB(media.totalBytes)} — файлы мира</span>
-            <progress className="player-room-media-progress" aria-label="Файлы мира" value={media.bytes} max={media.totalBytes} />
-          </>}
           <span>Готово {media.completed - media.failed} из {media.total} файлов{media.failed > 0 ? `, ошибок: ${media.failed}` : ''}</span>
-          <progress className="player-room-media-progress" aria-label="Все медиафайлы" value={media.completed} max={media.total} />
+          <ProgressBar label="Все медиафайлы" value={media.completed - media.failed} max={media.total} />
           <Button size="sm" onClick={() => p2pSessionService.mediaPreloader.continueInBackground()}>Продолжить в фоне</Button>
         </section>
       )}

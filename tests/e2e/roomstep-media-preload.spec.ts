@@ -23,7 +23,7 @@ async function assetSize(page:Page,id:string) {
   },id);
 }
 
-test('trusted room preloads the next scene before reveal, caches it across reload and keeps names secret',async({browser})=>{
+test('trusted room preloads the next scene before reveal, caches it across reload and keeps names secret',async({browser},testInfo)=>{
   test.skip(!process.env.ROOMSTEP_QA_PORT,'Disposable local Roomstep only');
   test.setTimeout(100000);
   const contexts=await Promise.all([0,1].map(()=>browser.newContext({viewport:{width:1440,height:900}})));
@@ -67,7 +67,22 @@ test('trusted room preloads the next scene before reveal, caches it across reloa
     await player.goto(await link.inputValue());
     await network.getByRole('button',{name:'Закрыть',exact:true}).click();
     const lobby=player.getByLabel('Лобби игрока');
-    await expect(lobby.getByRole('progressbar',{name:'Файлы мира'})).toBeVisible({timeout:20000});
+    const progress = lobby.getByRole('progressbar', { name: 'Все медиафайлы' });
+    await expect(progress).toBeVisible({ timeout: 20000 });
+    await expect(lobby.getByRole('progressbar')).toHaveCount(1);
+    await expect(progress).toHaveCSS('height', '6px');
+    const progressWidth = () => progress.evaluate(el => ({ bar: el.clientWidth, parent: el.parentElement!.clientWidth }));
+    expect(await progress.evaluate(el => (el as HTMLProgressElement).value)).toBeLessThan(await progress.evaluate(el => (el as HTMLProgressElement).max));
+    for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
+      await player.setViewportSize(viewport);
+      await expect(progress).toBeVisible();
+      const {bar,parent} = await progressWidth();
+      expect(bar).toBeGreaterThan(160);
+      expect(Math.abs(bar-parent)).toBeLessThanOrEqual(2);
+      await expect(lobby.getByRole('button',{name:'Войти в игру'})).toBeInViewport();
+      await player.screenshot({path:testInfo.outputPath(`media-progress-${viewport.width}.png`)});
+    }
+    await player.setViewportSize({width:1440,height:900});
     await expect(lobby.getByText(/SECRET future title|Скрытый проводник/)).toHaveCount(0);
     await lobby.getByRole('button',{name:'Игрок 1 '+filledCharacterName}).click();
     await lobby.getByRole('button',{name:'Войти в игру'}).click();

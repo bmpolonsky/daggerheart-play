@@ -70,6 +70,7 @@ Do not introduce new global color systems for screens. If a tool needs local ali
 - Use `SearchField` for search inputs with an icon.
 - Use `EmptyState` for empty/loading/no-results placeholders.
 - Use `Notice` for inline info, warning, success, and error messages.
+- Use `<ProgressBar label="Загрузка файлов" value={completed} max={total} />` for determinate progress; render the count separately, and only count successful work when indicating readiness.
 - Use `ListItem` for compact repeated rows with a title, optional subtitle, value, or action.
 - Use `ListDetailLayout` for responsive list/detail workspaces.
 - Use `ResourcePips` for hope, hp, stress, armor, and similar pip tracks.

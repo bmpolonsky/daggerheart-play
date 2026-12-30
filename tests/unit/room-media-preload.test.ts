@@ -114,3 +114,54 @@ test('replaced rooms cannot initiate obsolete requests or update new progress', 
   assert.deepEqual(called,[]);
   assert.equal(service.progress$.get().total,0);
 });
+
+
+test('public media starts while the master relay is blocked; both queues are bounded and count every result', async () => {
+  const assets: RoomMediaAsset[] = ['a','b','c'].map(id => ({id, mimeType:'image/webp', byteSize:4}));
+  const images = Array.from({length:5}, (_, index) => './image/test-' + index + '.webp');
+  const blobs = new Map<string, Blob>();
+  let releaseRoom!: () => void, releaseStatic!: () => void;
+  const roomGate = new Promise<void>(resolve => { releaseRoom = resolve; });
+  const staticGate = new Promise<void>(resolve => { releaseStatic = resolve; });
+  let roomActive = 0, staticActive = 0, roomPeak = 0, staticPeak = 0, staticRequests = 0, fail = true;
+  const service = new RoomMediaPreloader(async id => blobs.get(id) ?? null, async asset => {
+    roomPeak = Math.max(roomPeak, ++roomActive);
+    await roomGate;
+    roomActive--;
+    blobs.set(asset.id, new Blob([new Uint8Array(4)], {type:asset.mimeType}));
+    return true;
+  }, async url => {
+    staticRequests++;
+    staticPeak = Math.max(staticPeak, ++staticActive);
+    await staticGate;
+    staticActive--;
+    if (fail && url.endsWith('test-4.webp')) throw Error('network');
+  });
+  service.setPlan('room/game', {assets, tracks:[], images});
+  try {
+    await vi.waitFor(() => {
+      assert.equal(roomActive, 2);
+      assert.equal(staticActive, 3);
+    });
+    releaseStatic();
+    await vi.waitFor(() => assert.equal(service.progress$.get().completed, 5));
+    assert.equal(service.progress$.get().failed, 1);
+    assert.equal(service.progress$.get().total, 8);
+    assert.equal(service.progress$.get().bytes, 0);
+    assert.equal(service.progress$.get().active, true);
+    releaseRoom();
+    await vi.waitFor(() => assert.equal(service.progress$.get().active, false));
+    assert.equal(roomPeak, 2);
+    assert.equal(staticPeak, 3);
+    assert.equal(service.progress$.get().completed - service.progress$.get().failed, 7);
+    fail = false;
+    service.retry();
+    await vi.waitFor(() => assert.equal(service.progress$.get().active, false));
+    assert.equal(service.progress$.get().completed - service.progress$.get().failed, 8);
+    assert.equal(staticRequests, 6);
+  } finally {
+    releaseRoom();
+    releaseStatic();
+    service.clear();
+  }
+});

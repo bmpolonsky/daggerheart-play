@@ -267,6 +267,29 @@
   scroll-padding: 2px;
 }
 
+.player-join-lobby__media {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.player-join-lobby__media-content {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.player-join-lobby__media-content > div,
+.player-join-lobby__media-content p {
+  margin: 0;
+  color: var(--dh-text-secondary);
+  font-size: var(--dh-font-meta);
+}
+
+.player-join-lobby__media-content .dh-progress-bar {
+  margin: 2px 0;
+}
+
 .player-join-lobby__seat-list .dh-choice-card strong {
   font-family: "DH Eveleth", "DH Overpass", sans-serif;
   font-size: 0.95rem;

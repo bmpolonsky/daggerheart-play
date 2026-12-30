@@ -9,7 +9,7 @@ import type { Character } from '../../domain/rules/types';
 import { characterClassLabel } from '../../domain/rules/constants';
 import type { TableParticipant } from '../../domain/tabletop/types';
 import { characterService, p2pSessionService, roomTransportAvailable, sceneTableService } from '../../services/serviceRegistry';
-import { Button, ChoiceCard, EmptyState, SectionHeader, Surface, Toolbar } from '../components/common';
+import { Button, ChoiceCard, EmptyState, ProgressBar, SectionHeader, Surface, Toolbar } from '../components/common';
 import { P2PHealthIndicator } from '../p2p/P2PHealthIndicator';
 
 interface PlayerJoinLobbyProps {
@@ -126,12 +126,12 @@ export function PlayerJoinLobby({ onBackToLobby, onEnterPlayerRoom, roomId, base
               )}
             </div>
             {connectedToRoom && (media.active || media.failed > 0) && (
-              <div className="role-entry__inline-actions" role="status" aria-live="polite">
-                <div>
+              <div className="role-entry__inline-actions player-join-lobby__media" role="status" aria-live="polite">
+                <div className="player-join-lobby__media-content">
                   <strong>{media.active ? 'Загружаем медиа игры' : 'Часть медиа не загружена'}</strong>
                   <div>{media.completed - media.failed} / {media.total} файлов</div>
-                  {media.active && media.totalBytes > 0 && <progress className="player-room-media-progress" aria-label="Файлы мира" max={media.totalBytes} value={media.bytes} />}
-                  {media.active && <progress className="player-room-media-progress" aria-label="Все медиафайлы" max={media.total} value={media.completed} />}
+                  {media.active && <ProgressBar label="Все медиафайлы" max={media.total} value={media.completed - media.failed} />}
+                  {media.failed > 0 && <div>Не загружено: {media.failed}</div>}
                   <p>{media.active ? 'Можно войти сейчас, загрузка продолжится в фоне.' : 'Войти можно в любом случае.'}</p>
                 </div>
                 {!media.active && <Button size="xs" onClick={() => p2pSessionService.mediaPreloader.retry()}>Повторить</Button>}

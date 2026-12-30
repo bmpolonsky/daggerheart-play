@@ -19,6 +19,7 @@ export * from './ListItem';
 export * from './ListDetailLayout';
 export * from './NavButton';
 export * from './Notice';
+export * from './ProgressBar';
 export * from './ResourcePips';
 export * from './RuleEffectText';
 export * from './RuleTerm';

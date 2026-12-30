@@ -1,0 +1,28 @@
+.bar {
+  display: block;
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: 6px;
+  border: 0;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--dh-control-active);
+  color: var(--dh-primary-bg);
+}
+
+.bar::-webkit-progress-bar {
+  background: var(--dh-control-active);
+  border-radius: 999px;
+}
+
+.bar::-webkit-progress-value {
+  background: var(--dh-primary-bg);
+  border-radius: 999px;
+}
+
+.bar::-moz-progress-bar {
+  background: var(--dh-primary-bg);
+  border-radius: 999px;
+}
