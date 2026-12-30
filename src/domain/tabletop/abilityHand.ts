@@ -22,7 +22,7 @@ export interface HandEntry {
   darkText?: boolean;
   recallCost?: number;
   source: PlayerViewDomainCardSummary | TableFeedFeaturePreview;
-  adversaryAttack?: boolean;
+  adversaryAttack?: { modifier: string; range: string; damage: string; damageType: string };
   weapon?: Hero['weapons'][number];
   inventory?: Hero['inventory'][number];
   visibilityKey?: string;
@@ -157,16 +157,18 @@ export function abilityHand(owner: Hero, showCoins = false, visibility: Readonly
 /** Every adversary action is available; there is no loadout or personal hiding. */
 export function adversaryHand(owner: PlayerViewAdversarySummary): ReturnType<typeof abilityHand> {
   const attack = owner.standardAttack;
+  const modifier = owner.attackModifier >= 0 ? '+' + owner.attackModifier : String(owner.attackModifier);
+  const damageType = DAMAGE_TYPE_LABELS[normalizeDamageType(attack.damageType)].toLocaleLowerCase('ru');
   return { hand: [], gear: [], vault: [], features: [
     {
-      key: 'attack', zone: 'features', label: 'Атака', adversaryAttack: true,
-      detail: [owner.attackModifier >= 0 ? '+' + owner.attackModifier : String(owner.attackModifier), attack.range, attack.damage, DAMAGE_TYPE_LABELS[normalizeDamageType(attack.damageType)]].filter(Boolean).join(' / '),
+      key: 'attack', zone: 'features', label: 'Атака', adversaryAttack: { modifier, range: attack.range, damage: attack.damage, damageType },
+      detail: [modifier, attack.range, attack.damage, damageType].filter(Boolean).join(' / '),
       source: { id: 'attack', name: attack.name, text: '' }
     },
     ...owner.features.map((feature): HandEntry => ({
       key: 'feature/' + feature.id, zone: 'features', label: 'Свойство',
       image: owner.portraitUrl || undefined,
-      detail: [({ action: 'Действие', reaction: 'Реакция', passive: 'Пассивное', fear: 'Страх' } as Record<string, string>)[feature.kind], feature.cost].filter(Boolean).join(' / '),
+      detail: feature.kind === 'fear' ? '' : [({ action: 'Действие', reaction: 'Реакция', passive: 'Пассивное' } as Record<string, string>)[feature.kind], feature.cost].filter(Boolean).join(' / '),
       source: { ...feature, sourceId: owner.sourceId, featureId: feature.id, collection: 'adversary', slug: owner.sourceSlug }
     }))
   ] };

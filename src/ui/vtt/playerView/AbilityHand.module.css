@@ -308,6 +308,7 @@
   min-height: 44px;
   max-height: min(170px, 25dvh);
 }
+.reader .adversaryActions { justify-content: flex-start; }
 .actions > * { min-width: 0; max-width: 100%; }
 /* Short resource tracks share a row with their action. Named counters
    use the full width, with the settings button on the same edge. */

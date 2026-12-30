@@ -129,7 +129,7 @@ export function CardReader({ hero, adversary, entry, role, showCoins, pinned, pi
           iconBefore={entry.hiddenFromTray ? <Plus size={16} /> : <Minus size={16} />}>
           {entry.hiddenFromTray ? 'Показать в колоде' : 'Скрыть из колоды'}
         </Button>
-      ) : adversary ? (entry.adversaryAttack && <Surface className={styles.actions} padding="sm" tone="solid" aria-label="Действия карты">
+      ) : adversary ? (entry.adversaryAttack && <Surface className={styles.actions + " " + styles.adversaryActions} padding="sm" tone="solid" aria-label="Действия карты">
         <Button variant="primary" onClick={() => prefillAdversaryAttack(adversary)}>Атака</Button>
         <Button variant="secondary" onClick={() => prefillAdversaryDamage(adversary)}>Урон</Button>
       </Surface>) : hero && character && <Surface className={styles.actions} padding="sm" tone="solid" aria-label="Действия карты">
@@ -230,6 +230,12 @@ export function CardFront({ entry, mini = false, children }: { entry: HandEntry;
               <div><dt>Характеристика</dt><dd>{entry.weapon.traitLabel}</dd></div>
               <div><dt>Дистанция</dt><dd>{entry.weapon.range}</dd></div>
               <div><dt>{DAMAGE_TYPE_LABELS[entry.weapon.damageType]} урон</dt><dd>{entry.weapon.damage}</dd></div>
+            </dl>
+          ) : entry.adversaryAttack ? (
+            <dl className={styles.stats}>
+              <div><dt>Атака</dt><dd>{entry.adversaryAttack.modifier}</dd></div>
+              <div><dt>Дистанция</dt><dd>{entry.adversaryAttack.range}</dd></div>
+              <div><dt>Урон</dt><dd>{entry.adversaryAttack.damage} {entry.adversaryAttack.damageType}</dd></div>
             </dl>
           ) : entry.detail && entry.detail !== label && <div className={styles.detail}>{entry.detail}</div>}
           {children}
