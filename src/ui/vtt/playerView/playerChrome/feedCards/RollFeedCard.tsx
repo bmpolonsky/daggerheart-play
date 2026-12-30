@@ -30,7 +30,7 @@ export function RollFeedCard({
   const header = item.kicker === actorName ? 'Бросок костей' : item.kicker;
   return (
     <>
-      <FeedCardHeader item={item} label={header}>
+      <FeedActorHeader item={item} name={actorName} label={header} className="feed-roll-author">
         {canReveal && (
           <Button
             className="feed-card-action"
@@ -45,11 +45,7 @@ export function RollFeedCard({
             Всем
           </Button>
         )}
-      </FeedCardHeader>
-      <div className="feed-roll-author">
-        <strong>{actorName}</strong>
-        {item.playerName && <span>{item.playerName}</span>}
-      </div>
+      </FeedActorHeader>
       <div className="feed-roll-card">
         {waitingForResult ? <PendingDiceSummary /> : roll?.dice && <DiceSummary dice={roll.dice} />}
         <div className="feed-roll-result">
@@ -66,6 +62,28 @@ export function RollFeedCard({
         </div>
       </div>
     </>
+  );
+}
+
+export function FeedActorHeader({ item, name, label, className, children }: {
+  item: TableFeedItem;
+  name: string;
+  label?: string;
+  className?: string;
+  children?: ComponentChildren;
+}) {
+  return (
+    <div className={['feed-actor-header', className].filter(Boolean).join(' ')}>
+      <div className="feed-actor-header__identity">
+        <strong>{name}</strong>
+        {item.playerName && <span className="feed-actor-header__player">{item.playerName}</span>}
+      </div>
+      {label && <span className="feed-actor-header__type">{label}</span>}
+      {item.publication === 'private' && !item.ephemeral && (
+        <span className="feed-actor-header__privacy"><LockKeyhole size={11} aria-hidden="true" />Приватно</span>
+      )}
+      {children}
+    </div>
   );
 }
 

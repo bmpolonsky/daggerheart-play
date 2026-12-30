@@ -298,13 +298,20 @@
 
 @container chronicle (max-width: 305px) {
   .player-chronicle-header .player-left-rail-tabs { gap: 0; padding-inline: 0; }
-  .player-chronicle-header .dh-tab.player-library-link { padding-inline: 5px; }
-  .player-chronicle-header .player-library-link svg { display: none; }
+  .player-chronicle-header .dh-tab { width: 28px; min-width: 28px; }
+  .player-chronicle-header .dh-tab.player-library-link { width: auto; padding-inline: 4px; }
+  /* The optional offline-copy action also needs a full button's width. */
+  .player-chronicle-header:has(.player-chronicle-header__actions > :nth-child(3)) .dh-tab.player-library-link {
+    width: 28px;
+    min-width: 28px;
+    padding-inline: 0;
+  }
+  .player-chronicle-header:has(.player-chronicle-header__actions > :nth-child(3)) .player-library-link span { display: none; }
 }
 
 @container chronicle (max-width: 276px) {
-  .player-chronicle-header .dh-tab.player-library-link { padding-inline: 2px; }
-  .player-chronicle-header .dh-tab:not(.player-library-link) { min-width: 28px; }
+  .player-chronicle-header .dh-tab.player-library-link { width: 28px; min-width: 28px; padding-inline: 0; }
+  .player-chronicle-header .player-library-link span { display: none; }
 }
 
 .player-chronicle-header__title {
@@ -724,23 +731,84 @@
   overflow-wrap: anywhere;
 }
 
-.feed-roll-author {
+/* Plain chat and rolls are an activity stream, not separate heavy cards.
+   Keep the text and dice legible while grouping identity, type and outcome. */
+.player-activity-event--message,
+.player-activity-event--system:not(.player-activity-event--empty),
+.player-activity-event--roll {
+  gap: 6px;
+  margin: 0;
+  padding: 10px 7px 11px;
+  border-bottom: 1px solid rgba(243, 234, 216, 0.075);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.player-activity-event--message::before,
+.player-activity-event--system::before {
+  display: none;
+}
+
+.feed-actor-header {
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 3px 8px;
+  gap: 4px 8px;
   font-size: .85rem;
-  line-height: 1.2;
+  line-height: 1.25;
   overflow-wrap: anywhere;
 }
-.feed-roll-author > span {
+
+.player-activity-event--removable .feed-actor-header {
+  padding-right: 28px;
+}
+
+.feed-actor-header__identity {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 6px;
+}
+
+.feed-actor-header__player,
+.feed-actor-header__type {
   color: var(--dh-text-muted, #a9adb5);
   font-size: .75rem;
 }
 
+.feed-actor-header__type {
+  font-weight: 500;
+}
+
+.feed-actor-header__privacy {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--dh-gold-400);
+  font-size: .64rem;
+}
+
+.feed-actor-header .feed-card-action {
+  margin-left: 0;
+}
+
 .feed-roll-card {
-  display: grid;
-  gap: 9px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 9px;
+}
+
+.feed-roll-card .feed-dice-row {
+  flex-wrap: wrap;
+}
+
+.feed-roll-card .feed-roll-result:has(.feed-roll-details-panel) {
+  flex-basis: 100%;
 }
 
 .feed-roll-result {
