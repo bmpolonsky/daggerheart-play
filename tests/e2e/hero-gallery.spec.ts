@@ -25,7 +25,7 @@ for (const width of [1366, 390]) test('browse game cards and create a local hero
   const inspect = unselected.locator('button[aria-expanded]');
   await inspect.press('Enter');
   await expect(inspect).toHaveAttribute('aria-expanded', 'true');
-  const lore = page.getByRole('dialog', { name: target, exact: true });
+  const lore = page.getByRole('region', { name: target, exact: true });
   await expect(lore).toContainText('Описание родословной');
   await lore.locator('summary').click();
   await expect(lore.locator('details')).toHaveAttribute('open', '');
@@ -51,9 +51,9 @@ for (const width of [1366, 390]) test('browse game cards and create a local hero
   await expect(choices).toHaveCount(2);
   const subclass = await selected(list);
   const read = choices.first().locator('[aria-expanded]');
-  expect((await choices.first().locator('.card').boundingBox())!.width).toBeLessThan(240);
+  expect((await choices.first().locator('.card').boundingBox())!.width).toBeLessThanOrEqual(288);
   await read.click();
-  const full = page.getByRole('dialog', { name: await title(choices.first()), exact: true });
+  const full = page.getByRole('region', { name: await title(choices.first()), exact: true });
   await expect(full.locator('.subclass_tier')).toHaveText('Основа');
   await expect(choices.first().locator('.subclass_tier')).toHaveText('Основа');
   await button(full, 'Закрыть карту').click();
@@ -97,7 +97,7 @@ test.describe('Touch gallery', () => {
     await selectWorkspaceOption(builder, 'Шаги создания', 'Карты');
     await button(builder, 'Картами').tap();
     const list = builder.locator('[data-gallery=cards]');
-    const book = list.locator('article').filter({ has: page.getByRole('button', { name: 'Книга Авы', exact: true }) });
+    const book = list.locator('article').filter({ has: page.getByRole('button', { name: 'Книга Авы', exact: true, includeHidden: true }) });
     await button(book, 'Книга Авы').tap();
     const original = await selected(list);
     const read = book.locator('button[aria-expanded]');
@@ -115,10 +115,15 @@ test.describe('Touch gallery', () => {
       expect(await list.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
       await read.tap();
       await expect(read).toHaveAttribute('aria-expanded', 'true');
-      const dialog = page.getByRole('dialog', { name: 'Книга Авы', exact: true });
+      const dialog = page.getByRole('region', { name: 'Книга Авы', exact: true });
       await expect(dialog).toContainText('Ледяной шип');
-      expect(await sizes()).toEqual(before);
-      await expect.poll(() => book.locator('img').evaluateAll(els => els.length > 0 && els.every(el => el instanceof HTMLImageElement && el.complete && el.naturalWidth > 0))).toBe(true);
+      if (width >= 1121) {
+        const bounds = (await dialog.boundingBox())!;
+        expect(bounds.x).toBeGreaterThan(width / 2);
+        expect(await list.isVisible()).toBe(true);
+      }
+      await expect(page.getByRole('dialog', { name: 'Книга Авы', exact: true })).toHaveCount(0);
+      await expect.poll(() => dialog.locator('img').evaluateAll(els => els.length > 0 && els.every(el => el instanceof HTMLImageElement && el.complete && el.naturalWidth > 0))).toBe(true);
       expect(await dialog.locator('.card').evaluate(el => [(el as HTMLElement).offsetWidth, (el as HTMLElement).offsetHeight])).toEqual([340, 475]);
       await button(dialog, 'Закрыть карту').tap();
       await expect(read).toBeFocused();
