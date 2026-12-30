@@ -18,6 +18,8 @@ for (const width of [1366, 390]) test('browse game cards and create a local hero
   const bard = classGallery.locator('article').filter({ has: page.getByRole('button', { name: 'Бард', exact: true }) });
   await expect(bard).toContainText('Уклонение:');
   await expect(bard).toContainText('Раны:');
+  await expect(bard).toContainText('Сплочение');
+  await expect(bard).toContainText('Устроить сцену');
   await button(bard, 'Бард').click();
   const mark = bard.locator('[data-selection-mark]');
   await expect(mark).toHaveCSS('background-color', 'rgb(255, 255, 255)');
@@ -137,4 +139,26 @@ test.describe('Touch gallery', () => {
       expect(await selected(list)).toEqual(original);
     }
   });
+});
+
+test('the class overview includes names of abilities without clipping text at either viewport', async ({ page }) => {
+  await page.goto('/#/local-player');
+  await page.getByRole('button', { name: 'Выбрать или импортировать', exact: true }).click();
+  await page.getByLabel('Доступные материалы').selectOption('all');
+  await page.getByRole('dialog', { name: 'Мои персонажи' }).getByRole('button', { name: 'Создать персонажа', exact: true }).click();
+  const builder = page.getByRole('dialog', { name: 'Новый герой' });
+  await button(builder, 'Картами').click();
+  const cards = builder.locator('[data-gallery=class] .class-choice-print');
+  await expect.poll(() => cards.count()).toBeGreaterThanOrEqual(13);
+  for (const [width, height] of [[1536,900], [390,844]]) {
+    await page.setViewportSize({width,height});
+    await expect.poll(() => cards.evaluateAll(items => items.every(card => {
+      const text = card.querySelector('.text')!;
+      const last = card.querySelector('.description')!.lastElementChild!;
+      return text.scrollHeight <= text.clientHeight + 1 && last.getBoundingClientRect().bottom < card.getBoundingClientRect().bottom;
+    }))).toBe(true);
+  }
+  const fighter = cards.filter({ hasText: 'Я и Есть Оружие' });
+  await expect(fighter).toHaveCount(1);
+  await expect(fighter).toContainText('Комбо Удары');
 });

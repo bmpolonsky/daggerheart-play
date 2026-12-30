@@ -70,6 +70,7 @@ export interface ClassGalleryItem {
   domains: string[];
   imageUrl: string | null;
   body: string;
+  featureNames: string[];
   evasion?: number;
   hp?: number;
 }
@@ -86,12 +87,13 @@ export function EditorClassCard({ item }: { item: ClassGalleryItem }) {
       item.evasion != null ? `**Уклонение: ${item.evasion}**` : '',
       item.hp != null ? `**Раны: ${item.hp}**` : ''
     ].filter(Boolean).join('　');
+    const features = item.featureNames.length ? "**Свойства:** " + item.featureNames.join(", ") : "";
     return applyDomainAssets({
       ...createEmptyCardFields(), slug: item.id, customClasses: 'class-choice-print',
       title: item.name, label: 'Класс', domainPrimary: item.domains[0]?.toLowerCase() || '',
       domainSecondary: item.domains[1]?.toLowerCase() || '',
       spellcast: item.domains.map(domainLabel).join(' + '),
-      description: [stats, summary].filter(Boolean).join('\n\n')
+      description: [stats, summary, features].filter(Boolean).join('\n\n')
     }, 'subclass');
   }, [item, domains]);
   return <EditorFrame>
