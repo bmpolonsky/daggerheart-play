@@ -1028,7 +1028,7 @@
   font-size: 0.74rem;
   font-weight: 950;
   line-height: 1;
-  transform: translateY(0.08em);
+  transform: translateY(0.16em);
   -webkit-text-stroke: 1.6px rgba(5, 7, 10, 0.82);
   paint-order: stroke fill;
 }
