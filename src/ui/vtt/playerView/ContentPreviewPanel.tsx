@@ -16,7 +16,7 @@ import { prefillCharacterRoll, prefillWeaponDamage } from './CharacterRollDialog
 import { WealthFields } from './playerChrome/feedCards/WealthFeedCard';
 import { BeastformControls } from './BeastformControls';
 import type { TableFeedItem } from '../../../domain/tabletop/feed';
-import { characterService, contentService, gameService } from '../../../services/serviceRegistry';
+import { characterService, contentService, feedService, gameService } from '../../../services/serviceRegistry';
 import { UsageTrackerControl } from '../../characters/UsageTrackerControl';
 import { ActionMenu, Badge, Button, Checkbox, ConfirmDialog, Dialog, IconButton, Notice, ResourcePips, RichChoicePicker, SectionHeader } from '../../components/common';
 import { PlayerContextPanel } from './PlayerContextPanel';
@@ -38,7 +38,7 @@ export function ContentPreviewPanel({ item, role, playerActorId, onClose, onEdit
   onEditHandout?: (handoutId: string) => void;
 }) {
   return (
-    <PlayerContextPanel ariaLabel="Предпросмотр" closeLabel="Закрыть предпросмотр" onClose={onClose}>
+    <PlayerContextPanel ariaLabel="Предпросмотр" className={item.kind === 'handout' ? 'player-handout-context' : ''} closeLabel="Закрыть предпросмотр" onClose={onClose}>
         <article className={`player-activity-event player-activity-event--${item.kind} player-activity-event--${item.tone} player-activity-event--ephemeral`}>
           <FeedCard
             actorId={playerActorId ?? null}
@@ -46,10 +46,9 @@ export function ContentPreviewPanel({ item, role, playerActorId, onClose, onEdit
             waitingForResult={false}
             role={role}
             onRevealToPublic={() => undefined}
-            onHandoutPublish={onClose}
           />
           {role === 'gm' && item.kind === 'handout' && item.handout && (
-            <HandoutPreviewControls handoutId={item.handout.id} onClose={onClose} onEdit={onEditHandout} />
+            <HandoutPreviewControls item={item} handoutId={item.handout.id} onClose={onClose} onEdit={onEditHandout} />
           )}
         </article>
     </PlayerContextPanel>
@@ -263,7 +262,7 @@ function DomainCardPreviewControls({ character, card }: { character: Character; 
   );
 }
 
-function HandoutPreviewControls({ handoutId, onClose, onEdit }: { handoutId: string; onClose: () => void; onEdit?: (handoutId: string) => void }) {
+function HandoutPreviewControls({ item, handoutId, onClose, onEdit }: { item: TableFeedItem; handoutId: string; onClose: () => void; onEdit?: (handoutId: string) => void }) {
   const game = useStream(gameService.game$);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const handout = game.handouts.find((candidate) => candidate.id === handoutId);
@@ -273,20 +272,39 @@ function HandoutPreviewControls({ handoutId, onClose, onEdit }: { handoutId: str
   return (
     <>
       <div className="player-content-preview__actions">
-        <Badge tone={presented ? 'gold' : 'neutral'}>{copy.status}</Badge>
-        <Button size="sm" variant={presented ? 'ghost' : 'primary'} iconBefore={presented ? <EyeOff size={14} /> : <Eye size={14} />} onClick={() => presented ? gameService.hidePresentedHandout() : gameService.presentHandout(handout.id)}>
-          {copy.action}
-        </Button>
-        <ActionMenu
-          ariaLabel={`Действия: ${handout.title || 'Без названия'}`}
-          items={[
-            { id: 'edit', label: 'Редактировать', icon: <Pencil size={14} />, disabled: !onEdit, onSelect: () => { onClose(); onEdit?.(handout.id); } },
-            { id: 'delete', label: 'Удалить', icon: <Trash2 size={14} />, onSelect: () => setDeleteOpen(true) }
-          ]}
-          renderTrigger={(props) => <IconButton {...props} size="sm" variant="ghost" title="Действия" aria-label={`Действия: ${handout.title || 'Без названия'}`}><Ellipsis size={15} /></IconButton>}
-        />
+        <div className="player-handout-context__status">
+          <Badge tone={presented ? 'gold' : 'neutral'}>{copy.status}</Badge>
+          <ActionMenu
+            ariaLabel={`Действия: ${handout.title || 'Без названия'}`}
+            items={[
+              { id: 'edit', label: 'Редактировать', icon: <Pencil size={14} />, disabled: !onEdit, onSelect: () => { onClose(); onEdit?.(handout.id); } },
+              { id: 'delete', label: 'Удалить', icon: <Trash2 size={14} />, onSelect: () => setDeleteOpen(true) }
+            ]}
+            renderTrigger={(props) => <IconButton {...props} size="sm" variant="ghost" title="Действия" aria-label={`Действия: ${handout.title || 'Без названия'}`}><Ellipsis size={15} /></IconButton>}
+          />
+        </div>
+        <div className="player-handout-context__action">
+          <Button size="sm" variant={presented ? 'ghost' : 'primary'} iconBefore={presented ? <EyeOff size={14} /> : <Eye size={14} />} onClick={() => presented ? gameService.hidePresentedHandout() : gameService.presentHandout(handout.id)}>
+            {copy.action}
+          </Button>
+          <p className="form-hint" role="status">{copy.hint}</p>
+        </div>
+        {item.ephemeral && item.handout && (
+          <div className="player-handout-context__action">
+            <Button variant="secondary" size="sm" type="button"
+              aria-label={`Отправить в чат раздатку ${handout.title || item.title}`}
+              iconBefore={<Eye size={13} aria-hidden="true" />}
+              onClick={() => {
+                if (!item.handout) return;
+                feedService.addHandout('Мастер', item.handout, { title: 'Раздатка' });
+                onClose();
+              }}>
+              Отправить в чат
+            </Button>
+            <p className="form-hint">В чат уйдёт отдельная копия. Удаление раздатки её не отзовёт.</p>
+          </div>
+        )}
       </div>
-      <p className="form-hint" role="status">{copy.hint}</p>
       {deleteOpen && <ConfirmDialog title={`Удалить «${handout.title || 'Без названия'}»?`} body={handoutDeletionNotice} onCancel={() => setDeleteOpen(false)} onConfirm={() => { gameService.removeHandout(handout.id); onClose(); }} />}
     </>
   );

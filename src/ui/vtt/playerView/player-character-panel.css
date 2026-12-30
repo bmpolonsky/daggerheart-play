@@ -2285,12 +2285,29 @@
 
 .player-content-preview__actions {
   min-width: 0;
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+  border-top: 1px solid var(--dh-border);
+  padding-top: 10px;
+}
+
+.player-handout-context__status {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.player-handout-context__action {
+  min-width: 0;
+  display: grid;
   gap: 6px;
-  flex-wrap: wrap;
-  margin-top: 10px;
+}
+
+.player-handout-context__action > button {
+  width: 100%;
+  white-space: normal;
 }
 
 .player-context-panel-dialog {

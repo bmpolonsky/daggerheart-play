@@ -184,3 +184,11 @@ body:has(.player-view--gm) .dh-portal-scope {
     padding-inline: 0;
   }
 }
+
+/* Handout previews are reading surfaces, not translucent table controls. */
+body:has([data-vtt-root]) .player-context-panel.player-handout-context {
+  background: var(--dh-glass-strong);
+}
+.player-handout-context .player-context-panel__body {
+  padding: 36px 14px 14px;
+}

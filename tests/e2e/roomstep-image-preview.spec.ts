@@ -111,7 +111,7 @@ test('local image viewer opens original hero/NPC art and only visible handouts f
     // Ordinary file upload, not a hand-built binary state.
     const uploadLibrary=await openGameLibrary(gm);
     await selectWorkspaceOption(uploadLibrary,'Разделы библиотеки','Раздатка');
-    for(const [title,width,height,color] of [[atlasTitle,1200,600,'#638b63'],[hiddenTitle,650,400,'#80534e']] as const){
+    for(const [title,width,height,color] of [[atlasTitle,1200,600,'#638b63'],[hiddenTitle,440,800,'#80534e']] as const){
       await uploadLibrary.getByRole('button',{name:new RegExp(title.replace(/[()]/g,'\\$&'))}).first().click();
       const upload=uploadLibrary.getByRole('region',{name:`Редактор раздатки ${title}`});
       const buffer=await sharp({create:{width,height,channels:3,background:color}}).png().toBuffer();
@@ -134,6 +134,23 @@ test('local image viewer opens original hero/NPC art and only visible handouts f
     await verifyPreview(player,preview(card,'Заклинание 1'),'Заклинание 1',[700,430],'escape');
     await expect(card).toContainText('Длинный тестовый эффект 1.');
     await card.getByRole('button',{name:'Закрыть карту'}).click();
+    // GM draft preview: actions and labels are aligned and the tall artwork
+    // remains contained, rather than pushing the controls off the screen.
+    await gm.getByLabel('Контекст мастера').getByRole('button',{name:'Подготовлено',exact:true}).click();
+    await gm.getByRole('region',{name:'Подготовлено'}).getByRole('button',{name:hiddenTitle,exact:true}).click();
+    const draft=gm.getByLabel('Предпросмотр',{exact:true});
+    await expect(draft.getByText('Черновик',{exact:true})).toBeVisible();
+    const showButton=draft.getByRole('button',{name:'Открыть и показать на столе'});
+    const publishButton=draft.getByRole('button',{name:`Отправить в чат раздатку ${hiddenTitle}`});
+    await expect(showButton).toBeVisible();
+    await expect(publishButton).toBeVisible();
+    const showBox=await showButton.boundingBox();
+    const publishBox=await publishButton.boundingBox();
+    expect(Math.abs(showBox!.x-publishBox!.x)).toBeLessThan(2);
+    expect(Math.abs(showBox!.width-publishBox!.width)).toBeLessThan(2);
+    await draft.locator('img').evaluate((img:HTMLImageElement)=>img.decode());
+    await draft.screenshot({path:info.outputPath('gm-draft-handout-preview.png')});
+    await draft.getByRole('button',{name:'Закрыть предпросмотр'}).click();
     await gm.getByRole('button',{name:filledCharacterName,exact:true}).first().click();
     await verifyPreview(gm,preview(gm.getByLabel('Персонаж игрока'),filledCharacterName),filledCharacterName,[900,500],'escape');
 

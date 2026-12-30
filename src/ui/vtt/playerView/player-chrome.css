@@ -1045,7 +1045,7 @@
 }
 
 .feed-handout-card--preview > .dh-image-preview-trigger > img {
-  max-height: 260px;
+  max-height: min(220px, 28dvh);
   object-fit: contain;
 }
 
@@ -1054,13 +1054,15 @@
   width: 100%;
 }
 
-.feed-handout-card--preview > div {
-  padding-right: 34px;
+.feed-handout-card--preview > .dh-image-preview-trigger {
+  justify-self: center;
+  width: auto;
+  max-width: 100%;
 }
 
-.feed-handout-card__publish {
-  justify-self: end;
-  margin-top: 5px;
+.feed-handout-card--preview > .dh-image-preview-trigger > img {
+  width: auto;
+  max-width: 100%;
 }
 
 .feed-domain-card__body,

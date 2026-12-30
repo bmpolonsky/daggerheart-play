@@ -20,8 +20,7 @@ export function FeedCard({
   waitingForResult,
   role,
   onRevealToPublic,
-  onDomainCardMacro,
-  onHandoutPublish
+  onDomainCardMacro
 }: {
   actorId: string | null;
   item: TableFeedItem;
@@ -29,7 +28,6 @@ export function FeedCard({
   role: TableViewRole;
   onRevealToPublic: (item: TableFeedItem) => void;
   onDomainCardMacro?: (card: PlayerViewDomainCard, macro: PlayerViewDomainCardMacro, item: TableFeedItem) => void;
-  onHandoutPublish?: () => void;
 }) {
   if (item.kind === 'roll') {
     return <RollFeedCard item={item} waitingForResult={waitingForResult} role={role} onRevealToPublic={onRevealToPublic} />;
@@ -55,7 +53,7 @@ export function FeedCard({
     return role === 'gm' ? <CountdownComposerFeedCard item={item} /> : <MessageFeedCard item={item} />;
   }
   if (item.kind === 'handout') {
-    return <HandoutFeedCard item={item} onPublish={onHandoutPublish} />;
+    return <HandoutFeedCard item={item} />;
   }
   if (item.kind === 'beastformEditor') return <BeastformFeedCard item={item} />;
   if (item.kind === 'wealth') {
