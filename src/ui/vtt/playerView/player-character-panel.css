@@ -200,6 +200,12 @@
   gap: 3px;
 }
 
+.player-prepared__actions .dh-count-text {
+  min-inline-size: 18px;
+  padding-inline: 3px;
+  text-align: center;
+}
+
 .player-participant-group__empty {
   min-height: 28px;
   display: flex;

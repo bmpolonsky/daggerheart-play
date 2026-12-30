@@ -30,6 +30,15 @@ test.describe('prepared resources', () => {
     const add = row.getByRole('button', { name: `Добавить ${title} на сцену` });
     await add.click();
     await expect(row).toContainText('1');
+    const countSpacing = await row.getByLabel('Экземпляров: 1').evaluate((element) => {
+      const text = document.createRange();
+      text.selectNodeContents(element);
+      const number = text.getBoundingClientRect();
+      return [number.left - element.previousElementSibling!.getBoundingClientRect().right,
+        element.nextElementSibling!.getBoundingClientRect().left - number.right];
+    });
+    expect(Math.min(...countSpacing)).toBeGreaterThanOrEqual(6);
+    expect(Math.abs(countSpacing[0] - countSpacing[1])).toBeLessThan(1);
     await add.click();
     await expect(row).toContainText('2');
     await row.getByRole('button', { name: `Убрать последнего ${title} со сцены` }).click();
