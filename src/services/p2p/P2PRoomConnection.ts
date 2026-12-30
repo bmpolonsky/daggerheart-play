@@ -1,3 +1,4 @@
+import type { PeerSignal } from '../../domain/p2p/playerConnections';
 import { nextConnectionAttempt } from '../../domain/p2p/connectionDiagnostics';
 import { ConnectionDiagnostics, ConnectionStageError } from './ConnectionDiagnostics';
 import { createId } from '../../core/utils/id';
@@ -71,6 +72,22 @@ export class P2PRoomConnection implements SyncTransport {
 
   peers(): string[] {
     return Array.from(this.peerIds);
+  }
+
+  // Read-only, local measurement for the GM's status list. Don't persist or
+  // publish it in the table snapshot, and don't infer a direct peer RTT.
+  peerActivity(): PeerSignal[] {
+    if (this.role !== 'gm') return [];
+    return this.peers().flatMap(peerId => {
+      const lastSignalAt = this.peerSignals.get(peerId);
+      if (lastSignalAt === undefined || this.peerRoles.get(peerId) !== 'player') return [];
+      return [{
+        peerId, lastSignalAt,
+        displayName: this.authoritativeRoster.get(peerId)?.displayName ?? 'Игрок',
+        heartbeatMs: this.heartbeatMs(),
+        timeoutMs: this.gmTimeoutMs()
+      }];
+    });
   }
 
   gmPeerId(): string | null {

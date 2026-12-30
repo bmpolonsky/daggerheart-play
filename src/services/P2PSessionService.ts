@@ -355,6 +355,11 @@ export class P2PSessionService {
     return this.inviteStore.get().roomId;
   }
 
+  playerPeerActivity() {
+    const session = this.sessionStore.get();
+    return session.role === 'gm' ? this.activeRoomConnection?.peerActivity() ?? [] : [];
+  }
+
   hasConnectedPlayers(): boolean {
     const session = this.sessionStore.get();
     return session.role === 'gm' && session.peers.length > 0;
@@ -597,8 +602,7 @@ export class P2PSessionService {
       this.patchSession({ lastRequestAt: nowIso(), message: message.type === 'raise' ? 'Игрок поднял руку.' : 'Очередь активаций обновлена.' });
     }));
     this.subscriptions.add(this.syncService.subscribePlayerPresence((presence, _event, context) => {
-      this.playerPresenceService.upsert(presence);
-      this.upsertParticipantFromPlayerPresence(presence, remotePeerContext(context));
+      if (this.upsertParticipantFromPlayerPresence(presence, remotePeerContext(context))) this.playerPresenceService.upsert(presence);
     }));
     this.subscriptions.add(this.syncService.subscribePlayerCharacterResources((message, _event, context) => {
       if (!this.applyPlayerCharacterResources(message, remotePeerContext(context))) {
@@ -942,6 +946,7 @@ export class P2PSessionService {
     this.playerActorContext = {};
     this.localParticipantId = null;
     this.subscriptions.clear();
+    this.playerPresenceService.clear();
     await this.syncService.disconnect();
     if (options.forgetSession !== false) {
       forgetActiveSession();
@@ -2388,6 +2393,7 @@ export class P2PSessionService {
     }
     if (event.type === 'peer-joined') {
       const session = this.session$.get();
+      if (session.role === 'gm') this.playerPresenceService.markConnectedByPeer(event.peerId);
       const isGmRestored = session.role === 'player' && event.role === 'gm';
       this.patchSession({
         peers: event.peers,
@@ -2406,7 +2412,11 @@ export class P2PSessionService {
         .filter((presence) => presence.peerId === event.peerId)
         .map((presence) => presence.requesterId);
       this.playerPresenceService.markDisconnectedByPeer(event.peerId);
-      disconnectedRequesterIds.forEach((requesterId) => this.playerActivationQueueService.removeRequester(requesterId));
+      const stillConnected = new Set(Object.values(this.playerPresenceService.presence$.get())
+        .filter(presence => presence.connected).map(presence => presence.requesterId));
+      disconnectedRequesterIds.forEach(requesterId => {
+        if (!stillConnected.has(requesterId)) this.playerActivationQueueService.removeRequester(requesterId);
+      });
       this.sceneTableService.markParticipantDisconnectedByPeer(event.peerId);
       const playerLostGm = event.role === 'gm' && !this.activeRoomConnection?.gmPeerId();
       if (event.role === 'gm' && this.sessionStore.get().role === 'player') this.resetSessionCapabilities();
@@ -2579,7 +2589,7 @@ export class P2PSessionService {
 
   private createParticipant(role: TableParticipant['role'], participantName?: string, options: { id?: string; actorIds?: string[] } = {}): TableParticipant {
     return {
-      id: options.id?.trim() || (role === 'gm' ? 'local-gm' : `${role}-${Date.now()}`),
+      id: options.id?.trim() || (role === 'gm' ? 'local-gm' : createId('player')),
       name: participantName?.trim() || (role === 'gm' ? 'Мастер' : 'Игрок'),
       role,
       actorIds: options.actorIds ?? [],
@@ -2626,20 +2636,20 @@ export class P2PSessionService {
       && peers.includes(peerContext!.logicalPeerId!);
   }
 
-  private upsertParticipantFromPlayerPresence(presence: PlayerPresence, peerContext?: RemotePeerContext): void {
+  private upsertParticipantFromPlayerPresence(presence: PlayerPresence, peerContext?: RemotePeerContext): boolean {
     const participant = this.findExistingParticipantForPresence({
       participantId: presence.requesterId,
       actorId: presence.actorId,
       peerId: presence.peerId
     });
     if (!participant) {
-      return;
+      return false;
     }
     const assignedSeat = participant.role === 'player' && participant.id === presence.requesterId
-      && participant.actorIds.includes(presence.actorId);
+      && (presence.actorId ? participant.actorIds.includes(presence.actorId) : participant.actorIds.length === 0);
     const verifiedPresence = this.isCurrentRoomPlayerSource(peerContext) && peerContext!.logicalPeerId === presence.peerId;
     const trustedLocal = this.isTrustedLocalAuthorityCall(peerContext);
-    if (!trustedLocal && (!verifiedPresence || !assignedSeat)) return;
+    if (!trustedLocal && (!verifiedPresence || !assignedSeat)) return false;
     // Anyone in this trusted room may choose this seat. The last presence
     // updates routing/display metadata only; it must not lock out other devices.
     this.sceneTableService.upsertParticipantPresence({
@@ -2650,6 +2660,7 @@ export class P2PSessionService {
       peerId: presence.peerId,
       connected: presence.connected
     });
+    return true;
   }
 
   private findExistingParticipantForPresence(input: { participantId?: string; actorId?: string; peerId?: string }): TableParticipant | null {

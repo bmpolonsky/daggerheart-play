@@ -94,24 +94,26 @@ export function PlayerSessionRuntime({
     });
   }, [displayedCharacter?.id, role, selectedPlayerName, selectedPlayerSeatId]);
 
+  const canPublishPresence = p2pSession.connected && p2pSession.status === 'connected';
   useEffect(() => {
-    if (role !== 'player' || !p2pSession.connected || !displayedCharacter?.id) {
+    if (role !== 'player' || !canPublishPresence || !selectedPlayerSeatId) {
       return;
     }
     const publish = () => {
       void p2pSessionService.publishPresence({
-        requesterId: selectedPlayerSeatId ?? p2pSession.peerId ?? displayedCharacter.id,
-        actorId: displayedCharacter.id,
-        actorName: displayedCharacter.name,
+        requesterId: selectedPlayerSeatId,
+        actorId: displayedCharacter?.id ?? '',
+        actorName: displayedCharacter?.name ?? '',
         playerName: selectedPlayerName ?? '',
         connected: true,
       });
     };
     publish();
-    if (p2pSession.transportMode !== 'p2p') return;
-    const intervalId = window.setInterval(publish, 3000);
+    // Retry this small seat claim periodically in a Roomstep session as well,
+    // so a missed first claim or a GM reload doesn't leave a device unnamed.
+    const intervalId = window.setInterval(publish, p2pSession.transportMode === 'p2p' ? 3000 : 15000);
     return () => window.clearInterval(intervalId);
-  }, [displayedCharacter?.id, displayedCharacter?.name, p2pSession.connected, p2pSession.peerId, role, selectedPlayerName, selectedPlayerSeatId]);
+  }, [displayedCharacter?.id, displayedCharacter?.name, canPublishPresence, p2pSession.peerId, p2pSession.transportMode, role, selectedPlayerName, selectedPlayerSeatId]);
 
   return null;
 }

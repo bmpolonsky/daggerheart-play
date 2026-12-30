@@ -1,4 +1,4 @@
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { SceneTableService } from "../../src/services/SceneTableService";
 import { SyncService } from "../../src/services/SyncService";
@@ -68,4 +68,16 @@ test('transport roster does not restore a deleted connected player seat', () => 
   });
 
   assert.equal(Object.values(sceneTable.sceneTable$.get().participants).some((participant) => participant.role === 'player'), false);
+});
+
+
+test('simultaneous anonymous joins in the same millisecond have different transport participant ids', () => {
+  const session = createTestP2PSession(new ScriptedP2PNetwork({dropSnapshots:0, dropSnapshotRequests:0}));
+  const internals = session as unknown as { createParticipant(role:'player', name?:string, options?:{id?:string}): {id:string} };
+  const now = vi.spyOn(Date, 'now').mockReturnValue(1798612800000);
+  try {
+    const ids = Array.from({length:100},()=>internals.createParticipant('player').id);
+    assert.equal(new Set(ids).size, ids.length);
+    assert.equal(internals.createParticipant('player','Имя',{id:'stable-seat'}).id,'stable-seat');
+  } finally { now.mockRestore(); }
 });

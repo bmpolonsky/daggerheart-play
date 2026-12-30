@@ -31,6 +31,7 @@ import { SelectControl, SelectField, TextControl, TextField } from '../../compon
 import { IconButton } from '../../components/common/IconButton';
 import { SegmentedControl } from '../../components/common/SegmentedControl';
 import type { TableViewRole } from './types';
+import { NamedPlayerConnections } from './NamedPlayerConnections';
 import { OfflineSettings } from './sharedTools/OfflineSettings';
 
 export function SharedToolsGameSettingsPanel({ game }: { game: GameState }) {
@@ -227,15 +228,18 @@ export function SharedToolsConnectionSettingsPanel({
           <span>Статус</span>
           <strong>{displayedP2PStatus}</strong>
         </div>
-        <div>
-          <span>{role === 'gm' ? 'Игроки онлайн' : 'Подключения'}</span>
-          <strong>{p2pPeers.length}</strong>
-        </div>
+        {role === 'player' && (
+          <div>
+            <span>Подключения</span>
+            <strong>{p2pPeers.length}</strong>
+          </div>
+        )}
         <div>
           <span>Обновлено</span>
           <strong>{p2pLastSnapshotAt ? new Date(p2pLastSnapshotAt).toLocaleTimeString() : 'нет'}</strong>
         </div>
       </div>
+      {role === 'gm' && (p2pConnected || p2pStatus !== 'disconnected') && <NamedPlayerConnections />}
       <div className="player-tools-actions">
         {role === 'player' && !p2pConnected && (
           <Button variant="primary" type="button" onClick={() => void p2pSessionService.startPlayerRoom({ roomId: playerRoomId })}>

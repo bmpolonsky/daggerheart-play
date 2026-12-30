@@ -20,17 +20,27 @@ export class PlayerPresenceService {
     if (!isPlayerPresence(presence)) return;
     this.presenceStore.update((state) => ({
       ...state,
-      [presence.actorId]: presence
+      [presence.peerId]: presence
     }));
   }
 
+  clear(): void { this.presenceStore.set({}); }
+
+  markConnectedByPeer(peerId: string): void {
+    this.setConnection(peerId, true);
+  }
+
   markDisconnectedByPeer(peerId: string): void {
+    this.setConnection(peerId, false);
+  }
+
+  private setConnection(peerId: string, connected: boolean): void {
     this.presenceStore.update((state) => {
       let changed = false;
-      const next = Object.fromEntries(Object.entries(state).map(([actorId, presence]) => {
-        if (presence.peerId !== peerId) return [actorId, presence];
+      const next = Object.fromEntries(Object.entries(state).map(([id, presence]) => {
+        if (presence.peerId !== peerId || presence.connected === connected) return [id, presence];
         changed = true;
-        return [actorId, { ...presence, connected: false, updatedAt: nowIso() }];
+        return [id, { ...presence, connected, updatedAt: nowIso() }];
       }));
       return changed ? next : state;
     });

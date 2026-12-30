@@ -106,22 +106,18 @@ export function buildConnectedPlayerRows(
 ): ConnectedPlayerRow[] {
   const queuePosition = new Map(queue.map((request, index) => [request.id, index]));
   const rank = (row: ConnectedPlayerRow) => queuePosition.get(row.activationRequest?.id ?? '') ?? queue.length;
-  return Object.values(presence)
-    .filter((player) => player.connected)
-    .map((player) => {
-      return {
-        id: player.requesterId || player.peerId,
-        actorId: player.actorId,
-        playerName: player.playerName || player.actorName || 'Игрок',
-        characterName: characters.entities[player.actorId]?.name ?? player.actorName,
-        peerId: player.peerId,
-        activationRequest: queue.find((request) => (
-          request.requesterId === player.requesterId ||
-          request.requesterId === player.peerId ||
-          request.actorId === player.actorId
-        ))
-      };
-    })
+  const bySeat = new Map<string, PlayerPresence>();
+  for (const player of Object.values(presence)) {
+    if (player.connected) bySeat.set(player.requesterId || player.peerId, player);
+  }
+  return [...bySeat.values()].map(player => ({
+      id: player.requesterId || player.peerId,
+      actorId: player.actorId,
+      playerName: player.playerName || player.actorName || 'Игрок',
+      characterName: characters.entities[player.actorId]?.name ?? player.actorName,
+      peerId: player.peerId,
+      activationRequest: queue.find(request => request.requesterId === player.requesterId || request.requesterId === player.peerId)
+    }))
     .sort((left, right) => rank(left) - rank(right) || left.playerName.localeCompare(right.playerName, 'ru'));
 }
 
