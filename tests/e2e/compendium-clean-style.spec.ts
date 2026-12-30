@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test';
 import { openGmGame } from './game-route-helpers';
 import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 
+test.use({ deviceScaleFactor: 2, launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
+
 test('compendium metadata, selection and both scrollports use the neutral UI treatment', async ({ page }, info) => {
   await page.setViewportSize({width:1440,height:900});
   await page.addInitScript(() => { HTMLMediaElement.prototype.play = async () => {}; });
