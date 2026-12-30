@@ -111,7 +111,7 @@ export function useCharacterCards({ catalog, gameId, character, adversary, role,
   // Focus after the inspected reader commits, not during the key event that
   // requests it. WebKit can otherwise focus a retired card on rapid changes.
   useLayoutEffect(() => {
-    if (readerVisible && inspecting && inspectionOrigin.current === document.activeElement) {
+    if (readerVisible && inspecting && inspectionOrigin.current) {
       document.querySelector<HTMLElement>('article[data-hand] [tabindex="0"]')?.focus({ preventScroll: true });
     }
   }, [edit, inspecting?.key, readerVisible]);
@@ -216,7 +216,8 @@ export function useCharacterCards({ catalog, gameId, character, adversary, role,
       {sceneVisible && (open || pinned) && <CardTray visible={open} key={scope} deck={deck} simple={!!adversary} limit={character?.handLimit ?? 0} space={space}
         toggleShortcut={toggleShortcut} preferredWidth={preferences?.cardTrayWidth} saveWidth={saveWidth}
         editing={!!edit} setEdit={setEdit} active={displayed} peek={peek} pin={pin} clear={dismissPreview}
-        rememberInspectionOrigin={(button) => { inspectionOrigin.current = button; }} />}
+        rememberInspectionOrigin={(button) => { inspectionOrigin.current = button; }}
+        hasKeyboardInspection={() => Boolean(inspectionOrigin.current)} />}
       {readerVisible && displayed && <CardReader key={scope + displayed.key} hero={character} adversary={adversary}
         entry={displayed} pinned={!edit && pinned} pin={() => { if (!pinned) pin(displayed); }} role={role}
         toggleVisibility={edit ? () => toggleShortcut(displayed) : undefined}
@@ -259,10 +260,11 @@ function CardList({ deck, pin, hero, expanded }: {
   );
 }
 
-function CardTray({ simple = false, visible, editing, setEdit, toggleShortcut, preferredWidth, saveWidth, deck, limit, space, active, peek, pin, clear, rememberInspectionOrigin }: {
+function CardTray({ simple = false, visible, editing, setEdit, toggleShortcut, preferredWidth, saveWidth, deck, limit, space, active, peek, pin, clear, rememberInspectionOrigin, hasKeyboardInspection }: {
   simple?: boolean;
   editing: boolean; setEdit: (edit: TrayEdit) => void;
   rememberInspectionOrigin: (button: HTMLButtonElement | null) => void;
+  hasKeyboardInspection: () => boolean;
   toggleShortcut: (entry: HandEntry) => void;
   preferredWidth?: number; saveWidth: (width?: number) => void;
   visible: boolean;
@@ -366,14 +368,14 @@ function CardTray({ simple = false, visible, editing, setEdit, toggleShortcut, p
               selected={active?.key === entry.key} aria-pressed={editing && entry.visibilityKey ? !entry.hiddenFromTray : undefined}
               title={editing && entry.visibilityKey ? `${entry.hiddenFromTray ? 'Показать в колоде' : 'Скрыть из колоды'} — ${entry.source.name}` : undefined}
               onPointerEnter={(event) => {
-                if (event.pointerType !== 'mouse' || fromDialog(event.relatedTarget)) return;
+                if (event.pointerType !== 'mouse' || fromDialog(event.relatedTarget) || hasKeyboardInspection()) return;
                 // WebKit can replay an enter with no related target after a dialog
                 // closes. Keep keyboard focus in charge until the mouse moves.
                 if (!event.relatedTarget && strip.current?.contains(document.activeElement)) return;
                 preview(entry);
               }}
               onPointerMove={(event) => {
-                if (event.pointerType === 'mouse' && active?.key !== entry.key && strip.current?.contains(document.activeElement)) preview(entry);
+                if (!hasKeyboardInspection() && event.pointerType === 'mouse' && active?.key !== entry.key && strip.current?.contains(document.activeElement)) preview(entry);
               }}
               onFocus={(event) => { if (!fromDialog(event.relatedTarget)) preview(entry); }}
               onPointerDown={(event) => {
