@@ -1,4 +1,4 @@
-.workspace { --dh-list-detail-list-min:0px; --dh-list-detail-detail-min:340px; --dh-list-detail-detail-max:380px; }
+.workspace { --dh-list-detail-list-min:0px; --dh-list-detail-detail-min:380px; --dh-list-detail-detail-max:380px; }
 .gallery {
   height:100%;
   display:grid;
@@ -13,6 +13,14 @@
   overscroll-behavior:contain;
 }
 .workspace:has(.reader) .gallery { grid-template-columns:repeat(auto-fill,min(100%,clamp(200px,17.5vw,288px))); }
+@media(min-width:921px) {
+  :global(.cinematic-builder-workspace.dh-has-choice-detail) .classGallery,
+  .workspace:has(.reader) .gallery {
+    grid-template-columns:repeat(auto-fill,minmax(min(100%,248px),1fr));
+  }
+  :global(.cinematic-builder-workspace.dh-has-choice-detail) .classGallery > .item,
+  .workspace:has(.reader) .gallery > .item { max-width:288px; }
+}
 .item {
   width:100%;
   min-width:0;

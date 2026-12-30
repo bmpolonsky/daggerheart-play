@@ -173,3 +173,23 @@ test('class summary stays readable while the reader shows full Markdown abilitie
   expect(headings.indexOf('Касание Природы')).toBeLessThan(headings.indexOf('Варианты Звериной Формы'));
   await page.screenshot({path:info.outputPath('class-reader.png'),animations:'disabled'});
 });
+
+test('class gallery reflows before narrowing the desktop rule reader', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await page.goto('/');
+  for (const name of ['Игрок', 'Играть без комнаты', 'Создать персонажа']) await button(page.locator('body'), name).last().click();
+  const builder = page.getByRole('dialog', { name: 'Новый герой', exact: true });
+  const gallery = builder.locator('[data-gallery=class]');
+  await button(gallery, 'Бард').click();
+  const reader = builder.getByRole('region', { name: 'Бард', exact: true });
+  for (const [width, readerWidth, columns] of [[1920,380,3],[1680,380,3],[1600,380,3],[1440,380,2],[1280,380,2],[1120,340,1],[1000,340,2]]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(async () => Math.round((await reader.boundingBox())!.width)).toBe(readerWidth);
+    await expect.poll(() => gallery.evaluate(el => {
+      const items = Array.from(el.querySelectorAll(':scope > article'), item => item.getBoundingClientRect());
+      return items.filter(item => Math.abs(item.top - items[0].top) < 2).length;
+    })).toBe(columns);
+    expect(await gallery.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    expect((await gallery.locator('article').first().boundingBox())!.width).toBeLessThanOrEqual(288);
+  }
+});

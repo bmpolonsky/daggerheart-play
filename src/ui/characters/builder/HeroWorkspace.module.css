@@ -287,7 +287,20 @@
   .experiences { grid-template-columns:minmax(0,1fr); }
 }
 
+/* The rule reader keeps a predictable width until the stacked tablet layout.
+   The step rail yields width earlier so the cards can reflow without tiny prose. */
+@media(min-width:921px) {
+  .full.shell :global(.cinematic-builder-workspace.dh-has-choice-detail) {
+    grid-template-columns:minmax(0,1fr) 380px;
+  }
+}
+@media(min-width:921px) and (max-width:1120px) {
+  .full.shell :global(.cinematic-builder-workspace.dh-has-choice-detail) {
+    grid-template-columns:minmax(0,1fr) 340px;
+  }
+}
 @media(min-width:1001px) {
+  .full.shell { --dh-workspace-rail:clamp(224px,16vw,306px); }
   .full .nav header { min-height:40px; }
   .full .nav footer { min-height:68px; }
   /* Keep the work area centered at its usual width, but carry the
