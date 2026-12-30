@@ -158,7 +158,7 @@ export function abilityHand(owner: Hero, showCoins = false, visibility: Readonly
 export function adversaryHand(owner: PlayerViewAdversarySummary): ReturnType<typeof abilityHand> {
   const attack = owner.standardAttack;
   const modifier = owner.attackModifier >= 0 ? '+' + owner.attackModifier : String(owner.attackModifier);
-  const damageType = DAMAGE_TYPE_LABELS[normalizeDamageType(attack.damageType)].toLocaleLowerCase('ru');
+  const damageType = DAMAGE_TYPE_LABELS[normalizeDamageType(attack.damageType)];
   return { hand: [], gear: [], vault: [], features: [
     {
       key: 'attack', zone: 'features', label: 'Атака', adversaryAttack: { modifier, range: attack.range, damage: attack.damage, damageType },

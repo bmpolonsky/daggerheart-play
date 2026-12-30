@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { Maximize2, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import type { ImgHTMLAttributes } from 'react';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
@@ -58,36 +58,8 @@ export function ImagePreview({ src, title, className = '', imageClassName = '', 
         <img {...imageProps} className={`dh-image-preview-thumb ${styles.thumbnail} ${imageClassName}`.trim()} src={url || undefined}
           alt="" loading={imageProps?.loading ?? 'lazy'} decoding="async" draggable={false}
           onError={event => { setFailedUrl(url); imageProps?.onError?.(event); }} />
-        {available && <span className={styles.zoom} aria-hidden="true"><Maximize2 size={14} /></span>}
       </Button>
       {open && available && <ImagePreviewDialog url={url} title={title} onClose={() => setOpen(false)} />}
-    </>
-  );
-}
-
-/** An independent affordance for an editable photo whose click still opens upload. */
-export interface ImagePreviewButtonProps {
-  src: string;
-  title: string;
-  className?: string;
-}
-
-export function ImagePreviewButton({ src, title, className }: ImagePreviewButtonProps) {
-  const url = useAssetUrl(src);
-  const [open, setOpen] = useState(false);
-  if (!url) return null;
-  const label = `Увеличить изображение «${title}»`;
-  return (
-    <>
-      <IconButton className={className} variant="secondary" size="sm" type="button"
-        aria-label={label} title={label} aria-haspopup="dialog" onClick={event => {
-          event.stopPropagation();
-          event.currentTarget.focus();
-          setOpen(true);
-        }}>
-        <Maximize2 size={15} aria-hidden="true" />
-      </IconButton>
-      {open && <ImagePreviewDialog url={url} title={title} onClose={() => setOpen(false)} />}
     </>
   );
 }

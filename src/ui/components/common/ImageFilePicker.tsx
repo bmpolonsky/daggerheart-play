@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { toastService } from '../../../services/ToastService';
-import { ImagePreviewButton } from './ImagePreview';
+import { ImagePreview } from './ImagePreview';
 import { AssetImage } from './AssetImage';
 import { ImagePlus, Music, X } from 'lucide-react';
 import type { CSSProperties, ChangeEvent } from 'react';
@@ -56,6 +56,7 @@ export function FilePicker({
   const [pending, setPending] = useState(false);
   const resolvedPreviewUrl = previewUrl?.trim() ?? '';
   const resolvedValueLabel = valueLabel?.trim() ?? '';
+  const canInspect = Boolean(previewTitle && resolvedPreviewUrl && icon === 'image' && !previewContent);
   const hasFile = Boolean(previewContent || resolvedPreviewUrl || resolvedValueLabel);
   const style = { '--image-file-picker-aspect': aspectRatio } as CSSProperties;
 
@@ -81,8 +82,10 @@ export function FilePicker({
     <div className={rootClassName} style={style}>
       <span className={`image-file-picker__label ${styles.label} ${hideLabel ? styles.visuallyHidden : ''}`}>{label}</span>
       <div className={`image-file-picker__frame ${styles.frame}`}>
-        <label className={`image-file-picker__upload-target ${styles.uploadTarget}`}>
-          {previewContent ?? (resolvedPreviewUrl ? (
+        {canInspect && <ImagePreview className={styles.inspectImage} src={resolvedPreviewUrl} title={previewTitle!} imageProps={{ style: previewStyle }} />}
+        <label className={`image-file-picker__upload-target ${styles.uploadTarget} ${canInspect ? styles.replace : ''}`}
+          title={canInspect ? `Заменить ${label.toLowerCase()}` : undefined}>
+          {canInspect ? <ImagePlus size={16} aria-hidden="true" /> : previewContent ?? (resolvedPreviewUrl ? (
             <AssetImage src={resolvedPreviewUrl} alt="" style={previewStyle} />
           ) : (
             <span className={hasFile ? `image-file-picker__file ${styles.file}` : `image-file-picker__empty ${styles.empty}`}>
@@ -95,7 +98,6 @@ export function FilePicker({
         {size === 'compact' && onAssetSelect && (
           <WorldAssetPicker compact disabled={pending} kind={icon === 'music' ? 'audio' : 'image'} selectedId={selectedAssetId} onSelect={onAssetSelect} />
         )}
-        {previewTitle && resolvedPreviewUrl && icon === 'image' && <ImagePreviewButton className={styles.inspect} src={resolvedPreviewUrl} title={previewTitle} />}
         {hasFile && onClear && (
           <IconButton disabled={pending} className={`image-file-picker__clear ${styles.clear}`} variant="danger" size="sm" type="button" onClick={onClear} aria-label={`Убрать ${label.toLowerCase()}`}>
             <X size={14} aria-hidden="true" />

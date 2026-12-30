@@ -21,6 +21,7 @@ async function syntheticImage(width:number,height:number,color:string) {
 
 async function verifyPreview(page:Page,trigger:Locator,title:string,original:[number,number],close:'escape'|'button'|'backdrop' = 'button') {
   await expect(trigger).toBeEnabled({timeout:20000});
+  await expect(trigger.locator("svg")).toHaveCount(0);
   // Capture the actual trigger geometry, not the surrounding sidebar.
   const originalThumb = await trigger.boundingBox();
   await trigger.click();
@@ -170,6 +171,11 @@ test('local image viewer opens original hero/NPC art and only visible handouts f
     const editor=library.getByRole('region',{name:`Редактор раздатки ${atlasTitle}`});
     await expect(editor.getByRole('checkbox')).not.toBeChecked();
     await verifyPreview(gm,preview(editor,atlasTitle),atlasTitle,[1200,600]);
+    const chooser = gm.waitForEvent('filechooser');
+    await editor.getByLabel('Изображение', {exact:true}).click();
+    const picked = await chooser;
+    await picked.setFiles({name:'same.png',mimeType:'image/png',buffer:await sharp({create:{width:1200,height:600,channels:3,background:'#638b63'}}).png().toBuffer()});
+    await expect(editor.locator('img')).toHaveJSProperty('naturalWidth',1200);
     await expect(editor.getByRole('checkbox')).not.toBeChecked();
     await editor.getByRole('button',{name:'Вид игрока'}).click();
     await verifyPreview(gm,preview(editor.getByRole('article',{name:atlasTitle}),atlasTitle),atlasTitle,[1200,600],'escape');

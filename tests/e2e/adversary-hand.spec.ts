@@ -41,7 +41,7 @@ test('GM uses selected enemy attacks and abilities in the same card tray', async
   await tray.getByRole('button', { name: 'Когти', exact: true }).click();
   await expect(reader.locator('dl')).toContainText('Атака+1');
   await expect(reader.locator('dl')).toContainText('ДистанцияВплотную');
-  await expect(reader.locator('dl')).toContainText('Урон1d8+2 физический');
+  await expect(reader.locator('dl')).toContainText('Физический урон1d8+2');
   await expect(reader.getByLabel('Действия карты')).toHaveCSS('justify-content', 'flex-start');
   await page.screenshot({ path: info.outputPath('attack-card.png') });
   await reader.getByRole('button', { name: 'Атака', exact: true }).click();

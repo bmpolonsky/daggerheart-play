@@ -27,26 +27,6 @@
   max-width: 100%;
 }
 
-.zoom {
-  position: absolute;
-  right: 4px;
-  bottom: 4px;
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: var(--dh-radius-sm);
-  color: var(--dh-text-heading);
-  background: var(--dh-glass);
-  pointer-events: none;
-  opacity: .8;
-}
-
-.trigger:hover .zoom,
-.trigger:focus-visible .zoom {
-  opacity: 1;
-}
-
 .dialog:global(.dh-dialog) {
   place-self: center;
   width: fit-content;

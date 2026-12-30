@@ -235,7 +235,7 @@ export function CardFront({ entry, mini = false, children }: { entry: HandEntry;
             <dl className={styles.stats}>
               <div><dt>Атака</dt><dd>{entry.adversaryAttack.modifier}</dd></div>
               <div><dt>Дистанция</dt><dd>{entry.adversaryAttack.range}</dd></div>
-              <div><dt>Урон</dt><dd>{entry.adversaryAttack.damage} {entry.adversaryAttack.damageType}</dd></div>
+              <div><dt>{entry.adversaryAttack.damageType} урон</dt><dd>{entry.adversaryAttack.damage}</dd></div>
             </dl>
           ) : entry.detail && entry.detail !== label && <div className={styles.detail}>{entry.detail}</div>}
           {children}
