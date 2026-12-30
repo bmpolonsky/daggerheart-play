@@ -1,9 +1,9 @@
 import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { CardPreview as PrintPreview } from '@cards/components/workspace/CardPreview';
 import { mapTemplateItem, type TemplateCategoryId } from '@cards/lib/api';
 import { buildCardFieldsFromTemplate } from '@cards/lib/cardBuilder';
-import { CARD_TYPE_CONFIG } from '@cards/lib/cardTypes';
+import { CARD_TYPE_CONFIG, createEmptyCardFields } from '@cards/lib/cardTypes';
 import { renderMarkdown } from '@cards/lib/markdown';
 import { applyDomainAssets } from '@cards/lib/templateAssets';
 import { domainService } from '@cards/services/domainService';
@@ -16,6 +16,8 @@ import type { GenericLibraryItem, RawAdversaryFeature } from '../../../domain/co
 import { printSourceFor } from '../../../domain/content/mappers';
 import { useAssetUrl } from '../../components/common/useAssetUrl';
 import styles from './ChoiceGallery.module.css';
+import { domainLabel } from './formatting';
+import { cleanMarkdownText } from '../../../core/utils/markdownText';
 
 // The tool uses Preact JSX directly, while the wizard is typed against React compat.
 const CardPreview = PrintPreview as unknown as ComponentType<Parameters<typeof PrintPreview>[0]>;
@@ -44,7 +46,6 @@ function templateFor(category: TemplateCategoryId, item: GenericLibraryItem) {
 // Render the original editor canvas at its native size and scale the whole result.
 // Container queries inside the print template must never see the thumbnail width.
 export default function EditorCard({ category, item }: { category: TemplateCategoryId; item: GenericLibraryItem }) {
-  const frame = useRef<HTMLDivElement>(null);
   const domains = useStream(domainService.domains$);
   useLayoutEffect(() => {
     if (category === 'subclass' || category === 'domain-card') domainService.ensureLoaded();
@@ -54,6 +55,55 @@ export default function EditorCard({ category, item }: { category: TemplateCateg
   const fields = useMemo(() => applyDomainAssets(buildCardFieldsFromTemplate(template).cardFields, category),
     [template, category, domains]);
   const config = CARD_TYPE_CONFIG[category];
+  return <EditorFrame>
+    <CardPreview cardFields={fields} typeConfig={config} cardLabel={fields.label || config.cardLabel}
+      cardImage={image || template.image} customImage={null} selectedCard={template}
+      preludeHtml={printText(fields.prelude)} descriptionHtml={printText(fields.description)}
+      spellcastHtml={printText(fields.spellcast).replace(/^<p>/, '').replace(/<\/p>$/, '')} />
+  </EditorFrame>;
+}
+
+export interface ClassGalleryItem {
+  id: string;
+  name: string;
+  className: string;
+  domains: string[];
+  imageUrl: string | null;
+  body: string;
+  evasion?: number;
+  hp?: number;
+}
+
+// A class is a UI summary, not a new printable resource. Keep the subclass
+// illustration/frame and domain flag, but label it honestly and show only facts.
+export function EditorClassCard({ item }: { item: ClassGalleryItem }) {
+  const domains = useStream(domainService.domains$);
+  useLayoutEffect(() => { domainService.ensureLoaded(); }, []);
+  const image = useAssetUrl(item.imageUrl || '/image/wip.webp');
+  const fields = useMemo(() => {
+    const summary = cleanMarkdownText(item.body, { stripEmphasis: true }).split(/\n\s*\n/)[0].trim();
+    const stats = [
+      item.evasion != null ? `**Уклонение: ${item.evasion}**` : '',
+      item.hp != null ? `**Раны: ${item.hp}**` : ''
+    ].filter(Boolean).join('　');
+    return applyDomainAssets({
+      ...createEmptyCardFields(), slug: item.id, customClasses: 'class-choice-print',
+      title: item.name, label: 'Класс', domainPrimary: item.domains[0]?.toLowerCase() || '',
+      domainSecondary: item.domains[1]?.toLowerCase() || '',
+      spellcast: item.domains.map(domainLabel).join(' + '),
+      description: [stats, summary].filter(Boolean).join('\n\n')
+    }, 'subclass');
+  }, [item, domains]);
+  return <EditorFrame>
+    <CardPreview cardFields={fields} typeConfig={CARD_TYPE_CONFIG.subclass} cardLabel="Класс"
+      cardImage={image || null} customImage={null} selectedCard={null}
+      preludeHtml="" descriptionHtml={printText(fields.description)}
+      spellcastHtml={printText(fields.spellcast).replace(/^<p>/, '').replace(/<\/p>$/, '')} />
+  </EditorFrame>;
+}
+
+function EditorFrame({ children }: { children: ReactNode }) {
+  const frame = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const root = frame.current!;
     const scale = () => root.style.setProperty('--preview-scale', String(root.getBoundingClientRect().width / root.firstElementChild!.clientWidth));
@@ -62,15 +112,9 @@ export default function EditorCard({ category, item }: { category: TemplateCateg
     scale();
     return () => observer.disconnect();
   }, []);
-
   return <div ref={frame} className={styles.frame}>
     <div className={styles.canvas + ' tool-viewport--cards'}>
-      <div className="russian">
-        <CardPreview cardFields={fields} typeConfig={config} cardLabel={fields.label || config.cardLabel}
-          cardImage={image || template.image} customImage={null} selectedCard={template}
-          preludeHtml={printText(fields.prelude)} descriptionHtml={printText(fields.description)}
-          spellcastHtml={printText(fields.spellcast).replace(/^<p>/, '').replace(/<\/p>$/, '')} />
-      </div>
+      <div className="russian">{children}</div>
     </div>
   </div>;
 }

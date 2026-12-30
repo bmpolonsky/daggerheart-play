@@ -23,7 +23,7 @@ import { AssetImage } from '../components/common/AssetImage';
 import { ChoiceCard } from '../components/common/ChoiceCard';
 import { Dialog } from '../components/common/Dialog';
 import { SelectField, TextAreaField, TextField } from '../components/common/Field';
-import { ChoiceGallery, GallerySwitch } from './builder/ChoiceGallery';
+import { ChoiceGallery, ClassChoiceGallery, GallerySwitch } from './builder/ChoiceGallery';
 import { ChoiceDetails } from './builder/ChoiceDetails';
 import { Notice } from '../components/common/Notice';
 import { ImageFilePicker } from '../components/common/ImageFilePicker';
@@ -265,10 +265,10 @@ export function CharacterBuilderModal({
             {step === 'class' && (
               <section className={`cinematic-builder-step ${styles.classes}`} role="group" aria-label="Шаг: Класс">
                 <header className="cinematic-builder-step-head">
-                  <h3 className="cinematic-builder-title">Выберите класс</h3>
+                  <div className={styles.galleryHeading}><h3 className="cinematic-builder-title">Выберите класс</h3><GallerySwitch view={view} /></div>
                   <SearchField aria-label="Поиск класса" placeholder="Класс или домен" value={query} onInput={e => setQuery(e.currentTarget.value)} />
                 </header>
-                <div className="dh-choice-grid cinematic-builder-choice-area dh-scroll">
+                {cards ? <ClassChoiceGallery items={classOptions} selected={selectedClassOption?.id} choose={selectClass} read={read} /> : <div className="dh-choice-grid cinematic-builder-choice-area dh-scroll">
                   {!classOptions.length && <Notice>Класс не найден. Попробуйте другое название или домен.</Notice>}
                   {classOptions.map((item) => (
                     <div className={styles.option} key={item.id}>
@@ -288,7 +288,7 @@ export function CharacterBuilderModal({
                       <ChoiceDetails label={`о классе «${item.name}»`} onOpen={trigger => read(item.id, trigger)} />
                     </div>
                   ))}
-                </div>
+                </div>}
               </section>
             )}
 
