@@ -75,6 +75,7 @@ Do not introduce new global color systems for screens. If a tool needs local ali
 - Use `ListDetailLayout` for responsive list/detail workspaces.
 - Use `ResourcePips` for hope, hp, stress, armor, and similar pip tracks.
 - `ImageFilePicker` accepts `previewContent` when a domain-specific preview must show more than the raw image while preserving the shared upload and clear controls.
+- Use `ImagePreview` for a standalone, clickable image thumbnail that opens the original art in a local, keyboard-accessible `Dialog`. Use `ImagePreviewButton` over editable image upload controls; do not nest image preview buttons inside row buttons or input labels.
 - Use `Dialog` for dialog windows: backdrop, glass surface, title/actions, and click-outside close.
 - Use `ConfirmDialog` before destructive actions that remove meaningful user content.
 

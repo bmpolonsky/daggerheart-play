@@ -5,6 +5,7 @@ import { cleanMarkdownText } from '../../../../core/utils/markdownText';
 import type { GameHandout, GameState } from '../../../../domain/rules/types';
 import { assetIdFromReference, worldAssetImageSource } from '../../../../domain/game/assetReferences';
 import { gameService, assetService } from '../../../../services/serviceRegistry';
+import { ImagePreview } from "../../../components/common/ImagePreview";
 import { AssetImage } from '../../../components/common/AssetImage';
 import { Badge } from '../../../components/common/Badge';
 import { Button } from '../../../components/common/Button';
@@ -117,6 +118,7 @@ function HandoutEditor({ handout, presented }: { handout: GameHandout; presented
           className="player-tools-handout-image"
           hideLabel={!handout.imageUrl} label="Изображение"
           imageUrl={handout.imageUrl ? cssImageUrl(handout.imageUrl) : ''}
+          previewTitle={handout.title || 'Раздатка'}
           aspectRatio="4 / 3"
           onFileSelect={selectHandoutImage}
           selectedAssetId={assetIdFromReference(handout.imageUrl ?? '') ?? undefined}
@@ -158,7 +160,7 @@ function HandoutEditor({ handout, presented }: { handout: GameHandout; presented
 function HandoutReader({ handout }: { handout: GameHandout }) {
   return (
     <article className="player-tools-handout-reader" aria-label={handout.title || 'Раздатка'}>
-      {handout.imageUrl && <AssetImage src={cssImageUrl(handout.imageUrl)} alt="" />}
+      {handout.imageUrl && <ImagePreview src={handout.imageUrl} title={handout.title || "Раздатка"} />}
       <SectionHeader title={handout.title || 'Без названия'} />
       <div className="player-tools-handout-reader__body">{renderRulesText(handout.body || 'Без текста')}</div>
     </article>

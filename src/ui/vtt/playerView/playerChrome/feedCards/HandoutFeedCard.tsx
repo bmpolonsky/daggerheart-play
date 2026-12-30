@@ -2,7 +2,7 @@
 import { Eye } from 'lucide-react';
 import type { TableFeedItem } from '../../../../../domain/tabletop/feed';
 import { feedService } from '../../../../../services/serviceRegistry';
-import { AssetImage } from '../../../../components/common/AssetImage';
+import { ImagePreview } from '../../../../components/common/ImagePreview';
 import { Button } from '../../../../components/common/Button';
 import { renderRulesText } from '../../sheetText';
 import { FeedCardHeader } from './RollFeedCard';
@@ -17,7 +17,7 @@ export function HandoutFeedCard({ item, onPublish }: { item: TableFeedItem; onPu
   };
   const content = (
     <div className={`feed-handout-card${canPublish ? ' feed-handout-card--preview' : ''}`}>
-      {handout?.imageUrl && <AssetImage src={handout.imageUrl} alt="" />}
+      {handout?.imageUrl && <ImagePreview src={handout.imageUrl} title={handout.title || item.title} />}
       <div>
         <strong>{handout?.title ?? item.title}</strong>
         <p>{renderRulesText(handout?.body || item.body)}</p>

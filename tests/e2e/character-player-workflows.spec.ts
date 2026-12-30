@@ -297,7 +297,7 @@ test.describe('filled-game player character workflows', () => {
       await builder.getByRole('button', { name: 'Создать', exact: true }).click();
       const sheet = player.getByLabel('Персонаж игрока');
       await expect(sheet).toContainText('Портретный герой');
-      await expect.poll(() => sheet.locator('.player-character-panel__hero > img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(47);
+      await expect.poll(() => sheet.locator('.player-character-panel__hero .dh-image-preview-thumb').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(47);
       await openGameLibrary(gm);
       const library = gm.getByRole('dialog', { name: 'Библиотека игры' });
       await selectWorkspaceOption(library, 'Разделы библиотеки', 'Персонажи');

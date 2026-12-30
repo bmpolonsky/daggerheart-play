@@ -3,7 +3,7 @@ import { equipmentPickerImageBackdrop } from '../../../../domain/content/equipme
 import { X } from 'lucide-react';
 import type { LibraryAdversary } from '../../../../domain/content/types';
 import { DAMAGE_TYPE_LABELS, rangeLabel } from '../../../../domain/rules/constants';
-import { AssetImage } from '../../../components/common/AssetImage';
+import { ImagePreview } from '../../../components/common/ImagePreview';
 import { Button } from '../../../components/common/Button';
 import { IconButton } from '../../../components/common/IconButton';
 import type { LibraryDetailAction, LibraryEntry } from './libraryDetailTypes';
@@ -61,8 +61,8 @@ export function LibraryDetailPanel({
                 )}
               </div>
               {entry.imageUrl && (
-                <div className="player-library-detail__art" aria-hidden="true">
-                  <AssetImage src={entry.imageUrl} alt="" data-art-backdrop={equipmentPickerImageBackdrop(entry.imageUrl)} />
+                <div className="player-library-detail__art">
+                  <ImagePreview src={entry.imageUrl} title={entry.title} imageProps={{ "data-art-backdrop": equipmentPickerImageBackdrop(entry.imageUrl) }} />
                 </div>
               )}
             </div>
@@ -118,7 +118,7 @@ function AdversaryDetail({ adversary }: { adversary: LibraryAdversary }) {
           <div className="player-compendium-statblock__meta"><span>Ранг <strong>{adversary.tier}</strong></span><span>Тип <strong>{adversary.roleName}</strong></span></div>
           {adversary.summary && <RichText text={adversary.summary} />}
         </div>
-        {adversary.imageUrl && <div className="player-compendium-statblock__art"><AssetImage src={adversary.imageUrl} alt="" /></div>}
+        {adversary.imageUrl && <div className="player-compendium-statblock__art"><ImagePreview src={adversary.imageUrl} title={adversary.name} /></div>}
       </div>
 
       {adversary.motives && <div className="player-compendium-statblock__prose"><strong>Мотивы и тактика</strong><span>{adversary.motives}</span></div>}

@@ -18,7 +18,7 @@ import { CharacterRollDialog, prefillWeaponDamage } from "./CharacterRollDialog"
 import { PlayerSheetSectionRail, SheetSection, TrackRow } from "./PlayerSheetControls";
 import { StatusChips } from "./StatusChips";
 import type { CharacterCardSections, PlayerRollDraft, PlayerSheetSectionId, TableViewRole } from "./types";
-import { Button, SectionHeader, Surface } from "../../components/common";
+import { Button, ImagePreview, SectionHeader, Surface } from "../../components/common";
 import { ChoiceCard } from "../../components/common/ChoiceCard";
 import { IconButton } from "../../components/common/IconButton";
 import { ListItem } from "../../components/common/ListItem";
@@ -133,7 +133,7 @@ export function CharacterSheet({
               Редактировать
             </Button>
           )}
-          {portraitUrl ? <img src={portraitUrl} alt="" onError={onPortraitError} /> : <div className="player-character-panel__portrait-fallback" aria-hidden="true">{initials(character.name)}</div>}
+          {portraitUrl ? <ImagePreview src={portraitUrl} title={character.name} imageProps={{ onError: onPortraitError }} /> : <div className="player-character-panel__portrait-fallback" aria-hidden="true">{initials(character.name)}</div>}
           <div className="player-character-panel__hero-copy">
             <strong>{character.name}</strong>
             <span>Уровень {character.level} / {character.subtitle || character.className}</span>

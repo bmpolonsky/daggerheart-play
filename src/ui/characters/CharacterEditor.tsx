@@ -146,6 +146,7 @@ export function CharacterEditor({
           <Avatar
             className="character-portrait-picker"
             src={character.portraitUrl}
+            previewTitle={character.name}
             fallback={character.name.slice(0, 2).toUpperCase() || 'Г'}
             alt=""
             size="lg"
@@ -1238,6 +1239,7 @@ function PortraitPicker({ character, allowWorldAssets }: { character: Character;
       label="Портрет"
       hideLabel
       imageUrl={character.portraitUrl}
+      previewTitle={character.name}
       onFileSelect={handlePortraitChange}
       selectedAssetId={assetIdFromReference(character.portraitUrl) ?? undefined}
       onAssetSelect={allowWorldAssets ? (asset) => characterService.updateIdentity(character.id, { portraitUrl: worldAssetImageSource(asset) }) : undefined}

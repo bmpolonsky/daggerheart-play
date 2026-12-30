@@ -117,6 +117,7 @@
 [data-kind="wealth"] .picture { background: radial-gradient(ellipse, #b57932, #291c25 85%); }
 [data-kind="armor"] .picture, [data-kind="Инвентарь"] .picture { background: radial-gradient(ellipse, #315564, #0e1721 85%); }
 [data-kind="Расходник"] .picture { background: radial-gradient(ellipse, #786480, #2b1933 85%); }
+.picture > :global(.dh-image-preview-trigger) { width: 100%; height: 100%; border-radius: 0; }
 .picture .art { width: 100%; height: 100%; object-fit: cover; object-position: 48% 32%; }
 .seal { position: absolute; color: #ffdd99; top: 4%; width: 100%; height: 86%; }
 .mini .picture { height: 60%; }

@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { toastService } from '../../../services/ToastService';
+import { ImagePreviewButton } from './ImagePreview';
 import { AssetImage } from './AssetImage';
 import { ImagePlus, Music, X } from 'lucide-react';
 import type { CSSProperties, ChangeEvent } from 'react';
@@ -29,6 +30,8 @@ export interface FilePickerProps {
   onClear?: () => void;
   onAssetSelect?: (asset: MapAsset) => void | Promise<void>;
   selectedAssetId?: string;
+  /** Optional view action separate from replacement/upload. */
+  previewTitle?: string;
 }
 
 export function FilePicker({
@@ -47,7 +50,8 @@ export function FilePicker({
   onFileSelect,
   onClear,
   onAssetSelect,
-  selectedAssetId
+  selectedAssetId,
+  previewTitle
 }: FilePickerProps) {
   const [pending, setPending] = useState(false);
   const resolvedPreviewUrl = previewUrl?.trim() ?? '';
@@ -91,6 +95,7 @@ export function FilePicker({
         {size === 'compact' && onAssetSelect && (
           <WorldAssetPicker compact disabled={pending} kind={icon === 'music' ? 'audio' : 'image'} selectedId={selectedAssetId} onSelect={onAssetSelect} />
         )}
+        {previewTitle && resolvedPreviewUrl && icon === 'image' && <ImagePreviewButton className={styles.inspect} src={resolvedPreviewUrl} title={previewTitle} />}
         {hasFile && onClear && (
           <IconButton disabled={pending} className={`image-file-picker__clear ${styles.clear}`} variant="danger" size="sm" type="button" onClick={onClear} aria-label={`Убрать ${label.toLowerCase()}`}>
             <X size={14} aria-hidden="true" />

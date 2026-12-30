@@ -605,12 +605,16 @@
   gap: 22px;
 }
 
-.player-tools-handout-reader > img {
+.player-tools-handout-reader > .dh-image-preview-trigger > img {
   width: 100%;
   max-height: min(56vh, 620px);
   object-fit: contain;
   object-position: left center;
   border-radius: 12px;
+}
+
+.player-tools-handout-reader > .dh-image-preview-trigger {
+  justify-items: start;
 }
 
 .player-tools-handout-reader__body {
@@ -835,6 +839,12 @@
   border: 0;
   border-radius: 8px;
   background: rgba(0, 0, 0, 0.24);
+}
+
+.player-library-detail__art > .dh-image-preview-trigger,
+.player-compendium-statblock__art > .dh-image-preview-trigger {
+  width: 100%;
+  height: 100%;
 }
 
 .player-library-detail__art img {

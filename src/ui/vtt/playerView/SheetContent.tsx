@@ -8,6 +8,7 @@ import { SheetSection } from "./PlayerSheetControls";
 import { RulesMacroText } from "./domainCards/RulesMacroText";
 import { cleanRulesTextForInlineMacros, renderRulesText } from "./sheetText";
 import { analyzeFeatureRules } from "../../../domain/rules/featureEffects";
+import { ImagePreview } from "../../components/common/ImagePreview";
 import { Badge } from "../../components/common/Badge";
 
 export interface SheetFeatureView {
@@ -42,7 +43,7 @@ export function SheetHero({
   return (
     <header className={['player-character-panel__hero', className].filter(Boolean).join(' ')} style={heroStyle}>
       {safeImageUrl ? (
-        <img src={cssImageUrl(safeImageUrl)} alt="" onError={onPortraitError} />
+        <ImagePreview src={safeImageUrl} title={title} imageProps={{ onError: onPortraitError }} />
       ) : (
         <div className="player-character-panel__portrait-fallback" aria-hidden="true">{initials(title)}</div>
       )}

@@ -9,7 +9,7 @@ import { DAMAGE_TYPE_LABELS } from '../../../domain/rules/constants';
 import { recallLabel, type HandEntry } from '../../../domain/tabletop/abilityHand';
 import type { PlayerViewCharacterSummary } from '../../../domain/tabletop/playerView';
 import { characterService } from '../../../services/serviceRegistry';
-import { AssetImage, Button, IconButton, Notice, Surface } from '../../components/common';
+import { AssetImage, Button, IconButton, ImagePreview, Notice, Surface } from '../../components/common';
 import { prefillCharacterRoll, prefillPreparedDiceRoll } from './CharacterRollDialog';
 import { CharacterCardControls } from './ContentPreviewPanel';
 import { usePreviewHistory } from './PlayerContextPanel';
@@ -193,9 +193,14 @@ export function CardFront({ entry, mini = false, children }: { entry: HandEntry;
       data-dark={entry.darkText} aria-hidden={mini || undefined}>
       <span className={styles.picture}>
         {image && image !== failedImage
-          ? <AssetImage className={styles.art} src={image} alt="" draggable={false} loading="eager"
-              data-backdrop={entry.zone === 'gear' ? equipmentPickerImageBackdrop(image) : undefined}
-              onError={() => setFailedImage(image)} />
+          ? mini
+            ? <AssetImage className={styles.art} src={image} alt="" draggable={false} loading="eager"
+                data-backdrop={entry.zone === 'gear' ? equipmentPickerImageBackdrop(image) : undefined}
+                onError={() => setFailedImage(image)} />
+            : <ImagePreview src={image} title={source.name} imageClassName={styles.art} imageProps={{
+                loading: 'eager', 'data-backdrop': entry.zone === 'gear' ? equipmentPickerImageBackdrop(image) : undefined,
+                onError: () => setFailedImage(image)
+              }} />
           : <Engraving entry={entry} />}
         {ornament && <span className={styles.ribbon}>
           <AssetImage src={`./image/${family}/banner/${slug}.webp`} alt="" loading="eager" />

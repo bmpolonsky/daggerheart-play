@@ -14,6 +14,7 @@ export * from './EmptyState';
 export * from './Field';
 export * from './IconButton';
 export * from './ImageFilePicker';
+export * from './ImagePreview';
 export * from './InlineStat';
 export * from './ListItem';
 export * from './ListDetailLayout';

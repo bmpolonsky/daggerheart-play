@@ -338,7 +338,7 @@
   content: none;
 }
 
-.player-character-panel__hero img,
+.player-character-panel__hero > .dh-image-preview-trigger,
 .player-character-panel__hero > svg,
 .player-character-panel__portrait-fallback {
   position: relative;
@@ -348,6 +348,13 @@
   border: 0;
   border-radius: 8px;
   background: var(--player-item-glass);
+  object-fit: cover;
+  object-position: center top;
+}
+
+.player-character-panel__hero > .dh-image-preview-trigger > img {
+  width: 100%;
+  height: 100%;
   object-fit: cover;
   object-position: center top;
 }
@@ -413,7 +420,7 @@
   background-position: center center;
 }
 
-.player-character-panel__hero--environment img,
+.player-character-panel__hero--environment > .dh-image-preview-trigger,
 .player-character-panel__hero--environment .player-character-panel__portrait-fallback {
   width: 108px;
   height: 108px;
@@ -2079,7 +2086,7 @@
     margin: -14px -14px 0;
   }
 
-  .player-character-panel__hero img,
+  .player-character-panel__hero > .dh-image-preview-trigger,
   .player-character-panel__hero > svg,
   .player-character-panel__portrait-fallback {
     width: 72px;

@@ -60,6 +60,7 @@ export function PreparedAdversaryEditor({ adversary, onClose }: { adversary: Adv
               label="Изображение"
               className="player-compendium-editor__art-picker"
               imageUrl={draft.imageUrl ?? ''}
+              previewTitle={draft.name || 'Противник'}
               aspectRatio="1 / 1"
               hideLabel
               size="compact"
