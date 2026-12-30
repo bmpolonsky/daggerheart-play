@@ -3,7 +3,7 @@ import { normalizeContentAccess, contentAccessForGame, type ContentAccessInput }
 import { AssetImage } from '../components/common/AssetImage';
 import { assetIdFromReference, worldAssetImageSource } from '../../domain/game/assetReferences';
 import { p2pSessionService } from '../../services/serviceRegistry';
-import { ArrowUpCircle, Check, Footprints, Heart, History, IdCard, NotebookPen, Package, Pencil, Plus, ScrollText, SlidersHorizontal, Swords, Trash2, X, Zap } from 'lucide-react';
+import { ArrowUpCircle, Check, Footprints, Heart, History, IdCard, FolderHeart, NotebookPen, Package, Pencil, Plus, ScrollText, SlidersHorizontal, Swords, Trash2, X, Zap } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { Avatar } from '../components/common/Avatar';
 import { Badge } from '../components/common/Badge';
@@ -38,6 +38,7 @@ import {
   cleanRulesText,
   classDefinitionFor,
   classDefinitionForCharacter,
+  connectionQuestionsFor,
   classDomainsFor,
   classFeatureListText,
   classFeatureSheetCards,
@@ -63,6 +64,7 @@ import { ResourcePanel } from './ResourcePanel';
 import { ExperienceList } from './ExperienceList';
 import { LoadoutPanel, useLoadoutNavigation } from './LoadoutPanel';
 import { CharacterHistoryPanel } from './CharacterHistoryPanel';
+import { CharacterConnectionsEditor } from './CharacterConnectionsEditor';
 import { analyzeFeatureRules } from '../../domain/rules/featureEffects';
 import type { FeatureRuleEffect } from '../../domain/rules/featureEffects';
 import { buildEffectiveCharacterStats } from '../../domain/rules/effects';
@@ -72,7 +74,7 @@ import { characterSheetCardSourceLabel } from '../../domain/rules/sidecar';
 const editorSections = [
   ['identity', 'Образ', IdCard], ['stats', 'Характеристики', SlidersHorizontal],
   ['resources', 'Ресурсы', Heart], ['loadout', 'Снаряжение', Package],
-  ['rules', 'Свойства', ScrollText], ['notes', 'Заметки', NotebookPen], ['history', 'История', History]
+  ['rules', 'Свойства', ScrollText], ['connections', 'Связи', FolderHeart], ['notes', 'Заметки', NotebookPen], ['history', 'История', History]
 ] as const;
 type CharacterEditorSection = typeof editorSections[number][0];
 
@@ -341,6 +343,9 @@ export function CharacterEditor({
           </section>
         )}
 
+        {section === 'connections' && <CharacterConnectionsEditor key={character.id} character={character}
+          questions={connectionQuestionsFor(classDefinitionForCharacter(content?.classes, character, includePlaytest))} />}
+
         {section === 'rules' && <CharacterRuleEffectsSummary character={character} draftKey={draftKey} editable={editMode} />}
 
         {section === 'notes' && !editMode && (
@@ -369,8 +374,7 @@ function Story({ character }: { character: Character }) {
   const { appearance, demeanor, backstory } = character.description ?? {};
   const entries = [
     ['Внешность', appearance], ['Манеры', demeanor], ['Предыстория', backstory],
-    ...(character.backgroundAnswers ?? []).map(item => [item.prompt, item.answer]),
-    ...(character.connections ?? []).map(item => [[item.targetName, item.prompt].filter(Boolean).join(' — '), item.answer])
+    ...(character.backgroundAnswers ?? []).map(item => [item.prompt, item.answer])
   ].filter(([, text]) => text?.trim());
   if (!entries.length) return null;
   return <dl className={editor.story}>{entries.map(([label, text], i) => (

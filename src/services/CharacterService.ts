@@ -224,6 +224,15 @@ export class CharacterService {
     this.patchCharacter(id, (character) => ({ ...character, ...patch }));
   }
 
+  updateConnections(id: string, connections: NonNullable<Character['connections']>): void {
+    this.patchCharacter(id, (character) => ({
+      ...character,
+      connections: connections.map(({ id, prompt, answer, targetName }) => ({
+        id, prompt: prompt.trim(), answer: answer.trim(), targetName: targetName?.trim() || undefined
+      }))
+    }), { summary: 'Изменены связи персонажа' });
+  }
+
   updateSubclassFromLibrary(id: string, subclass: GenericLibraryItem | null): void {
     this.patchCharacter(id, (character) => {
       const ruleModifiers = normalizeCharacterRuleModifiers([
