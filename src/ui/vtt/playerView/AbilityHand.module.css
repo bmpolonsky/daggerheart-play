@@ -149,6 +149,7 @@
   background: #fff;
 }
 .ribbon, .recall, .divider { display: block; position: absolute; }
+.ribbon, .divider { pointer-events: none; }
 .ribbon { width: 18%; left: 4%; top: -4cqw; }
 .ribbon img, .recall img { width: 100%; }
 .ribbon b, .recall b, .divider b {

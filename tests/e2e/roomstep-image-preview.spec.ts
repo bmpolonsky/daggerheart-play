@@ -19,12 +19,12 @@ async function syntheticImage(width:number,height:number,color:string) {
   return 'data:image/webp;base64,' + pixels.toString('base64');
 }
 
-async function verifyPreview(page:Page,trigger:Locator,title:string,original:[number,number],close:'escape'|'button'|'backdrop' = 'button') {
+async function verifyPreview(page:Page,trigger:Locator,title:string,original:[number,number],close:'escape'|'button'|'backdrop' = 'button', edge = false) {
   await expect(trigger).toBeEnabled({timeout:20000});
   await expect(trigger.locator("svg")).toHaveCount(0);
   // Capture the actual trigger geometry, not the surrounding sidebar.
   const originalThumb = await trigger.boundingBox();
-  await trigger.click();
+  await trigger.click(edge ? { position: { x: originalThumb!.width * .90, y: originalThumb!.height * .92 } } : undefined);
   const dialog=page.getByRole('dialog',{name:`Изображение: ${title}`,exact:true});
   const image=dialog.getByRole('img',{name:title,exact:true});
   await expect(dialog).toBeVisible();
@@ -132,7 +132,7 @@ test('local image viewer opens original hero/NPC art and only visible handouts f
     await hand.getByRole('button',{name:'Заклинание 1',exact:true}).click();
     const card=player.locator('article[data-hand]');
     await expect(card).toContainText('Длинный тестовый эффект 1.');
-    await verifyPreview(player,preview(card,'Заклинание 1'),'Заклинание 1',[700,430],'escape');
+    await verifyPreview(player,preview(card,'Заклинание 1'),'Заклинание 1',[700,430],'escape',true);
     await expect(card).toContainText('Длинный тестовый эффект 1.');
     await card.getByRole('button',{name:'Закрыть карту'}).click();
     // GM draft preview: actions and labels are aligned and the tall artwork
