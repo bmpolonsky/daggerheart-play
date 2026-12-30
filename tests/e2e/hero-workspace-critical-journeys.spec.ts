@@ -31,6 +31,7 @@ for (const width of [1366, 390]) test(`local creation and level drafts survive c
   await go('Карты');
   const cards = builder.getByRole('group', { name: 'Шаг: Стартовые карты доменов' });
   const selectedTitles = () => cards.locator('article:has(button[aria-pressed=true]) .title').allTextContents();
+  await expect.poll(async () => (await selectedTitles()).length).toBeGreaterThanOrEqual(2);
   const firstCards = await selectedTitles();
   expect(firstCards.length).toBeGreaterThanOrEqual(2);
   const alternative = cards.locator('button[aria-pressed="false"]').first();

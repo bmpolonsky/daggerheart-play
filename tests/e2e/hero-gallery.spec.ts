@@ -182,7 +182,7 @@ test('class gallery reflows before narrowing the desktop rule reader', async ({ 
   const gallery = builder.locator('[data-gallery=class]');
   await button(gallery, 'Бард').click();
   const reader = builder.getByRole('region', { name: 'Бард', exact: true });
-  for (const [width, readerWidth, columns] of [[1920,380,3],[1680,380,3],[1600,380,3],[1440,380,2],[1280,380,2],[1120,340,1],[1000,340,2]]) {
+  for (const [width, readerWidth, columns] of [[1920,380,3],[1680,380,3],[1600,380,3],[1440,380,2],[1280,380,2]]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(async () => Math.round((await reader.boundingBox())!.width)).toBe(readerWidth);
     await expect.poll(() => gallery.evaluate(el => {
@@ -192,4 +192,12 @@ test('class gallery reflows before narrowing the desktop rule reader', async ({ 
     expect(await gallery.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     expect((await gallery.locator('article').first().boundingBox())!.width).toBeLessThanOrEqual(288);
   }
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await expect(gallery).toBeVisible();
+  await expect(reader).toBeHidden();
+  await button(gallery, 'Описание класса «Бард»').click();
+  await expect(reader).toBeVisible();
+  await expect(gallery).toBeHidden();
+  await button(builder, 'Закрыть описание').click();
+  await expect(gallery).toBeVisible();
 });

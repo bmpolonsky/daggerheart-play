@@ -24,7 +24,7 @@ import { ChoiceDetails } from './builder/ChoiceDetails';
 import { Notice } from '../components/common/Notice';
 import { ImageFilePicker } from '../components/common/ImageFilePicker';
 import { RichChoicePicker } from '../components/common/RichChoicePicker';
-import { ConfirmDialog, SearchField } from '../components/common';
+import { ConfirmDialog, ListDetailLayout, SearchField } from '../components/common';
 import { HeroClose, HeroSteps } from './builder/HeroSteps';
 import { builderIssueStep } from './builder/summaryPresentation';
 import styles from './builder/HeroWorkspace.module.css';
@@ -247,7 +247,12 @@ export function CharacterBuilderModal({
             {wideHeader && <HeroClose onClose={close} />}
           </header>
 
-          <div ref={workspace} key={step} className={`cinematic-builder-workspace ${reading ? styles.reading : styles.listFirst} ${visibleChoicePreview ? 'dh-has-choice-detail' : ''}`} role="region" aria-label="Выборы создания героя">
+          <div ref={workspace} key={step} className={`cinematic-builder-workspace ${reading ? styles.reading : ''}`} data-has-choice-detail={Boolean(visibleChoicePreview)} role="region" aria-label="Выборы создания героя">
+            <ListDetailLayout className={styles.wizardSplit} listClassName={styles.wizardList} detailClassName={styles.wizardDetail}
+              narrowDetailOpen={Boolean(reading)}
+              detail={visibleChoicePreview && <BuilderChoiceDetail key={choicePreviewKey}
+                equipment={step === 'equipment'} preview={visibleChoicePreview} onClose={closeDetail} />}
+              list={<>
             {step === 'class' && (
               <section className={`cinematic-builder-step ${styles.classes}`} role="group" aria-label="Шаг: Класс">
                 <header className="cinematic-builder-step-head">
@@ -432,12 +437,7 @@ export function CharacterBuilderModal({
               </section>
             )}
 
-            {visibleChoicePreview && (
-              <BuilderChoiceDetail key={choicePreviewKey}
-                equipment={step === 'equipment'} preview={visibleChoicePreview}
-                onClose={closeDetail}
-              />
-            )}
+            </>} />
           </div>
 
           <div className="cinematic-builder-actions" role="toolbar" aria-label="Действия создания героя">

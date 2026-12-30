@@ -82,11 +82,10 @@ test.describe('character builder composition', () => {
     await expect(stageImage).toHaveAttribute('src', ancestryImageUrl ?? '');
     expect(ancestryImageUrl).not.toBe(initialStageImageUrl);
     await expect(choiceDetail).toBeVisible();
-    await choiceDetail.getByRole('button',{name:'Закрыть описание'}).click();
+    await builder.getByRole('button',{name:'Закрыть описание',exact:true}).click();
     await expect(firstCard).toBeVisible();
-    const cardBox = await rect(firstCard);
-    const bodyBox = await rect(firstCardBody);
-    expect(bodyBox.bottom).toBeLessThanOrEqual(cardBox.bottom + 1);
+    // ResizeObserver scales the original card canvas after the reader closes.
+    await expect.poll(async () => (await rect(firstCardBody)).bottom - (await rect(firstCard)).bottom).toBeLessThanOrEqual(1);
     await expect(page.locator('body')).toHaveJSProperty('scrollWidth', 1024);
   });
 

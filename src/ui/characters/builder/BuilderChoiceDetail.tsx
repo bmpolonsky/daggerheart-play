@@ -8,10 +8,13 @@ import { IconButton } from '../../components/common/IconButton';
 import { RichText } from '../../components/common/RichText';
 import readerStyles from './BuilderChoiceDetail.module.css';
 
-export function BuilderChoiceDetail({ preview, onClose, equipment }: { equipment?: boolean; preview: CharacterBuilderChoicePreview; onClose?: () => void }) {
+export function BuilderChoiceDetail({ preview, onClose, equipment, className = '', onRegionRef }: {
+  equipment?: boolean; preview: CharacterBuilderChoicePreview; onClose?: () => void; className?: string;
+  onRegionRef?: (element: HTMLDivElement | null) => void;
+}) {
   return (
     <aside
-      className={`cinematic-builder-choice-detail${preview.imageUrl ? '' : ' dh-no-choice-image'}`}
+      className={`cinematic-builder-choice-detail${preview.imageUrl ? '' : ' dh-no-choice-image'} ${className}`}
       aria-label="Описание выбора"
     >
       {onClose && (
@@ -28,7 +31,7 @@ export function BuilderChoiceDetail({ preview, onClose, equipment }: { equipment
         </IconButton>
       )}
       {preview.imageUrl && <AssetImage className={equipment && equipmentPickerImageBackdrop(preview.imageUrl) ? styles.ink : undefined} src={preview.imageUrl} alt="" />}
-      <div className="cinematic-builder-choice-detail-copy dh-scroll" tabIndex={0} role="region" aria-label={preview.title}>
+      <div className="cinematic-builder-choice-detail-copy dh-scroll" ref={onRegionRef} tabIndex={0} role="region" aria-label={preview.title}>
         <span className="cinematic-card-meta">{preview.kicker}</span>
         <strong>{preview.title}</strong>
         {preview.subtitle && <em>{preview.subtitle}</em>}

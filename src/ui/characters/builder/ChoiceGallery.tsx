@@ -1,11 +1,13 @@
-import { ChevronRight, X } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { cleanMarkdownText } from '../../../core/utils/markdownText';
 import type { GenericLibraryItem } from '../../../domain/content/types';
-import { Button, ChoiceCard, IconButton, ListDetailLayout, Surface } from '../../components/common';
+import { Button, ChoiceCard, ListDetailLayout } from '../../components/common';
 import type { ClassGalleryItem } from './EditorCard';
 import styles from './ChoiceGallery.module.css';
+import layout from './HeroWorkspace.module.css';
+import { BuilderChoiceDetail } from './BuilderChoiceDetail';
 
 const EditorCard = lazy(() => import('./EditorCard'));
 const EditorClassCard = lazy(() => import('./EditorCard').then(module => ({ default: module.EditorClassCard })));
@@ -28,7 +30,7 @@ export function ChoiceGallery({ kind, items, selected, choose }: {
   const [hidden, setHidden] = useState<string | null>(null);
   const [narrowDetailOpen, setNarrowDetailOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement | null>(null);
-  const reader = useRef<HTMLElement | null>(null);
+  const reader = useRef<HTMLDivElement | null>(null);
   const item = kind === 'ancestry' && selected[0] !== hidden ? items.find(item => item.id === selected[0]) : undefined;
   const lore = item && ancestryLore(item);
   const close = () => {
@@ -42,7 +44,7 @@ export function ChoiceGallery({ kind, items, selected, choose }: {
     }
   }, [item?.id, narrowDetailOpen]);
   const category = kind === 'cards' ? 'domain-card' : kind;
-  return <ListDetailLayout className={styles.workspace} narrowDetailOpen={narrowDetailOpen}
+  return <ListDetailLayout className={styles.workspace + ' ' + layout.wizardSplit} listClassName={layout.wizardList} detailClassName={layout.wizardDetail} narrowDetailOpen={narrowDetailOpen}
     onKeyDown={event => {
       if (lore && event.key === 'Escape') {
         event.stopPropagation();
@@ -66,15 +68,9 @@ export function ChoiceGallery({ kind, items, selected, choose }: {
       </Suspense>
       {!items.length && <p>{kind === 'ancestry' ? 'Родословные не найдены.' : 'Нет доступных вариантов.'}</p>}
     </div>}
-    detail={item && lore && <Surface className={styles.reader} tone="solid" padding="sm" role="region" aria-label={item.name} tabIndex={-1} elementRef={reader}>
-      <header className={styles.readerHeader}>
-        <h3>{item.name}</h3>
-        <IconButton aria-label="Закрыть описание" variant="ghost" onClick={close}><X size={19} /></IconButton>
-      </header>
-      <div key={item.id} className={styles.full + ' dh-scroll'} tabIndex={0}>
-        <div className={styles.lore}>{lore}</div>
-      </div>
-    </Surface>} />;
+    detail={item && lore && <BuilderChoiceDetail key={item.id} className={styles.reader}
+      preview={{ kicker:'Родословная', title:item.name, body:lore }}
+      onClose={close} onRegionRef={element => { reader.current = element; }} />} />;
 }
 
 export function ClassChoiceGallery({ items, selected, choose, read }: {
