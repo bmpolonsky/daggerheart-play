@@ -193,7 +193,7 @@ export function SharedToolsCharactersTab({
 function CharacterPortrait({ character }: { character: Character }) {
   return (
     <span className="player-tools-character-portrait" aria-hidden="true">
-      {character.portraitUrl ? <AssetImage src={character.portraitUrl} alt="" /> : <span>{character.name.slice(0, 2).toUpperCase() || 'DH'}</span>}
+      {character.portraitUrl ? <AssetImage src={character.portraitUrl} alt="" fallback={<span>{character.name.slice(0, 2).toUpperCase() || 'DH'}</span>} /> : <span>{character.name.slice(0, 2).toUpperCase() || 'DH'}</span>}
     </span>
   );
 }

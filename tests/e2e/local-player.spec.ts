@@ -432,6 +432,7 @@ test('imported hero with missing catalog art shows initials instead of a broken 
   await page.getByLabel('Файл персонажа').setInputFiles({
     name:'missing-portrait.json',mimeType:'application/json', buffer:Buffer.from(exportHero({character:hero,access:'all'}))
   });
+  await expect(heroes(page).locator('.player-tools-character-card .player-tools-character-portrait')).toContainText('ТЕ');
   await button(page, 'Открыть лист').click();
   const header = sheet(page).locator('.player-character-panel__hero');
   await expect(header.locator('.player-character-panel__portrait-fallback')).toContainText('ТП');
