@@ -2474,8 +2474,6 @@
 }
 .player-status-chip > button { flex-shrink: 0; }
 
-.player-party-tabs .dh-tab { width:auto; padding-inline:8px; gap:6px; text-transform:none; }
-.player-party-roster__resources { flex:none; display:grid; gap:2px; font-size:.68rem; color:var(--dh-paper-muted); white-space:nowrap; }
 .player-party-statuses { display:flex; flex-wrap:wrap; gap:5px; }
 .player-party-trait { display:grid; text-align:center; align-content:center; gap:3px; min-height:44px; padding:4px; }
 .player-party-trait > span { font-size:.73rem; color:var(--dh-paper-muted); text-transform:none; overflow-wrap:normal; }

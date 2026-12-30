@@ -5,7 +5,7 @@ import { createCharacter } from '../../src/domain/rules/factories';
 import { selectWorkspaceOption } from './tools-helpers';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
-const heroes = (page: Page) => page.getByRole('dialog', { name: 'Мои персонажи' });
+const heroes = (page: Page) => page.getByRole('region', { name: 'Мои персонажи' });
 const sheet = (page: Page) => page.getByLabel('Персонаж игрока', { exact: true });
 const name = 'Эйра Вейл';
 
@@ -26,18 +26,19 @@ async function create(page: Page, hero: string) {
   await builder.getByLabel('Имя', { exact: true }).fill(hero);
   await builder.getByRole('button', { name: 'Итог', exact: true }).click();
   await builder.getByRole('button', { name: 'Создать', exact: true }).click();
+  if (await page.getByRole('dialog', { name: 'Библиотека игры' }).isVisible()) await button(page, 'Закрыть библиотеку').click();
   await expect(sheet(page)).toContainText(hero);
   await expect(page).toHaveURL(/#\/local-player\/pc_/);
 }
 
 async function openMenu(page: Page) {
-  await sheet(page).getByRole('button', { name: 'Мои персонажи' }).click();
+  if (!(await heroes(page).isVisible())) await sheet(page).getByRole('button', { name: 'Мои персонажи' }).click();
   await expect(heroes(page)).toBeVisible();
 }
 
 test('local player keeps sheet, editor, compendium and rolls across tabs and reload', async ({ page, context }) => {
   await enter(page);
-  await button(page, 'Выбрать или импортировать').click();
+  await button(page, 'Мои персонажи').click();
   await heroes(page).getByLabel('Доступные материалы').selectOption('hope-and-fear');
   await create(page, name);
   const first = page.url();
@@ -55,7 +56,7 @@ test('local player keeps sheet, editor, compendium and rolls across tabs and rel
   await expect(heroes(page).getByLabel('Доступные материалы')).toHaveValue('hope-and-fear');
   await expect(heroes(page)).not.toContainText('в новой вкладке');
   await expect(heroes(page)).not.toContainText(/[\u00b7\u2022]/);
-  await heroes(page).getByRole('button', { name: 'Закрыть' }).click();
+  await button(page, 'Закрыть библиотеку').click();
   await page.getByRole('button', { name: /Чат. Соединение/ }).click();
   await button(page, 'Справочник').click();
   const rulesTab = context.waitForEvent('page');
@@ -85,6 +86,7 @@ test('local player keeps sheet, editor, compendium and rolls across tabs and rel
   await button(page, 'Скачать Эйра Лесная').click();
   const file = await (await download).path();
   await heroes(page).locator('input[type=file]').setInputFiles(file);
+  await button(page, 'Закрыть библиотеку').click();
   await expect(heroes(page)).toHaveCount(0);
   await expect(page).not.toHaveURL(first);
   await expect(sheet(page)).toContainText('Эйра Лесная');
@@ -100,6 +102,7 @@ test('local player keeps sheet, editor, compendium and rolls across tabs and rel
   await page.reload();
   await expect(heroes(page)).toContainText('Кай');
   await heroes(page).getByRole('button', { name: /^Кай/ }).click();
+  await button(page, 'Открыть лист').click();
   await expect(sheet(page)).toContainText('Кай');
   // The existing landing screen opens the GM database to list worlds, but
   // this journey must not have created a single game document.
@@ -293,7 +296,7 @@ test('delete local heroes with their own journals, cancel, reload and restore a 
   expect(Object.keys(expected)).toHaveLength(6);
   const active = page.url();
   const sibling = await context.newPage();
-  await sibling.goto(active);
+  await sibling.goto(active.replace('/library/characters', ''));
   await expect(sheet(sibling)).toContainText('Лея');
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -317,25 +320,25 @@ test('delete local heroes with their own journals, cancel, reload and restore a 
   await openMenu(page);
   await remove('Лея', third);
   for (const tab of [page, sibling]) {
-    await expect(tab).toHaveURL(/#\/local-player$/);
+    await expect(tab).toHaveURL(/#\/local-player\/-\/library\/characters$/);
     await expect(heroes(tab)).toBeVisible();
     await expect(button(tab, 'Скачать Кай')).toBeVisible();
     await expect(button(tab, 'Скачать Лея')).toHaveCount(0);
   }
   await heroes(page).getByRole('button', { name: /^Кай/ }).click();
+  await button(page, 'Открыть лист').click();
   await expect(sheet(page)).toContainText('Кай');
   await openMenu(page);
   await remove('Кай', second);
   for (const tab of [page, sibling]) {
-    await expect(heroes(tab)).toHaveCount(0);
-    await expect(button(tab, 'Создать персонажа')).toBeVisible();
-    await expect(button(tab, 'Выбрать или импортировать')).toBeVisible();
+    await expect(heroes(tab)).toBeVisible();
+    await expect(heroes(tab).getByRole('button', { name: 'Создать персонажа' })).toBeVisible();
   }
   await page.reload();
-  await expect(button(page, 'Создать персонажа')).toBeVisible();
+  await expect(heroes(page).getByRole('button', { name: 'Создать персонажа' })).toBeVisible();
   expect(await localRows(page)).toEqual({});
-  await button(page, 'Выбрать или импортировать').click();
   await heroes(page).locator('input[type=file]').setInputFiles(file);
+  await button(page, 'Открыть лист').click();
   await expect(sheet(page)).toContainText('Мира');
   await expect.poll(async () => Object.keys(await localRows(page))).toEqual([expect.stringMatching(/^heroes:pc_/)]);
   expect(page.url()).not.toContain(first);
@@ -349,7 +352,7 @@ test('delete confirmation cannot remove a hero updated in a second tab', async (
   await openMenu(page);
   await button(page, 'Удалить персонажа ' + name).click();
   const sibling = await context.newPage();
-  await sibling.goto(page.url());
+  await sibling.goto(page.url().replace('/library/characters', ''));
   await button(sibling, 'Надежда 4 из 6').click();
   await expect(sheet(page)).toContainText('4/6');
   await button(page, 'Удалить').click();
@@ -392,19 +395,50 @@ test('sheet and library share one level draft that is removed with its local her
   expect(await drafts()).toEqual([]);
 });
 
+test('local character workspace can create and choose heroes without closing the library', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/#/local-player/-/library/characters');
+  const library = page.getByRole('dialog', { name: 'Библиотека игры' });
+  await expect(library.getByRole('button', { name: 'Создать персонажа', exact: true })).toBeVisible();
+  await expect(heroes(page).getByRole('button', { name: 'Импорт персонажа' })).toBeVisible();
+  await library.getByRole('button', { name: 'Создать персонажа', exact: true }).click();
+  const builder = page.getByRole('dialog', { name: 'Новый герой' });
+  await expect(builder).toBeVisible();
+  await expect(page).toHaveURL(/#\/local-player\/-\/library\/characters\/create\/class$/);
+  await builder.getByRole('button', { name: 'Случайный герой' }).click();
+  await builder.getByRole('button', { name: 'Личность', exact: true }).click();
+  await builder.getByLabel('Имя', { exact: true }).fill('Герой из библиотеки');
+  await page.reload();
+  await expect(builder.getByLabel('Имя', { exact: true })).toHaveValue('Герой из библиотеки');
+  await builder.getByRole('button', { name: 'Итог', exact: true }).click();
+  await builder.getByRole('button', { name: 'Создать', exact: true }).click();
+  await expect(builder).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/local-player\/pc_[^/]+\/library\/characters$/);
+  await expect(library.getByLabel('Мой персонаж')).toContainText('Герой из библиотеки');
+  await expect(heroes(page).getByRole('button', { name: /^Герой из библиотеки/ })).toBeVisible();
+  await heroes(page).getByRole('button', { name: /^Герой из библиотеки/ }).click();
+  await expect(library.getByLabel('Мой персонаж')).toContainText('Герой из библиотеки');
+  await expect(page).toHaveURL(/#\/local-player\/pc_[^/]+\/library\/characters$/);
+});
+
+test.describe('Missing portrait without service-worker cache', () => {
+  test.use({serviceWorkers:'block'});
 test('imported hero with missing catalog art shows initials instead of a broken portrait', async ({ page }) => {
-  await enter(page);
-  await button(page, 'Выбрать или импортировать').click();
   const portrait = './image/ancestry/card/skykin.webp';
   await page.route('**/skykin.webp', route => route.fulfill({status:404,body:''}));
+  await enter(page);
+  await button(page, 'Мои персонажи').click();
   const hero = createCharacter({name:'Тест Портрет', portraitUrl:portrait});
   await page.getByLabel('Файл персонажа').setInputFiles({
     name:'missing-portrait.json',mimeType:'application/json', buffer:Buffer.from(exportHero({character:hero,access:'all'}))
   });
+  await button(page, 'Открыть лист').click();
   const header = sheet(page).locator('.player-character-panel__hero');
   await expect(header.locator('.player-character-panel__portrait-fallback')).toContainText('ТП');
   await expect(header.locator('img')).toHaveCount(0);
   await expect(header).toHaveCSS('--player-character-portrait','none');
   await page.reload();
   await expect(header.locator('.player-character-panel__portrait-fallback')).toBeVisible();
+});
+
 });

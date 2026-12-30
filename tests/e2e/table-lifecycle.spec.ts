@@ -107,14 +107,14 @@ for (const keep of [false, true]) test('GM and player through lobby and room clo
         request.onerror = reject;
         request.onsuccess = () => {
           const db = request.result;
-          const row = db.transaction('heroes').objectStore('heroes').get(location.hash.split('/').pop()!);
+          const row = db.transaction('heroes').objectStore('heroes').get(location.hash.split('/')[2]!);
           row.onsuccess = () => { resolve(JSON.stringify(row.result)); db.close(); };
           row.onerror = reject;
         };
       }));
       expect(copy).toContain(filledCharacterName);
       expect(copy).not.toMatch(/Private room note|e2e-character-|playerSyncRevision|Защитник каравана/);
-      await button(player, 'Закрыть').click();
+      await button(player, 'Закрыть библиотеку').click();
       await button(player, 'Редактировать').click();
       await button(player, 'Новый уровень').click();
       await expect(player.getByRole('region', { name: 'Шаг повышения уровня' })).toBeVisible();
@@ -251,10 +251,11 @@ test('the same local and connected hero have identical mobile sheet text and bou
     }
     await join(player, code);
     await button(local, 'Играть без комнаты').click();
-    await button(local, 'Выбрать или импортировать').click();
+    await button(local, 'Мои персонажи').click();
     await local.getByLabel('Файл персонажа').setInputFiles({
       name: 'sheet.json', mimeType: 'application/json', buffer: Buffer.from(exportHero({ character, access: 'all' }))
     });
+    await button(local, 'Открыть лист').click();
     for (const page of [player, local]) {
       await expect(sheet(page)).toContainText(character.name);
       await page.setViewportSize({ width: 390, height: 844 });

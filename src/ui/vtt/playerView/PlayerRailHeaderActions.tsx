@@ -1,5 +1,5 @@
 /** @jsxImportSource preact */
-import { LocalLobbyButton, LocalPlayerButton } from './LocalPlayerTools';
+import { LocalLobbyButton } from './LocalPlayerTools';
 import { localPlayerMode } from '../../../app/routing';
 import { LogOut, Ellipsis, NotebookPen, Settings, Sparkles, Trash2 } from 'lucide-react';
 import { useState } from 'preact/hooks';
@@ -37,7 +37,7 @@ export function PlayerRailHeaderActions({ role, onOpenTool }: { role: TableViewR
   return (
     <>
       <div className="player-chronicle-header__actions">
-        {localPlayerMode ? <><LocalPlayerButton /><LocalLobbyButton /></> : <>
+        {localPlayerMode ? <LocalLobbyButton /> : <>
           <P2PHealthIndicator placement="chronicle" role={role} roomControls />
           <OfflineCopyIndicator />
         </>}

@@ -30,8 +30,7 @@ import {
   SharedToolsScenesTab
 } from './SharedToolsTabs';
 import { SharedToolsCombatTab } from './sharedTools/SharedToolsCombatTab';
-import { CharacterEditor } from '../../characters/CharacterEditor';
-import { EmptyState } from '../../components/common/EmptyState';
+import { LocalPlayersPanel } from './LocalPlayerTools';
 import type { SharedToolsTab, TableViewRole } from './types';
 import type { ContentCollectionKey } from '../../../domain/content/types';
 import './player-tools.css';
@@ -53,7 +52,9 @@ export function SharedToolsModal({
   routedSettingsSection,
   routedHandoutId,
   onHandoutChange,
-  onTabChange
+  onTabChange,
+  onCreateLocalHero,
+  onPlayLocalHero
 }: {
   standalone?: boolean;
   role: TableViewRole;
@@ -71,6 +72,8 @@ export function SharedToolsModal({
   routedHandoutId?: string | null;
   onHandoutChange?: (handoutId: string) => void;
   onTabChange?: (tab: SharedToolsTab) => void;
+  onCreateLocalHero?: () => void;
+  onPlayLocalHero?: () => void;
 }) {
   const tabs: SharedToolsTab[] = standalone ? ['library'] : sharedToolsTabsForRole(role).filter((item) => item !== 'npc' && item !== 'names');
   const catalog = useStream(contentService.content$);
@@ -209,7 +212,7 @@ export function SharedToolsModal({
             <SharedToolsCharactersTabHost />
           )}
           {activeTab === 'characters' && role === 'player' && (
-            <SharedToolsPlayerCharacterTabHost characterId={targetCharacterId ?? null} />
+            localPlayerMode && onCreateLocalHero ? <LocalPlayersPanel onCreate={onCreateLocalHero} onPlay={onPlayLocalHero ?? onClose} /> : <SharedToolsPlayerCharacterTabHost characterId={targetCharacterId ?? null} />
           )}
           {activeTab === 'combat' && role === 'gm' && (
             <SharedToolsCombatTab />
@@ -245,25 +248,14 @@ export function SharedToolsModal({
 function SharedToolsPlayerCharacterTabHost({ characterId }: { characterId: string | null }) {
   const characters = useStream(characterService.characters$);
   const content = useStream(contentService.content$);
-  const character = characterId ? characters.entities[characterId] ?? null : null;
-
-  if (!character) {
-    return (
-      <section className="player-tools-section player-tools-character-editor">
-        <EmptyState
-          tone="transparent"
-          title="Персонаж не выбран"
-          body={localPlayerMode ? 'Выберите героя в меню «Мои персонажи» на листе.' : 'Выберите своё место игрока, чтобы открыть лист персонажа.'}
-        />
-      </section>
-    );
-  }
-
-  return (
-    <section className="player-tools-section player-tools-character-editor" aria-label="Мой персонаж">
-      <CharacterEditor key={character.id} character={character} content={content} role="player" />
-    </section>
-  );
+  const game = useStream(gameService.game$);
+  const sceneTable = useStream(sceneTableService.sceneTable$);
+  const playerSeats = Object.values(sceneTable.participants).filter(seat => seat.role === 'player');
+  const allowed = new Set(playerSeats.flatMap(seat => seat.actorIds));
+  if (characterId) allowed.add(characterId);
+  const options = characterId ? [characterId, ...characters.order.filter(id => id !== characterId && allowed.has(id))].map(id => characters.entities[id]).filter(Boolean) : [];
+  return <SharedToolsCharactersTab actor={{ id: characterId ?? 'player', name: characters.entities[characterId ?? '']?.playerName || 'Игрок', role: 'player' }} characterOptions={options}
+    content={content} includePlaytest={contentAccessForGame(game)} playerSeats={playerSeats} sceneTable={sceneTable} playerCharacterId={characterId} />;
 }
 
 function SharedToolsScenesTabHost() {

@@ -1,6 +1,6 @@
 /** @jsxImportSource preact */
 import { HeroInbox } from './playerView/HeroTransfer';
-import { LocalPlayersDialog } from './playerView/LocalPlayerTools';
+import { LocalPlayerStatus } from './playerView/LocalPlayerTools';
 import { consumeMobilePreviewHistory } from '../../app/mobilePreviewHistory';
 import { contentAccessForGame } from '../../domain/content/access';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -415,9 +415,11 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
       creation.close();
       return 'queued' as const;
     }
+    const localPath = localPlayerMode ? localPlayerTarget().path : undefined;
     creation.close(!localPlayerMode);
     if (localPlayerMode) {
-      localPlayers.add(input, contentAccessForGame(gameService.game$.get()));
+      localPlayers.add(input, contentAccessForGame(gameService.game$.get()), localPath);
+      acceptedRouteUrlRef.current = locationSignature();
       setPanelOpen(true);
       setMobileLayer('sheet');
       return;
@@ -528,14 +530,7 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
         sessionRoomId={sessionRoomId}
       />}
       {role === 'gm' && <HeroInbox />}
-      {localPlayerMode && <LocalPlayersDialog
-        onCreate={() => creation.show()}
-        onSelected={() => {
-          setContentPreviewItem(null);
-          setPanelOpen(true);
-          setMobileLayer('sheet');
-        }}
-      />}
+      {localPlayerMode && <LocalPlayerStatus />}
       {model.scene.mode === 'scene' && (
         <div
           key={`${model.scene.id}:${model.scene.imageUrl}`}
@@ -694,6 +689,8 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
           tab={routedUi.toolsTab}
           targetCharacterId={role === 'player' ? model.character?.id ?? null : viewedCharacterId ?? model.character?.id ?? null}
           onClose={closeTools}
+          onCreateLocalHero={localPlayerMode ? creation.show : undefined}
+          onPlayLocalHero={localPlayerMode ? () => { closeTools(); setPanelOpen(true); setMobileLayer('sheet'); } : undefined}
           onLibraryCollectionChange={changeLibraryCollection}
           onLibraryCopyConsumed={consumeLibraryCopy}
           onLibraryEntryChange={changeLibraryEntry}

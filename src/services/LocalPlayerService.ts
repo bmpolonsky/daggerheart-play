@@ -149,7 +149,7 @@ export class LocalPlayerService {
     this.saved.delete(id);
     this.pending.delete(id);
     batchStoreUpdates(() => {
-      if (this.activeId === id) this.select(null);
+      if (this.activeId === id) this.select(null, localPlayerTarget().path);
       charactersStore.update(state => {
         const entities = { ...state.entities };
         delete entities[id];
@@ -374,11 +374,11 @@ export class LocalPlayerService {
     this.applyAccess();
   }
 
-  add(input: Partial<Character>, access: ContentAccess) {
+  add(input: Partial<Character>, access: ContentAccess, path = '/game') {
     batchStoreUpdates(() => {
       const character = this.characters.createCharacter(input);
       this.save({ character, access });
-      this.select(character.id);
+      this.select(character.id, path);
     });
   }
 }

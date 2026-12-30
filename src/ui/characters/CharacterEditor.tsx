@@ -88,7 +88,9 @@ export function CharacterEditor({
   role = 'gm',
   onScene,
   onClose,
-  actor
+  actor,
+  readOnly = false,
+  onPlay
 }: {
   character: Character;
   content?: ContentState;
@@ -96,6 +98,8 @@ export function CharacterEditor({
   onScene?: boolean;
   onClose?: () => void;
   actor?: CharacterChangeActor;
+  readOnly?: boolean;
+  onPlay?: () => void;
 }) {
   const [levelUpOpen, setLevelUpOpen] = useState(false);
   const [draftVersion, setDraftVersion] = useState(0);
@@ -115,9 +119,10 @@ export function CharacterEditor({
     : character.domains;
   const effectiveStats = useMemo(() => buildEffectiveCharacterStats(character), [character]);
 
-  useEffect(() => () => characterService.endHistoryGroup(character.id), [character.id]);
+  useEffect(() => { if (!readOnly) return () => characterService.endHistoryGroup(character.id); }, [character.id, readOnly]);
 
   const toggleEditMode = () => {
+    if (readOnly) return;
     if (editMode) {
       characterService.endHistoryGroup(character.id);
       setEditMode(false);
@@ -161,6 +166,9 @@ export function CharacterEditor({
           actions={(
             <Toolbar aria-label="Действия с персонажем">
               {onScene && <span className="hero-stage-label">На сцене</span>}
+              {readOnly && <Badge tone="neutral">Только просмотр</Badge>}
+              {onPlay && !readOnly && <Button variant="ghost" onClick={onPlay}>Открыть лист</Button>}
+              {!readOnly && <>
               {character.level < 10 && <Button variant={editMode ? 'secondary' : 'primary'} iconBefore={standalone && <ArrowUpCircle size={16} aria-hidden="true" />} onClick={() => setLevelUpOpen(true)}>Новый уровень</Button>}
               <Button
                 variant={editMode ? 'primary' : 'secondary'}
@@ -175,6 +183,7 @@ export function CharacterEditor({
                   <Trash2 size={15} aria-hidden="true" />
                 </IconButton>
               )}
+              </>}
             </Toolbar>
           )}
         />
@@ -201,7 +210,7 @@ export function CharacterEditor({
 
       <WorkspaceNav label="Разделы листа персонажа" className={`character-editor-tabs ${editor.nav}`} active={section}
         variant={standalone ? 'rail' : 'inline'}
-        items={editorSections.map(([id, label, Icon]) => ({
+        items={editorSections.filter(([id]) => !readOnly || ['stats', 'resources', 'loadout', 'rules'].includes(id)).map(([id, label, Icon]) => ({
           id, label, icon: standalone && <Icon size={18} aria-hidden="true" />, onSelect: () => setSection(id)
         }))}
       />
@@ -216,8 +225,8 @@ export function CharacterEditor({
             Свободное редактирование обходит игровые ограничения и записывается в историю. Для повышения по правилам используйте «Новый уровень».
           </Notice>
         )}
-        {section === 'identity' && !editMode && <CharacterIdentitySummary character={character} />}
-        {section === 'identity' && editMode && (
+        {!readOnly && section === 'identity' && !editMode && <CharacterIdentitySummary character={character} />}
+        {!readOnly && section === 'identity' && editMode && (
           <section className="character-editor-section" aria-label="Образ персонажа">
             <div className="grid-3">
               <TextField label="Имя" value={character.name} onChange={(event) => characterService.updateIdentity(character.id, { name: event.currentTarget.value })} />
@@ -327,7 +336,7 @@ export function CharacterEditor({
         {section === 'resources' && (
           <section className="character-editor-section character-editor-section--split" aria-label="Ресурсы и опыты персонажа">
             <div>
-              <ResourcePanel character={character} allowStructureEdit={editMode} />
+              <ResourcePanel character={character} allowStructureEdit={editMode} readOnly={readOnly} />
             </div>
             <div>
               <SectionHeader title="Опыты" />
@@ -336,29 +345,29 @@ export function CharacterEditor({
           </section>
         )}
 
-        {section === 'loadout' && !editMode && <CharacterLoadoutSummary character={character} />}
+        {section === 'loadout' && !editMode && <CharacterLoadoutSummary character={character} readOnly={readOnly} />}
         {section === 'loadout' && editMode && (
           <section className="character-editor-section" aria-label="Снаряжение персонажа">
             <LoadoutPanel character={character} content={content} />
           </section>
         )}
 
-        {section === 'connections' && <CharacterConnectionsEditor key={character.id} character={character}
+        {!readOnly && section === 'connections' && <CharacterConnectionsEditor key={character.id} character={character}
           questions={connectionQuestionsFor(classDefinitionForCharacter(content?.classes, character, includePlaytest))} />}
 
         {section === 'rules' && <CharacterRuleEffectsSummary character={character} draftKey={draftKey} editable={editMode} />}
 
-        {section === 'notes' && !editMode && (
+        {!readOnly && section === 'notes' && !editMode && (
           <section className="character-editor-section" aria-label="Заметки персонажа">
             <p className="muted-text">{character.notes.trim() || 'Заметок пока нет.'}</p>
           </section>
         )}
-        {section === 'notes' && editMode && (
+        {!readOnly && section === 'notes' && editMode && (
           <section className="character-editor-section" aria-label="Заметки персонажа">
             <TextAreaField label="Заметки персонажа" rows={12} value={character.notes} onChange={(event) => characterService.updateIdentity(character.id, { notes: event.currentTarget.value })} />
           </section>
         )}
-        {section === 'history' && (
+        {!readOnly && section === 'history' && (
           <CharacterHistoryPanel
             character={character}
             canUndo={role === 'gm'}
@@ -600,7 +609,7 @@ function renderRuleEffectProse(text: string, effects: readonly FeatureRuleEffect
   return nodes;
 }
 
-function CharacterLoadoutSummary({ character }: { character: Character }) {
+function CharacterLoadoutSummary({ character, readOnly = false }: { character: Character; readOnly?: boolean }) {
   const { weapons, cards, inventory, shortcuts } = useLoadoutNavigation(character);
   return (
     <section className="character-editor-section editor-loadout" aria-label="Снаряжение персонажа">
@@ -621,7 +630,7 @@ function CharacterLoadoutSummary({ character }: { character: Character }) {
             title={card.name}
             subtitle={`${DOMAIN_LABELS[card.domain] ?? card.domain} — уровень ${card.level}`}
             value={card.inLoadout ? 'Рука' : 'Хранилище'}
-          /></div>
+          />{readOnly && card.text && <p>{cleanRulesText(card.text)}</p>}</div>
         ))}
       </section>
       <section tabIndex={-1} ref={inventory}>

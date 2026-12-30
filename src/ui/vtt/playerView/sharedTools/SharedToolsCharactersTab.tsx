@@ -1,4 +1,5 @@
 /** @jsxImportSource preact */
+import type { ComponentChildren } from 'preact';
 import { HeroPreparationLink } from '../HeroPreparationLink';
 import { ImportHero } from '../HeroTransfer';
 import { type ContentAccessInput } from '../../../../domain/content/access';
@@ -25,24 +26,30 @@ export function SharedToolsCharactersTab({
   onCharacterBuilderCreate,
   onCharacterBuilderOpen,
   playerSeats,
-  sceneTable
+  sceneTable,
+  playerCharacterId,
+  local
 }: {
-  characterBuilderOpen: boolean;
+  characterBuilderOpen?: boolean;
   actor: CharacterChangeActor;
   characterOptions: Character[];
   content: ContentState;
   includePlaytest: ContentAccessInput;
-  onCharacterBuilderClose: () => void;
-  onCharacterBuilderCreate: (input: Partial<Character> & { className?: DaggerheartClass }) => string | undefined;
-  onCharacterBuilderOpen: () => void;
+  onCharacterBuilderClose?: () => void;
+  onCharacterBuilderCreate?: (input: Partial<Character> & { className?: DaggerheartClass }) => string | undefined;
+  onCharacterBuilderOpen?: () => void;
   playerSeats: Array<SceneTableState['participants'][string]>;
   sceneTable: SceneTableState;
+  playerCharacterId?: string | null;
+  local?: { selectedId: string | null; detailRequest: number; onSelect: (id: string) => void; headerActions: ComponentChildren; afterList: ComponentChildren; rowActions: (character: Character) => ComponentChildren; onPlay: () => void };
 }) {
-  const [selectedCharacterId, setSelectedCharacterId] = useState(characterOptions[0]?.id ?? '');
+  const gm = actor.role === 'gm';
+  const [selectedCharacterId, setSelectedCharacterId] = useState(local?.selectedId ?? playerCharacterId ?? characterOptions[0]?.id ?? '');
   const [query, setQuery] = useState('');
   const [showLink, setShowLink] = useState(false);
-  const [editorOpen, setEditorOpen] = useState(false);
-  const selectedCharacter = characterOptions.find((character) => character.id === selectedCharacterId) ?? characterOptions[0] ?? null;
+  const [editorOpen, setEditorOpen] = useState(Boolean(local?.detailRequest));
+  useEffect(() => { if (local?.detailRequest) setEditorOpen(true); }, [local?.detailRequest]);
+  const selectedCharacter = characterOptions.find((character) => character.id === (local?.selectedId ?? selectedCharacterId)) ?? characterOptions[0] ?? null;
   const activeScene = sceneTable.scenes[sceneTable.activeSceneId];
   const hasCharacters = characterOptions.length > 0;
 
@@ -54,6 +61,7 @@ export function SharedToolsCharactersTab({
 
   const openCharacter = (characterId: string) => {
     setSelectedCharacterId(characterId);
+    local?.onSelect(characterId);
     setEditorOpen(true);
   };
 
@@ -69,8 +77,8 @@ export function SharedToolsCharactersTab({
       <ListDetailLayout
         className={`player-tools-character-workspace ${hasCharacters ? '' : 'dh-is-empty'}`}
         narrowDetailOpen={editorOpen}
-        list={<nav className="player-tools-character-roster" aria-label="Ростер персонажей">
-      <SectionHeader title="Персонажи" actions={<Toolbar aria-label="Действия с персонажами">
+        list={<nav className="player-tools-character-roster" aria-label={local ? 'Список персонажей' : 'Ростер персонажей'}>
+      <SectionHeader title="Персонажи" actions={local ? local.headerActions : gm && <Toolbar aria-label="Действия с персонажами">
         <ImportHero onAdded={id => { setQuery(''); openCharacter(id); }} />
         <Button aria-label="Создать героя" title="Создать героя" size="action" type="button" iconBefore={<Plus size={15} aria-hidden="true" />} onClick={onCharacterBuilderOpen}>
           <span className="create-hero-label">Создать героя</span>
@@ -84,7 +92,7 @@ export function SharedToolsCharactersTab({
               <HeroPreparationLink />
             </div>}
           </div>}
-          <SearchField aria-label="Поиск персонажей" placeholder="Герой или игрок" value={query} onInput={e => setQuery(e.currentTarget.value)} />
+          <SearchField aria-label="Поиск персонажей" placeholder={local ? "Найти персонажа" : "Герой или игрок"} value={query} onInput={e => setQuery(e.currentTarget.value)} />
           {hasCharacters && !matches.length && <EmptyState tone="transparent" title="Никого не найдено" />}
           {matches.map((character) => {
             const assignedSeat = playerSeats.find((seat) => seat.actorIds.includes(character.id));
@@ -98,9 +106,9 @@ export function SharedToolsCharactersTab({
                 key={character.id}
                 title={character.name || 'Без имени'}
                 subtitle={`${characterClassLabel(character)} — ур. ${character.level}`}
-                detail={characterRosterPlayerCaption(character.name, assignedSeat ? assignedSeatName ?? '' : null)}
+                detail={local ? undefined : characterRosterPlayerCaption(character.name, assignedSeat ? assignedSeatName ?? '' : null)}
                 leftAccessory={<CharacterPortrait character={character} />}
-                rightAccessory={<div className="player-tools-character-actions">
+                rightAccessory={local ? local.rowActions(character) : gm ? <div className="player-tools-character-actions">
                   {isOnScene ? (
                     <ActionMenu ariaLabel={`На сцене — ${character.name}`}
                       items={[{
@@ -124,17 +132,18 @@ export function SharedToolsCharactersTab({
                       На сцену
                     </Button>
                   )}
-                </div>}
+                </div> : character.id === playerCharacterId ? <span className="hero-stage-label">Ваш</span> : undefined}
                 align="start"
                 lines={2}
                 onClick={() => openCharacter(character.id)}
               />
             );
           })}
+          {local?.afterList}
           {!hasCharacters && <EmptyState tone="transparent" icon={<UserRound size={20} />} title="Персонажей пока нет" />}
         </nav>}
         detail={hasCharacters ? (
-          <section className="player-tools-character-editor" aria-label="Редактор персонажа">
+          <section className="player-tools-character-editor" aria-label={gm ? "Редактор персонажа" : local || selectedCharacter?.id === playerCharacterId ? "Мой персонаж" : `Лист союзника: ${selectedCharacter?.name ?? ""}`}>
             <div className="player-tools-character-backbar">
               <Button
                 size="sm"
@@ -149,7 +158,7 @@ export function SharedToolsCharactersTab({
 
             </div>
             {selectedCharacter ? (
-              <CharacterEditor key={selectedCharacter.id} onScene={Boolean(activeScene?.tokens.some(token => token.actor.kind === 'character' && token.actor.id === selectedCharacter.id))} character={selectedCharacter} content={content} role="gm" actor={actor} />
+              <CharacterEditor key={selectedCharacter.id + ":" + (!gm && !local && selectedCharacter.id !== playerCharacterId ? "readonly" : "editable")} onScene={Boolean(activeScene?.tokens.some(token => token.actor.kind === 'character' && token.actor.id === selectedCharacter.id))} character={selectedCharacter} content={content} role={gm ? "gm" : "player"} actor={gm ? actor : undefined} readOnly={!gm && !local && selectedCharacter.id !== playerCharacterId} onPlay={local?.onPlay} />
             ) : (
               <EmptyState
                 className="player-tools-character-editor-empty"
@@ -161,7 +170,7 @@ export function SharedToolsCharactersTab({
           </section>
         ) : undefined}
       />
-      {characterBuilderOpen && (
+      {characterBuilderOpen && onCharacterBuilderClose && onCharacterBuilderCreate && (
         <CharacterBuilderModal
           draftKey={wizardDraftKey(gameService.game$.get().id, actor)}
           content={content.generic}

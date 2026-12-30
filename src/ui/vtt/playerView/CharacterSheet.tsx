@@ -5,7 +5,7 @@ import { useDisplayAssetUrl } from '../../components/common/useAssetUrl';
 import { AssetImage } from '../../components/common/AssetImage';
 import type { ComponentChildren, JSX } from "preact";
 import { useRef, useState } from "preact/hooks";
-import { ChevronLeft, ChevronRight, Crosshair, Heart, MapPlus, PawPrint, Pencil, Shield, Swords, Trash2, Zap } from "lucide-react";
+import { ChevronLeft, ChevronRight, Crosshair, Heart, MapPlus, PawPrint, Pencil, Shield, Swords, Trash2, Users, Zap } from "lucide-react";
 import { useStream } from "../../../core/hooks/useStream";
 import type { PlayerViewCharacterSummary } from "../../../domain/tabletop/playerView";
 import { defaultCharacterPortraitUrl } from "../../../domain/tabletop/defaultArt";
@@ -34,7 +34,8 @@ export function CharacterSheet({
   navigation,
   showBackButton = false,
   onBack,
-  onEdit
+  onEdit,
+  onOpenCharacters
 }: {
   character: PlayerViewCharacterSummary;
   cardList?: CharacterCardSections;
@@ -43,6 +44,7 @@ export function CharacterSheet({
   showBackButton?: boolean;
   onBack?: () => void;
   onEdit?: () => void;
+  onOpenCharacters?: () => void;
 }) {
   const sceneTable = useStream(sceneTableService.sceneTable$);
   const [activeSheetSection, setActiveSheetSection] = useState<PlayerSheetSectionId>('overview');
@@ -123,6 +125,7 @@ export function CharacterSheet({
       <aside ref={sheetRef} className="player-character-panel player-character-panel--hero" aria-label="Персонаж игрока" data-vtt-side-panel onScroll={cardList?.mobile ? trackVisibleSection : undefined}>
         <header className="player-character-panel__hero" style={heroStyle}>
           {localPlayerMode && <LocalPlayerButton sheet />}
+          {role === "player" && !localPlayerMode && onOpenCharacters && <IconButton className="player-character-panel__back" variant="ghost" size="sm" title="Персонажи" aria-label="Персонажи" onClick={onOpenCharacters}><Users size={17} /></IconButton>}
           {showBackButton && (
             <IconButton className="player-character-panel__back" variant="ghost" size="sm" type="button" title="К ростеру" aria-label="К ростеру" onClick={onBack}>
               <ChevronLeft size={17} aria-hidden="true" />

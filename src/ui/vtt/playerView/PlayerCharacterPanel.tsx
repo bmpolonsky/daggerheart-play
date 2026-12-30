@@ -127,6 +127,7 @@ export function PlayerCharacterPanel({
       emptyState={emptyState}
       onEmptyAction={onEmptyAction}
       onEditCharacter={onEditCharacter}
+      onOpenCharacters={() => onOpenTool("characters")}
     />
   );
 }

@@ -249,7 +249,7 @@
 .player-tools-character-editor .character-editor-vitals .inline-stat span,.player-tools-character-editor .resource-title span,.player-tools-character-editor .resource-title strong { text-transform:none; color:var(--dh-paper-100); font-size:var(--dh-font-ui); }
 .player-tools-character-editor .character-editor-section--split { grid-template-columns:minmax(0,1fr); gap:26px; }
 .player-tools-character-editor .character-editor-section--split > div + div { border-top:1px solid var(--dh-border); padding-top:22px; }
-.player-tools-character-editor .character-editor-section--split:has(.experience-editor[aria-label]) > div + div { display:flex; flex-wrap:wrap; gap:16px; justify-content:space-between; }
+.player-tools-character-editor .character-editor-section--split:has(.experience-editor[aria-label]) > div + div { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
 .player-tools-character-editor .resource-grid { gap:22px; }
 .player-tools-character-editor .resource-grid .resource-pips { background:none; padding:0; gap:12px; }
 .player-tools-character-editor .resource-grid .pips { gap:10px; }

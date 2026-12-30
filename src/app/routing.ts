@@ -93,9 +93,9 @@ export function routePathFromHash(hash: string): string | null {
 }
 
 // The workspace router keeps rendering the parent behind the wizard. Only
-// these three entry points accept a creation suffix, never a compendium slug.
+// only hero entry points accept a creation suffix, never a compendium slug.
 export function heroCreationRoute(path: string) {
-  const match = /^(\/library\/characters|\/game|\/local-player(?:\/pc_[a-zA-Z0-9_-]+)?)\/create(?:\/([^/]+))?$/.exec(path);
+  const match = /^(\/library\/characters|\/game|\/local-player(?:\/pc_[a-zA-Z0-9_-]+|\/(?:pc_[a-zA-Z0-9_-]+|-)\/library\/characters)?)\/create(?:\/([^/]+))?$/.exec(path);
   if (!match) return null;
   return {
     parent: match[1],

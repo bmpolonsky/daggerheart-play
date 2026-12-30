@@ -257,7 +257,7 @@ test('direct player library links use the same collections as quick search', () 
 
 test('creation routes keep the correct parent and leave unrelated paths alone', () => {
   const parent = (hash: string) => routePathFromLocation({ pathname: '/play/', hash, search: '' }, '/play');
-  for (const path of ['/library/characters', '/local-player', '/local-player/pc_42', '/game']) {
+  for (const path of ['/library/characters', '/local-player', '/local-player/pc_42', '/local-player/-/library/characters', '/local-player/pc_42/library/characters', '/game']) {
     assert.equal(parent('#' + path + '/create/class'), path);
     assert.equal(parent('#' + path + '/create/identity'), path);
   }

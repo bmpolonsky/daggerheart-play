@@ -10,33 +10,6 @@ import { renderRulesText } from './sheetText';
 
 type PartyMember = { character: PlayerViewCharacterSummary; playerName: string };
 
-export function PartyRoster({ navigation, members, onInspect }: {
-  navigation?: ComponentChildren;
-  members: PartyMember[];
-  onInspect: (id: string) => void;
-}) {
-  return (
-    <div className="player-character-panel-shell">
-      {navigation}
-      <aside className="player-character-panel" aria-label="Группа" data-vtt-side-panel>
-        <SheetSection title="Группа">
-          {members.map(({ character, playerName }) => (
-            <ListItem key={character.id} title={character.name} subtitle={playerName || character.subtitle}
-              tooltip={`Открыть лист ${character.name}`}
-              leftAccessory={<Avatar src={character.portraitUrl ? cssImageUrl(character.portraitUrl) : undefined} fallback={initials(character.name)} size="sm" />}
-              rightAccessory={<span className="player-party-roster__resources" title="Надежда / Раны / Стресс">
-                <span>Надежда {character.hope.value}/{character.hope.max}</span>
-                <span>Раны {character.hp.marked}/{character.hp.max}</span>
-                <span>Стресс {character.stress.marked}/{character.stress.max}</span>
-              </span>}
-              onClick={() => onInspect(character.id)} />
-          ))}
-        </SheetSection>
-      </aside>
-    </div>
-  );
-}
-
 // This is deliberately presentation-only, not CharacterSheet with hidden buttons.
 // There are no mutation services, roll drafts or interactive card macros here.
 export function PartyReadOnlySheet({ navigation, character, playerName }: PartyMember & { navigation?: ComponentChildren }) {

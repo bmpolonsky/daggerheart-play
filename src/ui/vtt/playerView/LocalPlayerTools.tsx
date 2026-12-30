@@ -1,26 +1,25 @@
 /** @jsxImportSource preact */
-import { Check, Download, LogOut, FileUp, Trash2, Users, X } from 'lucide-react';
-import { openPlayerLobby, localPlayerTarget } from '../../../app/routing';
+import { Download, LogOut, FileUp, Trash2, Users, Plus } from 'lucide-react';
+import { openPlayerLobby, localPlayerTarget, localPlayerLocation, currentHeroCreation } from '../../../app/routing';
 import { useStream } from '../../../core/hooks/useStream';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Store } from '../../../core/store/Store';
 import { contentAccessForGame, normalizeContentAccess } from '../../../domain/content/access';
 import { exportHero, HERO_FILE_LIMIT, importHero } from '../../../domain/rules/localHeroFile';
 import type { LocalHero } from '../../../services/LocalPlayerService';
-import { localPlayers, characterService, gameService } from '../../../services/serviceRegistry';
+import { localPlayers, characterService, contentService, gameService, sceneTableService } from '../../../services/serviceRegistry';
 import { toastService } from '../../../services/ToastService';
-import { Button, ConfirmDialog, Dialog, IconButton, ListItem, SelectField } from '../../components/common';
+import { Button, ConfirmDialog, IconButton, SelectField, EmptyState, Toolbar } from '../../components/common';
 import styles from './LocalPlayerTools.module.css';
+import { SharedToolsCharactersTab } from './sharedTools/SharedToolsCharactersTab';
 
-const opened = new Store(false);
-const visible = opened.toStream();
-const close = () => opened.set(false);
-const open = () => opened.set(true);
+export function openLocalHeroes() {
+  window.location.hash = localPlayerLocation(characterService.characters$.get().selectedId, '/library/characters').hash;
+}
 
 export function LocalPlayerButton({ sheet, text }: { sheet?: boolean; text?: boolean }) {
-  if (text) return <Button onClick={open}>Выбрать или импортировать</Button>;
+  if (text) return <Button onClick={openLocalHeroes}>Мои персонажи</Button>;
   return <IconButton className={sheet ? 'player-character-panel__back' : undefined}
-    variant="ghost" size="sm" title="Мои персонажи" aria-label="Мои персонажи" onClick={open}>
+    variant="ghost" size="sm" title="Мои персонажи" aria-label="Мои персонажи" onClick={openLocalHeroes}>
     <Users size={17} />
   </IconButton>;
 }
@@ -30,7 +29,6 @@ export function LocalLobbyButton() {
   const leave = async () => {
     setBusy(true);
     if (await localPlayers.finishSaving()) {
-      close();
       openPlayerLobby();
     } else {
       setBusy(false);
@@ -49,7 +47,7 @@ export function LocalSources() {
     onChange={event => localPlayers.setAccess(normalizeContentAccess(event.currentTarget.value))}>
     <option value="core">Только Corebook</option>
     <option value="hope-and-fear">Corebook + Hope &amp; Fear</option>
-    <option value="all">Все материалы, включая The Void</option>
+    <option value="all">Все материалы</option>
   </SelectField>;
 }
 
@@ -63,17 +61,26 @@ function download(id: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-export function LocalPlayersDialog({ onCreate, onSelected }: { onCreate(): void; onSelected(): void }) {
+export function LocalPlayerStatus() {
+  const error = useStream(localPlayers.error$);
+  const { selectedId, order } = useStream(characterService.characters$);
+  useEffect(() => {
+    if (!selectedId && order.length && localPlayerTarget().path === '/game' && !currentHeroCreation()) openLocalHeroes();
+  }, [selectedId, order.length]);
+  return error ? <strong role="alert" className={styles.error}>{error}</strong> : null;
+}
+
+export function LocalPlayersPanel({ onCreate, onPlay }: { onCreate(): void; onPlay(): void }) {
   const upload = useRef<HTMLInputElement>(null);
   const [deleting, setDeleting] = useState<LocalHero | null>(null);
-  const show = useStream(visible);
-  const error = useStream(localPlayers.error$);
+  const [detailRequest, setDetailRequest] = useState(0);
   const { entities, order, selectedId } = useStream(characterService.characters$);
-  useEffect(() => {
-    if (selectedId || localPlayerTarget().path !== '/game') return;
-    if (order.length) open();
-    else close();
-  }, [selectedId, order.length]);
+  const content = useStream(contentService.content$);
+  const sceneTable = useStream(sceneTableService.sceneTable$);
+  const game = useStream(gameService.game$);
+  const select = (id: string) => {
+    localPlayers.select(id, '/library/characters');
+  };
   useEffect(() => {
     if (deleting && !entities[deleting.character.id]) setDeleting(null);
   }, [entities, deleting]);
@@ -81,39 +88,43 @@ export function LocalPlayersDialog({ onCreate, onSelected }: { onCreate(): void;
     try {
       if (file.size > HERO_FILE_LIMIT) throw new Error();
       const hero = importHero(await file.text());
-      localPlayers.add(hero.character, hero.access);
-      close();
-      onSelected();
+      localPlayers.add(hero.character, hero.access, '/library/characters');
+      setDetailRequest(n => n + 1);
     } catch {
       toastService.show('Не удалось открыть героя. Нужен файл JSON одного персонажа до 8 МБ.', 'error');
     }
   }
+  const actions = <>
+    <Button variant="primary" onClick={onCreate}>Создать персонажа</Button>
+    <Button iconBefore={<FileUp size={15} />} onClick={() => upload.current?.click()}>Импорт персонажа</Button>
+  </>;
   return <>
-    {error && <strong role="alert" className={styles.error}>{error}</strong>}
-    {show && <Dialog className={styles.compact} aria-label="Мои персонажи" title={<strong>Мои персонажи</strong>} onClose={close}
-      actions={<IconButton variant="ghost" aria-label="Закрыть" onClick={close}><X size={16} /></IconButton>}>
-      <div className={styles.body}>
-        <small>Герои хранятся в этом браузере. Скачанный JSON подходит для личной копии и импорта мастером. При импорте создаётся копия.</small>
-        {order.map(id => <div key={id} className={styles.row}>
-          <ListItem title={entities[id].name} subtitle={`${entities[id].classDisplayName || entities[id].className} — ур. ${entities[id].level}`}
-            rightAccessory={selectedId === id && <Check size={16} />}
-            onClick={() => { localPlayers.select(id); close(); onSelected(); }} />
-          <IconButton variant="ghost" title="Личная копия с заметками и связями" aria-label={'Скачать ' + entities[id].name}
-            onClick={() => download(id)}><Download size={16} /></IconButton>
-          <IconButton variant="danger" size="sm" title="Удалить персонажа" aria-label={'Удалить персонажа ' + entities[id].name}
-            onClick={() => setDeleting(localPlayers.hero(id))}><Trash2 size={16} /></IconButton>
-        </div>)}
-        <Button variant="primary" onClick={() => { close(); onCreate(); }}>Создать персонажа</Button>
-        <Button iconBefore={<FileUp size={15} />} onClick={() => upload.current?.click()}>Импорт персонажа</Button>
-        <input ref={upload} aria-label="Файл персонажа" hidden type="file" accept=".json,application/json" onChange={event => {
-          const file = event.currentTarget.files?.[0];
-          event.currentTarget.value = '';
-          if (file) void load(file);
+    <section aria-label="Мои персонажи" className={order.length ? styles.sharedWorkspace : `player-tools-section player-tools-characters-section ${styles.emptyWorkspace}`}>
+      <input ref={upload} aria-label="Файл персонажа" hidden type="file" accept=".json,application/json" onChange={event => {
+        const file = event.currentTarget.files?.[0]; event.currentTarget.value = '';
+        if (file) void load(file);
+      }} />
+      {!order.length ? <div className={styles.emptyContent}>
+        <EmptyState tone="transparent" size="lg" icon={<Users size={25} />} title="Персонажей пока нет"
+          body="Создайте героя или импортируйте готового. Персонажи сохраняются в этом браузере." actions={actions} />
+        <div className={styles.emptySources}><LocalSources /></div>
+        <div className={styles.mobileLobby}><LocalLobbyButton /></div>
+      </div> : <>
+      <SharedToolsCharactersTab actor={{ id: 'local-player', name: 'Игрок', role: 'player' }} characterOptions={order.map(id => entities[id]).filter(Boolean)}
+        content={content} includePlaytest={contentAccessForGame(game)} playerSeats={[]} sceneTable={sceneTable}
+        local={{ selectedId, onSelect: select, onPlay, detailRequest,
+          headerActions: <Toolbar aria-label="Действия с персонажами">
+            <IconButton size="action" aria-label="Импорт персонажа" title="Импорт персонажа" onClick={() => upload.current?.click()}><FileUp size={15} /></IconButton>
+            <IconButton size="action" aria-label="Создать персонажа" title="Создать персонажа" onClick={onCreate}><Plus size={15} /></IconButton>
+          </Toolbar>,
+          afterList: <><div className={styles.localSources}><LocalSources /></div><small className={styles.localHint}>Герои хранятся в браузере. При импорте создаётся копия.</small><div className={styles.mobileLobby}><LocalLobbyButton /></div></>,
+          rowActions: hero => <div className={styles.heroActions}>
+            <IconButton size="xs" variant="ghost" title="Скачать полный JSON" aria-label={'Скачать ' + hero.name} onClick={() => download(hero.id)}><Download size={15} /></IconButton>
+            <IconButton variant="danger" size="xs" title="Удалить персонажа" aria-label={'Удалить персонажа ' + hero.name} onClick={() => setDeleting(localPlayers.hero(hero.id))}><Trash2 size={15} /></IconButton>
+          </div>
         }} />
-        <LocalSources />
-        <LocalLobbyButton />
-      </div>
-    </Dialog>}
+      </>}
+    </section>
     {deleting && <ConfirmDialog
       className={styles.compact}
       title={`Удалить персонажа «${deleting.character.name}»?`}

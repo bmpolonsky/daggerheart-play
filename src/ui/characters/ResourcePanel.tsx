@@ -7,7 +7,7 @@ import { gameService, characterService } from '../../services/serviceRegistry';
 import { useStream } from '../../core/hooks/useStream';
 import styles from './ResourcePanel.module.css';
 
-export function ResourcePanel({ character, allowStructureEdit = false }: { character: Character; allowStructureEdit?: boolean }) {
+export function ResourcePanel({ character, allowStructureEdit = false, readOnly = false }: { character: Character; allowStructureEdit?: boolean; readOnly?: boolean }) {
   const game = useStream(gameService.game$);
   const effective = buildEffectiveCharacterStats(character);
   return (
@@ -19,31 +19,31 @@ export function ResourcePanel({ character, allowStructureEdit = false }: { chara
           max={effective.hope.max}
           tone="hope"
           filledMeansMarked={false}
-          onChange={(next) => characterService.setHope(character.id, next)}
+          onChange={readOnly ? undefined : (next) => characterService.setHope(character.id, next)}
         />
         <ResourcePips
           label="Отмеченные Раны"
           current={effective.hp.marked}
           max={effective.hp.max}
           tone="hp"
-          onChange={(next) => characterService.markSlots(character.id, 'hp', next - character.hp.marked)}
+          onChange={readOnly ? undefined : (next) => characterService.markSlots(character.id, 'hp', next - character.hp.marked)}
         />
         <ResourcePips
           label="Отмеченный Стресс"
           current={effective.stress.marked}
           max={effective.stress.max}
           tone="stress"
-          onChange={(next) => characterService.markSlots(character.id, 'stress', next - character.stress.marked)}
+          onChange={readOnly ? undefined : (next) => characterService.markSlots(character.id, 'stress', next - character.stress.marked)}
         />
         <ResourcePips
           label="Ячейки Брони"
           current={Math.min(character.armor.markedSlots, effective.armorScore)}
           max={effective.armorScore}
           tone="armor"
-          onChange={(next) => characterService.updateArmor(character.id, { markedSlots: next }, false)}
+          onChange={readOnly ? undefined : (next) => characterService.updateArmor(character.id, { markedSlots: next }, false)}
         />
       </div>
-      {allowStructureEdit && (
+      {allowStructureEdit && !readOnly && (
         <section aria-label="Базовые лимиты" className={styles.baseFields}>
           <SectionHeader title="Базовые лимиты" className={styles.baseHeading} />
           <NumberField
