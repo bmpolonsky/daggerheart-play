@@ -3,6 +3,7 @@ import { openGmGame } from './game-route-helpers';
 import { createPopulatedGameDocument, filledAdversaryName, filledCharacterName, importGameDocument } from './filled-game-helpers';
 
 test('GM sees player names on compact clickable map labels and adversary details only on hover or click', async ({page}) => {
+  await page.addInitScript(()=>{HTMLMediaElement.prototype.play=async()=>{};});
   await page.setViewportSize({ width: 1440, height: 900 });
   await openGmGame(page);
   const document = createPopulatedGameDocument();

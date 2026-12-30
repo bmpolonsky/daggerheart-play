@@ -12,6 +12,7 @@ import { PlayerMeasureLayer } from './PlayerMeasureLayer';
 import { PlayerDiceOverlay } from './PlayerDiceOverlay';
 import type { PlayerViewedActor, TableViewRole } from './types';
 import type { RollLogEntry } from '../../../domain/rules/types';
+import { useTokenLabelCollisions } from './useTokenLabelCollisions';
 import { ActorStatus, normalizeStatusTag, statusLabel } from '../../../domain/rules/statuses';
 import { normalizeSceneBackgroundFraming, sceneBackgroundTransform } from '../../../domain/tabletop/sceneBackground';
 
@@ -35,6 +36,8 @@ export function PlayerScene({
   onRollComplete: (rollId: string) => void;
 }) {
   const highlight = useActorHighlight();
+  const boardRef = useRef<HTMLDivElement>(null);
+  const obscuredLabels = useTokenLabelCollisions(boardRef, model.tokens);
   const dragRef = useRef<{ tokenId: string; pointerId: number; startX: number; startY: number; moved: boolean } | null>(null);
   const suppressClickTokenIdRef = useRef<string | null>(null);
   const [draggingTokenId, setDraggingTokenId] = useState<string | null>(null);
@@ -70,6 +73,7 @@ export function PlayerScene({
     <section className="player-scene-stage" aria-label="Игровая сцена">
       <div
         className="player-scene-stage__board"
+        ref={boardRef}
         onPointerDown={(event) => {
           if (event.target === event.currentTarget) setSelectedTokenId(null);
         }}
@@ -105,6 +109,8 @@ export function PlayerScene({
             <button
               {...highlight(token)}
               aria-label={tokenTitle}
+              data-token-id={token.id}
+              data-label-obscured={obscuredLabels.has(token.id) || undefined}
               aria-pressed={canControlToken ? token.id === selectedPlayerTokenId : undefined}
               className={`player-token player-token--${token.kind} ${canControlToken ? 'dh-is-player-origin' : ''} ${token.id === selectedPlayerTokenId ? 'dh-is-selected' : ''} ${token.id === draggingTokenId ? 'dh-is-dragging' : ''} ${token.hidden ? 'dh-is-hidden' : ''} ${token.visibility === 'gm' ? 'dh-is-gm-only' : ''} ${hasDefeatedStatus ? 'dh-is-defeated' : ''}`}
               key={token.id}

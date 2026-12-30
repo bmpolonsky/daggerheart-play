@@ -200,14 +200,15 @@ test('the lobby selector stays local and the saved screen effect survives reload
   await expect(page.locator('canvas[data-weather]')).toBeHidden();
 });
 
-test('crowded boards show only the hovered, focused or selected token label', async ({ page }) => {
+test('crowded boards hide overlapping labels but reveal hover, focus and selection', async ({ page }) => {
+  await page.addInitScript(()=>{HTMLMediaElement.prototype.play=async()=>{};});
   await page.setViewportSize({ width: 1440, height: 900 });
   await installDeterministicP2PTransport(page);
   await loadTable(page);
   await page.setViewportSize({ width: 960, height: 900 });
   await expect(page.getByRole('button', { name: 'Скрыть чат' })).toBeVisible();
   const tokens = page.locator('.player-token');
-  const first = tokens.first();
+  const first = page.locator('.player-token[data-label-obscured]').first();
   const initials = page.locator('.player-token--adversary > span');
   await expect(initials).toHaveCount(4);
   await page.evaluate(() => document.fonts.ready);
@@ -223,22 +224,24 @@ test('crowded boards show only the hovered, focused or selected token label', as
     });
     expect(metrics).toEqual({ centered: true, fits: true });
   }
-  const label = first.locator('footer');
+  await expect(first).toBeVisible();
+  const id = await first.getAttribute('data-token-id');
+  const target = page.locator(`.player-token[data-token-id="${id}"]`);
+  const label = target.locator('footer');
   await expect(label).toBeHidden();
-  await first.hover();
+  await target.hover();
   await expect(label).toBeVisible();
   await page.mouse.move(0, 0);
   await expect(label).toBeHidden();
   await page.keyboard.press('Tab');
-  await first.focus();
+  await target.focus();
   await expect(label).toBeVisible();
-  await first.click();
+  await target.click();
   await page.mouse.move(0, 0);
   await expect(label).toBeVisible();
-  await expect(tokens.nth(1).locator('footer')).toBeHidden();
   await page.getByRole('button', { name: 'Скрыть чат' }).click();
   await page.getByRole('button', { name: 'Скрыть панель мастера' }).click();
-  await expect(tokens.nth(1).locator('footer')).toBeVisible();
+  await expect(tokens.locator('footer:visible').first()).toBeVisible();
 });
 
 test('both roles share the table, sheet and portal theme on desktop and mobile', async ({ browser }) => {

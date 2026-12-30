@@ -167,7 +167,7 @@
 }
 
 .player-token.dh-is-dragging {
-  z-index: 5;
+  z-index: 6;
 }
 
 .player-token.dh-is-player-origin {
@@ -190,7 +190,8 @@
     inset 0 0 14px rgba(255, 255, 255, 0.1);
 }
 
-.player-token:is(:hover, :focus-visible, [data-highlighted]):not(.dh-is-dragging) { z-index: 4; }
+.player-token[data-highlighted]:not(.dh-is-dragging) { z-index: 4; }
+.player-token:is(:hover, :focus-visible):not(.dh-is-dragging) { z-index: 5; }
 
 .player-token.dh-is-hidden,
 .player-token.dh-is-gm-only {
@@ -297,24 +298,23 @@
   }
 }
 
-/* A narrow board can occur on a desktop with both rails open, too. */
-@container scene-board (max-width: 590px) {
-  .player-token footer {
-    display: none;
-    pointer-events: none;
-    width: max-content;
-    max-width: min(178px, 38vw);
-    min-width: 0;
-    background: var(--dh-ink-950);
-  }
-  .player-token footer strong {
-    max-width: 100%;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-  .player-token:is(:hover, :focus-visible, .dh-is-selected, [data-highlighted]) footer {
-    display: grid;
-  }
+/* Hide only labels that physically obstruct another token or label.
+   Visibility (not display) preserves their dimensions for collision checks. */
+.player-token[data-label-obscured] footer {
+  visibility: hidden;
+}
+
+.player-token:is(:hover, :focus-visible, .dh-is-selected) footer {
+  visibility: visible;
+  max-width: min(220px, 60vw);
+  background: var(--dh-ink-950);
+}
+
+.player-token:is(:hover, :focus-visible, .dh-is-selected) footer :is(strong, small) {
+  max-width: 100%;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 @media (min-width: 921px) {
