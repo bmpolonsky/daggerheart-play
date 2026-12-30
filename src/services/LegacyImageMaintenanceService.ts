@@ -18,7 +18,8 @@ export class LegacyImageMaintenanceService {
   private running = false;
   private started = false;
   private unsubscribe: (() => void)[] = [];
-  private readonly inputEvents = ['pointerdown','pointerup','keydown','focusin','focusout','visibilitychange'];
+  private readonly inputEvents = ['pointerdown','pointerup','pointercancel','keydown','focusin','focusout','visibilitychange'];
+  private pointerDown = false;
   private completed = new Map<string, string>();
   private lastAssets?: ReturnType<typeof sceneTableStore.get>['assets'];
   private lastCandidates = '';
@@ -43,7 +44,7 @@ export class LegacyImageMaintenanceService {
   /** A room cannot publish stale references while an asset transaction is committing. */
   async pauseForRoomStart() {
     this.generation++;
-    window.clearTimeout(this.timer);
+    if (typeof window !== 'undefined') window.clearTimeout(this.timer);
     // Do not wait for a big image encoder or a backup folder. Only an
     // already-started atomic write/rehydration needs to finish first.
     await this.persistence.waitForAssetMaintenance();
@@ -72,10 +73,14 @@ export class LegacyImageMaintenanceService {
       state.role !== 'player' && !shouldResumeActiveSession('gm') && !shouldResumeActiveSession('player');
   }
   private get editing() {
-    return Boolean(document.activeElement?.closest('textarea,input:not([type=button]):not([type=submit]):not([type=checkbox]):not([type=radio]),[contenteditable=true]'));
+    return this.pointerDown || Boolean(document.activeElement?.closest('textarea,input:not([type=button]):not([type=submit]):not([type=checkbox]):not([type=radio]),[contenteditable=true]'));
   }
 
-  private wake = () => {
+  private wake = (value?: unknown) => {
+    if (value instanceof Event) {
+      if (value.type === 'pointerdown') this.pointerDown = true;
+      if (value.type === 'pointerup' || value.type === 'pointercancel' || value.type === 'visibilitychange') this.pointerDown = false;
+    }
     this.generation++;
     this.schedule(IDLE_MS);
   };
@@ -106,7 +111,11 @@ export class LegacyImageMaintenanceService {
       if (!await this.backup.beforeAssetMaintenance(id).catch(() => true) || !current()) return;
       await this.archives.optimizeLegacyWorldImages(source, current);
       // Unsupported/corrupt images are retried next boot, not every autosave.
-      if (id === this.worldId) this.completed.set(id, this.candidates);
+      const remaining = this.candidates;
+      const original = new Set(candidates.split('|'));
+      // New legacy imports during post-commit GC were not in this pass.
+      if (id === this.worldId && (!remaining || remaining.split('|').every(candidate => original.has(candidate))))
+        this.completed.set(id, remaining);
     } catch {
       // If storage/codec actually failed during an otherwise stable pass,
       // retry next opening rather than looping against a broken file. A

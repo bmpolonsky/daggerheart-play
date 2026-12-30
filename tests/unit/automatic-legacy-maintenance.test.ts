@@ -20,7 +20,7 @@ test('background legacy pass waits for offline quiet state, defers on edits/mult
   const worldStore=new Store<StoredWorldSummary[]>([{id:'world',name:'World',updatedAt:null,gameCount:1,active:true,games:[]}]);
   const state={role:'gm',connected:true,status:'connected'} as P2PSessionState;
   const room=new Store<P2PSessionState>(state);
-  const source={world:{id:'world',shared:{assets:{qa:asset}}}} as unknown as WorldArchiveDocument;
+  const source=()=>({world:{id:'world',shared:{assets:sceneTableStore.get().assets}}} as unknown as WorldArchiveDocument);
   const backup=vi.fn(async()=>true);
   const optimize=vi.fn(async(_source:WorldArchiveDocument,current:()=>boolean)=>{
     expect(current()).toBe(true);
@@ -29,7 +29,7 @@ test('background legacy pass waits for offline quiet state, defers on edits/mult
     throw new Error('cancelled');
   });
   const service=new LegacyImageMaintenanceService({isPlayerWorkspace:false,storedWorlds$:worldStore.toStream(),
-    get idleForAssetMaintenance(){return idle;},readCommittedWorld:async()=>source,waitForAssetMaintenance:async()=>{}},
+    get idleForAssetMaintenance(){return idle;},readCommittedWorld:async()=>source(),waitForAssetMaintenance:async()=>{}},
     {optimizeLegacyWorldImages:optimize},{session$:room.toStream(),isRoomStarting:false},{beforeAssetMaintenance:backup});
   try{
     service.start();
@@ -41,11 +41,25 @@ test('background legacy pass waits for offline quiet state, defers on edits/mult
     idle=true;editing=true;doc.dispatchEvent(new Event('focusin'));
     await vi.advanceTimersByTimeAsync(30000);expect(optimize).not.toHaveBeenCalled(); // editing form
     editing=false;doc.dispatchEvent(new Event('focusout'));
+    doc.dispatchEvent(new Event('pointerdown'));
+    await vi.advanceTimersByTimeAsync(30000);expect(optimize).not.toHaveBeenCalled(); // held drag
+    doc.dispatchEvent(new Event('pointerup'));
     await vi.advanceTimersByTimeAsync(3000);expect(optimize).toHaveBeenCalledTimes(1);
     optimize.mockImplementationOnce(async()=>{throw Error('corrupt');});
     await vi.advanceTimersByTimeAsync(3000);expect(optimize).toHaveBeenCalledTimes(2);
     await vi.advanceTimersByTimeAsync(300000);doc.dispatchEvent(new Event('keydown'));
     await vi.advanceTimersByTimeAsync(3000);expect(optimize).toHaveBeenCalledTimes(2);
     expect(backup).toHaveBeenCalledTimes(2);
+    const qa2=createMapAsset({...asset,id:'qa2'});
+    const qa3=createMapAsset({...asset,id:'qa3'});
+    optimize.mockImplementationOnce(async()=>{
+      // A legacy import arrives after commit while GC is still finishing.
+      sceneTableStore.update(state=>({...state,assets:{qa3}}));
+      return {accepted:2,replaced:0,skipped:[],beforeBytes:200,afterBytes:200};
+    }).mockImplementationOnce(async()=>({accepted:0,replaced:0,skipped:['qa3'],beforeBytes:100,afterBytes:100}));
+    sceneTableStore.update(state=>({...state,assets:{qa:asset,qa2}}));
+    await vi.advanceTimersByTimeAsync(3000);expect(optimize).toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(3000);expect(optimize).toHaveBeenCalledTimes(4);
+    await vi.advanceTimersByTimeAsync(30000);expect(optimize).toHaveBeenCalledTimes(4);
   }finally{service.stop();vi.unstubAllGlobals();vi.useRealTimers();resetAllStores();}
 });

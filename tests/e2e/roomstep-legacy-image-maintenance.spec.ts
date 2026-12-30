@@ -138,8 +138,9 @@ test('legacy images optimize automatically on a quiet single-tab world opening, 
       expect(game.state.sceneTable.scenes[game.state.sceneTable.liveSceneId].backgroundAssetId).toBe(newWide.id);
     }
     await expect(action).toHaveCount(0);
-    await page.reload();
-    await expect(library).toBeVisible();
+    await page.goto('/#/game');
+    await expect(page.locator('[data-vtt-root]')).toBeVisible();
+    await openGameLibrary(page);
     await selectWorkspaceOption(library,'Разделы библиотеки','Настройки');
     await selectWorkspaceOption(library,'Разделы настроек','Файлы');
     await expect(library.getByRole('button',{name:/Оптимизировать старые изображения/})).toHaveCount(0);
