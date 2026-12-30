@@ -143,9 +143,10 @@ test.describe('Touch gallery', () => {
 
 test('class summary stays readable while the reader shows full Markdown abilities at either viewport', async ({ page }) => {
   await page.goto('/#/local-player');
-  await page.getByRole('button', { name: 'Выбрать или импортировать', exact: true }).click();
-  await page.getByLabel('Доступные материалы').selectOption('all');
-  await page.getByRole('dialog', { name: 'Мои персонажи' }).getByRole('button', { name: 'Создать персонажа', exact: true }).click();
+  await page.getByLabel('Персонаж игрока',{exact:true}).getByRole('button', { name: 'Мои персонажи', exact: true }).click();
+  const roster=page.getByRole('dialog',{name:'Библиотека игры'}).getByRole('region',{name:'Мои персонажи'});
+  await roster.getByLabel('Доступные материалы').selectOption('all');
+  await roster.getByRole('button', { name: 'Создать персонажа', exact: true }).click();
   const builder = page.getByRole('dialog', { name: 'Новый герой' });
   await button(builder, 'Картами').click();
   const cards = builder.locator('[data-gallery=class] .class-choice-print');
