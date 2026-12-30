@@ -25,15 +25,15 @@
   --dh-font-ui: .9375rem;
   --dh-font-copy: 1rem;
   --dh-font-rules-copy: 0.8rem;
-  --dh-font-section: 1.28rem;
-  --dh-font-reading: 1.15rem;
+  --dh-font-section: 1.125rem;
+  --dh-font-reading: 1rem;
   --dh-workspace-rail: clamp(264px, 21.25vw, 306px);
   --dh-workspace-pad: clamp(16px, 2.75vw, 42px);
   --dh-workspace-gap: clamp(16px, 2.25vw, 32px);
   --dh-field-focus: var(--dh-chrome-accent,var(--dh-gold-400));
   --dh-font-dense: .78rem;
   --dh-font-caption: .78rem;
-  --dh-font-title: clamp(1.5rem, 2.23vw, 2rem);
+  --dh-font-title: clamp(1.375rem, 2vw, 1.75rem);
   --dh-field-height: 44px;
   --dh-field-compact: 34px;
   --dh-surface-rail: #16181b;

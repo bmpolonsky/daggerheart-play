@@ -28,7 +28,7 @@
   border-bottom: 1px solid var(--dh-border);
 }
 .header > div:first-child { min-width: 0; flex: 1; }
-.header h2 { margin: 0; color: var(--dh-text-heading); font-size: 1.2rem; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.header h2 { margin: 0; color: var(--dh-text-heading); font-size: var(--dh-font-section); white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .title { display: flex; align-items: center; gap: 10px; }
 .title svg, .importZone > svg { color: var(--dh-text-label); }
 .views > button { gap: 8px; }
@@ -227,7 +227,7 @@
 .sketch .shapeOptions { display: flex; justify-content: center; padding: 4px 0 8px; background: var(--dh-glass); }
 .utilities button { font-variant-numeric: tabular-nums; }
 .help { max-width: min(460px, 90vw); grid-template-rows: auto minmax(0, 1fr); background: var(--dh-surface-base); }
-.help h2 { font-size: 1.05rem; margin: 0; }
+.help h2 { font-size: var(--dh-font-reading); margin: 0; }
 .help dl { margin: 0; overflow: auto; }
 .help dl > div { display: grid; grid-template-columns: 36% 1fr; gap: 8px; padding-block: 8px; font-size: .84rem; }
 .help dt { color: var(--dh-text-label); font-weight: 800; }

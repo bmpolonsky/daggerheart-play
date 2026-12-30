@@ -112,7 +112,7 @@
 
 .previewTitle {
   color: var(--dh-paper-100);
-  font-size: 1.04rem;
+  font-size: var(--dh-font-reading);
   font-weight: 900;
   line-height: 1.18;
 }

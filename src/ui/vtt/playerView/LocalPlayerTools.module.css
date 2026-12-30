@@ -32,7 +32,7 @@
   padding:12px;
 }
 .emptyContent :global(.dh-empty-state) { padding:18px 0; }
-.emptyContent :global(.dh-empty-state strong) { font-size:1.25rem; }
+.emptyContent :global(.dh-empty-state strong) { font-size:var(--dh-font-section); }
 .emptySources {
   width:min(100%, 355px);
   justify-self:center;

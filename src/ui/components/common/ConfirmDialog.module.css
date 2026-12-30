@@ -18,7 +18,7 @@
 
 .title strong {
   color: var(--dh-paper-100);
-  font-size: 1.04rem;
+  font-size: var(--dh-font-reading);
   line-height: 1.2;
 }
 

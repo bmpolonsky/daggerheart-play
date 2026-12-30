@@ -341,7 +341,7 @@
 .tool-viewport--cards .editor-panel__headline h1 {
   margin: 0;
   font-family: "DH Eveleth", "DH Overpass", ui-sans-serif, system-ui, sans-serif;
-  font-size: 2.5rem;
+  font-size: var(--dh-font-title);
   font-weight: 700;
   letter-spacing: 0;
   line-height: 1;
@@ -848,7 +848,7 @@
   }
 
   .tool-viewport--cards .editor-panel__headline h1 {
-    font-size: 1.8rem;
+    font-size: var(--dh-font-title);
   }
 
   .tool-viewport--cards .card-preview {

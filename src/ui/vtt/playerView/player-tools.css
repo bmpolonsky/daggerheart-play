@@ -155,7 +155,7 @@
   align-items: center;
   gap: 8px;
   font-family: "DH Eveleth", "Overpass", sans-serif;
-  font-size: 1.05rem;
+  font-size: var(--dh-font-reading);
   line-height: 1.1;
 }
 
@@ -645,7 +645,7 @@
   padding: 0 4px 48px 0;
   color: var(--dh-text-body);
   font-family: "DH Overpass", ui-sans-serif, system-ui, sans-serif;
-  font-size: clamp(1rem, 1.4vw, 1.18rem);
+  font-size: var(--dh-font-ui);
   line-height: 1.72;
 }
 
@@ -820,7 +820,7 @@
   margin: 0;
   color: var(--dh-text-heading);
   font-family: "DH Eveleth", "Overpass", sans-serif;
-  font-size: 1.22rem;
+  font-size: var(--dh-font-section);
 }
 
 .player-library-detail__art {
@@ -1389,7 +1389,7 @@
 }
 
 .character-editor-heading h2 {
-  font-size: clamp(1.2rem, 2vw, 1.75rem);
+  font-size: var(--dh-font-title);
 }
 
 .character-editor-vitals {
@@ -2810,7 +2810,7 @@
 }
 
 .player-compendium-generic-card h3 {
-  font-size: 1.12rem;
+  font-size: var(--dh-font-reading);
 }
 
 .player-compendium-generic-card .player-library-detail__sections,
@@ -2878,7 +2878,7 @@ textarea.player-compendium-editor__title-control {
   background: transparent;
   color: var(--dh-text-heading);
   font-family: "DH Eveleth", "Overpass", sans-serif;
-  font-size: 1.12rem;
+  font-size: var(--dh-font-reading);
   font-weight: 900;
   line-height: 1.2;
   resize: none;
@@ -3284,7 +3284,7 @@ textarea.player-compendium-statblock__weapon {
 
 .player-compendium-statblock__title {
   margin: 0;
-  font-size: 1.12rem;
+  font-size: var(--dh-font-reading);
 }
 
 .player-compendium-statblock__art {
@@ -3539,7 +3539,7 @@ textarea.player-compendium-statblock__weapon {
 
 .play-settings .player-tools-settings-body > h1 {
   margin: 0;
-  font-size: clamp(1.35rem, 2vw, 1.8rem);
+  font-size: var(--dh-font-title);
   line-height: 1.15;
   color: var(--dh-paper-100);
 }

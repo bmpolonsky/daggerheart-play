@@ -389,7 +389,7 @@
 .player-character-panel__hero-copy strong {
   display: block;
   overflow-wrap: anywhere;
-  font-size: 1.28rem;
+  font-size: var(--dh-font-section);
   line-height: 1.08;
 }
 
@@ -991,7 +991,7 @@
 
 .player-character-panel--empty strong {
   color: var(--dh-paper-100);
-  font-size: 1.18rem;
+  font-size: var(--dh-font-reading);
   line-height: 1.12;
 }
 
@@ -2478,7 +2478,7 @@
 .player-party-statuses { display:flex; flex-wrap:wrap; gap:5px; }
 .player-party-trait { display:grid; text-align:center; align-content:center; gap:3px; min-height:44px; padding:4px; }
 .player-party-trait > span { font-size:.73rem; color:var(--dh-paper-muted); text-transform:none; overflow-wrap:normal; }
-.player-party-trait > strong { font-size:1.05rem; }
+.player-party-trait > strong { font-size:var(--dh-font-reading); }
 .player-party-ability { border-bottom:1px solid rgba(243,234,216,.075); }
 .player-party-ability > summary { display:flex; align-items:center; gap:8px; padding:9px 2px; cursor:pointer; list-style:none; min-width:0; }
 .player-party-ability > summary::-webkit-details-marker { display:none; }

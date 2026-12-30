@@ -129,7 +129,7 @@
 .cinematic-builder-stage-copy strong {
   color: #fff7e7;
   font-family: "DH Eveleth", Georgia, serif;
-  font-size: 1.24rem;
+  font-size: var(--dh-font-section);
   line-height: 1;
   text-transform: uppercase;
 }
@@ -228,7 +228,7 @@
 .cinematic-builder-choice-detail-copy strong {
   color: var(--dh-paper);
   font-family: "DH Eveleth", Georgia, serif;
-  font-size: 1.06rem;
+  font-size: var(--dh-font-reading);
   line-height: 1.08;
   text-transform: uppercase;
   overflow-wrap: anywhere;

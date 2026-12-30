@@ -14,7 +14,7 @@
   color: var(--dh-text-body);
 }
 .summary, .privacy, .actions { display: flex; align-items: center; gap: 12px; }
-.summary strong { font-size: 1.22rem; color: var(--dh-text-heading); }
+.summary strong { font-size: var(--dh-font-section); color: var(--dh-text-heading); }
 .level {
   display: grid;
   justify-items: center;

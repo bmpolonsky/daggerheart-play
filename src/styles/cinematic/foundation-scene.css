@@ -336,7 +336,7 @@
   overflow: hidden;
   color: var(--dh-paper-100);
   font-family: "DH Eveleth", "DH Overpass", ui-sans-serif, system-ui, sans-serif;
-  font-size: 1.02rem;
+  font-size: var(--dh-font-reading);
   font-weight: 800;
   line-height: 1.15;
   text-overflow: ellipsis;
