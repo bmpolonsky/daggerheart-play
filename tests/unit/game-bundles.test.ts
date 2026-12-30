@@ -1,5 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
+import { createHash } from 'node:crypto';
 import { createCharacter, createGameHandout, createSceneTableState } from "../../src/domain/rules/factories";
 import { readZipEntries, writeZip, zipTextEntry } from "../../src/core/archive/zip";
 import { setSceneMusicTrack } from "../../src/domain/audio/sceneAudio";
@@ -38,13 +39,20 @@ test('game bundles are real zip folders and legacy JSON remains importable', asy
     equipment: [{ id: 'custom-equipment', name: 'Снаряжение из архива' }],
     beastforms: [{ id: 'custom-beastform', name: 'Звероформа из архива' }]
   });
+  const optimizedSha256 = createHash('sha256').update(new Uint8Array([1,2,3,4])).digest('hex');
   await memoryAssetService.putAssetBlob({
     id: 'asset-bundle',
     name: 'bundle-map.png',
     mimeType: 'image/png',
+    optimizedSha256,
     storage: 'indexeddb',
     createdAt: '2026-05-26T00:00:00.000Z'
   }, new Blob([new Uint8Array([1, 2, 3, 4])], { type: 'image/png' }));
+
+  // Older catalog entries without a SHA must remain untouched.
+  await memoryAssetService.putAssetBlob({
+    id: 'legacy-image', name:'legacy.webp', mimeType:'image/webp', storage:'indexeddb', createdAt:'2026-05-26T00:00:00.000Z'
+  },new Blob([new Uint8Array([5,6,7,8])],{type:'image/webp'}));
 
   const bundle = await bundleImportExportService.exportGameBundle();
   const entries = await readZipEntries(bundle);
@@ -57,10 +65,17 @@ test('game bundles are real zip folders and legacy JSON remains importable', asy
   assert.deepEqual(Array.from(entries.find((entry) => entry.path === 'resources/images/asset-bundle.png')?.bytes ?? []), [1, 2, 3, 4]);
   assert.equal(JSON.parse(zipTextEntry(entries, 'manifest.json') ?? '{}').name, 'Zip Game');
   assert.equal(JSON.parse(zipTextEntry(entries, 'resources/assets.json') ?? '[]')[0]?.resourcePath, 'resources/images/asset-bundle.png');
+  assert.equal(JSON.parse(zipTextEntry(entries, 'resources/assets.json') ?? '[]')[0]?.optimizedSha256, optimizedSha256);
   assert.equal(JSON.parse(zipTextEntry(entries, 'content/custom-classes.json') ?? '[]')[0]?.name, 'Класс из архива');
   applyBrowserCustomContent(emptyCustomContent());
   assert.deepEqual(await bundleImportExportService.importFile(bundle), { ok: true });
   assert.equal(gameService.game$.get().name, 'Zip Game');
+  const bundledMap = Object.values(sceneTableStore.get().assets).find(asset=>asset.name==='bundle-map.png');
+  assert.equal(bundledMap?.optimizedSha256, optimizedSha256);
+  assert.deepEqual(new Uint8Array(await assetBlobs.get(bundledMap!.id)!.arrayBuffer()),new Uint8Array([1,2,3,4]));
+  const legacyImage = Object.values(sceneTableStore.get().assets).find(asset=>asset.name==='legacy.webp');
+  assert.equal(legacyImage?.optimizedSha256,undefined);
+  assert.deepEqual(new Uint8Array(await assetBlobs.get(legacyImage!.id)!.arrayBuffer()),new Uint8Array([5,6,7,8]));
   assert.equal(readBrowserCustomContent().classes[0]?.name, 'Класс из архива');
   assert.equal(readBrowserCustomContent().equipment[0]?.name, 'Снаряжение из архива');
   assert.equal(readBrowserCustomContent().beastforms[0]?.name, 'Звероформа из архива');

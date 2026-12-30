@@ -163,6 +163,7 @@ export function createMapAsset(input: Omit<MapAsset, 'id' | 'createdAt'> & Parti
     width: input.width,
     height: input.height,
     byteSize: input.byteSize,
+    ...(input.optimizedSha256 ? { optimizedSha256: input.optimizedSha256 } : {}),
     storage: input.storage,
     url: input.url,
     createdAt: input.createdAt ?? nowIso()

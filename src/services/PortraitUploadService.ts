@@ -1,4 +1,5 @@
 import { STANDARD_IMAGE_OPTIMIZATION } from '../core/images/optimizeImage';
+import { optimizedImageSha256 } from '../core/images/optimizedImageHash';
 import { createId } from '../core/utils/id';
 import { assetReference } from '../domain/game/assetReferences';
 import { isPortraitAsset, MAX_PORTRAIT_BYTES, type PortraitUploadMessage } from '../domain/p2p/portraitUpload';
@@ -122,9 +123,10 @@ export class PortraitUploadService {
         return;
       }
       // Only file metadata crosses the trust boundary; ignore remote URLs/resource paths.
-      const { id, name, mimeType, byteSize, createdAt } = message.asset;
+      const { id, name, mimeType, byteSize, createdAt, optimizedSha256: offeredHash } = message.asset;
       const upload: IncomingUpload = {
-        peerId, asset: { id, name, mimeType, byteSize, createdAt, storage: 'indexeddb' },
+        peerId, asset: { id, name, mimeType, byteSize, createdAt, storage: 'indexeddb',
+          ...(typeof offeredHash === 'string' && /^[a-f0-9]{64}$/.test(offeredHash) ? { optimizedSha256: offeredHash } : {}) },
         worldId: gameStore.get().id, roomId: session.roomId, cloud: session.transportMode === 'hybrid',
         timer: window.setTimeout(() => this.rejectIncoming(message.requestId), TIMEOUT_MS)
       };
@@ -166,6 +168,11 @@ export class PortraitUploadService {
     if (!isPortraitAsset(upload.asset) || blob.size !== upload.asset.byteSize || blob.type !== upload.asset.mimeType) {
       throw new Error('Invalid portrait file');
     }
+    // The remote optimization hint is useful only when it matches the actual bytes.
+    if (upload.asset.optimizedSha256 && await optimizedImageSha256(blob) !== upload.asset.optimizedSha256) {
+      delete upload.asset.optimizedSha256;
+    }
+    if (this.incoming.get(id) !== upload) return;
     // Persist without publishing metadata until the session has been rechecked.
     await this.assets.putAssetBlob(upload.asset, blob, { updateSceneTable: false });
     if (this.incoming.get(id) !== upload) return;

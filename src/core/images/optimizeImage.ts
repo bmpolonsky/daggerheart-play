@@ -1,5 +1,3 @@
-import { hasProcessedImageMarker, markProcessedImage } from './imageProcessingMarker';
-
 const WEBP_MIME_TYPE = 'image/webp';
 const OPTIMIZABLE_IMAGE_TYPES = new Set(['image/jpeg', 'image/png']);
 
@@ -19,6 +17,8 @@ export interface OptimizedImage {
   blob: Blob;
   name: string;
   optimized: boolean;
+  /** A decoded image accepted by the encoding policy, even if retaining the original was smaller. */
+  normalized?: true;
 }
 
 export function isOptimizableImageType(mimeType: string): boolean {
@@ -33,7 +33,7 @@ export function webpFileName(name: string): string {
 export async function optimizeImageForStorage(
   source: Blob,
   name: string,
-  options: { maxDimension?: number; maxBytes?: number; quality?: number; resizeWebp?: boolean; reencodeWebp?: boolean; singlePass?: boolean; flattenGif?: boolean; failureMessage?: string } = {}
+  options: { maxDimension?: number; maxBytes?: number; quality?: number; resizeWebp?: boolean; reencodeWebp?: boolean; singlePass?: boolean; flattenGif?: boolean; failureMessage?: string; knownOptimized?: boolean } = {}
 ): Promise<OptimizedImage> {
   const resizeWebp = options.resizeWebp && source.type.toLowerCase() === WEBP_MIME_TYPE;
   const original = { blob: source, name, optimized: false };
@@ -61,7 +61,8 @@ export async function optimizeImageForStorage(
     bitmap = await createImageBitmap(source);
     const maxDimension = options.maxDimension ?? 3072;
     const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
-    if (scale === 1 && !overBudget && (await hasProcessedImageMarker(source) || (resizeWebp && !options.reencodeWebp))) return original;
+    if (scale === 1 && !overBudget && options.knownOptimized) return { ...original, normalized: true };
+    if (scale === 1 && !overBudget && resizeWebp && !options.reencodeWebp) return original;
     const quality = options.quality ?? 0.84;
     const canvas = document.createElement('canvas');
     let encoding = WEBP_MIME_TYPE;
@@ -85,7 +86,7 @@ export async function optimizeImageForStorage(
       // For capped uploads use a supported encoder, without discarding alpha
       // or silently sending the oversized source.
       if (encoding === WEBP_MIME_TYPE && blob.type === 'image/png' && options.maxBytes != null) {
-        if (!options.singlePass && resizeWebp && scale === 1 && !overBudget) return { ...original, blob: await markProcessedImage(source, maxBytes) };
+        if (!options.singlePass && resizeWebp && scale === 1 && !overBudget) return { ...original, normalized: true };
         const pixels = context.getImageData(0, 0, width, height).data;
         encoding = 'image/jpeg';
         for (let index = 3; index < pixels.length; index += 4) {
@@ -95,9 +96,9 @@ export async function optimizeImageForStorage(
       }
       if (!blob?.size || blob.type !== encoding) return fallback();
       if (blob.size <= maxBytes) {
-        if (resizeWebp && scale === 1 && !overBudget && blob.size >= source.size) return { ...original, blob: await markProcessedImage(source, maxBytes) };
+        if (resizeWebp && scale === 1 && !overBudget && blob.size >= source.size) return { ...original, normalized: true };
         const outputName = webpFileName(name).replace(/\.webp$/, encoding === 'image/jpeg' ? '.jpg' : encoding === 'image/png' ? '.png' : '.webp');
-        return { blob: await markProcessedImage(blob, maxBytes), name: outputName, optimized: true };
+        return { blob, name: outputName, optimized: true, normalized: true };
       }
     }
     return fallback();

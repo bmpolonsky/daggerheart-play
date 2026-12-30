@@ -7,6 +7,7 @@ import { batchStoreUpdates } from '../core/store/Store';
 import { assetReference } from '../domain/game/assetReferences';
 import { createAssetBlobStore, type AssetBlobStore } from '../core/persistence/assetBlobStore';
 import { optimizeImageForStorage, STANDARD_IMAGE_OPTIMIZATION } from '../core/images/optimizeImage';
+import { optimizedImageSha256 } from '../core/images/optimizedImageHash';
 
 interface PutAssetBlobOptions {
   updateSceneTable?: boolean;
@@ -24,12 +25,11 @@ export class AssetService {
   constructor(private blobStore: AssetBlobStore | null = createAssetBlobStore()) {}
 
   async saveFile(file: File, options: SaveFileOptions = {}): Promise<MapAsset> {
-    let isCurrent = options.isCurrent;
+    const gameId = gameStore.get().id;
+    const isCurrent = () => gameId === gameStore.get().id && (options.isCurrent?.() ?? true);
     // Only fresh local imports reach this path. Restores and transfers use putBlob directly.
     if (/^audio\/(?:x-)?(?:wav|wave|flac)$/i.test(file.type) && file.size >= 256 * 1024 &&
         file.size <= 768 * 1024 * 1024 && typeof AudioEncoder !== 'undefined') {
-      const gameId = gameStore.get().id;
-      isCurrent = () => gameId === gameStore.get().id && (options.isCurrent?.() ?? true);
       const original = file;
       file = await import('../core/audio/optimizeAudio')
         .then(module => module.optimizeAudio(original, options.optimizationSignal, options.onProgress))
@@ -41,29 +41,46 @@ export class AssetService {
         ? STANDARD_IMAGE_OPTIMIZATION
         : undefined
     );
-    const optimized = await optimizeImageForStorage(file, file.name, imageOptimization);
+    const standardPolicy = imageOptimization && imageOptimization.maxDimension === STANDARD_IMAGE_OPTIMIZATION.maxDimension &&
+      imageOptimization.maxBytes === STANDARD_IMAGE_OPTIMIZATION.maxBytes && imageOptimization.quality === STANDARD_IMAGE_OPTIMIZATION.quality &&
+      imageOptimization.singlePass === true && imageOptimization.reencodeWebp === true && imageOptimization.resizeWebp === true;
+    const knownHash = standardPolicy ? await this.findOptimizedHash(file, isCurrent) : undefined;
+    if (!isCurrent()) throw Error('Импорт отменён');
+    const optimized = await optimizeImageForStorage(file, file.name, { ...imageOptimization, knownOptimized: Boolean(knownHash) });
     // Safari/WebKit may reject a File instance when Dexie sends it through
     // IndexedDB's structured clone. Persist a plain Blob for every asset while
     // keeping the original name in MapAsset metadata.
     const storedBlob = optimized.blob instanceof File
       ? optimized.blob.slice(0, optimized.blob.size, optimized.blob.type || file.type)
       : optimized.blob;
-    if (isCurrent && !isCurrent()) throw Error('Импорт отменён');
+    const optimizedSha256 = standardPolicy && optimized.normalized
+      ? (knownHash && optimized.blob === file ? knownHash : await optimizedImageSha256(storedBlob))
+      : undefined;
+    if (!isCurrent()) throw Error('Импорт отменён');
     options.onProgress?.(.97);
     if (options.reuseIdentical) {
       const existing = await this.findIdenticalFile(storedBlob, isCurrent, storedBlob.type.startsWith('audio/') ? optimized.name : undefined);
-      if (existing) return existing;
+      if (!isCurrent()) throw Error('Импорт отменён');
+      if (existing) {
+        if (optimizedSha256 && existing.optimizedSha256 !== optimizedSha256) {
+          const updated = { ...existing, optimizedSha256 };
+          sceneTableStore.update(state => ({ ...state, assets: { ...state.assets, [updated.id]: updated } }));
+          return updated;
+        }
+        return existing;
+      }
     }
-    if (isCurrent && !isCurrent()) throw Error('Импорт отменён');
+    if (!isCurrent()) throw Error('Импорт отменён');
     const asset = createMapAsset({
       name: optimized.name || 'Ассет сцены',
       mimeType: storedBlob.type || file.type || 'application/octet-stream',
       byteSize: storedBlob.size,
+      optimizedSha256,
       storage: 'indexeddb'
     });
     await withAssetLock(async () => {
       await this.putBlob(asset.id, storedBlob);
-      if (isCurrent && !isCurrent()) {
+      if (!isCurrent()) {
         // Insert-only, not yet published, and no concurrent importer.
         await this.deleteBlob(asset.id);
         throw new Error('Мир изменился.');
@@ -85,6 +102,24 @@ export class AssetService {
     while (names.has(`Скетч ${index}.webp`) || names.has(`Скетч ${index}.png`)) index++;
     const file = new File([png], `Скетч ${index}.png`, { type: png.type });
     return this.saveFile(file, { reuseIdentical: true, isCurrent });
+  }
+
+  // Scope to the current world's catalog and verify its local file. The hash
+  // is only a compression hint; it never resolves files or grants access.
+  private async findOptimizedHash(blob: Blob, current: () => boolean): Promise<string | undefined> {
+    const candidates = Object.values(sceneTableStore.get().assets).filter(asset =>
+      asset.storage === 'indexeddb' && asset.mimeType === blob.type && asset.byteSize === blob.size &&
+      typeof asset.optimizedSha256 === 'string' && /^[a-f0-9]{64}$/.test(asset.optimizedSha256));
+    if (!candidates.length) return;
+    const hash = await optimizedImageSha256(blob);
+    if (!hash) return;
+    for (const asset of candidates) {
+      if (!current()) throw Error('Импорт отменён');
+      if (asset.optimizedSha256 !== hash) continue;
+      const saved = await this.getBlob(asset.id);
+      if (saved && saved.type === blob.type && await sameBytes(saved, blob, current) &&
+          sceneTableStore.get().assets[asset.id]?.optimizedSha256 === hash) return hash;
+    }
   }
 
   // Compare the actual encoded bytes in this world's catalog, including after reload.

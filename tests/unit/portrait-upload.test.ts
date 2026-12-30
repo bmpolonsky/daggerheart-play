@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { createTestP2PSession, installTimerWindow, ScriptedP2PNetwork } from './helpers';
 import { createLocalParticipant } from '../../src/domain/tabletop/factories';
 import assert from 'node:assert/strict';
@@ -70,7 +71,7 @@ test('new local portraits are separate blobs and failed storage never produces a
 test('player P2P upload waits for the GM acknowledgement and retains metadata across snapshots', async () => {
   const h = harness('player');
   const promise = h.service.save(file(), { actorId: 'hero', participantId: 'seat' });
-  await flush();
+  await vi.waitFor(()=>assert.ok(h.messages.length));
   const offer = h.messages[0].message;
   assert.equal(offer.type, 'portrait-offer');
   if (offer.type !== 'portrait-offer') throw new Error('No offer');
@@ -92,7 +93,7 @@ test('cloud player uploads using a signed ticket without a direct peer connectio
   const uploadWithTicket = vi.fn(async () => {});
   const h = harness('player', 'hybrid', { uploadWithTicket } as unknown as SupabaseAssetService);
   const promise = h.service.save(file(), { actorId: 'hero', participantId: 'seat' });
-  await flush();
+  await vi.waitFor(()=>assert.ok(h.messages.length));
   const requestId = h.messages[0].message.requestId;
   await h.receive({ type: 'portrait-ready', requestId, ticket: { path: 'owner/game/assets/id', token: 'ticket' } });
   assert.equal(uploadWithTicket.mock.calls.length, 1);
@@ -148,11 +149,12 @@ test('GM rejects unauthorized offers, existing asset replacement and mismatched 
 test('upload failure or disconnect leaves the caller without a replacement portrait', async () => {
   const h = harness('player', 'hybrid', { uploadWithTicket: async () => { throw new Error('Network'); } } as unknown as SupabaseAssetService);
   const failed = assert.rejects(h.service.save(file(), { actorId: 'hero', participantId: 'seat' }), /Прежнее изображение сохранено/);
-  await flush();
+  await vi.waitFor(()=>assert.ok(h.messages.length));
   await h.receive({ type: 'portrait-ready', requestId: h.messages[0].message.requestId, ticket: { path: 'path', token: 'token' } });
   await failed;
+  const messagesBefore = h.messages.length;
   const stopped = assert.rejects(h.service.save(file(), { actorId: 'hero', participantId: 'seat' }), /Прежнее изображение сохранено/);
-  await flush();
+  await vi.waitFor(()=>assert.ok(h.messages.length > messagesBefore));
   h.service.clear();
   await stopped;
 });
@@ -173,10 +175,10 @@ test('cloud download completing after session teardown cannot attach an asset to
 
 test('GM cloud failure or game change during upload cannot publish an unusable reference', async () => {
   let finish: () => void = () => {};
-  const cloud = { upload: () => new Promise<void>(resolve => { finish = resolve; }) };
+  const cloud = { upload: vi.fn(() => new Promise<void>(resolve => { finish = resolve; })) };
   const h = harness('gm', 'hybrid', cloud as unknown as SupabaseAssetService);
   const pending = assert.rejects(h.service.save(file()), /Загрузка портрета прервана/);
-  await flush();
+  await vi.waitFor(()=>assert.equal(cloud.upload.mock.calls.length,1));
   assert.equal(Object.keys(sceneTableStore.get().assets).length, 0);
   h.service.clear();
   finish();
@@ -208,7 +210,7 @@ test('a connected player can upload for a new character draft but cannot use ano
   } finally { restore(); }
   const h = harness('player');
   const pending = h.service.save(file(), { actorId: '', participantId: 'seat' });
-  await flush();
+  await vi.waitFor(()=>assert.ok(h.messages.length));
   const offer = h.messages[0].message;
   assert.equal(offer.type, 'portrait-offer');
   assert.ok(offer.type === 'portrait-offer' && offer.actorId === '');
@@ -230,5 +232,19 @@ test('an encoder unable to satisfy the portrait byte budget never publishes an o
   assert.equal(h.blobs.size, 0);
   assert.deepEqual(h.messages, []);
   assert.equal(h.connection.sendBinary.mock.calls.length, 0);
+  h.service.clear();
+});
+
+
+test.each([true,false])('portrait transfer stores only a byte-verified optional catalog SHA (matching=%s)', async matching => {
+  const h=harness('gm');
+  const bytes=await file().arrayBuffer();
+  const hash=matching ? createHash('sha256').update(new Uint8Array(bytes)).digest('hex') : '0'.repeat(64);
+  await h.receive({ type:'portrait-offer',requestId:'request',actorId:'hero',participantId:'seat',asset:{...metadata(),optimizedSha256:hash} });
+  await h.binary(bytes,'player','request');
+  await vi.waitFor(()=>assert.ok(sceneTableStore.get().assets.asset_portrait));
+  assert.equal(sceneTableStore.get().assets.asset_portrait.optimizedSha256,matching ? hash : undefined);
+  assert.equal(await h.blobs.get('asset_portrait')?.text(),'portrait bytes');
+  assert.deepEqual(h.messages.at(-1)?.message,{type:'portrait-result',requestId:'request',ok:true});
   h.service.clear();
 });

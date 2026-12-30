@@ -37,6 +37,8 @@ export interface MapAsset {
   width?: number;
   height?: number;
   byteSize?: number;
+  /** Full SHA-256 of previously accepted optimized image bytes; no asset identity semantics. */
+  optimizedSha256?: string;
   storage: 'indexeddb' | 'remote';
   url?: string;
   resourcePath?: string;
