@@ -2,8 +2,6 @@ import { AudioLibraryDialog } from '../../audio/AudioLibraryDialog';
 import { FolderOpen, HardDrive, LayoutGrid, List, Upload, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { MapAsset } from '../../../domain/tabletop/types';
-import type { WorldArchiveDocument } from '../../../core/persistence/gameDocumentStore';
-import { needsLegacyImageMaintenance } from '../../../domain/game/legacyImageMaintenance';
 import { filterWorldAssets, WORLD_ASSET_LABELS, type WorldAssetFilter } from '../../../domain/tabletop/worldAssets';
 import { assetService, importExportService, persistenceService, p2pSessionService, sceneTableService } from '../../../services/serviceRegistry';
 import { useFileImport } from './useFileImport';
@@ -55,57 +53,6 @@ export function WorldAssetBrowser({ assets, kind = 'all', onSelect, selectedId }
   const selectableCount = useMemo(() => filterWorldAssets(catalog, kind === 'all' ? filter : kind, '').length, [catalog, kind, filter]);
   const management = !onSelect;
   const batch = useFileImport();
-  const session = useStream(p2pSessionService.session$);
-  const legacyImages = Object.values(assets).filter(needsLegacyImageMaintenance).length;
-  const offline = !session.connected && session.status === 'disconnected' && session.role !== 'player';
-  const [maintenance, setMaintenance] = useState<'confirm' | 'backup' | 'ready' | 'running' | null>(null);
-  const [backup, setBackup] = useState<WorldArchiveDocument | null>(null);
-  const [maintenanceProgress, setMaintenanceProgress] = useState([0,0]);
-  const maintenanceCancel = useRef(false);
-  useEffect(() => () => { maintenanceCancel.current = true; }, []);
-  const maintenanceCurrent = () => {
-    const state = p2pSessionService.session$.get();
-    return !maintenanceCancel.current && !state.connected && state.status === 'disconnected' && state.role !== 'player';
-  };
-  const prepareMaintenance = async () => {
-    maintenanceCancel.current = false;
-    setBusy(true);
-    setMaintenance('backup');
-    setNotice(null);
-    try {
-      const document = await importExportService.prepareLegacyImageMaintenance();
-      if (!maintenanceCurrent()) throw Error('Мир изменился или обработка отменена.');
-      setBackup(document);
-      setMaintenance('ready');
-    } catch (error) {
-      setNotice({ tone:'error', message: error instanceof Error ? error.message : 'Не удалось создать резервную копию.' });
-      setMaintenance(null);
-    } finally { setBusy(false); }
-  };
-  const runMaintenance = async () => {
-    if (!backup || !maintenanceCurrent()) {
-      setBackup(null);
-      setMaintenance(null);
-      setNotice({ tone:'error', message:'Обработка недоступна. Завершите сетевую игру и повторите резервное копирование.' });
-      return;
-    }
-    setBusy(true);
-    setMaintenance('running');
-    setMaintenanceProgress([0,legacyImages]);
-    try {
-      const result = await importExportService.optimizeLegacyWorldImages(backup, maintenanceCurrent,
-        (done,total) => setMaintenanceProgress([done,total]));
-      const saved = result.beforeBytes - result.afterBytes;
-      const size = Math.round(Math.abs(saved) / 1000);
-      setNotice({ tone: result.skipped.length ? 'warning' : 'success',
-        message: `Без изменения байтов: ${result.accepted}. Перекодировано: ${result.replaced}. ` +
-          (saved > 0 ? `Меньше данных в каталоге: ${size} КБ. ` : saved < 0 ? `Больше данных в каталоге: ${size} КБ. ` : '') +
-          (result.skipped.length ? `Не удалось безопасно обработать: ${result.skipped.join(', ')}. ` : '') +
-          'Исходные файлы удаляются только при отсутствии других ссылок.' });
-    } catch (error) {
-      setNotice({ tone:'error', message: error instanceof Error ? error.message : 'Не удалось обработать изображения.' });
-    } finally { setBackup(null); setMaintenance(null); setBusy(false); }
-  };
 
   useEffect(() => {
     if (!management) return;
@@ -218,9 +165,6 @@ export function WorldAssetBrowser({ assets, kind = 'all', onSelect, selectedId }
         {kind === 'all' && <SegmentedControl label="Тип файла" value={filter}
           options={(['all', 'image', 'audio', 'other'] as const).map((value) => ({ value, label: WORLD_ASSET_LABELS[value] }))}
           onChange={setFilter} />}
-        {management && legacyImages > 0 && <Button size="sm" disabled={busy || !offline}
-          title={offline ? undefined : 'Сначала отключите сетевую игру'}
-          onClick={() => setMaintenance('confirm')}>Оптимизировать старые изображения ({legacyImages})</Button>}
         <Checkbox label="Показывать встроенные ресурсы" size="sm" boxPosition="start" wrapLabel
           checked={builtins.visible} onChange={event => {
             void builtins.setVisible(event.currentTarget.checked).catch(() =>
@@ -248,20 +192,6 @@ export function WorldAssetBrowser({ assets, kind = 'all', onSelect, selectedId }
           target.value = '';
           void upload(files);
         }} />
-      {maintenance === 'confirm' && <ConfirmDialog title="Оптимизировать старые изображения?"
-        body="Изменятся только изображения текущего мира без отметки об обработке. Сначала скачайте резервную копию всех игр и файлов. Закройте остальные вкладки Play и завершите сетевую игру."
-        confirmLabel="Скачать резервную копию" destructive={false} onCancel={() => setMaintenance(null)} onConfirm={() => void prepareMaintenance()} />}
-      {maintenance === 'ready' && <ConfirmDialog title="Резервная копия сохранена?"
-        body="Проверьте, что архив .dhworld скачан и сохранён. Изображения до 1600 px и 500 КБ останутся как есть, остальные пройдут обычное сжатие. Ссылки во всех играх этого мира обновятся, другие миры не изменятся."
-        confirmLabel="Копия сохранена, оптимизировать" destructive={false} onCancel={() => { setBackup(null); setMaintenance(null); }} onConfirm={() => void runMaintenance()} />}
-      {(maintenance === 'backup' || maintenance === 'running') && <Dialog aria-label="Обработка изображений"
-        title={<strong>{maintenance === 'backup' ? 'Создаём резервную копию…' : 'Оптимизируем изображения…'}</strong>}>
-        {maintenance === 'running' && <>
-          <p role="status">Обработано: {maintenanceProgress[0]} / {maintenanceProgress[1]}</p>
-          <progress aria-label="Обработка изображений" value={maintenanceProgress[0]} max={Math.max(1,maintenanceProgress[1])} />
-        </>}
-        <Button onClick={() => { maintenanceCancel.current = true; }}>Отменить</Button>
-      </Dialog>}
       {pendingDelete && <ConfirmDialog title={`Удалить «${pendingDelete.name}»?`} body="Файл исчезнет из текущего мира. В других мирах и у персонажей он останется."
         onCancel={() => setPendingDelete(null)} onConfirm={() => void remove()} />}
     </section>

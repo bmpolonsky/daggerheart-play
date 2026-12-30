@@ -131,17 +131,6 @@ export class ImportExportService {
     ]);
   }
 
-  /** Download the exact pre-maintenance world. The caller asks the user to
-   * confirm that this archive was saved before applying the staged changes. */
-  async prepareLegacyImageMaintenance(): Promise<WorldArchiveDocument> {
-    if (!await canMaintainWorldAssets()) throw new Error('Закройте остальные вкладки Play и используйте браузер с поддержкой безопасных блокировок.');
-    const source = await this.persistenceService.exportWorldDocument();
-    if (!source) throw new Error('Текущий мир недоступен.');
-    const archive = await this.packWorld(source);
-    downloadBlob(archive, `play-before-image-optimization-${new Date().toISOString().slice(0,10)}.dhworld`);
-    return source;
-  }
-
   async optimizeLegacyWorldImages(source: WorldArchiveDocument, current: () => boolean,
     progress?: (done: number, total: number) => void): Promise<LegacyImageMaintenanceResult> {
     const service = this.assetService;

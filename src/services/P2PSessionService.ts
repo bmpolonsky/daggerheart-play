@@ -277,7 +277,8 @@ export class P2PSessionService {
     private roomConnectionConfig: P2PRoomConnectionConfig = {},
     private characterService?: CharacterService,
     private supabaseAssetService?: SupabaseAssetService,
-    private beforePlayerReset?: () => Promise<void>
+    private beforePlayerReset?: () => Promise<void>,
+    private beforeRoomStart?: () => Promise<void>
   ) {
     this.transfers = new HeroTransferService(syncService, sceneTableService, characterService,
       () => this.sessionStore.get(), () => this.creationScope(), () => this.activeRoomConnection?.gmPeerId() ?? null,
@@ -488,6 +489,8 @@ export class P2PSessionService {
     });
     return true;
   }
+
+  get isRoomStarting(): boolean { return Boolean(this.startInFlight); }
 
   async startGmRoom(input: P2PSessionStartInput): Promise<void> {
     const roomId = buildPlayerInviteRoomCode(input.roomId, readP2PNetworkSettings());
@@ -868,7 +871,7 @@ export class P2PSessionService {
       }
     }
 
-    const promise = start();
+    const promise = this.beforeRoomStart ? this.beforeRoomStart().then(start) : start();
     this.startInFlight = { role, roomId, promise };
     try {
       await promise;

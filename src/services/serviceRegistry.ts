@@ -23,6 +23,7 @@ import { RoomstepTransport } from './roomstep/RoomstepTransport';
 import { roomApi } from './roomstep/api';
 import { readSupabaseSessionConfig } from '../domain/p2p/supabaseSession';
 import { LocalWorldBackupService } from './LocalWorldBackupService';
+import { LegacyImageMaintenanceService } from './LegacyImageMaintenanceService';
 import { PersistenceService } from './PersistenceService';
 import { PlayerActionRequestService } from './PlayerActionRequestService';
 import { PlayerActivationQueueService } from './PlayerActivationQueueService';
@@ -76,10 +77,11 @@ const sessionTransportFactory = (
 const supabaseSessionConfig = readSupabaseSessionConfig();
 export const roomTransportAvailable = Boolean(supabaseSessionConfig || e2eP2PTransportFactory);
 export const worldBackupService = !localPlayerMode && supabaseSessionConfig ? new WorldBackupService(supabaseSessionConfig, importExportService) : null;
-export const p2pSessionService = new P2PSessionService(syncService, playerActionRequestService, playerActivationQueueService, playerPresenceService, feedService, sceneTableService, diceService, assetService, sessionTransportFactory, undefined, characterService, undefined, () => persistenceService.enterPlayerWorkspace());
+export const p2pSessionService: P2PSessionService = new P2PSessionService(syncService, playerActionRequestService, playerActivationQueueService, playerPresenceService, feedService, sceneTableService, diceService, assetService, sessionTransportFactory, undefined, characterService, undefined, () => persistenceService.enterPlayerWorkspace(), (): Promise<void> => legacyImageMaintenance.pauseForRoomStart());
 export const localWorldBackupService = new LocalWorldBackupService(
   persistenceService, importExportService, () => !persistenceService.isPlayerWorkspace && !p2pSessionService.isConnectedPlayerSession()
 );
+const legacyImageMaintenance = new LegacyImageMaintenanceService(persistenceService, importExportService, p2pSessionService, localWorldBackupService);
 export const gmLobbyService = new GmLobbyService(p2pSessionService);
 characterService.setDeathMoveRequestHandler((character, transition) => {
   if (p2pSessionService.isConnectedPlayerSession()) return;
@@ -150,4 +152,5 @@ async function loadWorld() {
   localWorldBackupService.start();
   sceneTableService.pruneOrphanTokens(characterService.characters$.get(), encounterService.encounter$.get());
   contentService.ensureLoaded();
+  legacyImageMaintenance.start();
 }

@@ -197,9 +197,20 @@ export class LocalWorldBackupService {
   }
 
   save(id: string) { return this.run(id, 'manual'); }
+  /** Use an existing granted folder before background maintenance, without asking for access. */
+  async beforeAssetMaintenance(id: string) {
+    if (!this.supported || !this.local()) return true;
+    if (this.pending.has(id)) return false;
+    const row = (await this.db!.get<Binding[]>(KEY) ?? []).find(item => item.id === id);
+    if (row && await row.folder.queryPermission(permission).catch(() => 'denied') === 'granted') {
+      if (this.pending.has(id)) return false;
+      await this.run(id, 'maintenance');
+    }
+    return true;
+  }
   disconnect(id: string) { return this.run(id, 'disconnect'); }
 
-  private async run(id: string, action: 'choose' | 'auto' | 'manual' | 'disconnect', selected?: Folder) {
+  private async run(id: string, action: 'choose' | 'auto' | 'manual' | 'maintenance' | 'disconnect', selected?: Folder) {
     if (!this.supported || !this.local() || (this.pending.has(id) && action !== 'disconnect')) return;
     this.pending.add(id);
     this.patch(id, { busy: true, error: undefined });
@@ -225,12 +236,12 @@ export class LocalWorldBackupService {
         if (action === 'auto' && row.checked && now >= row.checked && now - row.checked < INTERVAL) return;
         if (await row.folder.queryPermission(permission) !== 'granted') throw new DOMException('', 'NotAllowedError');
         this.patch(id, { needsPermission: false });
-        const snapshot = action === 'auto'
+        const snapshot = action === 'auto' || action === 'maintenance'
           ? await this.persistence.readCommittedWorld(id)
           : await this.persistence.exportWorldDocument(id);
         if (!snapshot || snapshot.world.id !== id) throw new Error('Missing world');
         const signature = await digest(new Blob([worldContent(snapshot.world)]));
-        if (action === 'auto' && signature === row.signature && row.versions.length && await owned(row.folder, row.versions[0])) {
+        if ((action === 'auto' || action === 'maintenance') && signature === row.signature && row.versions.length && await owned(row.folder, row.versions[0])) {
           await this.db!.put(KEY, [...other, { ...row, checked: now }]);
           return;
         }

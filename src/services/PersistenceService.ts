@@ -72,6 +72,7 @@ export class PersistenceService {
   private readyPromise: Promise<void> = Promise.resolve();
   private isApplyingStoredDocument = false;
   private maintainingWorldAssets = false;
+  private assetMaintenanceDone?: Promise<void>;
   private lastDocumentSignature: string | null = null;
   private lastSavedContentSignature: string | null = null;
   private lastObservedContentSignature: string | null = null;
@@ -100,6 +101,15 @@ export class PersistenceService {
   }
 
   get isPlayerWorkspace(): boolean { return this.remotePlayer; }
+
+  async waitForAssetMaintenance() { await this.assetMaintenanceDone; }
+
+  /** A maintenance pass never flushes or races ordinary in-flight edits. */
+  get idleForAssetMaintenance(): boolean {
+    return this.started && !this.remotePlayer && !this.hydrationError && !this.persistError &&
+      (!this.isApplyingStoredDocument || this.maintainingWorldAssets) &&
+      this.persistTimer === undefined && !this.persistQueuePromise && !this.queuedPersistSnapshot && !this.hasUnsavedChanges();
+  }
 
   /** Complete pending GM edits before any player stores are reset or hydrated.
    * Only a fresh local boot can own the document again, even after disconnect. */
@@ -451,6 +461,8 @@ export class PersistenceService {
         throw new GameDocumentConflictError();
     };
     this.maintainingWorldAssets = this.isApplyingStoredDocument = true;
+    let complete!: () => void;
+    this.assetMaintenanceDone = new Promise(resolve => { complete = resolve; });
     let committed = false;
     let hydrated = false;
     try {
@@ -488,6 +500,8 @@ export class PersistenceService {
     } finally {
       this.maintainingWorldAssets = this.isApplyingStoredDocument = false;
       if (!committed && liveSignature() !== frozenSignature) this.schedulePersist();
+      complete();
+      this.assetMaintenanceDone = undefined;
     }
   }
 

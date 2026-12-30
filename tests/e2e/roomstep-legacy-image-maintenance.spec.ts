@@ -1,8 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
-import { readZipEntries, writeZip, zipTextEntry } from '../../src/core/archive/zip';
+import { writeZip } from '../../src/core/archive/zip';
 import { createPopulatedGameDocument } from './filled-game-helpers';
 import { openGameLibrary, selectWorkspaceOption } from './tools-helpers';
 import type { StoredWorld, WorldLibraryDocument } from '../../src/core/persistence/gameDocumentStore';
@@ -23,13 +22,14 @@ async function bytes(page:Page,id:string){
 }
 const sha=(b:Buffer)=>createHash('sha256').update(b).digest('hex');
 
-test('legacy image maintenance requires a backup and one tab, keeps the same world and remaps all references',async({browser})=>{
+test('legacy images optimize automatically on a quiet single-tab world opening, preserving referenced old bytes',async({browser})=>{
   test.setTimeout(90000);
   const context=await browser.newContext({viewport:{width:1440,height:900},serviceWorkers:'block'});
   try{
     await context.addInitScript(()=>{HTMLMediaElement.prototype.play=async()=>{}});
     await context.route('**/*',r=>{const u=new URL(r.request().url());return u.hostname==='127.0.0.1'||u.protocol==='data:'||(u.protocol==='blob:'&&u.origin.startsWith('http://127.0.0.1:'))?r.continue():r.abort()});
     const page=await context.newPage();
+    let downloads=0;page.on('download',()=>downloads++);
     await page.goto('/');
     await page.getByRole('button',{name:'Мастер',exact:true}).click();
     await page.getByRole('button',{name:'Открыть игру',exact:true}).click();
@@ -68,8 +68,8 @@ test('legacy image maintenance requires a backup and one tab, keeps the same wor
     await importWorld(sharedWorld);
     await importWorld(world);
     await selectWorkspaceOption(library,'Разделы настроек','Файлы');
-    const action=library.getByRole('button',{name:'Оптимизировать старые изображения (5)',exact:true});
-    await expect(action).toBeVisible();
+    const action=library.getByRole('button',{name:/Оптимизировать старые изображения/});
+    await expect(action).toHaveCount(0);
     const before=await readLibrary(page);
     const original=before.worlds[before.activeWorldId!];
     const old=Object.values(original.shared.assets);
@@ -89,29 +89,34 @@ test('legacy image maintenance requires a backup and one tab, keeps the same wor
       try{await new Promise<void>((resolve,reject)=>{const tx=db.transaction('documents','readwrite');tx.objectStore('documents').put({draft:{portraitUrl:'asset:'+outboxId}},'player-character-updates');tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);});}finally{db.close();}
     },{recoverId,outboxId});
 
-    // A second open workspace blocks backup/maintenance.
+    // A second open workspace defers automatic processing. Reopening the
+    // local GM world after closing it requires no further user action.
     const other=await context.newPage();await other.goto('/');
     await expect.poll(()=>page.evaluate(async()=> (await navigator.locks.query()).held?.filter(x=>x.name==='daggerheart-play:open-workspace').length)).toBe(2);
-    await action.click();
-    await page.getByRole('dialog',{name:'Оптимизировать старые изображения?'}).getByRole('button',{name:'Скачать резервную копию',exact:true}).click();
-    await expect(library.getByRole('alert')).toContainText('Закройте остальные вкладки');
-    await other.close();
-    await expect.poll(()=>page.evaluate(async()=> (await navigator.locks.query()).held?.filter(x=>x.name==='daggerheart-play:open-workspace').length)).toBe(1);
-
-    await action.click();
-    const download=page.waitForEvent('download');
-    await page.getByRole('dialog',{name:'Оптимизировать старые изображения?'}).getByRole('button',{name:'Скачать резервную копию',exact:true}).click();
-    const saved=await download;
-    const entries=await readZipEntries(new Blob([new Uint8Array(await readFile(await saved.path()!))]));
-    const archived=JSON.parse(zipTextEntry(entries,'data/world.json')!) as StoredWorld;
-    expect(archived.id).toBe(original.id);
-    expect(archived.shared.assets[smallId].optimizedSha256).toBeUndefined();
-    expect(sha(Buffer.from(entries.find(e=>e.path===archived.shared.assets[largeId].resourcePath)!.bytes))).toBe(sha(large));
-    const ready=page.getByRole('dialog',{name:'Резервная копия сохранена?'});
-    await expect(ready).toBeVisible();
+    await page.waitForTimeout(4000);
     expect((await readLibrary(page)).worlds[original.id].shared.assets[smallId].optimizedSha256).toBeUndefined();
-    await ready.getByRole('button',{name:'Копия сохранена, оптимизировать'}).click();
-    await expect(library.getByText(/Без изменения байтов: 1. Перекодировано: 4/)).toBeVisible({timeout:30000});
+    // Start a real disposable Roomstep game while the second tab is still
+    // blocking the pass; a single remaining tab must not convert mid-game.
+    await library.getByRole('button',{name:'Закрыть библиотеку'}).click();
+    await page.getByRole('button',{name:/Сетевая игра:/}).click();
+    const network=page.getByRole('dialog',{name:'Сетевая игра'});
+    await network.getByRole('button',{name:'Запустить сетевую игру'}).click();
+    await expect(network.getByRole('textbox',{name:'Ссылка приглашения'})).toHaveValue(/^http:\/\/127\.0\.0\.1:/,{timeout:20000});
+    await other.close();
+    await page.waitForTimeout(4000);
+    expect((await readLibrary(page)).worlds[original.id].shared.assets[smallId].optimizedSha256).toBeUndefined();
+    await network.getByRole('button',{name:'Остановить сетевую игру'}).click();
+    await network.getByRole('button',{name:'Закрыть',exact:true}).click();
+    // Reopen the world after stopping; no manual maintenance UI.
+    await page.reload();
+    await openGameLibrary(page);
+
+    await expect.poll(async()=>{
+      const assets=Object.values((await readLibrary(page)).worlds[original.id].shared.assets);
+      return assets.filter(asset=>asset.optimizedSha256).length;
+    },{timeout:30000}).toBe(5);
+    expect(downloads).toBe(0);
+    await expect.poll(async()=>(await bytes(page,wideId)).length).toBe(0);
     const after=await readLibrary(page);
     expect(after.order).toEqual(before.order);expect(after.activeWorldId).toBe(original.id);
     const updated=after.worlds[original.id];
@@ -135,6 +140,7 @@ test('legacy image maintenance requires a backup and one tab, keeps the same wor
     await expect(action).toHaveCount(0);
     await page.reload();
     await expect(library).toBeVisible();
+    await selectWorkspaceOption(library,'Разделы библиотеки','Настройки');
     await selectWorkspaceOption(library,'Разделы настроек','Файлы');
     await expect(library.getByRole('button',{name:/Оптимизировать старые изображения/})).toHaveCount(0);
     expect((await readLibrary(page)).worlds[original.id].shared.assets).toEqual(updated.shared.assets);
