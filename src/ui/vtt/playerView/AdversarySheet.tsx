@@ -19,7 +19,7 @@ import { IconButton } from "../../components/common/IconButton";
 import { ListItem } from "../../components/common/ListItem";
 import { Button } from "../../components/common/Button";
 
-export function AdversarySheet({ adversary, navigation, onBack, readOnly = false }: { adversary: PlayerViewAdversarySummary; navigation?: ComponentChildren; onBack?: () => void; readOnly?: boolean }) {
+export function AdversarySheet({ adversary, navigation, heroAction, onBack, readOnly = false }: { adversary: PlayerViewAdversarySummary; navigation?: ComponentChildren; heroAction?: ComponentChildren; onBack?: () => void; readOnly?: boolean }) {
   const [featureDiceState, setFeatureDiceState] = useState<{ actorId: string; draft: PreparedDiceRoll } | null>(null);
   const featureDiceDraft = featureDiceState?.actorId === adversary.id ? featureDiceState.draft : null;
   const setFeatureDiceDraft = (draft: PreparedDiceRoll | null) => setFeatureDiceState(draft ? { actorId: adversary.id, draft } : null);
@@ -59,6 +59,7 @@ export function AdversarySheet({ adversary, navigation, onBack, readOnly = false
             imageUrl={adversary.portraitUrl}
             title={adversary.name}
             subtitle={adversary.subtitle}
+            action={heroAction}
           />
           {readOnly && <Badge tone="gold">Подготовленный шаблон</Badge>}
           <SheetLeadBlock text={adversary.notes} />

@@ -24,6 +24,7 @@ export type PlayerRosterActor = {
   imageUrl: string;
   isOnScene: boolean;
   hidden?: boolean;
+  gmOnly?: boolean;
   ownerName?: string;
   evasion?: number;
   hope?: { value: number; max: number };
@@ -48,7 +49,7 @@ export type SceneActorGroups = {
   environments: PlayerRosterActor[];
 };
 
-export type PlayerViewedActor = { kind: 'character' | 'adversary' | 'environment'; actorId: string };
+export type PlayerViewedActor = { kind: 'character' | 'adversary' | 'environment'; actorId: string; token?: { id: string; sceneId: string } };
 export type PlayerMobileLayer = 'feed' | 'scene' | 'sheet' | 'tools';
 export type PlayerRollType = 'action' | 'reaction';
 

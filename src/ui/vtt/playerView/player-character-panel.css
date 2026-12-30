@@ -330,6 +330,13 @@
   overflow: hidden;
 }
 
+.player-character-panel__hero-action {
+  position: absolute;
+  z-index: 2;
+  top: 10px;
+  right: 10px;
+}
+
 .player-character-panel__hero::before {
   content: none;
 }

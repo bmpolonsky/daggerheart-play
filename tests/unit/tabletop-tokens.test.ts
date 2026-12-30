@@ -490,3 +490,27 @@ test('tabletop viewport geometry converts world, client, token, and range coordi
   });
   assert.deepEqual(rangeLabelStyle(line), { left: '20%', top: '20%' });
 });
+
+test('explicit sheet reveal changes only the named scene token and retains ownership and locks', () => {
+  resetAllStores();
+  const adversary = encounterService.createAdversary({ name: 'Дозорный' });
+  const actor = { kind: 'adversary' as const, id: adversary.id };
+  const first = sceneTableService.getActiveScene();
+  const second = sceneTableService.createScene({ name: 'Другая сцена' });
+  const firstToken = sceneTableService.addActorTokenToScene(first.id, actor, { hidden: true })!;
+  const secondToken = sceneTableService.addActorTokenToScene(second.id, actor, { hidden: true })!;
+  assert.equal(firstToken.id, secondToken.id); // Same actor's IDs can coincide across scenes.
+  sceneTableService.updateTokenFlagsInScene(first.id, firstToken.id, { locked: true, ownership: { visibility: 'gm' } });
+  const after = sceneTableService.setTokenVisibleToPlayersInScene(first.id, firstToken.id, true)!;
+  assert.equal(after.hidden, false);
+  assert.equal(after.ownership.visibility, 'public');
+  assert.deepEqual(after.ownership.editableBy, firstToken.ownership.editableBy);
+  assert.equal(after.ownership.ownerId, firstToken.ownership.ownerId);
+  assert.equal(after.locked, true);
+  assert.equal(sceneTableStore.get().scenes[first.id].tokens.find(token => token.id === firstToken.id)?.hidden, false);
+  assert.equal(sceneTableStore.get().scenes[second.id].tokens.find(token => token.id === secondToken.id)?.hidden, true);
+  const hidden = sceneTableService.setTokenVisibleToPlayersInScene(first.id, firstToken.id, false)!;
+  assert.equal(hidden.hidden, true);
+  assert.deepEqual(hidden.ownership, after.ownership);
+  assert.equal(sceneTableService.setTokenVisibleToPlayersInScene(first.id, 'missing-token', true), null);
+});

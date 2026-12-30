@@ -1,7 +1,7 @@
 /** @jsxImportSource preact */
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { ChevronDown, ChevronRight, Clapperboard, ExternalLink, Music2, NotebookText, PackageCheck, Pencil, Settings2, Swords, Users, Zap } from "lucide-react";
+import { ChevronDown, ChevronRight, Clapperboard, ExternalLink, Eye, EyeOff, Music2, NotebookText, PackageCheck, Pencil, Settings2, Swords, Users, Zap } from "lucide-react";
 import { useStream } from "../../../core/hooks/useStream";
 import type { PlayerViewAdversarySummary, PlayerViewCharacterSummary } from "../../../domain/tabletop/playerView";
 import type { EncounterEnvironment, GameHandout, SceneTableState } from "../../../domain/rules/types";
@@ -30,6 +30,7 @@ export function GmRightPanel({
   activeAdversaryId,
   activeCharacterId,
   adversary,
+  viewedActor,
   actors,
   connectedPlayers,
   cardList,
@@ -53,6 +54,7 @@ export function GmRightPanel({
   activeAdversaryId: string | null;
   activeCharacterId: string | null;
   adversary: PlayerViewAdversarySummary | null;
+  viewedActor?: PlayerViewedActor | null;
   actors: PlayerRosterActor[];
   connectedPlayers: ConnectedPlayerRow[];
   cardList?: CharacterCardSections;
@@ -127,7 +129,7 @@ export function GmRightPanel({
   useEffect(() => {
     if (selectedActorKey) setActiveView('sheet');
     else setActiveView((current) => current === 'sheet' ? 'cast' : current);
-  }, [selectedActorKey]);
+  }, [selectedActorKey, viewedActor]);
 
   const openActorSheet = (actor: PlayerViewedActor) => {
     setActiveView('sheet');
@@ -169,7 +171,25 @@ export function GmRightPanel({
   );
 
   if (activeView === 'sheet' && adversary) {
-    return <><AdversarySheet adversary={adversary} navigation={navigation} readOnly={selectedAdversaryIsTemplate} />{editingTemplate && <PreparedAdversaryEditor key={editingTemplate.id} adversary={editingTemplate} onClose={() => setEditingTemplateId(null)} />}</>;
+    // The current selection carries the clicked token, rather than merely its actor.
+    // A sheet opened from search can use the only matching token on the viewed scene.
+    const tokenChoice = viewedActor?.kind === 'adversary' && viewedActor.actorId === adversary.id ? viewedActor.token : undefined;
+    const matchingTokens = sceneTable.scenes[sceneId]?.tokens.filter(token => token.actor.kind === 'adversary' && token.actor.id === adversary.id) ?? [];
+    const sheetToken = tokenChoice
+      ? tokenChoice.sceneId === sceneId ? matchingTokens.find(token => token.id === tokenChoice.id) : undefined
+      : matchingTokens.length === 1 ? matchingTokens[0] : undefined;
+    const gmOnly = sheetToken?.ownership.visibility === 'gm';
+    const visible = Boolean(sheetToken && !sheetToken.hidden && !gmOnly);
+    const visibilityAction = sheetToken && !selectedAdversaryIsTemplate ? (
+      <Button size="xs" variant="secondary" noWrap
+        iconBefore={visible ? <Eye size={15} aria-hidden="true" /> : <EyeOff size={15} aria-hidden="true" />}
+        aria-label={visible ? `Скрыть ${adversary.name} от игроков` : `Показать ${adversary.name} игрокам`}
+        title={visible ? 'Виден игрокам — скрыть' : gmOnly ? 'Только мастеру — показать игрокам' : 'Скрыт — показать игрокам'}
+        onClick={() => sceneTableService.setTokenVisibleToPlayersInScene(sceneId, sheetToken.id, !visible)}>
+        {visible ? 'Виден игрокам' : gmOnly ? 'Только мастеру' : 'Скрыт'}
+      </Button>
+    ) : undefined;
+    return <><AdversarySheet adversary={adversary} navigation={navigation} heroAction={visibilityAction} readOnly={selectedAdversaryIsTemplate} />{editingTemplate && <PreparedAdversaryEditor key={editingTemplate.id} adversary={editingTemplate} onClose={() => setEditingTemplateId(null)} />}</>;
   }
   if (activeView === 'sheet' && environment) {
     return <><EnvironmentSheet environment={environment} navigation={navigation} />{editingEnvironment && <PreparedEnvironmentEditor key={editingEnvironment.id} environment={editingEnvironment} onClose={() => setEditingEnvironmentId(null)} />}</>;
@@ -189,7 +209,7 @@ export function GmRightPanel({
       const token = sceneTable.scenes[targetSceneId]?.tokens.find((item) => item.id === actor.tokenId);
       if (token) preparedActorService.removeFromScene(token, targetSceneId);
     },
-    onSetActorHidden: (actor: PlayerRosterActor, hidden: boolean, targetSceneId: string) => sceneTableService.setTokenHiddenInScene(targetSceneId, actor.tokenId, hidden),
+    onSetActorHidden: (actor: PlayerRosterActor, hidden: boolean, targetSceneId: string) => sceneTableService.setTokenVisibleToPlayersInScene(targetSceneId, actor.tokenId, !hidden),
     onSetResource: (actor: PlayerRosterActor, resource: 'hope' | 'hp' | 'stress', next: number) => tabletopService.setActorResource({ kind: actor.kind, id: actor.actorId }, resource, next),
     onOpenActor: openActorSheet
   };

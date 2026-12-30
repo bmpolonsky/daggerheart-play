@@ -14,6 +14,7 @@ export function PlayerCharacterPanel({
   activeAdversaryId,
   activeCharacterId,
   adversary,
+  viewedActor,
   character,
   cardList,
   environment,
@@ -39,6 +40,7 @@ export function PlayerCharacterPanel({
   activeAdversaryId: string | null;
   activeCharacterId: string | null;
   adversary: PlayerViewAdversarySummary | null;
+  viewedActor?: PlayerViewedActor | null;
   character: PlayerViewCharacterSummary | null;
   cardList?: CharacterCardSections;
   environment: EncounterEnvironment | null;
@@ -89,6 +91,7 @@ export function PlayerCharacterPanel({
         activeAdversaryId={activeAdversaryId}
         activeCharacterId={activeCharacterId}
         adversary={adversary}
+        viewedActor={viewedActor}
         environment={environment}
         actors={actors}
         connectedPlayers={connectedPlayers}

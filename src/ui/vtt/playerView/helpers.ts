@@ -25,7 +25,8 @@ export function buildPlayerRosterActors(tokens: PlayerViewToken[], characters: C
     subtitle: token.subtitle,
     imageUrl: token.imageUrl,
     isOnScene: true,
-    hidden: token.hidden
+    hidden: token.hidden || token.visibility === 'gm',
+    gmOnly: token.visibility === 'gm'
   }));
   const enriched = actors.map((actor) => {
     if (actor.kind === 'environment') {

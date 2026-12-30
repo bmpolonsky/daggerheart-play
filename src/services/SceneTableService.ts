@@ -290,6 +290,14 @@ export class SceneTableService {
     return this.updateTokenFlagsInScene(sceneId, tokenId, { hidden });
   }
 
+  setTokenVisibleToPlayersInScene(sceneId: string, tokenId: string, visible: boolean): TokenState | null {
+    // Explicitly showing a piece clears both restrictions; hiding only changes
+    // its temporary hidden flag and leaves its ownership intact.
+    return this.updateTokenFlagsInScene(sceneId, tokenId, visible
+      ? { hidden: false, ownership: { visibility: 'public' } }
+      : { hidden: true });
+  }
+
   setActorTokensHidden(actor: ActorRef, hidden: boolean): number {
     let updatedTokens = 0;
     sceneTableStore.update((state) => {

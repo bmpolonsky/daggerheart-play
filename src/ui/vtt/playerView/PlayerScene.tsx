@@ -128,7 +128,8 @@ export function PlayerScene({
                 if (role === 'gm' || canControlToken) {
                   onOpenActor({
                     kind: token.kind === 'companion' ? 'character' : token.kind,
-                    actorId: token.actorId
+                    actorId: token.actorId,
+                    token: { id: token.id, sceneId: model.scene.id }
                   });
                 }
               }}

@@ -1,6 +1,6 @@
 /** @jsxImportSource preact */
 import { useDisplayAssetUrl } from '../../components/common/useAssetUrl';
-import type { JSX } from "preact";
+import type { ComponentChildren, JSX } from "preact";
 import type { DomainCardTextMacro } from "../../../domain/rules/domainCards";
 import { parseContextualDiceMacros, type ContextualDiceActor } from '../../../domain/rules/contextualDiceBindings';
 import { cssImageUrl, initials } from "./helpers";
@@ -25,12 +25,14 @@ export interface SheetFeatureView {
 
 export function SheetHero({
   className = '',
+  action,
   imageUrl,
   meta = [],
   subtitle,
   title
 }: {
   className?: string;
+  action?: ComponentChildren;
   imageUrl: string;
   meta?: string[];
   subtitle?: string;
@@ -42,6 +44,7 @@ export function SheetHero({
   } as JSX.CSSProperties;
   return (
     <header className={['player-character-panel__hero', className].filter(Boolean).join(' ')} style={heroStyle}>
+      {action && <div className="player-character-panel__hero-action">{action}</div>}
       {safeImageUrl ? (
         <ImagePreview src={safeImageUrl} title={title} imageProps={{ onError: onPortraitError }} />
       ) : (

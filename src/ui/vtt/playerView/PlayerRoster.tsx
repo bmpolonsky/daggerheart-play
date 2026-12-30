@@ -49,7 +49,7 @@ export function PlayerRoster({
         const hasResources = (actor.kind === 'character' || actor.kind === 'adversary') && Boolean(actor.hp && actor.stress);
         const viewedActor: PlayerViewedActor = actor.kind === 'companion'
           ? { kind: 'character', actorId: actor.actorId }
-          : { kind: actor.kind, actorId: actor.actorId };
+          : { kind: actor.kind, actorId: actor.actorId, token: { id: actor.tokenId, sceneId } };
         return (
           <div
             className={`player-roster__item ${actor.kind === 'companion' ? 'player-roster__item--companion' : ''} ${active ? 'dh-is-selected' : ''}`}
@@ -88,7 +88,7 @@ export function PlayerRoster({
                       variant="ghost"
                       tone={actor.hidden ? 'neutral' : 'gold'}
                       size="xs"
-                      title={actor.hidden ? 'Показать игрокам' : 'Скрыть от игроков'}
+                      title={actor.gmOnly ? 'Только мастеру — показать игрокам' : actor.hidden ? 'Показать игрокам' : 'Скрыть от игроков'}
                       type="button"
                       onClick={(event) => {
                         event.stopPropagation();

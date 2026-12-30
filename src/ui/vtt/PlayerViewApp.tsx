@@ -633,6 +633,7 @@ export function PlayerViewApp({ role: roleProp, onCloseGenerator }: { role?: Tab
             activeCharacterId={displayedCharacter?.id ?? null}
             activeAdversaryId={displayedAdversary?.id ?? null}
             adversary={displayedAdversary}
+            viewedActor={viewedActor}
             environment={displayedEnvironment}
             character={displayedCharacter}
             emptyActionLabel={sending ? 'Вернуться к черновику' : role === 'player' ? 'Создать персонажа' : undefined}
