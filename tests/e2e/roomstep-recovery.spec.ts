@@ -78,6 +78,12 @@ test('a terminal player exchange error exposes diagnostics and retries the same 
   test.setTimeout(60000);
   await withSyntheticTable(browser, async (gm, player) => {
     await changeFear(gm, player, 4);
+    await gm.getByLabel('Контекст мастера').getByRole('button',{name:'Подготовлено'}).click();
+    const prepared = gm.getByRole('region',{name:'Подготовлено'});
+    await expect(prepared.locator('.player-prepared__hero').filter({hasText:filledCharacterName})).toContainText('Игрок 1');
+    await prepared.getByLabel('Поиск подготовленных ресурсов').fill('Игрок 2');
+    await expect(prepared.locator('.player-prepared__hero')).toHaveCount(1);
+    await expect(prepared.locator('.player-prepared__hero')).toContainText('Ран');
     await player.setViewportSize({width:390,height:844});
     let blocked = true, opens = 0;
     await player.context().route('**/functions/v1/roomstep', route => {
