@@ -4,7 +4,7 @@ import { Eye, Info, LockKeyhole, Trophy } from 'lucide-react';
 import { useState } from 'preact/hooks';
 import { TRAIT_LABELS } from '../../../../../domain/rules/constants';
 import type { TraitId } from '../../../../../domain/rules/types';
-import { formatKeptDiceValues } from '../../../../../domain/rules/rollPresentation';
+import { actionOutcomeLabel, formatKeptDiceValues } from '../../../../../domain/rules/rollPresentation';
 import type { TableFeedDiceSummary, TableFeedItem } from '../../../../../domain/tabletop/feed';
 import { Button } from '../../../../components/common/Button';
 import { IconButton } from '../../../../components/common/IconButton';
@@ -24,10 +24,13 @@ export function RollFeedCard({
   onRevealToPublic: (item: TableFeedItem) => void;
 }) {
   const roll = item.roll;
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const canReveal = role === 'gm' && item.publication === 'private' && !waitingForResult;
   const rollDetails = roll ? rollDetailRows(roll) : [];
   const actorName = roll?.actorName || item.authorName || 'Игра';
-  const header = item.kicker === actorName ? 'Бросок костей' : item.kicker;
+  const header = roll?.rollType === 'action' || roll?.rollType === 'damage' ? undefined
+    : roll?.rollType === 'reaction' ? 'Реакция'
+    : item.kicker === actorName ? 'Бросок костей' : item.kicker;
   return (
     <>
       <FeedActorHeader item={item} name={actorName} label={header} className="feed-roll-author">
@@ -48,18 +51,17 @@ export function RollFeedCard({
       </FeedActorHeader>
       <div className="feed-roll-card">
         {waitingForResult ? <PendingDiceSummary /> : roll?.dice && <DiceSummary dice={roll.dice} />}
-        <div className="feed-roll-result">
-          {waitingForResult ? (
-            <b className="feed-roll-total feed-roll-total--pending" aria-label="Итог появится после броска">
-              <span className="feed-roll-total__value">...</span>
-            </b>
-          ) : (
-            <>
-              {typeof roll?.total === 'number' && <RollTotalBadge roll={roll} />}
-              {rollDetails.length > 0 && <RollDetails rows={rollDetails} />}
-            </>
-          )}
-        </div>
+        {waitingForResult ? (
+          <b className="feed-roll-total feed-roll-total--pending" aria-label="Итог появится после броска">
+            <span className="feed-roll-total__value">...</span>
+          </b>
+        ) : (
+          <div className="feed-roll-result">
+            {typeof roll?.total === 'number' && <RollTotalBadge roll={roll} />}
+            {rollDetails.length > 0 && <RollDetailsToggle open={detailsOpen} onToggle={() => setDetailsOpen(current => !current)} />}
+          </div>
+        )}
+        {!waitingForResult && detailsOpen && rollDetails.length > 0 && <RollDetailsPanel rows={rollDetails} />}
       </div>
     </>
   );
@@ -110,34 +112,18 @@ export function FeedCardHeader({
   );
 }
 
-function RollDetails({ rows }: { rows: Array<{ label: string; value: string }> }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <IconButton
-        className="feed-roll-details-toggle"
-        variant={open ? 'primary' : 'ghost'}
-        size="xs"
-        type="button"
-        aria-expanded={open}
-        aria-label="Подробности броска"
-        title="Подробности броска"
-        onClick={() => setOpen((current) => !current)}
-      >
-        <Info size={13} aria-hidden="true" />
-      </IconButton>
-      {open && (
-        <dl className="feed-roll-details-panel">
-          {rows.map((row) => (
-            <div key={row.label}>
-              <dt>{row.label}</dt>
-              <dd>{row.value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-    </>
-  );
+function RollDetailsToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  return <IconButton
+    className="feed-roll-details-toggle" variant={open ? 'primary' : 'ghost'} size="xs" type="button"
+    aria-expanded={open} aria-label="Подробности броска" title="Подробности броска" onClick={onToggle}>
+    <Info size={13} aria-hidden="true" />
+  </IconButton>;
+}
+
+function RollDetailsPanel({ rows }: { rows: Array<{ label: string; value: string }> }) {
+  return <dl className="feed-roll-details-panel">
+    {rows.map(row => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
+  </dl>;
 }
 
 function PendingDiceSummary() {
@@ -152,7 +138,7 @@ function DiceSummary({ dice }: { dice: TableFeedDiceSummary }) {
   if (dice.kind === 'duality') {
     const staticModifierTotal = dualityStaticModifierTotal(dice);
     return (
-      <div className="feed-dice-row" aria-label="Кости Надежды и Страха">
+      <div className="feed-dice-row" role="group" aria-label="Кости Надежды и Страха">
         <DieChip tone="hope" iconKind="hope-d12" iconLabel="Надежда" label="Надежда" value={dice.hope.value} />
         <DieChip tone="fear" iconKind="fear-d12" iconLabel="Страх" label="Страх" value={dice.fear.value} />
         {dice.keptExtraDie !== 0 && (
@@ -166,7 +152,7 @@ function DiceSummary({ dice }: { dice: TableFeedDiceSummary }) {
     );
   }
   return (
-    <div className="feed-formula-dice" aria-label={`Формула ${dice.formula}`}>
+    <div className="feed-formula-dice" role="group" aria-label={`Формула ${dice.formula}`}>
       {formulaDiceChips(dice)}
     </div>
   );
@@ -201,14 +187,10 @@ function ModifierChip({ label, value }: { label: string; value: number }) {
 function RollTotalBadge({ roll }: { roll: NonNullable<TableFeedItem['roll']> }) {
   const presentation = rollTotalPresentation(roll);
   return (
-    <b className={`feed-roll-total feed-roll-total--${rollTotalTone(roll)}`} aria-label={`Итог ${presentation.accessibleLabel}`}>
+    <b className={`feed-roll-total feed-roll-total--${rollTotalTone(roll)}`} aria-label={`Итог ${presentation.accessibleLabel}`} title={presentation.accessibleLabel}>
       <span className="feed-roll-total__value">{presentation.value}</span>
-      {presentation.caption && (
-        <span className="feed-roll-total__caption">
-          {roll.dice?.kind === 'duality' && roll.dice.isCritical && <Trophy size={13} />}
-          {presentation.caption}
-        </span>
-      )}
+      {roll.dice?.kind === 'duality' && roll.dice.isCritical && <Trophy size={13} aria-hidden="true" />}
+      {presentation.caption && <span className="feed-roll-total__caption">{presentation.caption}</span>}
     </b>
   );
 }
@@ -260,7 +242,11 @@ function rollDetailRows(roll: NonNullable<TableFeedItem['roll']>): Array<{ label
     if (dice.disadvantageRolls.length > 1) rows.push({ label: 'Помеха', value: formatKeptDiceValues(dice.disadvantageRolls, Math.min(0, dice.keptExtraDie)) });
     if (staticModifiers.length > 0) rows.push({ label: 'Модификаторы', value: modifierSummary(staticModifiers) });
     if (dice.difficulty > 0) rows.push({ label: 'Сложность', value: String(dice.difficulty) });
+    rows.push({ label: 'Бросок', value: roll.rollType === 'reaction' ? 'Реакция' : 'Действие' });
+    const result = dualityOutcomeDescription(roll);
+    if (result) rows.push({ label: 'Исход', value: result });
   } else if (dice?.kind === 'formula') {
+    rows.push({ label: 'Бросок', value: roll.rollType === 'damage' ? 'Урон' : roll.kind });
     const baseFormula = formulaFromTerms(dice) || dice.formula;
     rows.push({ label: 'Формула', value: dice.critical && dice.criticalBonus ? `${baseFormula} ${formatSignedTerm(dice.criticalBonus)} (крит)` : baseFormula });
     for (const term of dice.terms) {
@@ -343,16 +329,25 @@ function rollContextNote(note: string | undefined): string {
   return withoutServiceText.replace(/[.]\s+/g, ' / ');
 }
 
+function dualityOutcomeDescription(roll: NonNullable<TableFeedItem['roll']>): string {
+  const dice = roll.dice;
+  if (dice?.kind !== 'duality') return '';
+  if (dice.isCritical) return 'Критический успех';
+  if (roll.rollType === 'reaction') return dice.difficulty > 0 ? (dice.success ? 'Успех' : 'Провал') : '';
+  if (dice.difficulty > 0) return actionOutcomeLabel(dice.outcome);
+  return dice.hope.value >= dice.fear.value ? 'С Надеждой' : 'Со Страхом';
+}
+
 function rollTotalPresentation(roll: NonNullable<TableFeedItem['roll']>): { value: string; caption?: string; accessibleLabel: string } {
   const value = String(roll.total);
-  if (roll.dice?.kind !== 'duality') return { value, accessibleLabel: value };
-  if (roll.dice.isCritical) return { value, caption: 'критически', accessibleLabel: `${value}, критический успех` };
-  const caption = roll.dice.hope.value >= roll.dice.fear.value ? 'с Надеждой' : 'со Страхом';
-  return { value, caption, accessibleLabel: `${value} ${caption}` };
+  if (roll.rollType === 'damage') return { value, caption: 'урона', accessibleLabel: `${value} урона` };
+  const result = dualityOutcomeDescription(roll);
+  return { value, accessibleLabel: result ? `${value}, ${result}` : value };
 }
 
 function rollTotalTone(roll: NonNullable<TableFeedItem['roll']>): 'neutral' | 'hope' | 'fear' | 'critical' {
   if (roll.dice?.kind !== 'duality') return 'neutral';
   if (roll.dice.isCritical) return 'critical';
+  if (roll.rollType === 'reaction') return 'neutral';
   return roll.dice.hope.value >= roll.dice.fear.value ? 'hope' : 'fear';
 }
