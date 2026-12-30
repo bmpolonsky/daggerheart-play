@@ -31,7 +31,7 @@
 .scene-full.dh-dialog { width:min(97vw,156dvh); max-width:none; display:grid; gap:14px; }
 .scene-full .player-tools-scene-display-preview { aspect-ratio:16/9; height:auto; }
 .player-tools-handout-editor > .workspace-state { border-bottom:1px solid var(--dh-border); padding-bottom:22px; }
-.player-tools-handout-editor .dh-field { font-size:var(--dh-font-copy); line-height:1.5; }
+.player-tools-handout-editor .dh-field { font-size:var(--dh-font-field); line-height:1.5; }
 .player-tools-handout-editor .handout-sharing { padding-block:22px; gap:14px; }
 .handout-sharing .dh-toolbar { justify-content:end; }
 .handout-text-first .player-tools-handout-image { grid-template-columns:minmax(116px,156px) minmax(132px,158px); }

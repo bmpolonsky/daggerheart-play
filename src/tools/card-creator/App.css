@@ -899,7 +899,7 @@
 .tool-viewport--cards .workspace .editor-panel__headline h1 { display:none; }
 .tool-viewport--cards .workspace .properties-panel { background:none; }
 .tool-viewport--cards .properties-panel :is(.dh-textarea,.dh-field,.dh-select),
-.tool-viewport--cards .sidebar .dh-field { font-size:var(--dh-font-ui); color:var(--dh-text-body); }
+.tool-viewport--cards .sidebar .dh-field { font-size:var(--dh-font-field); color:var(--dh-text-body); }
 .tool-viewport--cards .workspace .workspace__selection-label { color:var(--dh-text-heading); }
 .tool-viewport--cards .sidebar .template-group__title { color:var(--dh-text-label); font-size:var(--dh-font-ui); }
 .tool-viewport--cards .app-shell .workspace__selection .dh-button { min-height:var(--dh-action-size); font-size:var(--dh-font-ui); font-weight:720; }
