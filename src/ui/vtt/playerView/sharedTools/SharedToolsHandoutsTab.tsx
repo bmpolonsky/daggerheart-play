@@ -73,7 +73,7 @@ export function SharedToolsHandoutsTab({ game, role, initialHandoutId, onHandout
         )}>
         {selectedHandout && (role === 'gm'
           ? <HandoutEditor key={selectedHandout.id} handout={selectedHandout} />
-          : <HandoutReader handout={selectedHandout} />)}
+          : <HandoutReader key={selectedHandout.id} handout={selectedHandout} />)}
       </WorkspaceBrowser>
     </section>
   );

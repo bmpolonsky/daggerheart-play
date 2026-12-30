@@ -24,7 +24,7 @@ function assetDescriptor(asset: MapAsset): RoomMediaAsset | null {
 }
 
 /** A trusted-room manifest contains only media, with no scene/actor names or relations.
- * Hidden encounter and handout artwork IS downloadable when explicitly enabled;
+ * Hidden encounter artwork is downloadable when explicitly enabled; only shared handouts are eligible.
  * annotations and unlinked shared-world files are never included. */
 export function roomMediaPlan(state: PersistedState): RoomMediaPlan {
   const { sceneTable: table, characters, encounter, game } = state;
@@ -61,7 +61,7 @@ export function roomMediaPlan(state: PersistedState): RoomMediaPlan {
   for (const character of Object.values(characters.entities)) { visit(character); add(defaultCharacterPortraitUrl(character)); }
   for (const adversary of Object.values(encounter.adversaries)) add(adversary.imageUrl);
   for (const environment of Object.values(encounter.environments)) add(environment.imageUrl);
-  for (const handout of game.handouts) add(handout.imageUrl);
+  for (const handout of game.handouts) if (handout.visibleToPlayers) add(handout.imageUrl);
   // Explicitly enabled Bard tracks are also used in play without switching scenes.
   // Do not adopt the legacy 'all uploaded audio' fallback for unrelated shared files.
   for (const id of table.bardLibrary?.localIds ?? []) ids.add(id);

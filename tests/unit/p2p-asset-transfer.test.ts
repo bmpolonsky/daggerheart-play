@@ -182,15 +182,16 @@ async function flushMicrotasks(): Promise<void> {
 }
 
 test('only trusted-room linked hidden media can be preloaded; transfer leaks no file metadata', async () => {
-  const { resetAllStores, sceneTableStore } = await import('../../src/stores/gameStores');
+  const { resetAllStores, sceneTableStore, gameStore } = await import('../../src/stores/gameStores');
   resetAllStores();
   const blob = new Blob([new Uint8Array([1, 2, 3, 4])], {type:'image/webp'});
-  const assets = Object.fromEntries(['future','unlinked'].map(id=>[id,createMapAsset({id,name:'SECRET '+id,
+  const assets = Object.fromEntries(['future','unlinked','handout'].map(id=>[id,createMapAsset({id,name:'SECRET '+id,
     mimeType: blob.type, storage:'indexeddb', byteSize:blob.size, resourcePath:'SECRET path'})]));
   sceneTableStore.update(state=>{
     const current=state.scenes[state.liveSceneId];
     return {...state,assets,scenes:{...state.scenes,future:{...current,id:'future',name:'SECRET scene',backgroundAssetId:'future'}}};
   });
+  gameStore.update(state => ({ ...state, handouts: [{id:'handout',title:'SECRET clue',body:'',imageUrl:'asset:handout',visibleToPlayers:false,createdAt:'',updatedAt:''}] }));
   const svc = new AssetService({get:async id=>assets[id]?blob:null,put:async()=>undefined,delete:async()=>undefined});
   const messages:AssetMessage[]=[];
   const sent:unknown[]=[];
@@ -202,8 +203,10 @@ test('only trusted-room linked hidden media can be preloaded; transfer leaks no 
   const transfer=new P2PAssetTransferService(sync,svc,new SceneTableService(),()=>({role:'gm',connected:true,preloadRoomMedia:enabled}),()=>connection,()=>undefined);
   transfer.subscribeGm();
   const send=async(id:string,reason:'preload'|'portrait')=>{
-    listener!({type:'request',requestId:id+reason,assetId:id,reason,requestedAt: ''},undefined,{sourcePeerId:'guest'});
-    await vi.waitFor(()=>assert.ok(messages.some(m=>m.type==='unavailable'&&m.requestId===id+reason)||sent.length>0));
+    const requestId = id+reason+messages.length+sent.length;
+    const before = sent.length;
+    listener!({type:'request',requestId,assetId:id,reason,requestedAt: ''},undefined,{sourcePeerId:'guest'});
+    await vi.waitFor(()=>assert.ok(messages.some(m=>m.type==='unavailable'&&m.requestId===requestId)||sent.length>before));
   };
   await send('future','preload');
   assert.equal(sent.length,0);
@@ -212,10 +215,18 @@ test('only trusted-room linked hidden media can be preloaded; transfer leaks no 
   assert.equal(sent.length,0);
   await send('unlinked','preload');
   assert.equal(sent.length,0);
+  await send('handout','preload');
+  assert.equal(sent.length,0);
+  gameStore.update(state => ({ ...state, handouts: state.handouts.map(handout => ({ ...handout, visibleToPlayers:true })) }));
+  await send('handout','preload');
+  assert.equal(sent.length,1);
+  gameStore.update(state => ({ ...state, handouts: state.handouts.map(handout => ({ ...handout, visibleToPlayers:false })) }));
+  await send('handout','preload');
+  assert.equal(sent.length,1);
   await send('future','preload');
-  await vi.waitFor(()=>assert.equal(sent.length,1));
+  await vi.waitFor(()=>assert.equal(sent.length,2));
   assert.ok(!JSON.stringify(sent).includes('SECRET'));
-  assert.deepEqual((sent[0] as {asset:unknown}).asset,{
+  assert.deepEqual((sent[1] as {asset:unknown}).asset,{
     id:'future',name:'Медиа игры',mimeType:'image/webp',byteSize:4,storage:'indexeddb',createdAt:''
   });
   resetAllStores();

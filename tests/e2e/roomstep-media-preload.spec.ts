@@ -30,7 +30,13 @@ test('trusted room preloads the next scene before reveal, caches it across reloa
   let uploads=0,downloads=0,release!:()=>void;
   const held=new Promise<void>(resolve=>{release=resolve});
   try{
-    for(const c of contexts)await c.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
+    for(const c of contexts){
+      await c.addInitScript(()=>{HTMLMediaElement.prototype.play=async()=>{};});
+      await c.route('**/*',route=>{
+        const url=new URL(route.request().url());
+        return url.hostname==='127.0.0.1'||url.protocol==='data:'||(url.protocol==='blob:'&&url.origin.startsWith('http://127.0.0.1:'))?route.continue():route.abort();
+      });
+    }
     await probeRoomstep(contexts[0],probe=>{if(probe.action==='upload')uploads++});
     await probeRoomstep(contexts[1],async probe=>{if(probe.action==='download'){downloads++;await held;}});
     const [gm,player]=await Promise.all(contexts.map(c=>c.newPage()));
@@ -40,6 +46,12 @@ test('trusted room preloads the next scene before reveal, caches it across reloa
     const table=game.files['data/scene-table.json'];
     const next='future-scene';
     const image=await sharp({create:{width:600,height:400,channels:3,background:'#8e7c35'}}).webp().toBuffer();
+    const hiddenArt=await sharp({create:{width:543,height:321,channels:3,background:'#923e61'}}).webp().toBuffer();
+    const sharedArt=await sharp({create:{width:679,height:425,channels:3,background:'#295578'}}).webp().toBuffer();
+    game.files['data/game.json'].handouts=[
+      {id:'secret-clue',title:'SECRET private clue',body:'SECRET draft',imageUrl:'data:image/webp;base64,'+hiddenArt.toString('base64'),visibleToPlayers:false,createdAt:'',updatedAt:''},
+      {id:'public-clue',title:'Открытая улика',body:'Уже открыта',imageUrl:'data:image/webp;base64,'+sharedArt.toString('base64'),visibleToPlayers:true,createdAt:'',updatedAt:''}
+    ];
     const npc=createAdversary({id:'social-npc',name:'Скрытый проводник',type:'Social'});
     game.files['data/encounter.json'].adversaries[npc.id]=npc;
     game.files['data/encounter.json'].order.push(npc.id);
@@ -49,12 +61,15 @@ test('trusted room preloads the next scene before reveal, caches it across reloa
     await importGameDocument(gm,game,'preload-scene.dhgame');
     await gm.reload();
     await expect(gm.locator('[data-vtt-root]')).toBeVisible();
-    let futureId='';
+    let futureId='', hiddenId='', sharedId='';
     await expect.poll(async()=>{
       const state=await readStoredGameState(gm);
       futureId=Object.values(state.sceneTable.scenes).find(scene=>scene.name==='SECRET future title')?.backgroundAssetId??'';
-      return futureId;
-    }).toMatch(/^asset_/);
+      hiddenId=state.game.handouts.find(h=>h.id==='secret-clue')?.imageUrl?.slice(6)??'';
+      sharedId=state.game.handouts.find(h=>h.id==='public-clue')?.imageUrl?.slice(6)??'';
+      return [futureId,hiddenId,sharedId].every(id=>id.startsWith('asset_'));
+    }).toBe(true);
+    expect(new Set([futureId,hiddenId,sharedId]).size).toBe(3);
     await gm.getByRole('button',{name:/Сетевая игра:/}).click();
     const network=gm.getByRole('dialog',{name:'Сетевая игра'});
     const toggle=network.getByRole('checkbox',{name:'Загрузить медиа заранее'});
@@ -89,6 +104,8 @@ test('trusted room preloads the next scene before reveal, caches it across reloa
     await expect(player.locator('[data-vtt-root]')).toBeVisible();
     release();
     await expect.poll(()=>assetSize(player,futureId),{timeout:30000}).toBe(image.length);
+    await expect.poll(()=>assetSize(player,sharedId),{timeout:30000}).toBe(sharedArt.length);
+    expect(await assetSize(player,hiddenId)).toBe(0);
     await expect(player.getByRole('button',{name:npc.name,exact:true})).toHaveCount(0);
     const count={uploads,downloads};
     await gm.getByLabel('Контекст мастера').getByRole('button',{name:'Сцены',exact:true}).click();
@@ -101,6 +118,7 @@ test('trusted room preloads the next scene before reveal, caches it across reloa
     await expect(player.getByRole('button',{name:npc.name,exact:true})).toBeVisible({timeout:15000});
     await expect(player.locator('.player-scene-stage__background')).toHaveCSS('background-image',/blob:/);
     expect({uploads,downloads}).toEqual(count);
+    expect(await assetSize(player,hiddenId)).toBe(0);
     await gm.reload();
     await expect(gm.getByRole('button',{name:/Сетевая игра:/})).toBeVisible();
     await gm.getByRole('button',{name:/Сетевая игра:/}).click();
