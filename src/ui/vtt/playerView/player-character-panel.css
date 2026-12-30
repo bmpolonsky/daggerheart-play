@@ -2195,9 +2195,9 @@
 
   .player-character-panel {
     top: 18px;
-    right: 18px;
+    right: var(--dh-table-panel-edge);
     bottom: 18px;
-    width: min(350px, calc(100vw - 36px));
+    width: var(--dh-table-right-width);
     border: 0;
     border-radius: 16px;
     background: rgba(7, 9, 12, 0.54);
@@ -2207,9 +2207,9 @@
 
   .player-character-panel-shell {
     top: 18px;
-    right: 18px;
+    right: var(--dh-table-panel-edge);
     bottom: 18px;
-    width: min(350px, calc(100vw - 36px));
+    width: var(--dh-table-right-width);
     background: rgba(7, 9, 12, 0.54);
     box-shadow: 0 24px 72px rgba(0, 0, 0, 0.3);
     backdrop-filter: blur(22px) saturate(1.12);
@@ -2226,13 +2226,6 @@
   }
 }
 
-@media (min-width: 921px) and (max-width: 1120px) {
-  .player-character-panel,
-  .player-character-panel-shell {
-    width: clamp(280px, 29vw, 300px);
-  }
-}
-
 .player-context-panel,
 .player-context-panel-dialog {
   position: relative;
@@ -2246,7 +2239,7 @@
 .player-context-panel {
   position: fixed;
   top: 50%;
-  right: calc(28px + min(350px, calc(100vw - 36px)));
+  right: calc(28px + var(--dh-table-right-width));
   z-index: 360;
   width: clamp(280px, 30vw, 390px);
   max-height: min(600px, 76dvh);
@@ -2295,12 +2288,6 @@
 
 .player-context-panel-dialog {
   width: min(520px, calc(100vw - 32px));
-}
-
-@media (min-width: 921px) and (max-width: 1120px) {
-  .player-context-panel {
-    right: calc(28px + clamp(280px, 29vw, 300px));
-  }
 }
 
 @media (max-width: 920px) {

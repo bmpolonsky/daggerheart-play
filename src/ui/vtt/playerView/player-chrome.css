@@ -1526,7 +1526,7 @@
   }
 
   .player-session-panel-toggle--left.dh-is-open {
-    left: min(376px, calc(100vw - 10px));
+    left: calc(var(--dh-table-left-width) + var(--dh-table-panel-edge) + 8px);
   }
 
   .player-session-panel-toggle--right {
@@ -1534,14 +1534,14 @@
   }
 
   .player-session-panel-toggle--right.dh-is-open {
-    right: min(376px, calc(100vw - 10px));
+    right: calc(var(--dh-table-right-width) + var(--dh-table-panel-edge) + 8px);
   }
 
   .player-topbar {
     top: 18px;
     right: auto;
     left: 50%;
-    width: min(360px, calc(100vw - 760px));
+    width: min(360px, calc(100vw - var(--dh-table-left-width) - var(--dh-table-right-width) - 112px));
     min-width: 300px;
     justify-content: center;
     transform: translateX(-50%);
@@ -1554,8 +1554,8 @@
   .player-left-rail {
     top: 18px;
     bottom: 18px;
-    left: 18px;
-    width: min(350px, calc(100vw - 36px));
+    left: var(--dh-table-panel-edge);
+    width: var(--dh-table-left-width);
     opacity: 0;
     background: rgba(7, 9, 12, 0.54);
     box-shadow: 0 24px 72px rgba(0, 0, 0, 0.3);
@@ -1581,18 +1581,6 @@
 }
 
 @media (min-width: 921px) and (max-width: 1120px) {
-  .player-left-rail {
-    width: clamp(280px, 29vw, 300px);
-  }
-
-  .player-session-panel-toggle--left.dh-is-open {
-    left: min(calc(26px + clamp(280px, 29vw, 300px)), calc(100vw - 10px));
-  }
-
-  .player-session-panel-toggle--right.dh-is-open {
-    right: min(calc(26px + clamp(280px, 29vw, 300px)), calc(100vw - 10px));
-  }
-
   .player-session-panel-toggle--left.dh-is-open,
   .player-session-panel-toggle--right.dh-is-open {
     top: 70px;
@@ -1607,7 +1595,7 @@
   }
 
   .player-topbar {
-    width: min(300px, calc(100vw - 640px));
+    width: min(300px, calc(100vw - var(--dh-table-left-width) - var(--dh-table-right-width) - 64px));
     min-width: 280px;
   }
 }

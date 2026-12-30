@@ -240,10 +240,11 @@
   position: relative;
   margin-top: 6cqw;
   padding: 0 15px 12px;
-  font-size: var(--card-rules-size, 14px);
+  font-size: var(--card-rules-size, var(--card-rules-preferred, 13px));
   line-height: 1.32;
   color: #261d24;
 }
+[data-brief="true"] .paper { --card-rules-preferred: 14px; }
 [data-layout="community"] .paper { margin-top: 4cqw; }
 /* Allocate space for the actual wrapped rules and stats before scrolling.
    A weapon can shrink its illustration to the compact header height. */
