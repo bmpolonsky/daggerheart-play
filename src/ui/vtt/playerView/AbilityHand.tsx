@@ -108,6 +108,13 @@ export function useCharacterCards({ catalog, gameId, character, adversary, role,
   const pinned = Boolean(selected && selection?.pinned);
   const dismissPreview = () => { if (!pinned) close(); };
   const readerVisible = !hidden && (sceneVisible || (selection?.fromSheet && sheetVisible));
+  // Focus after the inspected reader commits, not during the key event that
+  // requests it. WebKit can otherwise focus a retired card on rapid changes.
+  useLayoutEffect(() => {
+    if (readerVisible && inspecting && inspectionOrigin.current === document.activeElement) {
+      document.querySelector<HTMLElement>('article[data-hand] [tabindex="0"]')?.focus({ preventScroll: true });
+    }
+  }, [edit, inspecting?.key, readerVisible]);
   useEffect(close, [scope]);
   useEffect(() => {
     if (!readerVisible) dismissPreview();
@@ -342,7 +349,6 @@ function CardTray({ simple = false, visible, editing, setEdit, toggleShortcut, p
             event.preventDefault();
             rememberInspectionOrigin(buttons[i]);
             preview(entries[i]);
-            requestAnimationFrame(() => document.querySelector<HTMLElement>('article[data-hand] [tabindex="0"]')?.focus({ preventScroll: true }));
             return;
           }
           const next = ({ ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: buttons.length - 1 } as Record<string, number>)[event.key];
