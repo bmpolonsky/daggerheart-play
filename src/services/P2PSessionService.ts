@@ -2589,7 +2589,7 @@ export class P2PSessionService {
 
   private createParticipant(role: TableParticipant['role'], participantName?: string, options: { id?: string; actorIds?: string[] } = {}): TableParticipant {
     return {
-      id: options.id?.trim() || (role === 'gm' ? 'local-gm' : createId('player')),
+      id: options.id?.trim() || (role === 'gm' ? 'local-gm' : createId('player').replace('_', '-')),
       name: participantName?.trim() || (role === 'gm' ? 'Мастер' : 'Игрок'),
       role,
       actorIds: options.actorIds ?? [],
