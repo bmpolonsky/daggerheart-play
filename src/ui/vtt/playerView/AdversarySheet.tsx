@@ -57,7 +57,8 @@ export function AdversarySheet({ adversary, navigation, heroAction, onBack, read
           <SheetHero
             imageUrl={adversary.portraitUrl}
             title={adversary.name}
-            subtitle={readOnly ? ['Шаблон', adversary.subtitle].filter(Boolean).join(' / ') : adversary.subtitle}
+            subtitle={adversary.subtitle}
+            meta={readOnly ? ['Шаблон'] : undefined}
             action={heroAction}
           />
           <SheetLeadBlock text={adversary.notes} />

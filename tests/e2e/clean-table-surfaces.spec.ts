@@ -22,7 +22,7 @@ test('reading surfaces are opaque and routine prepared statuses are plain text',
   await row.getByRole('button', { name: title, exact: true }).click();
   const sheet = page.getByLabel('Противник мастера');
   const panel = sheet.locator('xpath=..');
-  const status = sheet.locator('.player-character-panel__hero-copy > span').filter({hasText:'Шаблон /'});
+  const status = sheet.locator('.player-character-panel__hero-meta').getByText('Шаблон',{exact:true});
   await expect(status).toBeVisible();
   await expect(status).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(panel).toHaveCSS('background-color', 'rgb(16, 18, 20)');
