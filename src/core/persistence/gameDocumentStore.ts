@@ -65,6 +65,7 @@ export interface GameDocumentStore {
   setActiveWorld(id: string): Promise<GameDocument | PersistedState | null>;
   exportWorld(id?: string): Promise<WorldArchiveDocument | null>;
   importWorld(document: WorldArchiveDocument, checkAssets?: CheckImportedAssets): Promise<string>;
+  replaceWorldAssets?(expected: StoredWorld, replacement: StoredWorld, checkAssets?: CheckImportedAssets): Promise<void>;
   subscribe(listener: (document: GameDocument | PersistedState | null) => void): () => void;
 }
 
@@ -384,6 +385,20 @@ export class BrowserGameDocumentStore implements GameDocumentStore {
         library: { ...library, activeWorldId: id, order: [id, ...library.order], worlds: { ...library.worlds, [id]: world } },
         result: id
       };
+    }, checkAssets);
+  }
+
+  /** Compare the entire world, not merely the active game: every game shares this catalog. */
+  async replaceWorldAssets(expected: StoredWorld, replacement: StoredWorld, checkAssets?: CheckImportedAssets): Promise<void> {
+    await this.mutateLibrary(library => {
+      const current = activeWorld(library);
+      if (!current || current.id !== expected.id || JSON.stringify(current) !== JSON.stringify(expected) ||
+          replacement.id !== current.id || replacement.activeGameId !== current.activeGameId ||
+          JSON.stringify(replacement.order) !== JSON.stringify(current.order)) throw new GameDocumentConflictError();
+      const removed = Object.keys(current.shared.assets).filter(id => !Object.hasOwn(replacement.shared.assets, id));
+      const usage = worldAssetUsageCounts(replacement);
+      if (removed.some(id => usage[id])) throw new GameDocumentConflictError();
+      return { library: updateWorld(library, replacement), result: undefined };
     }, checkAssets);
   }
 

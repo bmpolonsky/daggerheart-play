@@ -29,6 +29,17 @@ export async function canShareArchiveAssets(): Promise<boolean> {
   } catch { return false; }
 }
 
+/** A world-wide maintenance operation can replace catalog references only
+ * while this is the sole new-format workspace and no legacy writer is open. */
+export async function canMaintainWorldAssets(): Promise<boolean> {
+  try {
+    if (!navigator.locks || !window.localStorage) return false;
+    const snapshot = await navigator.locks.query();
+    return snapshot.held?.filter(lock => lock.name === client).length === 1 &&
+      !snapshot.pending?.some(lock => lock.name === client) && !legacyOpen(snapshot);
+  } catch { return false; }
+}
+
 // Lock order: file import / collection, then the existing library lock.
 // Ordinary autosaves never need to wait for large archives to be read.
 export async function withAssetLock<T>(work: () => Promise<T>): Promise<T> {

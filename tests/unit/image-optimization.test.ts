@@ -202,3 +202,45 @@ test('standard WebKit fallback retains resolution and alpha without quality retr
   assert.equal((await optimizeImageForStorage(source, 'portrait.png', STANDARD_IMAGE_OPTIMIZATION)).blob.type, 'image/png');
   assert.deepEqual(attempts, [[1200,1600,'image/webp',0.8],[1200,1600,'image/jpeg',0.8],[1200,1600,'image/webp',0.8]]);
 });
+
+test('legacy PNG and JPEG retain smaller originals after one attempted pass; new uploads still encode', async () => {
+  const bitmap={width:1200,height:900,close(){}};
+  const encode=vi.fn((cb:(blob:Blob)=>void)=>cb(new Blob([new Uint8Array(700_000)],{type:'image/webp'})));
+  vi.stubGlobal('createImageBitmap',async()=>bitmap);
+  vi.stubGlobal('document',{createElement:()=>({getContext:()=>({drawImage(){}}),toBlob:encode})});
+  const legacy={...STANDARD_IMAGE_OPTIMIZATION,legacyThresholdBytes:500_000};
+  for(const type of ['image/png','image/jpeg']){
+    const source=new Blob([new Uint8Array(600_000)],{type});
+    const optimized=await optimizeImageForStorage(source,'old',legacy);
+    assert.equal(optimized.blob,source);
+    assert.equal(optimized.normalized,true);
+    const fresh=await optimizeImageForStorage(source,'new',STANDARD_IMAGE_OPTIMIZATION);
+    assert.equal(fresh.blob.size,700_000);
+    assert.equal(fresh.blob.type,'image/webp');
+  }
+  assert.equal(encode.mock.calls.length,4);
+  bitmap.width=1800;
+  const source=new Blob([new Uint8Array(150_000)],{type:'image/png'});
+  const wide=await optimizeImageForStorage(source,'wide.png',legacy);
+  assert.equal(wide.width,1600);
+  assert.equal(wide.blob.size,700_000);
+  assert.equal(encode.mock.calls.length,5);
+});
+
+test('legacy acceptable animated WebP is hashed as-is without flattening, large animation remains untouched and unmarked', async () => {
+  const header=new Uint8Array(21);
+  header.set(new TextEncoder().encode('RIFF'),0);
+  header.set(new TextEncoder().encode('WEBPVP8X'),8);
+  header[20]=2;
+  const small=new Blob([header],{type:'image/webp'});
+  const big=new Blob([header,new Uint8Array(600_000)],{type:'image/webp'});
+  vi.stubGlobal('createImageBitmap',async()=>({width:500,height:400,close(){}}));
+  const encode=vi.fn();
+  vi.stubGlobal('document',{createElement:encode});
+  const options={...STANDARD_IMAGE_OPTIMIZATION,legacyThresholdBytes:500_000};
+  assert.equal((await optimizeImageForStorage(small,'small.webp',options)).normalized,true);
+  const skipped=await optimizeImageForStorage(big,'big.webp',options);
+  assert.equal(skipped.blob,big);
+  assert.equal(skipped.normalized,undefined);
+  assert.equal(encode.mock.calls.length,0);
+});

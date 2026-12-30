@@ -8,6 +8,7 @@ import {
   type CheckImportedAssets,
   type StoredGameSummary,
   type StoredWorldSummary,
+  type StoredWorld,
   type WorldArchiveDocument,
   worldAssetUsageCounts
 } from '../core/persistence/gameDocumentStore';
@@ -70,6 +71,7 @@ export class PersistenceService {
   private documentStore: GameDocumentStore | null;
   private readyPromise: Promise<void> = Promise.resolve();
   private isApplyingStoredDocument = false;
+  private maintainingWorldAssets = false;
   private lastDocumentSignature: string | null = null;
   private lastSavedContentSignature: string | null = null;
   private lastObservedContentSignature: string | null = null;
@@ -435,6 +437,60 @@ export class PersistenceService {
     return true;
   }
 
+  async replaceWorldAssets(expected: StoredWorld, replacement: StoredWorld, checkAssets: CheckImportedAssets): Promise<void> {
+    if (this.remotePlayer || !this.documentStore?.replaceWorldAssets || this.maintainingWorldAssets) throw Error('Обслуживание мира недоступно.');
+    await this.flushPersistNow();
+    if (this.hasUnsavedChanges() || expected.activeGameId !== gameStore.get().id) throw new GameDocumentConflictError();
+    const store = this.documentStore;
+    const liveSignature = () => unsavedGameContentSignature(createGameDocument(snapshotPersistedState(), readBrowserCustomContent()));
+    const frozenSignature = liveSignature();
+    // schedulePersist intentionally ignores events during hydration, so a
+    // direct content comparison is also necessary during this brief freeze.
+    const checkLive = () => {
+      if (expected.activeGameId !== gameStore.get().id || liveSignature() !== frozenSignature)
+        throw new GameDocumentConflictError();
+    };
+    this.maintainingWorldAssets = this.isApplyingStoredDocument = true;
+    let committed = false;
+    let hydrated = false;
+    try {
+      // Lock order follows ordinary persistence: asset lock (caller) ->
+      // persistence lock -> world library lock. No stale queued write can run
+      // while the whole world is atomically replaced and rehydrated.
+      await withPersistenceLock(async () => {
+        await store.replaceWorldAssets!(expected, replacement, async () => {
+          checkLive();
+          await checkAssets();
+          checkLive();
+        });
+        committed = true;
+        const stored = storedDocumentToGameDocument(await store.load());
+        if (!stored) throw Error('Изменения записаны, но не удалось обновить мир. Перезагрузите страницу.');
+        // A background mutation could arrive even during the final IDB
+        // write/read. Keep such a draft in memory instead of overwriting it.
+        if (liveSignature() !== frozenSignature) throw Error('Мир обновлён в хранилище, но в этой вкладке появились новые изменения. Скачайте текущую игру перед перезагрузкой.');
+        applyBrowserCustomContent(gameDocumentCustomContent(stored));
+        this.applyStoredDocument(stored);
+        this.queuedPersistSnapshot = null;
+        this.persistedRevision = this.changeRevision;
+        hydrated = true;
+      });
+      await this.refreshStoredWorlds();
+      await this.refreshStoredGames();
+    } catch (error) {
+      if (committed && !hydrated) {
+        // Never autosave the pre-maintenance in-memory world after a committed
+        // replacement if reading the new document fails.
+        this.hydrationError = error instanceof Error ? error : Error('Изменения записаны, но не удалось обновить мир. Перезагрузите страницу.');
+        this.setPersistError(this.hydrationError);
+      }
+      throw error;
+    } finally {
+      this.maintainingWorldAssets = this.isApplyingStoredDocument = false;
+      if (!committed && liveSignature() !== frozenSignature) this.schedulePersist();
+    }
+  }
+
   async importWorldDocument(document: WorldArchiveDocument, checkAssets?: CheckImportedAssets): Promise<void> {
     await this.flushPersistNow();
     if (!this.documentStore || typeof window === 'undefined' || this.remotePlayer) {
@@ -798,7 +854,7 @@ export class PersistenceService {
     }
 
     this.unsubscribeDocumentChanges = this.documentStore.subscribe((stored) => {
-      if (this.remotePlayer) return;
+      if (this.remotePlayer || this.maintainingWorldAssets) return;
       const document = stored ? storedDocumentToGameDocument(stored) : null;
       const signature = stableJsonSignature(document);
       if (this.ownPersistSignatures.delete(signature)) {

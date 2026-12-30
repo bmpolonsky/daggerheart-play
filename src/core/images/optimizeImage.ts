@@ -19,6 +19,8 @@ export interface OptimizedImage {
   optimized: boolean;
   /** A decoded image accepted by the encoding policy, even if retaining the original was smaller. */
   normalized?: true;
+  width?: number;
+  height?: number;
 }
 
 export function isOptimizableImageType(mimeType: string): boolean {
@@ -33,7 +35,7 @@ export function webpFileName(name: string): string {
 export async function optimizeImageForStorage(
   source: Blob,
   name: string,
-  options: { maxDimension?: number; maxBytes?: number; quality?: number; resizeWebp?: boolean; reencodeWebp?: boolean; singlePass?: boolean; flattenGif?: boolean; failureMessage?: string; knownOptimized?: boolean } = {}
+  options: { maxDimension?: number; maxBytes?: number; quality?: number; resizeWebp?: boolean; reencodeWebp?: boolean; singlePass?: boolean; flattenGif?: boolean; failureMessage?: string; knownOptimized?: boolean; legacyThresholdBytes?: number } = {}
 ): Promise<OptimizedImage> {
   const resizeWebp = options.resizeWebp && source.type.toLowerCase() === WEBP_MIME_TYPE;
   const original = { blob: source, name, optimized: false };
@@ -51,18 +53,24 @@ export async function optimizeImageForStorage(
   let bitmap: ImageBitmap | null = null;
   try {
     // A canvas would silently reduce an animated WebP to one still frame.
+    let animatedWebp = false;
     if (resizeWebp) {
       const header = new Uint8Array(await source.slice(0, 21).arrayBuffer());
       if (header.length === 21 && String.fromCharCode(...header.slice(12, 16)) === 'VP8X' && (header[20] & 0x02)) {
         if (overBudget || (options.failureMessage && !options.singlePass)) throw new Error('Анимированный WebP нельзя безопасно сжать.');
-        return original;
+        // Older small animations can be accepted byte-for-byte after checking
+        // their dimensions, but never pass through a still-image encoder.
+        if (options.legacyThresholdBytes === undefined) return original;
+        animatedWebp = true;
       }
     }
     bitmap = await createImageBitmap(source);
     const maxDimension = options.maxDimension ?? 3072;
     const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
-    if (scale === 1 && !overBudget && options.knownOptimized) return { ...original, normalized: true };
-    if (scale === 1 && !overBudget && resizeWebp && !options.reencodeWebp) return original;
+    const acceptedOriginal = () => ({ ...original, normalized: true as const, width: bitmap!.width, height: bitmap!.height });
+    if (scale === 1 && !overBudget && (options.knownOptimized ||
+        (options.legacyThresholdBytes !== undefined && source.size <= options.legacyThresholdBytes))) return acceptedOriginal();
+    if (animatedWebp || (scale === 1 && !overBudget && resizeWebp && !options.reencodeWebp)) return original;
     const quality = options.quality ?? 0.84;
     const canvas = document.createElement('canvas');
     let encoding = WEBP_MIME_TYPE;
@@ -86,7 +94,7 @@ export async function optimizeImageForStorage(
       // For capped uploads use a supported encoder, without discarding alpha
       // or silently sending the oversized source.
       if (encoding === WEBP_MIME_TYPE && blob.type === 'image/png' && options.maxBytes != null) {
-        if (!options.singlePass && resizeWebp && scale === 1 && !overBudget) return { ...original, normalized: true };
+        if (!options.singlePass && resizeWebp && scale === 1 && !overBudget) return acceptedOriginal();
         const pixels = context.getImageData(0, 0, width, height).data;
         encoding = 'image/jpeg';
         for (let index = 3; index < pixels.length; index += 4) {
@@ -95,10 +103,11 @@ export async function optimizeImageForStorage(
         if (encoding === 'image/jpeg') blob = await encode();
       }
       if (!blob?.size || blob.type !== encoding) return fallback();
+      if (options.legacyThresholdBytes !== undefined && scale === 1 && !overBudget && blob.size >= source.size) return acceptedOriginal();
       if (blob.size <= maxBytes) {
-        if (resizeWebp && scale === 1 && !overBudget && blob.size >= source.size) return { ...original, normalized: true };
+        if (resizeWebp && scale === 1 && !overBudget && blob.size >= source.size) return acceptedOriginal();
         const outputName = webpFileName(name).replace(/\.webp$/, encoding === 'image/jpeg' ? '.jpg' : encoding === 'image/png' ? '.png' : '.webp');
-        return { blob, name: outputName, optimized: true, normalized: true };
+        return { blob, name: outputName, optimized: true, normalized: true, width, height };
       }
     }
     return fallback();

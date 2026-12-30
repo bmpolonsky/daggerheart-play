@@ -1,4 +1,4 @@
-import { canShareArchiveAssets, withAssetLock } from '../core/persistence/assetLifetime';
+import { canMaintainWorldAssets, canShareArchiveAssets, withAssetLock } from '../core/persistence/assetLifetime';
 import { sceneResourceIssues } from '../domain/game/sceneResources';
 import { fingerprint, forkSource } from '../domain/game/worldComparison';
 import { readBardLibrary } from '../domain/audio/bardLibrary';
@@ -23,6 +23,10 @@ import type { PersistenceService } from './PersistenceService';
 import { isWorldArchiveDocument, type CheckImportedAssets, type WorldArchiveDocument } from '../core/persistence/gameDocumentStore';
 import { createId } from '../core/utils/id';
 import { remapAssetReferences } from '../domain/game/assetReferences';
+import { optimizeImageForStorage, STANDARD_IMAGE_OPTIMIZATION } from '../core/images/optimizeImage';
+import { optimizedImageSha256 } from '../core/images/optimizedImageHash';
+import { needsLegacyImageMaintenance, LEGACY_IMAGE_THRESHOLD, type LegacyImageMaintenanceResult } from '../domain/game/legacyImageMaintenance';
+import type { StoredWorld } from '../core/persistence/gameDocumentStore';
 
 export interface GameImportPreview {
   ok: boolean;
@@ -45,7 +49,7 @@ export type GameDocumentReadResult =
 export class ImportExportService {
   constructor(
     private assetService: AssetService | undefined,
-    private persistenceService: Pick<PersistenceService, 'importGameDocument' | 'importGameAsWorldDocument' | 'exportWorldDocument' | 'importWorldDocument'>
+    private persistenceService: Pick<PersistenceService, 'importGameDocument' | 'importGameAsWorldDocument' | 'exportWorldDocument' | 'importWorldDocument'> & Partial<Pick<PersistenceService, 'replaceWorldAssets'>>
   ) {}
 
   exportJson(pretty = true): string {
@@ -125,6 +129,114 @@ export class ImportExportService {
       { path: 'data/world.json', data: JSON.stringify(world, null, 2) },
       ...assetFiles.map((file) => ({ path: file.path, data: file.blob }))
     ]);
+  }
+
+  /** Download the exact pre-maintenance world. The caller asks the user to
+   * confirm that this archive was saved before applying the staged changes. */
+  async prepareLegacyImageMaintenance(): Promise<WorldArchiveDocument> {
+    if (!await canMaintainWorldAssets()) throw new Error('Закройте остальные вкладки Play и используйте браузер с поддержкой безопасных блокировок.');
+    const source = await this.persistenceService.exportWorldDocument();
+    if (!source) throw new Error('Текущий мир недоступен.');
+    const archive = await this.packWorld(source);
+    downloadBlob(archive, `play-before-image-optimization-${new Date().toISOString().slice(0,10)}.dhworld`);
+    return source;
+  }
+
+  async optimizeLegacyWorldImages(source: WorldArchiveDocument, current: () => boolean,
+    progress?: (done: number, total: number) => void): Promise<LegacyImageMaintenanceResult> {
+    const service = this.assetService;
+    const replace = this.persistenceService.replaceWorldAssets?.bind(this.persistenceService);
+    if (!service || !replace) throw new Error('Обслуживание мира недоступно.');
+    const check = async () => {
+      if (!current()) throw new Error('Обработка отменена или мир изменился.');
+      if (!await canMaintainWorldAssets()) throw new Error('Закройте остальные вкладки Play и повторите обработку.');
+    };
+    const assets = { ...source.world.shared.assets };
+    const candidates = Object.values(assets).filter(needsLegacyImageMaintenance);
+    const ids = Object.fromEntries(Object.keys(assets).map(id => [id,id]));
+    const created: string[] = [];
+    const replacedSourceIds: string[] = [];
+    const result: LegacyImageMaintenanceResult = { accepted: 0, replaced: 0, skipped: [], beforeBytes: 0, afterBytes: 0 };
+    const verified = new Map<string,string>();
+    try {
+      await withAssetLock(async () => {
+        await check();
+        for (const [index, asset] of candidates.entries()) {
+          if (!current()) throw Error('Обработка отменена или мир изменился.');
+          progress?.(index,candidates.length);
+          const blob = await service.getBlob(asset.id);
+          if (!blob || blob.type !== asset.mimeType) throw new Error(`Не удалось прочитать файл «${asset.name}». Мир не изменён.`);
+          result.beforeBytes += blob.size;
+          let optimized;
+          try {
+            optimized = await optimizeImageForStorage(blob, asset.name, {
+              ...STANDARD_IMAGE_OPTIMIZATION, legacyThresholdBytes: LEGACY_IMAGE_THRESHOLD
+            });
+          } catch {
+            // An oversized fallback or corrupt input does not justify losing
+            // the original. Other eligible files can still be processed.
+          }
+          if (!optimized?.normalized) {
+            result.skipped.push(asset.name);
+            result.afterBytes += blob.size;
+            continue;
+          }
+          const hash = await optimizedImageSha256(optimized.blob);
+          if (!hash) throw new Error('SHA-256 недоступен. Мир не изменён.');
+          if (!current()) throw Error('Обработка отменена или мир изменился.');
+          const unchanged = optimized.blob === blob || (optimized.blob.type === blob.type && optimized.blob.size === blob.size &&
+            await service.matchesStoredFile(asset.id, new Uint8Array(await optimized.blob.arrayBuffer())));
+          if (unchanged) {
+            assets[asset.id] = { ...asset, byteSize: blob.size, optimizedSha256: hash, width: optimized.width, height: optimized.height };
+            verified.set(asset.id,hash);
+            result.accepted++;
+          } else {
+            const id = createId('asset');
+            if (Object.hasOwn(assets,id)) throw Error('Конфликт идентификаторов.');
+            const status = await service.stageArchiveFile(id,optimized.blob);
+            if (status !== 'created') throw Error('Конфликт идентификаторов.');
+            created.push(id);
+            replacedSourceIds.push(asset.id);
+            ids[asset.id] = id;
+            // The existing bytes and their ID stay immutable, even if another
+            // world, an old outbox or a disconnected player still uses them.
+            delete assets[asset.id];
+            assets[id] = { ...asset, id, name: optimized.name, mimeType: optimized.blob.type,
+              byteSize: optimized.blob.size, optimizedSha256: hash, width: optimized.width,
+              height: optimized.height, resourcePath: undefined };
+            verified.set(id,hash);
+            result.replaced++;
+          }
+          result.afterBytes += optimized.blob.size;
+        }
+        progress?.(candidates.length,candidates.length);
+        if (!result.accepted && !result.replaced) return;
+        const remapped = remapWorldAssets(source.world,ids,assets);
+        const replacement: StoredWorld = {
+          ...remapped, updatedAt: new Date().toISOString(),
+          ...(source.world.backupSource ? { backupSource: forkSource(source.world,
+            Object.fromEntries(source.world.order.map(id=>[id,id])), ids) } : {})
+        };
+        await replace(source.world, replacement, async () => {
+          await check();
+          for (const [id,hash] of verified) {
+            const blob = await service.getBlob(id);
+            if (!blob || await optimizedImageSha256(blob) !== hash) throw Error('Файл изменился до сохранения. Мир не изменён.');
+          }
+          await check();
+        });
+      });
+    } catch (error) {
+      // The transaction may have succeeded before a refresh error. Use the
+      // same conservative collector as archive imports, never delete old IDs.
+      await service.collectUnused(created);
+      throw error;
+    }
+    // A successful refresh makes the old bytes eligible for conservative
+    // collection. Outside the staging lock; the collector reacquires it and
+    // checks every world, recovery draft and outbox before deleting anything.
+    if (replacedSourceIds.length) await service.collectUnused(replacedSourceIds);
+    return result;
   }
 
   async downloadWorldArchive(id?: string, filename = `daggerheart-world-${new Date().toISOString().slice(0, 10)}.dhworld`): Promise<void> {
@@ -410,28 +522,34 @@ function forkGameForImport(document: GameDocument, ids: Record<string, string>, 
   }, remapAssetReferences(gameDocumentCustomContent(document), ids));
 }
 
+function remapWorldAssets(world: StoredWorld, ids: Record<string, string>, assets: StoredWorld['shared']['assets']): StoredWorld {
+  return {
+    ...world,
+    shared: { ...world.shared, customContent: remapAssetReferences(world.shared.customContent, ids), assets },
+    games: Object.fromEntries(Object.entries(world.games).map(([id,record]) => {
+      const state = remapAssetReferences(record.state,ids);
+      return [id,{...record,state:{...state,sceneTable:remapSceneAssets(state.sceneTable,ids)}}];
+    }))
+  };
+}
+
 function forkWorldForImport(document: WorldArchiveDocument, ids: Record<string, string>): WorldArchiveDocument {
-  const assets = forkAssets(document.world.shared.assets, ids);
+  const remapped = remapWorldAssets(document.world, ids, forkAssets(document.world.shared.assets, ids));
   const gameIds = Object.fromEntries(document.world.order.map(id => [id, createId('game')]));
   const games = Object.fromEntries(document.world.order.map(oldId => {
-    const record = document.world.games[oldId];
+    const record = remapped.games[oldId];
     const id = gameIds[oldId];
-    const remapped = remapAssetReferences(record.state, ids);
     return [id, {
       ...record, id,
-      state: {
-        ...remapped, game: { ...remapped.game, id },
-        sceneTable: remapSceneAssets(remapped.sceneTable, ids)
-      }
+      state: { ...record.state, game: { ...record.state.game, id } }
     }];
   }));
   return {
     ...document,
     world: {
-      ...document.world,
+      ...remapped,
       backupSource: forkSource(document.world, gameIds, ids),
       id: createId('world'),
-      shared: { ...document.world.shared, customContent: remapAssetReferences(document.world.shared.customContent, ids), assets },
       activeGameId: document.world.activeGameId ? gameIds[document.world.activeGameId] : null,
       order: document.world.order.map(id => gameIds[id]), games
     }
