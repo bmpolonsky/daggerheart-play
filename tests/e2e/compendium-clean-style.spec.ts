@@ -30,5 +30,13 @@ test('compendium metadata, selection and both scrollports use the neutral UI tre
   await body.evaluate(el => { el.scrollTop = 200; });
   expect(await close.boundingBox()).toEqual(before);
   await body.evaluate(el => { el.scrollTop = 0; });
+  await page.keyboard.press('Tab');
+  await choice.focus();
+  await expect(choice).toHaveCSS('outline-style','solid');
+  await expect(choice).toHaveCSS('outline-width','2px');
+  await close.focus();
+  await expect(close).not.toHaveCSS('box-shadow','none');
+  await choice.blur();
+  await close.blur();
   await page.screenshot({path:info.outputPath('compendium-clean.png'),animations:'disabled'});
 });

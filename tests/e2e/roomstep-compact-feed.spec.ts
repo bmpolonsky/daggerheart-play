@@ -186,7 +186,7 @@ test('compact dice rows cover action, advantage, disadvantage, reaction, damage 
 
 test.describe('chat composer appearance', () => {
   test.use({ deviceScaleFactor: 2 });
-  test('chat composer uses a clean neutral focus and common title scale', async ({page}, info) => {
+  test('chat composer uses a clean neutral focus and common title scale', async ({page,browserName}, info) => {
     await page.setViewportSize({width:1440,height:900});
     await openGmGame(page);
     const doc=createPopulatedGameDocument();
@@ -221,7 +221,11 @@ test.describe('chat composer appearance', () => {
     if(process.env.CHAT_FOCUS_BASELINE)return;
     expect(size).toBe(actorSize);expect(titleSize).toBe(actorSize);
     expect(focus.border).toBe('1px');expect(focus.color).toBe('rgba(0, 0, 0, 0)');expect(focus.background).not.toBe(idleColor);expect(focus.iconColor).toBe('rgb(255, 255, 255)');expect(focus.inner).toBe('none');expect(parseFloat(focus.padding)).toBeGreaterThanOrEqual(10);
-    await input.press('Enter');await expect(rail.getByText('10',{exact:true})).toBeVisible();
+    await page.keyboard.press(browserName==='webkit' && process.platform==='darwin'?'Alt+Tab':'Tab');
+    const send=composer.getByRole('button',{name:'Отправить сообщение'});
+    await expect(send).toBeFocused();
+    await expect(send).not.toHaveCSS('box-shadow','none');
+    await input.focus(); await input.press('Enter');await expect(rail.getByText('10',{exact:true})).toBeVisible();
     await page.setViewportSize({width:390,height:844});
     await page.getByLabel('Слой интерфейса').getByRole('button',{name:/^Чат/}).click();
     await input.focus();await input.fill('Проверка');

@@ -29,15 +29,17 @@
   color: var(--dh-text-body);
   padding: 0 10px;
   font: inherit;
-  font-size: var(--dh-font-ui);
+  font-size: var(--dh-font-field);
   color-scheme: dark;
   outline: none;
 }
 
-.control:focus {
+/* Match the chat composer: a neutral focused surface without an inset ring. */
+.control.control:focus {
   border-color: transparent;
-  outline: 2px solid var(--dh-chrome-accent, var(--dh-gold-400));
-  outline-offset: -2px;
+  background-color: var(--dh-control-active);
+  outline: none;
+  box-shadow: none;
 }
 
 .plain {
@@ -45,13 +47,6 @@
   border-color: transparent;
   background: transparent;
   padding-inline: 0;
-}
-
-.plain:focus {
-  border-color: transparent;
-  outline-width: 1px;
-  outline-offset: 1px;
-  box-shadow: none;
 }
 
 .textarea {

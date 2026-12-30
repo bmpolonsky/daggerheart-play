@@ -264,9 +264,16 @@
     opacity 140ms ease;
 }
 
-.tool-viewport--combat :where(button:focus-visible, input:focus, select:focus, textarea:focus) {
+.tool-viewport--combat :where(button:focus-visible, input[type=checkbox]:focus-visible, input[type=range]:focus-visible) {
   border-color: rgba(240, 201, 106, 0.72) !important;
   box-shadow: var(--dh-focus, 0 0 0 2px rgba(240, 201, 106, 0.2)) !important;
+  outline: none !important;
+}
+
+.tool-viewport--combat :where(input:not([type=checkbox]):not([type=range]):focus, select:focus, textarea:focus) {
+  background-color: var(--dh-control-active) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
   outline: none !important;
 }
 

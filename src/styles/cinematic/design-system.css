@@ -21,6 +21,7 @@
   --dh-primary-hover: #e7c88d;
   --dh-primary-color: #191a1c;
   --dh-font-meta: .875rem;
+  --dh-font-field: var(--dh-font-meta);
   --dh-font-ui: .9375rem;
   --dh-font-copy: 1rem;
   --dh-font-rules-copy: 0.8rem;

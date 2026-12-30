@@ -1448,7 +1448,7 @@
 
 /* The text field belongs to the composer surface. Indicate focus by a
    neutral surface change rather than drawing a second ring around the button. */
-.player-chat-composer > .dh-field:focus { outline: none; box-shadow: none; }
+.player-chat-composer > .dh-field:focus { background-color: transparent; outline: none; box-shadow: none; }
 .player-view .player-chat-composer:has(> .dh-field:focus) {
   background: var(--dh-control-active);
 }
