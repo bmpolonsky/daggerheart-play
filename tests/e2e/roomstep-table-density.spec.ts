@@ -42,8 +42,8 @@ test('table density preserves both roles, card size and mobile sheet', async ({b
       expect(values.sheet!.scrollWidth).toBeLessThanOrEqual(values.sheet!.clientWidth+1);
       const traits=page.locator('.player-trait-grid .dh-choice-card > span');
       if(await traits.count()) {
-        const oneLine=await traits.evaluateAll(elements=>elements.every(el=>el.getBoundingClientRect().height<=parseFloat(getComputedStyle(el).lineHeight)+1));
-        expect(oneLine).toBe(true);
+        const wrapped=await traits.evaluateAll(elements=>elements.filter(el=>el.getBoundingClientRect().height>parseFloat(getComputedStyle(el).lineHeight)+1).map(el=>({label:el.textContent,width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height,font:getComputedStyle(el).fontSize,lineHeight:getComputedStyle(el).lineHeight})));
+        expect(wrapped).toEqual([]);
       }
     }
     await page.screenshot({path:filename(role,width,detail)});
