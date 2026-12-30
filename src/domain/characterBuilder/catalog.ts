@@ -7,7 +7,6 @@ import { characterBuilderRuleModifiersForSubclass, startingDomainCardCount } fro
 import {
   classDefinitionFor,
   classDomainsFor,
-  classFeatureListText,
   classStartingItemsFor,
   filterBuilderContent,
   isDomainCardForDomains,
@@ -121,7 +120,7 @@ function randomIndex(length: number, random: () => number): number {
   return Math.min(length - 1, Math.max(0, Math.floor(random() * length)));
 }
 
-function buildClassOptions(classes: LibraryClassItem[], includePlaytest: ContentAccessInput = false): Array<{ id: string; className: DaggerheartClass; name: string; domains: string[]; imageUrl: string | null; body: string; featureText: string; featureNames: string[]; hp?: number; evasion?: number }> {
+function buildClassOptions(classes: LibraryClassItem[], includePlaytest: ContentAccessInput = false): Array<{ id: string; className: DaggerheartClass; name: string; domains: string[]; imageUrl: string | null; body: string; featureText: string; postDescription?: string; hp?: number; evasion?: number }> {
   const availableClasses = classes.filter((item) => (
     isSupportedClassItem(item) && contentSourceAllowed(item.raw.source_slugs, includePlaytest)
   ));
@@ -132,10 +131,10 @@ function buildClassOptions(classes: LibraryClassItem[], includePlaytest: Content
       name: item.name,
       domains: item.domains,
       imageUrl: item.imageUrl,
-      body: item.body,
+      body: [...new Set([item.raw.short_description, item.raw.description].filter((value): value is string => Boolean(value?.trim())))].join('\n\n') || (!item.raw.post_description ? item.body : ''),
+      postDescription: item.raw.post_description ?? undefined,
       hp: item.hp, evasion: item.evasion,
-      featureText: classFeatureListText(item),
-      featureNames: (item.raw.features ?? []).map(feature => feature.name?.trim()).filter((name): name is string => Boolean(name))
+      featureText: (item.raw.features ?? []).map(feature => [feature.name?.trim() ? `### ${feature.name.trim()}` : "", feature.main_body ?? feature.text ?? ""].filter(Boolean).join("\n\n")).filter(Boolean).join("\n\n")
     }));
   }
   return DAGGERHEART_CLASSES
@@ -147,6 +146,6 @@ function buildClassOptions(classes: LibraryClassItem[], includePlaytest: Content
       domains: [],
       imageUrl: null,
       body: '',
-      featureText: '', featureNames: []
+      featureText: ''
     }));
 }

@@ -269,6 +269,7 @@ export function buildCharacterBuilderChoicePreview(input: {
     imageUrl: string | null;
     body: string;
     featureText?: string;
+    postDescription?: string;
     evasion?: number;
     hp?: number;
   };
@@ -293,8 +294,9 @@ export function buildCharacterBuilderChoicePreview(input: {
         title: input.selectedClass.name || CLASS_LABELS[input.selectedClass.className],
         subtitle: input.selectedClass.domains.map((domain) => DOMAIN_LABELS[domain as DomainName] ?? domain).join(' + '),
         body: [
-          cleanRulesText(input.selectedClass.body),
-          input.selectedClass.featureText ? `Свойства\n${cleanRulesText(input.selectedClass.featureText)}` : ''
+          input.selectedClass.body,
+          input.selectedClass.featureText ? `## Свойства\n\n${input.selectedClass.featureText}` : '',
+          input.selectedClass.postDescription ?? ''
         ].filter(Boolean).join('\n\n'),
         imageUrl: input.selectedClass.imageUrl,
         facts: [

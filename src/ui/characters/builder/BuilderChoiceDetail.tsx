@@ -5,6 +5,8 @@ import { X } from 'lucide-react';
 import type { CharacterBuilderChoicePreview } from "../../../domain/characterBuilder";
 import { AssetImage } from '../../components/common/AssetImage';
 import { IconButton } from '../../components/common/IconButton';
+import { RichText } from '../../components/common/RichText';
+import readerStyles from './BuilderChoiceDetail.module.css';
 
 export function BuilderChoiceDetail({ preview, onClose, equipment }: { equipment?: boolean; preview: CharacterBuilderChoicePreview; onClose?: () => void }) {
   return (
@@ -35,7 +37,7 @@ export function BuilderChoiceDetail({ preview, onClose, equipment }: { equipment
             {preview.facts.map((fact) => <span key={fact}>{fact}</span>)}
           </div>
         ) : null}
-        <p>{cleanLibraryHtmlText(preview.body)}</p>
+        {preview.kicker === "Класс" ? <div className={readerStyles.rich}><RichText text={preview.body} /></div> : <p>{cleanLibraryHtmlText(preview.body)}</p>}
       </div>
     </aside>
   );

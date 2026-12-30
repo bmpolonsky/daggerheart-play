@@ -18,8 +18,8 @@ for (const width of [1366, 390]) test('browse game cards and create a local hero
   const bard = classGallery.locator('article').filter({ has: page.getByRole('button', { name: 'Бард', exact: true }) });
   await expect(bard).toContainText('Уклонение:');
   await expect(bard).toContainText('Раны:');
-  await expect(bard).toContainText('Сплочение');
-  await expect(bard).toContainText('Устроить сцену');
+  await expect(bard).not.toContainText('Сплочение');
+  await expect(bard).not.toContainText('Устроить сцену');
   await button(bard, 'Бард').click();
   const mark = bard.locator('[data-selection-mark]');
   await expect(mark).toHaveCSS('background-color', 'rgb(255, 255, 255)');
@@ -141,7 +141,7 @@ test.describe('Touch gallery', () => {
   });
 });
 
-test('the class overview includes names of abilities without clipping text at either viewport', async ({ page }) => {
+test('class summary stays readable while the reader shows full Markdown abilities at either viewport', async ({ page }) => {
   await page.goto('/#/local-player');
   await page.getByRole('button', { name: 'Выбрать или импортировать', exact: true }).click();
   await page.getByLabel('Доступные материалы').selectOption('all');
@@ -158,7 +158,16 @@ test('the class overview includes names of abilities without clipping text at ei
       return text.scrollHeight <= text.clientHeight + 1 && last.getBoundingClientRect().bottom < card.getBoundingClientRect().bottom;
     }))).toBe(true);
   }
-  const fighter = cards.filter({ hasText: 'Я и Есть Оружие' });
-  await expect(fighter).toHaveCount(1);
-  await expect(fighter).toContainText('Комбо Удары');
+  await page.setViewportSize({width:1536,height:900});
+  const druid = cards.filter({has:page.locator('.title',{hasText:'Друид'})});
+  await expect(druid).not.toContainText('Касание Природы');
+  await button(builder,'Друид').click();
+  const reader=builder.getByRole('region',{name:'Друид',exact:true});
+  await expect(reader.getByRole('heading',{name:'Свойства',exact:true})).toBeVisible();
+  await expect(reader.getByRole('heading',{name:'Звериная Форма',exact:true})).toHaveCount(1);
+  await expect(reader.getByRole('heading',{name:'Касание Природы',exact:true})).toHaveCount(1);
+  await expect(reader.locator('.player-library-richtext strong').first()).toBeAttached();
+  await expect(reader.locator('.player-library-richtext li').first()).toBeAttached();
+  const headings = await reader.locator('.player-library-richtext h5').allTextContents();
+  expect(headings.indexOf('Касание Природы')).toBeLessThan(headings.indexOf('Варианты Звериной Формы'));
 });
