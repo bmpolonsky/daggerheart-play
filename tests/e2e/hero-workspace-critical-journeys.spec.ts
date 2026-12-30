@@ -15,23 +15,31 @@ for (const width of [1366, 390]) test(`local creation and level drafts survive c
   const classes = builder.getByRole('group',{name:'Шаг: Класс'});
   await expect(classes).toBeVisible();
   await expect(builder.locator('.cinematic-builder')).toHaveCSS('width', width + 'px');
-  await classes.getByRole('button',{name:'Подробнее о классе «Страж»'}).click();
-  await expect(builder.getByLabel('Описание выбора')).toContainText('Страж');
-  await click(builder,'К списку');
-  await expect(classes.getByRole('button',{name:/^Бард /})).toHaveAttribute('aria-pressed','true');
+  const bard = classes.getByRole('button',{name:'Бард',exact:true});
+  await expect(bard).toHaveAttribute('aria-pressed','true');
+  if (width === 390) {
+    await classes.getByRole('button',{name:'Описание класса «Страж»'}).click();
+    await expect(builder.getByLabel('Описание выбора')).toContainText('Страж');
+    await click(builder,'К списку');
+    await expect(bard).toHaveAttribute('aria-pressed','true');
+  } else {
+    await classes.getByRole('button',{name:'Страж',exact:true}).click();
+    await expect(builder.getByLabel('Описание выбора')).toContainText('Страж');
+    await bard.click();
+  }
   await click(builder,'Случайный герой');
   await go('Карты');
   const cards = builder.getByRole('group', { name: 'Шаг: Стартовые карты доменов' });
-  const selectedTitles = () => cards.locator('button[aria-pressed="true"] .cinematic-card-title').allTextContents();
+  const selectedTitles = () => cards.locator('article:has(button[aria-pressed=true]) .title').allTextContents();
   const firstCards = await selectedTitles();
   expect(firstCards.length).toBeGreaterThanOrEqual(2);
   const alternative = cards.locator('button[aria-pressed="false"]').first();
-  const cardName = await alternative.locator('.cinematic-card-title').innerText();
-  await click(cards, 'Подробнее о карте «' + cardName + '»');
-  await expect(builder.getByLabel('Описание выбора')).toContainText(cardName);
-  await click(builder, 'Выбрать карту');
-  await click(page.getByRole('dialog', { name: 'Заменить карту?' }), 'Отмена');
-  await click(builder, 'К списку');
+  const cardName = await alternative.getAttribute('aria-label');
+  await expect(alternative.locator('xpath=ancestor::article[1]').locator('.description')).toBeVisible();
+  await alternative.click();
+  const chooseReplacement=page.getByRole('dialog', { name: 'Заменить карту?' });
+  await expect(chooseReplacement).toContainText(cardName!);
+  await click(chooseReplacement, 'Отмена');
   expect(await selectedTitles()).toEqual(firstCards);
   await go('Личность');
   const name = builder.getByRole('textbox',{name:'Имя',exact:true});
@@ -131,7 +139,7 @@ test('GM can resume a creation draft after browser Back and Forward without crea
   await expect(builder).toHaveCount(0);
 });
 
-for (const width of [390, 1366]) test(`inspect choices without changing the hero and replace a specific starting card at ${width}`, async ({ page }) => {
+for (const width of [390, 1366]) test(`read printed choices and replace a specific starting card at ${width}`, async ({ page }) => {
   await page.setViewportSize({ width, height: width === 390 ? 844 : 768 });
   await page.goto('/');
   await click(page.locator('body'), 'Игрок');
@@ -146,23 +154,18 @@ for (const width of [390, 1366]) test(`inspect choices without changing the hero
     const header = list.getByRole('heading', { name, exact: true });
     const workspace = builder.getByLabel('Выборы создания героя');
     expect((await header.boundingBox())!.y - (await workspace.boundingBox())!.y).toBeLessThan(30);
-    const chosen = list.locator('[aria-pressed=true] .cinematic-card-title');
-    const before = await chosen.innerText();
-    const other = list.locator('[aria-pressed=false] .cinematic-card-title').first();
-    const target = await other.innerText();
-    const details = list.getByRole('button', { name: new RegExp('^Подробнее о .*«' + target + '»') });
-    await details.press('Enter');
-    await expect(builder.getByLabel('Описание выбора')).toContainText(target);
-    await page.keyboard.press('Escape');
-    await expect(details).toBeFocused();
+    const chosen = list.locator('article:has(button[aria-pressed=true]) .title');
+    const before = await chosen.textContent();
+    const other = list.locator('article:has(button[aria-pressed=false])').first();
+    const target = (await other.locator('button[aria-pressed=false]').getAttribute('aria-label'))!;
+    await expect(other.locator('.description')).toBeVisible();
     await expect(chosen).toHaveText(before);
-    await details.click();
-    await click(builder, name === 'Сообщество' ? 'Выбрать сообщество' : 'Выбрать подкласс');
+    await other.getByRole('button',{name:target,exact:true}).click();
     await expect(chosen).toHaveText(target);
   }
   await go('Карты');
   const cards = builder.getByRole('group', { name: 'Шаг: Стартовые карты доменов' });
-  const selected = cards.locator('[aria-pressed=true] .cinematic-card-title');
+  const selected = cards.locator('article:has(button[aria-pressed=true]) .title');
   // A wizard moving to School of Knowledge gains a third starting slot.
   if (await cards.getByRole('status').filter({ hasText: 'Выбрано 2 из 3' }).count()) {
     await cards.locator('[aria-pressed=false]').first().click();
@@ -171,7 +174,7 @@ for (const width of [390, 1366]) test(`inspect choices without changing the hero
   const original = await selected.allTextContents();
   expect(original.length).toBeGreaterThanOrEqual(2);
   const incoming = cards.locator('[aria-pressed=false]').first();
-  const title = await incoming.locator('.cinematic-card-title').innerText();
+  const title = (await incoming.getAttribute('aria-label'))!;
   await incoming.click();
   const swap = page.getByRole('dialog', { name: 'Заменить карту?' });
   await expect(swap).toContainText(title);
@@ -287,7 +290,7 @@ test('a wizard changing schools keeps all three named cards until choosing which
   await go('Карты');
   const cards = builder.getByRole('group', { name: 'Шаг: Стартовые карты доменов' });
   const available = cards.locator('[aria-pressed=false]');
-  const selected = cards.locator('[aria-pressed=true] .cinematic-card-title');
+  const selected = cards.locator('article:has(button[aria-pressed=true]) .title');
   for (let i = 0; i < 3; i++) await available.first().click();
   await expect(selected).toHaveCount(3);
   const names = await selected.allTextContents();
@@ -301,7 +304,7 @@ test('a wizard changing schools keeps all three named cards until choosing which
   for (const name of names) await expect(swap.getByRole('button', { name, exact: true })).toBeVisible();
   await click(swap, 'Отмена');
   await expect(selected).toHaveText(names);
-  await selected.last().click();
+  await selected.last().locator('xpath=ancestor::article[1]').getByRole('button',{name:names.at(-1),exact:true}).click();
   await expect(selected).toHaveText(names.slice(0, 2));
   await expect(cards.getByRole('status')).toContainText('Выбрано 2 из 2');
 });

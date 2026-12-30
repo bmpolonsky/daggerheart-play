@@ -12,7 +12,7 @@ for (const width of [1366, 390]) test('browse game cards and create a local hero
   for (const name of ['Игрок', 'Играть без комнаты', 'Создать персонажа']) await button(page.locator('body'), name).last().click();
   const builder = page.getByRole('dialog', { name: 'Новый герой', exact: true });
   const go = (name: string) => selectWorkspaceOption(builder, 'Шаги создания', name);
-  await button(builder, 'Картами').click();
+  await expect(button(builder, 'Картами')).toHaveCount(0);
   const classGallery = builder.locator('[data-gallery=class]');
   await expect(classGallery.locator('.card.class-choice-print').first()).toBeVisible();
   const bard = classGallery.locator('article').filter({ has: page.getByRole('button', { name: 'Бард', exact: true }) });
@@ -77,9 +77,7 @@ for (const width of [1366, 390]) test('browse game cards and create a local hero
   const cards = await selected(list);
   expect(cards.length).toBeGreaterThanOrEqual(2);
   await expect(list.getByRole('button', { name: /Подробнее/ })).toHaveCount(0);
-  await button(builder, 'Списком').click();
-  expect(await builder.locator('[aria-pressed=true] .cinematic-card-title').allTextContents()).toEqual(cards);
-  await button(builder, 'Картами').click();
+  await expect(button(builder, 'Списком')).toHaveCount(0);
   expect(await selected(list)).toEqual(cards);
   const incoming = await title(unselected);
   await button(list, incoming).click();
@@ -91,7 +89,7 @@ for (const width of [1366, 390]) test('browse game cards and create a local hero
   const expected = [...cards.filter((_, i) => i !== 1), incoming].sort();
   expect((await selected(list)).sort()).toEqual(expected);
   await page.reload();
-  await button(builder, 'Картами').click();
+  await expect(button(builder, 'Картами')).toHaveCount(0);
   await expect(list.locator('.card.domain_card').first()).toBeVisible();
   expect((await selected(list)).sort()).toEqual(expected);
   await go('Итог');
@@ -111,7 +109,7 @@ test.describe('Touch gallery', () => {
     await button(library, 'Создать героя').tap();
     const builder = page.getByRole('dialog', { name: 'Новый герой', exact: true });
     await selectWorkspaceOption(builder, 'Шаги создания', 'Карты');
-    await button(builder, 'Картами').tap();
+    await expect(button(builder, 'Картами')).toHaveCount(0);
     const list = builder.locator('[data-gallery=cards]');
     const book = list.locator('article').filter({ has: page.getByRole('button', { name: 'Книга Авы', exact: true, includeHidden: true }) });
     await button(book, 'Книга Авы').tap();
@@ -141,14 +139,14 @@ test.describe('Touch gallery', () => {
   });
 });
 
-test('class summary stays readable while the reader shows full Markdown abilities at either viewport', async ({ page }) => {
+test('class summary stays readable while the reader shows full Markdown abilities at either viewport', async ({ page }, info) => {
   await page.goto('/#/local-player');
   await page.getByLabel('Персонаж игрока',{exact:true}).getByRole('button', { name: 'Мои персонажи', exact: true }).click();
   const roster=page.getByRole('dialog',{name:'Библиотека игры'}).getByRole('region',{name:'Мои персонажи'});
   await roster.getByLabel('Доступные материалы').selectOption('all');
   await roster.getByRole('button', { name: 'Создать персонажа', exact: true }).click();
   const builder = page.getByRole('dialog', { name: 'Новый герой' });
-  await button(builder, 'Картами').click();
+  await expect(button(builder, 'Картами')).toHaveCount(0);
   const cards = builder.locator('[data-gallery=class] .class-choice-print');
   await expect.poll(() => cards.count()).toBeGreaterThanOrEqual(13);
   for (const [width, height] of [[1536,900], [390,844]]) {
@@ -169,6 +167,9 @@ test('class summary stays readable while the reader shows full Markdown abilitie
   await expect(reader.getByRole('heading',{name:'Касание Природы',exact:true})).toHaveCount(1);
   await expect(reader.locator('.player-library-richtext strong').first()).toBeAttached();
   await expect(reader.locator('.player-library-richtext li').first()).toBeAttached();
+  await expect(reader.locator('.player-library-richtext p').first()).toHaveCSS('font-size','12.8px');
+  await expect(reader.locator('.player-library-richtext li').first()).toHaveCSS('font-size','12.8px');
   const headings = await reader.locator('.player-library-richtext h5').allTextContents();
   expect(headings.indexOf('Касание Природы')).toBeLessThan(headings.indexOf('Варианты Звериной Формы'));
+  await page.screenshot({path:info.outputPath('class-reader.png'),animations:'disabled'});
 });

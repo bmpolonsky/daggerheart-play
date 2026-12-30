@@ -530,18 +530,18 @@ test.describe('critical persisted journeys', () => {
       await workspace.getByRole('button', { name: 'Создать героя' }).click();
       const builder = page.getByRole('dialog', { name: 'Новый герой' });
       const classStep = builder.getByRole('group', { name: 'Шаг: Класс' });
-      const assassin = classStep.getByRole('button', { name: /^Ассасин / });
+      const assassin = classStep.getByRole('button', { name: 'Ассасин', exact:true });
       await expect(assassin).toBeVisible();
-      await expect(classStep.getByRole('button', { name: /^Боец / })).toBeVisible();
-      await expect(classStep.getByRole('button', { name: /^Ведьма / })).toBeVisible();
-      await expect(classStep.getByRole('button', { name: /^Колдун / })).toBeVisible();
+      await expect(classStep.getByRole('button', { name: 'Боец', exact:true })).toBeVisible();
+      await expect(classStep.getByRole('button', { name: 'Ведьма', exact:true })).toBeVisible();
+      await expect(classStep.getByRole('button', { name: 'Колдун', exact:true })).toBeVisible();
 
       await assassin.click();
-      const classBody = assassin.locator('.cinematic-card-body');
+      const classBody = assassin.locator('xpath=ancestor::article[1]').locator('.card');
       const detail = builder.getByLabel('Описание выбора');
       const detailCopy = detail.locator('.cinematic-builder-choice-detail-copy');
-      await expect(assassin).toContainText('Клинок + Полночь');
-      await expect(assassin.getByText('А', { exact: true })).toBeVisible();
+      await expect(classBody).toContainText(/Клинок/);
+      await expect(classBody).toContainText(/Полночь/);
       await expect(detail).toHaveClass(/dh-no-choice-image/);
       expect((await classBody.boundingBox())?.width ?? 0).toBeGreaterThan(120);
       expect(await detailCopy.evaluate((node) => node.clientHeight)).toBeGreaterThan(300);

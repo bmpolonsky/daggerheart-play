@@ -1,29 +1,25 @@
 import { currentHeroCreation } from '../../app/routing';
 import { reflectCreationStep } from '../../app/useHeroCreationRoute';
 import { equipmentPickerImageBackdrop } from '../../domain/content/equipmentPresentation';
-import { cleanLibraryHtmlText } from '../../domain/content/libraryPresentation';
 import { type ContentAccessInput } from '../../domain/content/access';
 import { assetIdFromReference, worldAssetImageSource } from '../../domain/game/assetReferences';
 import { p2pSessionService } from '../../services/serviceRegistry';
-import { Sparkles, Undo2, ArrowLeftRight, Heart, Footprints } from 'lucide-react';
+import { Sparkles, Undo2, ArrowLeftRight } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { clamp } from '../../core/utils/clamp';
 import type { ContentState, LibraryEquipmentItem } from '../../domain/content/types';
 import {
   buildCharacterBuilderChoicePreview,
-  cleanRulesText,
-  featureListText,
-  firstFeatureText
+  cleanRulesText
 } from '../../domain/characterBuilder';
 import { CLASS_LABELS, TRAIT_LABELS } from '../../domain/rules/constants';
 import type { Character, DaggerheartClass } from '../../domain/rules/types';
 import { formatWealthSummary } from '../../domain/rules/wealthPresentation';
 import { Button } from '../components/common/Button';
 import { AssetImage } from '../components/common/AssetImage';
-import { ChoiceCard } from '../components/common/ChoiceCard';
 import { Dialog } from '../components/common/Dialog';
 import { SelectField, TextAreaField, TextField } from '../components/common/Field';
-import { ChoiceGallery, ClassChoiceGallery, GallerySwitch } from './builder/ChoiceGallery';
+import { ChoiceGallery, ClassChoiceGallery } from './builder/ChoiceGallery';
 import { ChoiceDetails } from './builder/ChoiceDetails';
 import { Notice } from '../components/common/Notice';
 import { ImageFilePicker } from '../components/common/ImageFilePicker';
@@ -116,21 +112,18 @@ export function CharacterBuilderModal({
   const [reading, setReading] = useState('');
   const [replacement, setReplacement] = useState('');
   const incoming = options.availableDomainCards.find(item => item.id === replacement);
-  const readingCommunity = step === 'community' && options.builderContent.communities.find(item => item.id === reading);
-  const readingSubclass = step === 'subclass' && options.classSubclasses.find(item => item.id === reading);
   const [pending, setPending] = useState<{ title: string; body: string; apply: () => void } | null>(null);
   const [discard, setDiscard] = useState(false);
   const readingClass = step === 'class' && options.classOptions.find(item => item.id === reading);
-  const readingCard = step === 'cards' && options.availableDomainCards.find(item => item.id === reading);
   const choicePreview = buildCharacterBuilderChoicePreview({
     step,
     selectedClass: readingClass || selectedClassOption,
     selectedAncestry: selectedAncestry ?? undefined,
-    selectedCommunity: readingCommunity || selectedCommunity || undefined,
-    selectedSubclass: readingSubclass || selectedSubclass || undefined,
+    selectedCommunity: selectedCommunity || undefined,
+    selectedSubclass: selectedSubclass || undefined,
     selectedCards,
     availableDomainCards: options.availableDomainCards,
-    selectedCardIds: readingCard ? [readingCard.id] : fields.selectedCardIds,
+    selectedCardIds: fields.selectedCardIds,
     requiredDomainCardCount: options.requiredDomainCardCount,
     gearSlot: activeSlot,
     selectedArmor,
@@ -141,14 +134,7 @@ export function CharacterBuilderModal({
   });
   const choicePreviewKey = choicePreview ? `${step}:${choicePreview.kicker}:${choicePreview.title}:${choicePreview.subtitle ?? ''}` : '';
   const [hiddenChoicePreviewKey, setHiddenChoicePreviewKey] = useState('');
-  const [cards, setCards] = useState(false);
-  const view = { cards, change: (next: boolean) => {
-    readerTrigger.current = null;
-    setReading('');
-    setHiddenChoicePreviewKey('');
-    setCards(next);
-  } };
-  const gallery = cards && (step === 'cards' || step === 'subclass' || step === 'community');
+  const gallery = step === 'cards' || step === 'subclass' || step === 'community';
   const visibleChoicePreview = !gallery && step !== 'ancestry' && choicePreview && (reading || hiddenChoicePreviewKey !== choicePreviewKey) ? choicePreview : null;
   const workspace = useRef<HTMLDivElement>(null);
   const readerTrigger = useRef<HTMLElement | null>(null);
@@ -265,35 +251,15 @@ export function CharacterBuilderModal({
             {step === 'class' && (
               <section className={`cinematic-builder-step ${styles.classes}`} role="group" aria-label="Шаг: Класс">
                 <header className="cinematic-builder-step-head">
-                  <div className={styles.galleryHeading}><h3 className="cinematic-builder-title">Выберите класс</h3><GallerySwitch view={view} /></div>
+                  <div className={styles.galleryHeading}><h3 className="cinematic-builder-title">Выберите класс</h3></div>
                   <SearchField aria-label="Поиск класса" placeholder="Класс или домен" value={query} onInput={e => setQuery(e.currentTarget.value)} />
                 </header>
-                {cards ? <ClassChoiceGallery items={classOptions} selected={selectedClassOption?.id} choose={selectClass} read={read} /> : <div className="dh-choice-grid cinematic-builder-choice-area dh-scroll">
-                  {!classOptions.length && <Notice>Класс не найден. Попробуйте другое название или домен.</Notice>}
-                  {classOptions.map((item) => (
-                    <div className={styles.option} key={item.id}>
-                      <ChoiceCard
-                        selectionMark="art" layout="class"
-                        mediaFallback={item.imageUrl ? undefined : initials(item.name)}
-                        selected={selectedClassOption?.id === item.id}
-                        type="button"
-                        aria-pressed={selectedClassOption?.id === item.id}
-                        onClick={() => selectClass(item.id, item.name)}
-                      >
-                        {item.imageUrl && <AssetImage src={item.imageUrl} alt="" />}
-                        <strong className="cinematic-card-title">{item.name}</strong>
-                        <span className="cinematic-card-meta">{item.domains.map(domainLabel).join(' + ')}</span>
-                        {item.evasion != null && item.hp != null && <span className={`cinematic-card-body ${styles.stats}`}><span><Footprints size={14} aria-hidden="true" />Уклонение <b>{item.evasion}</b></span> <span><Heart size={14} aria-hidden="true" />Раны <b>{item.hp}</b></span></span>}
-                      </ChoiceCard>
-                      <ChoiceDetails label={`о классе «${item.name}»`} onOpen={trigger => read(item.id, trigger)} />
-                    </div>
-                  ))}
-                </div>}
+                <ClassChoiceGallery items={classOptions} selected={selectedClassOption?.id} choose={selectClass} read={read} />
               </section>
             )}
 
             {step === 'ancestry' && (
-              <AncestrySelectionStep viewMode={view}
+              <AncestrySelectionStep
                 ancestries={options.builderContent.ancestries}
                 firstId={fields.ancestryId}
                 secondId={fields.secondaryAncestryId}
@@ -308,29 +274,12 @@ export function CharacterBuilderModal({
                 <header className="cinematic-builder-step-head">
                   <div className={styles.galleryHeading}>
                     <h3 className="cinematic-builder-title">{step === 'community' ? 'Сообщество' : 'Подкласс'}</h3>
-                    <GallerySwitch view={view} />
+
                   </div>
                 </header>
-                {cards ? <ChoiceGallery kind={step}
+                <ChoiceGallery kind={step}
                   items={step === 'community' ? options.builderContent.communities : options.classSubclasses}
-                  selected={[(step === 'community' ? selectedCommunity : selectedSubclass)?.id ?? '']} choose={selectOrigin} /> : <div className="dh-choice-grid dh-choice-grid--media cinematic-builder-choice-area dh-scroll">
-                  {(step === 'community' ? options.builderContent.communities : options.classSubclasses).map(item => {
-                    const selected = (step === 'community' ? selectedCommunity : selectedSubclass)?.id === item.id;
-                    const description = step === 'community' ? featureListText(item) : firstFeatureText(item);
-                    return (
-                      <div key={item.id} className={styles.option}>
-                        <ChoiceCard selectionMark="art" layout="media" mediaFallback={item.imageUrl ? undefined : initials(item.name)}
-                          selected={selected} aria-pressed={selected} onClick={() => selectOrigin(item.id)}>
-                          {item.imageUrl && <AssetImage src={item.imageUrl} alt="" />}
-                          <strong className="cinematic-card-title">{item.name}</strong>
-                          <span className="cinematic-card-body">{cleanLibraryHtmlText(description || cleanRulesText(item.body))}</span>
-                        </ChoiceCard>
-                        <ChoiceDetails label={`о ${step === 'community' ? 'сообществе' : 'подклассе'} «${item.name}»`}
-                          onOpen={trigger => read(item.id, trigger)} />
-                      </div>
-                    );
-                  })}
-                </div>}
+                  selected={[(step === 'community' ? selectedCommunity : selectedSubclass)?.id ?? '']} choose={selectOrigin} />
               </section>
             )}
 
@@ -442,7 +391,7 @@ export function CharacterBuilderModal({
                 <header className="cinematic-builder-step-head">
                   <div className={styles.galleryHeading}>
                     <h3 className="cinematic-builder-title">Стартовые карты доменов</h3>
-                    <GallerySwitch view={view} />
+
                   </div>
                   <p className="cinematic-builder-copy" role="status">Выбрано {fields.selectedCardIds.length} из {options.requiredDomainCardCount}.{' '}
                     {fields.selectedCardIds.length > options.requiredDomainCardCount
@@ -452,27 +401,8 @@ export function CharacterBuilderModal({
                     <Notice>Стартовые карты исключены выбранными материалами: {options.restrictedCardDomains.map(domainLabel).join(', ')}. Проверьте «Доступные материалы» в настройках игры.</Notice>
                   )}
                 </header>
-                {cards ? <ChoiceGallery kind="cards" items={options.availableDomainCards}
-                  selected={fields.selectedCardIds} choose={selectCard} /> : <div className="dh-choice-grid dh-choice-grid--cards cinematic-builder-choice-area dh-scroll">
-                  {options.availableDomainCards.map((item) => (
-                    <div className={styles.option} key={item.id}>
-                      <ChoiceCard
-                        selectionMark="art" layout="domain"
-                        mediaFallback={item.imageUrl ? undefined : initials(item.name)}
-                        selected={fields.selectedCardIds.includes(item.id)}
-                        type="button"
-                        aria-pressed={fields.selectedCardIds.includes(item.id)}
-                        onClick={() => selectCard(item.id)}
-                      >
-                        {item.imageUrl && <AssetImage src={item.imageUrl} alt="" />}
-                        <span className="cinematic-card-meta">{item.subtitle}</span>
-                        <strong className="cinematic-card-title">{item.name}</strong>
-                        <span className="cinematic-card-body">{cleanLibraryHtmlText(firstFeatureText(item) || cleanRulesText(item.body))}</span>
-                      </ChoiceCard>
-                      <ChoiceDetails label={`о карте «${item.name}»`} onOpen={trigger => read(item.id, trigger)} />
-                    </div>
-                  ))}
-                </div>}
+                <ChoiceGallery kind="cards" items={options.availableDomainCards}
+                  selected={fields.selectedCardIds} choose={selectCard} />
               </section>
             )}
 
@@ -517,14 +447,6 @@ export function CharacterBuilderModal({
             {fromSummary && !reading && <Button variant="ghost" onClick={() => navigate('loadout')}>К итогу</Button>}
             {readingClass && readingClass.id !== selectedClassOption?.id ? (
               <Button variant="primary" onClick={() => selectClass(readingClass.id, readingClass.name)}>Выбрать класс</Button>
-            ) : readingCommunity && readingCommunity.id !== selectedCommunity?.id ? (
-              <Button variant="primary" onClick={() => selectOrigin(readingCommunity.id)}>Выбрать сообщество</Button>
-            ) : readingSubclass && readingSubclass.id !== selectedSubclass?.id ? (
-              <Button variant="primary" onClick={() => selectOrigin(readingSubclass.id)}>Выбрать подкласс</Button>
-            ) : readingCard ? (
-              <Button variant="primary" onClick={() => selectCard(readingCard.id)}>
-                {fields.selectedCardIds.includes(readingCard.id) ? 'Снять выбор' : 'Выбрать карту'}
-              </Button>
             ) : step !== 'loadout' ? (
               <Button variant="primary" type="button" onClick={() => navigate(steps[currentStepIndex + 1].id)}>Дальше</Button>
             ) : (

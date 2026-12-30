@@ -1,4 +1,4 @@
-import { ChevronRight, LayoutGrid, List, X } from 'lucide-react';
+import { ChevronRight, X } from 'lucide-react';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { cleanMarkdownText } from '../../../core/utils/markdownText';
@@ -10,19 +10,6 @@ import styles from './ChoiceGallery.module.css';
 const EditorCard = lazy(() => import('./EditorCard'));
 const EditorClassCard = lazy(() => import('./EditorCard').then(module => ({ default: module.EditorClassCard })));
 type GalleryKind = 'ancestry' | 'subclass' | 'community' | 'cards';
-
-export interface GalleryView {
-  cards: boolean;
-  change: (cards: boolean) => void;
-}
-
-export function GallerySwitch({ view }: { view: GalleryView }) {
-  const Icon = view.cards ? List : LayoutGrid;
-  return <Button type="button" className={styles.switcher} size="action"
-    iconBefore={<Icon size={17} aria-hidden="true" />} onClick={() => view.change(!view.cards)}>
-    {view.cards ? 'Списком' : 'Картами'}
-  </Button>;
-}
 
 const labels = { ancestry: 'Родословные', community: 'Сообщества', subclass: 'Подклассы', cards: 'Карты доменов' };
 

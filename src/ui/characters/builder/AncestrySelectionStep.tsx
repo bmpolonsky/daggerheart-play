@@ -1,16 +1,14 @@
 import type { ReactNode } from 'react';
 import type { GenericLibraryItem } from '../../../domain/content/types';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { ChevronRight } from 'lucide-react';
-import { AssetImage, Avatar, Button, ChoiceCard, Dialog, Notice, SearchField, SegmentedControl } from '../../components/common';
+import { Avatar, Button, ChoiceCard, Dialog, Notice, SearchField, SegmentedControl } from '../../components/common';
 import { ancestrySelectionPresentation, filterAncestryOptions, type AncestryFeatureOption } from './ancestrySelectionPresentation';
-import { ChoiceGallery, GallerySwitch, type GalleryView } from './ChoiceGallery';
+import { ChoiceGallery } from './ChoiceGallery';
 import { ChoiceDetails } from './ChoiceDetails';
 import { initials } from './formatting';
 import styles from './AncestrySelectionStep.module.css';
 
 export interface AncestrySelectionStepProps {
-  viewMode: GalleryView;
   ancestries: GenericLibraryItem[];
   firstId: string;
   secondId?: string;
@@ -19,22 +17,19 @@ export interface AncestrySelectionStepProps {
   onSecondChange: (id: string) => void;
 }
 
-export function AncestrySelectionStep({ viewMode, ancestries, firstId, secondId, onModeChange, onFirstChange, onSecondChange }: AncestrySelectionStepProps) {
+export function AncestrySelectionStep({ ancestries, firstId, secondId, onModeChange, onFirstChange, onSecondChange }: AncestrySelectionStepProps) {
   const view = ancestrySelectionPresentation(ancestries, firstId, secondId);
   const [singleQuery, setSingleQuery] = useState('');
   const step = useRef<HTMLElement>(null);
   const [inline, setInline] = useState(false);
   const [preview, setPreview] = useState<{ id: string; position: 0 | 1; trigger: HTMLButtonElement } | null>(null);
   const singleOptions = filterAncestryOptions(view.singleOptions, singleQuery);
-  const singlePreview = !view.mixed && preview ? ancestrySelectionPresentation(ancestries, preview.id) : null;
   const feature = view.mixed && preview
     ? (preview.position ? view.secondOptions : view.firstOptions).find(item => item.id === preview.id) : null;
 
   useLayoutEffect(() => {
     const element = step.current!;
-    const measure = () => setInline(view.mixed
-      ? element.clientWidth >= 816 && element.clientHeight >= 290
-      : element.clientWidth >= 600);
+    const measure = () => setInline(element.clientWidth >= 816 && element.clientHeight >= 290);
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
@@ -75,13 +70,12 @@ export function AncestrySelectionStep({ viewMode, ancestries, firstId, secondId,
       <header className={styles.header}>
         <div className={styles.heading}>
           <h3 className="cinematic-builder-title">Родословная</h3>
-          {!view.mixed && <GallerySwitch view={{ cards: viewMode.cards, change: cards => { setPreview(null); viewMode.change(cards); } }} />}
           <SegmentedControl label="Тип родословной" value={view.mixed ? 'mixed' : 'single'}
             options={[{ value: 'single', label: 'Одна родословная' }, { value: 'mixed', label: 'Смешанная' }]}
             onChange={mode => { setPreview(null); onModeChange(mode === 'mixed'); }} />
         </div>
-        {!view.mixed && viewMode.cards && <SearchField size="sm" aria-label="Поиск родословной" placeholder="Найти родословную…" value={singleQuery} onInput={event => setSingleQuery(event.currentTarget.value)} />}
-        {!view.mixed && viewMode.cards && view.issue && <Notice tone="error" role="alert">{view.issue}</Notice>}
+        {!view.mixed && <SearchField size="sm" aria-label="Поиск родословной" placeholder="Найти родословную…" value={singleQuery} onInput={event => setSingleQuery(event.currentTarget.value)} />}
+        {!view.mixed && view.issue && <Notice tone="error" role="alert">{view.issue}</Notice>}
         {view.mixed && !inline && <div className={styles.pair} role="status" aria-label="Выбранные свойства родословной">
           {view.pair.map((text, index) => <span key={index}>{index + 1}. {text}</span>)}
         </div>}
@@ -108,69 +102,8 @@ export function AncestrySelectionStep({ viewMode, ancestries, firstId, secondId,
           <FeatureDescription feature={feature} />
         </AncestryPreview>}
         {!inline && view.issue && <Notice tone="error" role="alert">{view.issue}</Notice>}
-      </div> : viewMode.cards ? <ChoiceGallery kind="ancestry" items={singleOptions}
-        selected={[firstId]} choose={id => choose(id, 0)} />
-        : <div className={`${styles.body} ${styles.singleBody} dh-scroll`} role="region" aria-label="Выбор родословной">
-        <div className={`${styles.featureBlock} ${styles.singleList}`}>
-          <SearchField size="sm" aria-label="Поиск родословной" placeholder="Найти родословную…" value={singleQuery} onInput={event => setSingleQuery(event.currentTarget.value)} />
-          <div className={`${styles.options} dh-scroll`} role="region" aria-label="Родословные" tabIndex={0}>
-            {singleOptions.map(item => <div key={item.id} className={styles.row}>
-              <ChoiceCard selectionMark="corner" className={styles.option} selected={item.id === firstId} aria-pressed={item.id === firstId}
-                data-ancestry-option onClick={event => {
-                  // WebKit can leave focus on the detail being replaced instead of the clicked option.
-                  event.currentTarget.focus({ preventScroll: true });
-                  choose(item.id, 0);
-                }}>
-                <Avatar src={item.imageUrl ?? undefined} fallback={initials(item.name)} size="sm" />
-                <span className={styles.optionCopy}><strong>{item.name}</strong><span>{item.featureNames}</span></span>
-              </ChoiceCard>
-              {(!inline || item.id !== firstId) && <ChoiceDetails label={`о родословной «${item.name}»`}
-                viewing={inline && preview?.id === item.id} onOpen={trigger => show(item.id, 0, trigger)} />}
-            </div>)}
-            {!singleOptions.length && <p className={styles.empty}>Родословные не найдены.</p>}
-          </div>
-        </div>
-        <SingleAncestryDetail view={inline && singlePreview || view} selected={view.firstAncestry?.name}
-          onBack={inline && singlePreview ? close : undefined} />
-        {!inline && singlePreview && <SingleAncestryDetail view={singlePreview} onClose={close} />}
-      </div>}
-    </section>
-  );
-}
-
-// A new selection must not inherit a native keyboard scroll animation still
-// targeting the old detail element. Keep disclosure state outside that keyed
-// element so comparing ancestries does not unexpectedly close their descriptions.
-// Leaving single-ancestry mode still unmounts this component and resets it.
-function SingleAncestryDetail({ view, onClose, onBack, selected }: {
-  view: ReturnType<typeof ancestrySelectionPresentation>; onClose?: () => void; onBack?: () => void; selected?: string;
-}) {
-  const [descriptionOpen, setDescriptionOpen] = useState(false);
-  const item = view.firstAncestry;
-  const features = view.singleFeatures.map(feature => <div className={styles.feature} key={feature.id}>
-    <strong>{feature.name}</strong><p>{feature.description}</p>
-  </div>);
-  const description = item && (view.singleDescription || item.imageUrl) ? <>
-    {item.imageUrl && <AssetImage src={item.imageUrl} className={styles.ancestryArt} alt={item.name} />}
-    {view.singleDescription && <p>{view.singleDescription}</p>}
-  </> : null;
-  if (onClose && item) return <AncestryPreview title={item.name} onClose={onClose}>
-    {features}
-    <div className={styles.description}>{description}</div>
-  </AncestryPreview>;
-  return (
-    <section key={item?.id ?? 'empty'} className={`${styles.singleDetail} dh-scroll`} data-ancestry-reader
-      aria-label={onBack ? 'Просмотр родословной' : 'Свойства выбранной родословной'} tabIndex={0}>
-      {onBack && <PreviewHeading onClose={onBack} selected={selected} />}
-      {view.issue && <Notice tone="error" role="alert">{view.issue}</Notice>}
-      {item ? <>
-        <h4>{item.name}</h4>
-        {features}
-        {onBack ? <div className={styles.description}>{description}</div> : description && <details className={styles.description} open={descriptionOpen} onToggle={event => setDescriptionOpen(event.currentTarget.open)}>
-          <summary><ChevronRight className={styles.descriptionChevron} size={16} aria-hidden="true" /><span>Описание родословной</span></summary>
-          {description}
-        </details>}
-      </> : <p className={styles.empty}>Родословная ещё не выбрана.</p>}
+      </div> : <ChoiceGallery kind="ancestry" items={singleOptions}
+        selected={[firstId]} choose={id => choose(id, 0)} />}
     </section>
   );
 }

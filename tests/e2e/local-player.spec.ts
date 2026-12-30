@@ -45,9 +45,9 @@ test('local player keeps sheet, editor, compendium and rolls across tabs and rel
   await button(page, 'Открыть панель костей').click();
   await button(page, 'Бросить').click();
   const feed = page.locator('.player-activity-list article.player-activity-event--roll');
-  await expect(feed.first()).toContainText('Бросок действия');
+  await expect(feed.first().getByRole('group',{name:'Кости Надежды и Страха'})).toBeVisible();
   await page.reload();
-  await expect(feed.first()).toContainText('Бросок действия');
+  await expect(feed.first().getByRole('group',{name:'Кости Надежды и Страха'})).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(sheet(page)).toBeVisible();
   await expect(button(page, 'Сцена')).toBeVisible();
@@ -244,10 +244,10 @@ test('an immediate reload preserves the actual local roll exactly once while the
   }));
   await button(page, 'Бросить').click();
   const rolls = page.locator('.player-activity-list article.player-activity-event--roll');
-  await expect(rolls).toContainText('Бросок действия');
+  await expect(rolls.getByRole('group',{name:'Кости Надежды и Страха'})).toBeVisible();
   await page.reload();
   await expect(rolls).toHaveCount(1);
-  await expect(rolls).toContainText('Бросок действия');
+  await expect(rolls.getByRole('group',{name:'Кости Надежды и Страха'})).toBeVisible();
   const record = (await localRows(page))['journals:' + id];
   const captured = await page.evaluate(() => JSON.parse(sessionStorage.getItem('captured-rolls')!));
   expect(captured).toEqual([JSON.parse(record)]);

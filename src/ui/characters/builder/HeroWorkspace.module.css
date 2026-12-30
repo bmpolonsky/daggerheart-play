@@ -12,6 +12,7 @@
   .level.shell:global(.cinematic-builder) { position:absolute; inset:0; width:100%; height:100%; max-height:none; border-radius:0; }
 }
 .full.shell:global(.cinematic-builder) {
+  --dh-font-copy: 0.8rem;
   position:absolute;
   inset:0;
   width:100%;

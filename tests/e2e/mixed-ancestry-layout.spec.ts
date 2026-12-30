@@ -35,37 +35,26 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
     const wizard = await ancestryWizard(page, baseURL);
     const step = wizard.getByRole('group', { name: 'Шаг: Родословная', exact: true });
     const list = step.getByRole('region', { name: 'Родословные', exact: true });
-    await list.getByRole('button').filter({ has: page.getByText('Великан', { exact: true }) }).click();
+    const giant = list.getByRole('button',{name:'Великан',exact:true});
+    await giant.click();
     const search = step.getByRole('searchbox', { name: 'Поиск родословной', exact: true });
     const searchBefore = (await search.boundingBox())!;
     const listTopBefore = await list.evaluate(element => element.scrollTop);
-    const body = step.getByRole('region', { name: 'Выбор родословной', exact: true });
-    const detail = step.getByRole('region', { name: 'Свойства выбранной родословной', exact: true });
-    const description = detail.locator('details');
-    await description.locator('summary').focus();
-    await description.locator('summary').press('Enter');
-    await expect(description).toHaveAttribute('open', '');
-    await detail.focus();
-    await detail.press('End');
-    if (viewport.width > 640) {
-      await expect.poll(() => detail.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
-      const searchAfter = (await search.boundingBox())!;
-      expect(Math.abs(searchAfter.y - searchBefore.y)).toBeLessThanOrEqual(1);
-      expect(await list.evaluate(element => element.scrollTop)).toBe(listTopBefore);
-      expect(await body.evaluate(element => element.scrollTop)).toBe(0);
-      expect(await body.evaluate(element => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1);
-      await search.fill('Эльф');
-      await list.getByRole('button').filter({ has: page.getByText('Эльф', { exact: true }) }).click();
-      await expect(detail.getByRole('heading', { name: 'Эльф', exact: true })).toBeVisible();
-      await expect.poll(() => detail.evaluate(element => element.scrollTop)).toBe(0);
-      const heading = (await detail.getByRole('heading', { name: 'Эльф', exact: true }).boundingBox())!;
-      const detailBounds = (await detail.boundingBox())!;
-      expect(heading.y).toBeGreaterThanOrEqual(detailBounds.y);
-      expect(heading.y + heading.height).toBeLessThanOrEqual(detailBounds.y + detailBounds.height);
-    } else {
-      await expect.poll(() => body.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
-      expect(await detail.evaluate(element => getComputedStyle(element).overflowY)).toBe('visible');
-    }
+    const detail = step.getByRole('region', { name: 'Великан', exact: true });
+    const copy = detail.locator('.dh-scroll');
+    await expect(detail).toBeVisible();
+    await copy.focus();
+    await copy.press('End');
+    await expect.poll(() => copy.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+    const searchAfter = (await search.boundingBox())!;
+    expect(Math.abs(searchAfter.y-searchBefore.y)).toBeLessThanOrEqual(1);
+    expect(await list.evaluate(element=>element.scrollTop)).toBe(listTopBefore);
+    if (viewport.width <= 1120) await detail.getByRole('button',{name:'Закрыть описание'}).click();
+    await search.fill('Эльф');
+    await list.getByRole('button',{name:'Эльф',exact:true}).click();
+    const elf = step.getByRole('region',{name:'Эльф',exact:true});
+    await expect(elf).toBeVisible();
+    await expect.poll(()=>elf.locator('.dh-scroll').evaluate(element=>element.scrollTop)).toBe(0);
     await expect(wizard.getByRole('toolbar', { name: 'Действия создания героя', exact: true })).toBeVisible();
     const shell = wizard.locator('.dh-dialog.cinematic-builder');
     expect(await shell.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
@@ -137,7 +126,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
   test(`ancestry selection remains readable and coordinated ${viewport.width}x${viewport.height}`, async ({ page, baseURL }) => {
     await page.setViewportSize(viewport); const wizard = await ancestryWizard(page, baseURL);
     const step = wizard.getByRole('group', { name: 'Шаг: Родословная', exact: true });
-    const giant = step.locator('.dh-choice-card').filter({ has: page.getByText('Великан', { exact: true }) }).first();
+    const giant = baseline ? step.locator('.dh-choice-card').filter({ has: page.getByText('Великан', { exact: true }) }).first() : step.getByRole('button',{name:'Великан',exact:true});
     if (baseline) {
       await capture(page, wizard, `initial-${viewport.width}x${viewport.height}`);
       try { await giant.click({ timeout: 2500 }); }
@@ -160,24 +149,14 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
       await picker.getByRole('button', { name: 'Выбрать', exact: true }).click();
       await capture(page, wizard, `mixed-pair-${viewport.width}x${viewport.height}`); return;
     }
-    const ancestryInfo = step.locator('details').filter({ hasText: 'Описание родословной' });
-    await ancestryInfo.locator('summary').click();
-    const ancestryArt = ancestryInfo.getByRole('img', { name: 'Великан', exact: true });
+    const lore = step.getByRole('region',{name:'Великан',exact:true});
+    await expect(lore).toBeVisible();
+    await expect(lore.locator('.dh-scroll')).toBeVisible();
+    await lore.getByRole('button',{name:'Закрыть описание'}).click();
+    await expect(giant).toBeFocused();
+    const ancestryArt = giant.locator('xpath=ancestor::article[1]').locator('.card img').first();
     await expect(ancestryArt).toBeVisible();
-    const singleBody = step.getByRole('region', { name: 'Выбор родословной', exact: true });
-    const artBox = (await ancestryArt.boundingBox())!; const singleBox = (await singleBody.boundingBox())!;
-    expect(artBox.height).toBeLessThanOrEqual(193);
-    if (artBox.y + artBox.height > singleBox.y + singleBox.height) {
-      const summaryBox = (await ancestryInfo.locator('summary').boundingBox())!;
-      await page.mouse.move(summaryBox.x + 8, Math.min(summaryBox.y + 8, singleBox.y + singleBox.height - 5));
-      await page.mouse.wheel(0, Math.ceil(artBox.y + artBox.height - singleBox.y - singleBox.height + 10));
-    }
-    if (viewport.height > 500) await expect.poll(async () => {
-      const art = (await ancestryArt.boundingBox())!; const body = (await singleBody.boundingBox())!;
-      return art.y >= body.y && art.y + art.height <= body.y + body.height;
-    }).toBe(true);
     await capture(page, wizard, `single-art-${viewport.width}x${viewport.height}`);
-    await ancestryInfo.locator('summary').click();
     await step.getByRole('button', { name: 'Смешанная', exact: true }).click();
     const first = step.getByRole('group', { name: 'Первое свойство родословной', exact: true });
     const second = step.getByRole('group', { name: 'Второе свойство родословной', exact: true });
@@ -300,7 +279,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
 
 // Switching selection must cancel movement belonging to the previous detail,
 // rather than merely expose a transient scrollTop=0 between animation frames.
-test('changing ancestry during End scroll preserves the new detail, disclosure and focus', async ({ page, baseURL }) => {
+test('changing ancestry during End scroll preserves the new reader and focus', async ({ page, baseURL }) => {
   await page.route(/\/data\/ancestries\.json(?:\?|$)/, async route => {
     const response = await route.fetch();
     const payload = await response.json();
@@ -311,52 +290,29 @@ test('changing ancestry during End scroll preserves the new detail, disclosure a
   const wizard = await ancestryWizard(page, baseURL);
   const step = wizard.getByRole('group', { name: 'Шаг: Родословная', exact: true });
   const list = step.getByRole('region', { name: 'Родословные', exact: true });
-  await list.getByRole('button').filter({ has: page.getByText('Великан', { exact: true }) }).click();
-  await step.getByRole('searchbox', { name: 'Поиск родословной', exact: true }).fill('Эльф');
-  const detail = step.getByRole('region', { name: 'Свойства выбранной родословной', exact: true });
-  const description = detail.locator('details');
-  await description.locator('summary').focus();
-  await description.locator('summary').press('Enter');
-  await expect(description).toHaveAttribute('open', '');
-  await detail.focus();
-  await detail.press('End');
-  const elf = list.getByRole('button').filter({ has: page.getByText('Эльф', { exact: true }) });
+  const giant=list.getByRole('button',{name:'Великан',exact:true});
+  await giant.click();
+  const detail=step.getByRole('region',{name:'Великан',exact:true});
+  const copy=detail.locator('.dh-scroll');
+  await copy.focus(); await copy.press('End');
+  await detail.getByRole('button',{name:'Закрыть описание'}).click();
+  await expect(giant).toBeFocused();
+  const search=step.getByRole('searchbox',{name:'Поиск родословной',exact:true});
+  await search.fill('Эльф');
+  const elf=list.getByRole('button',{name:'Эльф',exact:true});
   await elf.click();
-  await expect(detail.getByRole('heading', { name: 'Эльф', exact: true })).toBeVisible();
-  await expect(description).toHaveAttribute('open', '');
-  await expect(elf).toBeFocused();
-  const movement = await detail.evaluate(async element => {
-    const samples: number[] = [];
-    // Observe across the native keyboard animation, not just one transient frame.
-    for (let frame = 0; frame < 30; frame++) {
-      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-      samples.push(element.scrollTop);
-    }
+  const next=step.getByRole('region',{name:'Эльф',exact:true});
+  await expect(next).toBeFocused();
+  const movement=await next.locator('.dh-scroll').evaluate(async element=>{
+    const samples:number[]=[];
+    for(let frame=0;frame<30;frame++){await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));samples.push(element.scrollTop)}
     return samples;
   });
-  expect(movement, 'The old End animation must not scroll the newly selected ancestry').toEqual(Array(30).fill(0));
-  const heading = (await detail.getByRole('heading', { name: 'Эльф', exact: true }).boundingBox())!;
-  const bounds = (await detail.boundingBox())!;
-  expect(heading.y).toBeGreaterThanOrEqual(bounds.y);
-  expect(heading.y + heading.height).toBeLessThanOrEqual(bounds.y + bounds.height);
-  await page.keyboard.press('Tab');
-  await expect(list.getByRole('button', { name: 'Подробнее о родословной «Эльф»' })).toHaveCount(0);
-  await expect(detail).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(description.locator('summary')).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(description).not.toHaveAttribute('open', '');
-  const search = step.getByRole('searchbox', { name: 'Поиск родословной', exact: true });
-  await search.fill('Великан');
-  const giant = list.getByRole('button').filter({ has: page.getByText('Великан', { exact: true }) });
-  await giant.click();
-  await expect(description).not.toHaveAttribute('open', '');
-  await expect(search).toHaveValue('Великан');
-  await expect(giant).toBeFocused();
-  await description.locator('summary').click();
-  await expect(description).toHaveAttribute('open', '');
-  await step.getByRole('button', { name: 'Смешанная', exact: true }).click();
-  await step.getByRole('button', { name: 'Одна родословная', exact: true }).click();
-  await expect(description).not.toHaveAttribute('open', '');
-
+  expect(movement).toEqual(Array(30).fill(0));
+  await page.keyboard.press('Escape');
+  await expect(elf).toBeFocused();
+  await expect(search).toHaveValue('Эльф');
+  await step.getByRole('button',{name:'Смешанная',exact:true}).click();
+  await step.getByRole('button',{name:'Одна родословная',exact:true}).click();
+  await expect(list).toBeVisible();
 });
