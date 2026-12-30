@@ -1,3 +1,4 @@
+import { hasProcessedImageMarker, markProcessedImage } from '../core/images/imageProcessingMarker';
 import { localLevelDraftKey } from './WizardDraft';
 import { roomHeroCopy } from '../domain/rules/localHeroFile';
 import type { CharacterService } from './CharacterService';
@@ -387,11 +388,23 @@ export async function localPortrait(file: File): Promise<string> {
     throw new Error('Нужен PNG, JPEG, WebP или GIF до 8 МБ.');
   }
   const bitmap = await createImageBitmap(file);
-  const canvas = document.createElement('canvas');
-  const scale = Math.min(1, 640 / Math.max(bitmap.width, bitmap.height));
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  return canvas.toDataURL('image/webp', 0.85);
+  let result: Blob = file;
+  try {
+    const scale = Math.min(1, 640 / Math.max(bitmap.width, bitmap.height));
+    if (!(scale === 1 && await hasProcessedImageMarker(file))) {
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/webp', 0.85));
+      if (!blob) throw Error('Не удалось обработать портрет.');
+      result = await markProcessedImage(blob);
+    }
+  } finally { bitmap.close(); }
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(result);
+  });
 }

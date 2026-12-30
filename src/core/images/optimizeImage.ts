@@ -1,3 +1,5 @@
+import { hasProcessedImageMarker, markProcessedImage } from './imageProcessingMarker';
+
 const WEBP_MIME_TYPE = 'image/webp';
 const OPTIMIZABLE_IMAGE_TYPES = new Set(['image/jpeg', 'image/png']);
 
@@ -45,7 +47,7 @@ export async function optimizeImageForStorage(
     bitmap = await createImageBitmap(source);
     const maxDimension = options.maxDimension ?? 3072;
     const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
-    if (resizeWebp && scale === 1 && !overBudget && !options.reencodeWebp) return original;
+    if (scale === 1 && !overBudget && (await hasProcessedImageMarker(source) || (resizeWebp && !options.reencodeWebp))) return original;
     const quality = options.quality ?? 0.84;
     const canvas = document.createElement('canvas');
     let encoding = WEBP_MIME_TYPE;
@@ -69,7 +71,7 @@ export async function optimizeImageForStorage(
       // For capped uploads use a supported encoder, without discarding alpha
       // or silently sending the oversized source.
       if (encoding === WEBP_MIME_TYPE && blob.type === 'image/png' && options.maxBytes != null) {
-        if (resizeWebp && scale === 1 && !overBudget) return original;
+        if (resizeWebp && scale === 1 && !overBudget) return { ...original, blob: await markProcessedImage(source, maxBytes) };
         const pixels = context.getImageData(0, 0, width, height).data;
         encoding = 'image/jpeg';
         for (let index = 3; index < pixels.length; index += 4) {
@@ -79,9 +81,9 @@ export async function optimizeImageForStorage(
       }
       if (!blob?.size || blob.type !== encoding) return fallback();
       if (blob.size <= maxBytes) {
-        if (resizeWebp && scale === 1 && !overBudget && blob.size >= source.size) return original;
+        if (resizeWebp && scale === 1 && !overBudget && blob.size >= source.size) return { ...original, blob: await markProcessedImage(source, maxBytes) };
         const outputName = webpFileName(name).replace(/\.webp$/, encoding === 'image/jpeg' ? '.jpg' : encoding === 'image/png' ? '.png' : '.webp');
-        return { blob, name: outputName, optimized: true };
+        return { blob: await markProcessedImage(blob, maxBytes), name: outputName, optimized: true };
       }
     }
     return fallback();
