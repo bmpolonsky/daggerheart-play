@@ -5,6 +5,7 @@ import { createMapAsset } from '../../src/domain/tabletop/factories';
 import { LegacyImageMaintenanceService } from '../../src/services/LegacyImageMaintenanceService';
 import type { StoredWorldSummary, WorldArchiveDocument } from '../../src/core/persistence/gameDocumentStore';
 import type { P2PSessionState } from '../../src/services/P2PSessionService';
+import type { LegacyImageMaintenanceResult } from '../../src/domain/game/legacyImageMaintenance';
 vi.mock('../../src/services/p2p/P2PSessionPersistence',()=>({shouldResumeActiveSession:()=>false}));
 test('background legacy pass waits for offline quiet state, defers on edits/multiple tabs, and does not loop on corrupt files',async()=>{
   vi.useFakeTimers();
@@ -22,7 +23,7 @@ test('background legacy pass waits for offline quiet state, defers on edits/mult
   const room=new Store<P2PSessionState>(state);
   const source=()=>({world:{id:'world',shared:{assets:sceneTableStore.get().assets}}} as unknown as WorldArchiveDocument);
   const backup=vi.fn(async()=>true);
-  const optimize=vi.fn(async(_source:WorldArchiveDocument,current:()=>boolean)=>{
+  const optimize=vi.fn(async(_source:WorldArchiveDocument,current:()=>boolean):Promise<LegacyImageMaintenanceResult>=>{
     expect(current()).toBe(true);
     // A user event during staging invalidates the operation before commit.
     doc.dispatchEvent(new Event('keydown'));expect(current()).toBe(false);
